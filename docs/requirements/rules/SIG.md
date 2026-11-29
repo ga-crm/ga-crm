@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:113`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-insights.spec.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/pages/ReportsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/client-insights.spec.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/WelcomePanel.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/pages/ReportsPage.tsx`
 
 - **SIG-1** Tab danh sách khách hàng có đếm (0 khi không có, không phải trống): "Đến hạn phí 30 ngày" (`due`), "Nợ phí / APL" (`debt`), "Đáo hạn 12 tháng" (`maturity`), "Sinh nhật tháng này" (`birthday`), "Có HĐ mất hiệu lực" (`lapsed`).
 
