@@ -36,10 +36,10 @@ class TenantHeadDto {
   @MaxLength(100)
   name: string;
 
-  @ApiPropertyOptional({ example: '00100001' })
-  @IsOptional()
+  /** ROLE-2 as widened 29/11/2026: the director needs an agent code too; they head the tree. */
+  @ApiProperty({ example: '00100001' })
   @Matches(/^\d{1,20}$/)
-  agentCode?: string;
+  agentCode: string;
 }
 
 export class CreateTenantDto {

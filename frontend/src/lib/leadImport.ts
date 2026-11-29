@@ -106,12 +106,16 @@ export function presentColumns(mapping: Readonly<Record<string, number>>, column
   return columns.filter((column) => mapping[column.field] !== undefined)
 }
 
-/** IMP-24: the different values of the agent column, for matching one by one. */
+/**
+ * IMP-24: the different values of the agent column, for matching one by one. Each is the key of the
+ * person's choice, so it is NFC and trimmed exactly as the server reads the cell: a name typed in Mac
+ * Excel (NFD) still finds the choice made for it.
+ */
 export function distinctAgentValues(rows: readonly ParsedRow[], agentColumn: number | undefined): string[] {
   if (agentColumn === undefined) return []
   const values = new Set<string>()
   for (const row of rows) {
-    const text = cellText(row.cells[agentColumn]).trim()
+    const text = cellText(row.cells[agentColumn]).normalize('NFC').trim()
     if (text) values.add(text)
   }
   return [...values]

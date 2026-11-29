@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { vi } from 'vitest';
 import { startApp, stopApp } from './support/app.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 import { RealtimeEvent } from '../src/modules/realtime/realtime.events.js';
 import { DASHBOARD_THROTTLE_MS, RealtimeService } from '../src/modules/realtime/realtime.service.js';
 

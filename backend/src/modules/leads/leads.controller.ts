@@ -30,9 +30,9 @@ import {
   AddActivityDto,
   AddCommentDto,
   AddSupporterDto,
+  SupportRequestDto,
   DeleteLeadDto,
   EditNoteDto,
-  SaveFilterDto,
   MergeLeadsDto,
   MentionQueryDto,
   AddNoteDto,
@@ -47,7 +47,6 @@ import {
 import { LeadRemovalService } from './lead-removal.service.js';
 import { LeadSupportersService } from './lead-supporters.service.js';
 import { LeadsService } from './leads.service.js';
-import { SavedFiltersService } from './saved-filters.service.js';
 
 /** Section 17.7. What each person sees and may do is decided by the service (LEAD-6, LEAD-7). */
 @ApiTags('Leads')
@@ -58,7 +57,6 @@ export class LeadsController {
   constructor(
     private readonly leads: LeadsService,
     private readonly removal: LeadRemovalService,
-    private readonly filters: SavedFiltersService,
     private readonly supporters: LeadSupportersService,
   ) {}
 
@@ -89,33 +87,6 @@ export class LeadsController {
   })
   board(@CurrentActor() actor: Actor, @Query() query: ListLeadsQueryDto) {
     return this.leads.board(actor, query);
-  }
-
-  @Get('filters')
-  @ApiOperation({ summary: 'Bộ lọc đã lưu của tôi (LEAD-38)' })
-  savedFilters(@CurrentActor() actor: Actor) {
-    return this.filters.list(actor);
-  }
-
-  @Post('filters')
-  @ApiOperation({
-    summary: 'Lưu bộ lọc hiện tại (LEAD-38)',
-    description:
-      'Tối đa 20 bộ lọc mỗi người. Lỗi: `filter_exists`, `filter_limit`.',
-  })
-  saveFilter(@CurrentActor() actor: Actor, @Body() dto: SaveFilterDto) {
-    return this.filters.save(actor, dto);
-  }
-
-  @Delete('filters/:filterId')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Xóa bộ lọc đã lưu' })
-  @ApiNoContentResponse()
-  async removeFilter(
-    @CurrentActor() actor: Actor,
-    @Param('filterId', IdPipe) filterId: string,
-  ): Promise<void> {
-    await this.filters.remove(actor, filterId);
   }
 
   @Get('deleted')
@@ -242,18 +213,33 @@ export class LeadsController {
   }
 
   @Delete(':id/supporters/:userId')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Bỏ một người hỗ trợ',
-    description: 'Người hỗ trợ cũng tự rời được.',
+    summary: 'Bỏ một người hỗ trợ, hoặc xin rời hỗ trợ',
+    description:
+      'Giám đốc GA và Quản trị viên bỏ người hỗ trợ. Người hỗ trợ tự rời thì thành yêu cầu chờ Giám đốc GA duyệt (`requested: true`); trong lúc chờ vẫn hỗ trợ như cũ. Giám đốc rời ngay.',
   })
-  @ApiNoContentResponse()
-  async removeSupporter(
+  removeSupporter(
     @CurrentActor() actor: Actor,
     @Param('id', IdPipe) id: string,
     @Param('userId', IdPipe) userId: string,
-  ): Promise<void> {
-    await this.supporters.remove(actor, id, userId);
+  ) {
+    return this.supporters.remove(actor, id, userId);
+  }
+
+  @Post(':id/support-requests')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Yêu cầu người hỗ trợ cho lead',
+    description:
+      'Người đang làm lead gửi Giám đốc GA và Quản trị viên; họ chọn người hỗ trợ ở trang Duyệt yêu cầu. Đã có yêu cầu đang chờ thì trả về yêu cầu đó.',
+  })
+  requestSupport(
+    @CurrentActor() actor: Actor,
+    @Param('id', IdPipe) id: string,
+    @Body() dto: SupportRequestDto,
+  ) {
+    return this.supporters.requestSupport(actor, id, dto.reason);
   }
 
   @Patch(':id')

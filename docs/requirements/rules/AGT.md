@@ -16,7 +16,7 @@ Nguồn: `requirement/07-cay-dai-ly.md:3`
 
 Nguồn: `requirement/07-cay-dai-ly.md:4`
 
-Đã trích dẫn trong: `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/seed/demo-data.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/test/support/demo-data.ts`
 
 - **AGT-2** Dựng từ sheet 01_Agents của Success: cột `Quản lý` và `Tư vấn tài chính` đều ghi dạng `RANK: mã-Họ tên` (regex `^(\w+):\s*(\d+)-(.+)$`, ví dụ `FC: 9000001-Nguyễn Thị A`). Đại lý cấp cao nhất để trống `Quản lý`.
 

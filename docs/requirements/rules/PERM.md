@@ -16,7 +16,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:45`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:46`
 
-Đã trích dẫn trong: `backend/src/common/rbac.spec.ts`, `backend/src/common/rbac.ts`, `backend/src/modules/tenants/tenants.service.ts`, `backend/test/lead-line-assign.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.spec.ts`, `backend/src/common/rbac.ts`, `backend/src/migrations/1765555200000-admin-ai-use.ts`, `backend/src/modules/tenants/tenants.service.ts`, `backend/test/lead-line-assign.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`
 
 - **PERM-2** Tenant mới nhận quyền mặc định. Migration thêm quyền mới PHẢI cấp quyền đó cho vai trò mặc định của tenant hiện có.
 

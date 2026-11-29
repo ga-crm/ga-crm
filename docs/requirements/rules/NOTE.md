@@ -56,7 +56,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:9`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:10`
 
-Đã trích dẫn trong: `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
 
 - **NOTE-7** Tiến độ tư vấn thay đổi trong file lead trở thành một mục NOTE mang ngày của dòng file (nguồn IMPORT).
 

@@ -6,7 +6,7 @@ import {
   AiProviderClient,
   AiProviderFailure,
 } from '../src/modules/ai/ai-provider.client.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';

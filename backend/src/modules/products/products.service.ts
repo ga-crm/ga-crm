@@ -89,7 +89,8 @@ export class ProductsService {
       const updated = codes.length - inserted;
       await this.audit.record(
         {
-          tenantId: null,
+          // A GA director's change also shows in their GA's audit log
+          tenantId: actor.tenantId ?? null,
           userId: actor.id,
           action: dto.fromFile
             ? AuditAction.Import
@@ -118,7 +119,8 @@ export class ProductsService {
       if (!result.affected) throw notFound();
       await this.audit.record(
         {
-          tenantId: null,
+          // A GA director's change also shows in their GA's audit log
+          tenantId: actor.tenantId ?? null,
           userId: actor.id,
           action: AuditAction.Update,
           entity: 'products',

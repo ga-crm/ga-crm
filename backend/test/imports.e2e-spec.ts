@@ -5,7 +5,7 @@ import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
 import { ownerDb } from './support/owner-db.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 import { ImportsService } from '../src/modules/imports/imports.service.js';
 
 const API = '/api/v1';
@@ -61,6 +61,7 @@ describe('Agent tree and imports (e2e)', () => {
     sheets: { name: string; headers: string[] }[] = [
       { name: SHEET, headers: HEADERS },
     ],
+    scope = 'AGENTS',
   ) => {
     const res = await agent
       .post(`${API}/imports`)
@@ -68,11 +69,13 @@ describe('Agent tree and imports (e2e)', () => {
         fileName: 'cay-dai-ly.xlsx',
         snapshotDate: '2026-11-06',
         kind: 'SUCCESS',
+        scope,
         sheets,
       })
       .expect(201);
     return res.body as {
       id: string;
+      scope: string;
       sheets: {
         name: string;
         status: string;
@@ -404,12 +407,12 @@ describe('Agent tree and imports (e2e)', () => {
       );
       await admin.get(`${API}/agents/tree`).expect(403);
       await admin.get(`${API}/imports`).expect(403);
-      await admin.get(`${API}/imports/templates/SUCCESS.xlsx`).expect(403);
+      await admin.get(`${API}/imports/templates/AGENTS.xlsx`).expect(403);
     });
   });
 
   describe('template', () => {
-    const download = async (agent: Agent, file = 'SUCCESS.xlsx') => {
+    const download = async (agent: Agent, file = 'AGENTS.xlsx') => {
       const res = await agent
         .get(`${API}/imports/templates/${file}`)
         .buffer(true)
@@ -424,7 +427,7 @@ describe('Agent tree and imports (e2e)', () => {
       return { workbook, res };
     };
 
-    it('decided 27/11/2026: "Nhập khách hàng" and "Nhập đại lý" each download only their sheets', async () => {
+    it('decided 30/11/2026: each "Dữ liệu" screen downloads only its own sheets, and there is no full template', async () => {
       const head = await signIn(demoEmail(1, 'head'));
       const clients = await download(head, 'CLIENTS.xlsx');
       expect(clients.res.get('Content-Disposition')).toContain(
@@ -445,8 +448,18 @@ describe('Agent tree and imports (e2e)', () => {
         agents.workbook.worksheets
           .map((sheet) => sheet.name)
           .filter((name) => /^0[1-9]_/.test(name)),
-      ).toEqual([SHEET, '07_Activities']);
+      ).toEqual([SHEET]);
+      const activities = await download(head, 'ACTIVITIES.xlsx');
+      expect(activities.res.get('Content-Disposition')).toContain(
+        'GA_CRM_Mau_Nhap_Hoat_Dong.xlsx',
+      );
+      expect(
+        activities.workbook.worksheets
+          .map((sheet) => sheet.name)
+          .filter((name) => /^0[1-9]_/.test(name)),
+      ).toEqual(['07_Activities']);
       await head.get(`${API}/imports/templates/OTHER.xlsx`).expect(404);
+      await head.get(`${API}/imports/templates/SUCCESS.xlsx`).expect(404);
     });
 
     it('IMP-11: is a real workbook with instructions, lookups and text columns', async () => {
@@ -457,11 +470,6 @@ describe('Agent tree and imports (e2e)', () => {
       expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
         '00_README',
         SHEET,
-        '02_Clients',
-        '03_Policies',
-        '04_Policy_Products',
-        '05_Applications',
-        '07_Activities',
         '12_Lookups',
       ]);
 
@@ -526,7 +534,7 @@ describe('Agent tree and imports (e2e)', () => {
         .send({ grants: withoutUpload })
         .expect(204);
       const fc = await signIn(demoEmail(1, 'fc'));
-      await fc.get(`${API}/imports/templates/SUCCESS.xlsx`).expect(403);
+      await fc.get(`${API}/imports/templates/CLIENTS.xlsx`).expect(403);
       await fc.post(`${API}/imports`).send({}).expect(403);
       await fc.get(`${API}/imports`).expect(403);
       await head.put(`${API}/permissions`).send({ grants }).expect(204);
@@ -844,19 +852,19 @@ describe('Agent tree and imports (e2e)', () => {
       ]);
       expect(sheets.map(({ name, status }) => [name, status])).toEqual([
         [SHEET, 'BLOCKED'],
-        ['02_Clients', 'BLOCKED'],
+        ['02_Clients', 'IGNORED'],
         ['06_Production_Monthly', 'LATER'],
         ['12_Lookups', 'IGNORED'],
         ['Sheet1', 'IGNORED'],
       ]);
-      expect(sheets[1]).toMatchObject({ missingRequired: ['Bên Mua BH'] });
+      // Decided 30/11/2026: 02_Clients belongs to "Nhập khách hàng", so this import leaves it out
+      expect(sheets[1]).toMatchObject({ reason: 'other_scope', fields: [] });
       expect(sheets[0]).toMatchObject({
         reason: 'missing_required_column',
         missingRequired: ['Trạng thái', 'Ngày bắt đầu hoạt động'],
       });
       const errors = await errorsOf(head, id);
       expect(errors.map((item) => item.code)).toEqual([
-        'missing_required_column',
         'missing_required_column',
         'missing_required_column',
       ]);
@@ -917,8 +925,16 @@ describe('Agent tree and imports (e2e)', () => {
     });
 
     it('AGT-4: someone with no code and no tree permission cannot import this sheet', async () => {
-      // Admin has no agent code; the GA takes the tree permission away from the role for a moment
+      // An Admin account made before agent codes were required (29/11/2026) has none; the GA
+      // takes the tree permission away from the role for a moment
       const head = await signIn(demoEmail(1, 'head'));
+      const adminEmail = demoEmail(1, 'admin');
+      const { agentCode } = (await connection
+        .collection('users')
+        .findOne({ email: adminEmail })) as { agentCode: string };
+      await connection
+        .collection('users')
+        .updateOne({ email: adminEmail }, { $set: { agentCode: null } });
       const { grants } = (await head.get(`${API}/permissions`).expect(200))
         .body as { grants: Record<string, string[]> };
       await head
@@ -945,6 +961,9 @@ describe('Agent tree and imports (e2e)', () => {
           .expect(409);
       } finally {
         await head.put(`${API}/permissions`).send({ grants }).expect(204);
+        await connection
+          .collection('users')
+          .updateOne({ email: adminEmail }, { $set: { agentCode } });
       }
     });
   });
@@ -1054,7 +1073,9 @@ describe('Agent tree and imports (e2e)', () => {
       }
       await head.post(`${API}/imports/${id}/validate`).expect(200);
       // Open question I: from 2,000 rows the write runs in batches, in the background
-      const claimed = await head.post(`${API}/imports/${id}/commit`).expect(200);
+      const claimed = await head
+        .post(`${API}/imports/${id}/commit`)
+        .expect(200);
       expect(claimed.body.status).toBe('COMMITTING');
       await app.get(ImportsService).waitForCommit(id);
       const done = await head.get(`${API}/imports/${id}`).expect(200);
@@ -1067,6 +1088,271 @@ describe('Agent tree and imports (e2e)', () => {
       expect(Date.now() - started).toBeLessThan(30_000);
       expect((await getAgent(head, '800006')).depth).toBe(2);
     }, 60_000);
+  });
+
+  describe('one job per screen (decided 30/11/2026)', () => {
+    const POLICY_HEADERS = [
+      'Số HĐBH',
+      'Mã KH BMBH',
+      'Mã đại lý',
+      'Bên mua BH',
+      'NĐBH chính',
+      'Tình trạng',
+      'Ngày hiệu lực',
+      'Ngày đáo hạn',
+      'Định kỳ đóng phí',
+      'Phí định kỳ/cơ bản định kỳ',
+    ];
+    /** One 03_Policies row, in the order of the fields the plan read. */
+    const policyRow = (
+      fields: string[],
+      values: { policyNo: string; holder: string; agent: string },
+    ): Cell[] => {
+      const row: Record<string, string> = {
+        policyNo: values.policyNo,
+        holderClientCode: values.holder,
+        agentCode: values.agent,
+        holderName: 'KHÁCH TAY',
+        insuredName: 'KHÁCH TAY',
+        status: 'Đang hiệu lực',
+        effectiveDate: '01/06/2024',
+        maturityDate: '01/06/2044',
+        premiumFrequency: 'Năm',
+        basePremiumVnd: '12000000',
+      };
+      return fields.map((field) => row[field] ?? null);
+    };
+
+    it('an import takes the sheets of its one scope; any other sheet is reported and never written', async () => {
+      const head = await signIn(demoEmail(1, 'head'));
+      const clients = await startImport(
+        head,
+        [
+          { name: SHEET, headers: HEADERS },
+          { name: '02_Clients', headers: ['Mã Khách Hàng', 'Bên Mua BH'] },
+          { name: '07_Activities', headers: ['activity_id'] },
+        ],
+        'CLIENTS',
+      );
+      expect(clients.scope).toBe('CLIENTS');
+      expect(
+        clients.sheets.map(({ name, status, reason }) => [name, status, reason]),
+      ).toEqual([
+        [SHEET, 'IGNORED', 'other_scope'],
+        ['02_Clients', 'READY', undefined],
+        ['07_Activities', 'IGNORED', 'other_scope'],
+      ]);
+      const refused = await head
+        .post(`${API}/imports/${clients.id}/rows`)
+        .send({
+          sheet: SHEET,
+          rows: [{ r: 2, c: agentRow('FC: 00100960-Không Được Ghi') }],
+        })
+        .expect(409);
+      expect(refused.body.error).toBe('sheet_not_ready');
+      const detail = (
+        await head.post(`${API}/imports/${clients.id}/validate`).expect(200)
+      ).body;
+      expect(detail.scope).toBe('CLIENTS');
+      const history = (
+        await head.get(`${API}/imports`).query({ pageSize: 50 }).expect(200)
+      ).body.items as { id: string; scope: string | null }[];
+      expect(history.find((item) => item.id === clients.id)?.scope).toBe(
+        'CLIENTS',
+      );
+      await head.post(`${API}/imports/${clients.id}/cancel`).expect(204);
+
+      // "Nhập hoạt động" leaves the agent tree out too
+      const activities = await startImport(head, undefined, 'ACTIVITIES');
+      expect(activities.sheets[0]).toMatchObject({
+        name: SHEET,
+        status: 'IGNORED',
+        reason: 'other_scope',
+      });
+      await head.post(`${API}/imports/${activities.id}/cancel`).expect(204);
+    });
+
+    it('a Success import needs its scope, and a lead import takes exactly one sheet', async () => {
+      const head = await signIn(demoEmail(1, 'head'));
+      const body = {
+        fileName: 'a.xlsx',
+        snapshotDate: '2026-11-06',
+        kind: 'SUCCESS',
+        sheets: [{ name: SHEET, headers: HEADERS }],
+      };
+      await head.post(`${API}/imports`).send(body).expect(400);
+      await head
+        .post(`${API}/imports`)
+        .send({ ...body, scope: 'ALL' })
+        .expect(400);
+      const lead = { name: 'Chia Lead', headers: ['SỐ ĐIỆN THOẠI', 'TÊN KHÁCH HÀNG'] };
+      await head
+        .post(`${API}/imports`)
+        .send({ ...body, kind: 'LEADS', sheets: [lead, { ...lead, name: 'Lead 2' }] })
+        .expect(400);
+      const one = (
+        await head
+          .post(`${API}/imports`)
+          .send({ ...body, kind: 'LEADS', sheets: [lead] })
+          .expect(201)
+      ).body;
+      expect(one.scope).toBeNull();
+      await head.post(`${API}/imports/${one.id}/cancel`).expect(204);
+    });
+
+    it('rule 3: the phones in the problems of a lead import are masked for Admin; the uploader and the GA director see them', async () => {
+      const head = await signIn(demoEmail(1, 'head'));
+      const admin = await signIn(demoEmail(1, 'admin'));
+      const start = (
+        await head
+          .post(`${API}/imports`)
+          .send({
+            fileName: 'chia-lead.xlsx',
+            snapshotDate: '2026-11-06',
+            kind: 'LEADS',
+            sheets: [
+              { name: 'Chia Lead', headers: ['SỐ ĐIỆN THOẠI', 'TÊN KHÁCH HÀNG'] },
+            ],
+          })
+          .expect(201)
+      ).body as { id: string; sheets: { fields: string[] }[] };
+      const cells = (phone: Cell) =>
+        start.sheets[0].fields.map((field) =>
+          field === 'phone' ? phone : 'Khách File',
+        );
+      // Row 2 lost its leading zero in Excel (a warning quoting the phone); row 3 is no phone
+      await head
+        .post(`${API}/imports/${start.id}/rows`)
+        .send({
+          sheet: 'Chia Lead',
+          rows: [
+            { r: 2, c: cells(987650123) },
+            { r: 3, c: cells('12ab34') },
+          ],
+        })
+        .expect(200);
+      const problems = async (agent: Agent) =>
+        (
+          (
+            await agent
+              .get(`${API}/imports/${start.id}/errors`)
+              .query({ pageSize: 50 })
+              .expect(200)
+          ).body.items as {
+            code: string;
+            recordKey: string | null;
+            messageVi: string;
+          }[]
+        ).filter((item) => ['padded_key', 'invalid_phone'].includes(item.code));
+
+      const own = await problems(head);
+      expect(own.map((item) => [item.code, item.recordKey])).toEqual([
+        ['padded_key', '0987650123'],
+        ['invalid_phone', '12ab34'],
+      ]);
+      expect(own[0].messageVi).toContain('0987650123');
+
+      const seen = await problems(admin);
+      expect(seen.map((item) => [item.code, item.recordKey])).toEqual([
+        ['padded_key', '**********'],
+        ['invalid_phone', '**********'],
+      ]);
+      expect(JSON.stringify(seen)).not.toMatch(/0987650123|12ab34/);
+
+      const report = await admin
+        .get(`${API}/imports/${start.id}/report.xlsx`)
+        .buffer(true)
+        .parse((response, callback) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => chunks.push(chunk));
+          response.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(report.body as never);
+      const text = JSON.stringify(
+        workbook.worksheets.map((sheet) => sheet.getSheetValues()),
+      );
+      expect(text).toContain('**********');
+      expect(text).not.toMatch(/0987650123|12ab34/);
+      await head.post(`${API}/imports/${start.id}/cancel`).expect(204);
+    });
+
+    it('section 12.2 + IMP-18: a refused policy row cannot give another agent\'s hand-entered client a Success code', async () => {
+      const um = await signIn(demoEmail(1, 'um'));
+      const fc = await signIn(demoEmail(1, 'fc'));
+      const policyNo = '770000001';
+      const holder = '7700000001';
+      const clientId = (
+        await um
+          .post(`${API}/clients`)
+          .send({ policyNo, role: 'PO', name: 'Khách Tay Của UM' })
+          .expect(201)
+      ).body.id as string;
+      const codeOf = async () =>
+        (
+          await ownerDb().query<{ success_code: string | null }>(
+            `SELECT success_code FROM clients WHERE id = $1`,
+            [clientId],
+          )
+        ).rows[0].success_code;
+
+      // The FC names UM's policy with UM as its agent: out of the FC's scope, so refused
+      const theirs = await startImport(
+        fc,
+        [{ name: '03_Policies', headers: POLICY_HEADERS }],
+        'CLIENTS',
+      );
+      expect(theirs.sheets[0].status).toBe('READY');
+      await fc
+        .post(`${API}/imports/${theirs.id}/rows`)
+        .send({
+          sheet: '03_Policies',
+          rows: [
+            {
+              r: 2,
+              c: policyRow(theirs.sheets[0].fields, {
+                policyNo,
+                holder,
+                agent: '00100003',
+              }),
+            },
+          ],
+        })
+        .expect(200);
+      await fc.post(`${API}/imports/${theirs.id}/validate`).expect(200);
+      expect((await errorsOf(fc, theirs.id)).map((item) => item.code)).toContain(
+        'out_of_scope',
+      );
+      await fc.post(`${API}/imports/${theirs.id}/commit`).expect(200);
+      expect(await codeOf()).toBeNull();
+
+      // UM's own row is accepted, and their client takes the code
+      const own = await startImport(
+        um,
+        [{ name: '03_Policies', headers: POLICY_HEADERS }],
+        'CLIENTS',
+      );
+      await um
+        .post(`${API}/imports/${own.id}/rows`)
+        .send({
+          sheet: '03_Policies',
+          rows: [
+            {
+              r: 2,
+              c: policyRow(own.sheets[0].fields, {
+                policyNo,
+                holder,
+                agent: '00100003',
+              }),
+            },
+          ],
+        })
+        .expect(200);
+      await um.post(`${API}/imports/${own.id}/validate`).expect(200);
+      await um.post(`${API}/imports/${own.id}/commit`).expect(200);
+      expect(await codeOf()).toBe(holder);
+    });
   });
 
   describe('who can do what', () => {

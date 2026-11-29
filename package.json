@@ -11,8 +11,6 @@
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
     "db:migrate": "npm --prefix backend run db:migrate",
-    "seed": "npm --prefix backend run seed",
-    "seed:reset": "npm --prefix backend run seed:reset",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
     "test": "npm --prefix backend test && npm --prefix backend run test:int && npm --prefix frontend test",
     "staging:sync": "bash deploy/sync-staging.sh",

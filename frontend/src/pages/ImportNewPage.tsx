@@ -2,35 +2,45 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileSpreadsheet, PencilLine } from 'lucide-react'
 import { useState } from 'react'
 import type { DragEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Button, Container, Field, Input, PageHeader } from '../components/ui'
-import { buttonClass } from '../components/buttonStyles'
+import { Alert, Button, Container, Field, Input, PageHeader, LinkButton } from '../components/ui'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys } from '../lib/queries'
 import { parseWorkbook, pickCells } from '../lib/spreadsheet'
-import type { ImportPlan } from '../lib/types'
+import type { ImportPlan, ImportScope } from '../lib/types'
 
 /**
- * Decided 27/11/2026: "Dữ liệu" has one screen per kind of data: leads (their own page), clients and
- * their policies, agents and their activities. Each takes only its sheets of a Success workbook, so a
- * full file works on either; "all" stays for the import history's button.
+ * Decided 30/11/2026: each "Dữ liệu" screen does one job and no two import the same data: leads (their
+ * own page), clients and their policies (02-05), the agent tree (01), the agents' activities (07). The
+ * API keeps to the scope it is sent; this screen sends only Success sheets, so the preview names the
+ * ones another screen imports.
  */
-export type ImportScope = 'all' | 'clients' | 'agents'
-const SCOPES: Record<ImportScope, { template: string; sheets: readonly string[] | null; title: 'imports.newTitle' | 'imports.clientsTitle' | 'imports.agentsTitle'; hint: 'imports.newHint' | 'imports.clientsHint' | 'imports.agentsHint' }> = {
-  all: { template: '/api/v1/imports/templates/SUCCESS.xlsx', sheets: null, title: 'imports.newTitle', hint: 'imports.newHint' },
-  clients: { template: '/api/v1/imports/templates/CLIENTS.xlsx', sheets: ['02_Clients', '03_Policies', '04_Policy_Products', '05_Applications'], title: 'imports.clientsTitle', hint: 'imports.clientsHint' },
-  agents: { template: '/api/v1/imports/templates/AGENTS.xlsx', sheets: ['01_Agents', '07_Activities'], title: 'imports.agentsTitle', hint: 'imports.agentsHint' },
+const SCOPES: Record<
+  ImportScope,
+  {
+    template: string
+    sheets: readonly string[]
+    title: 'imports.clientsTitle' | 'imports.agentsTitle' | 'imports.activitiesTitle'
+    hint: 'imports.clientsHint' | 'imports.agentsHint' | 'imports.activitiesHint'
+  }
+> = {
+  CLIENTS: { template: '/api/v1/imports/templates/CLIENTS.xlsx', sheets: ['02_Clients', '03_Policies', '04_Policy_Products', '05_Applications'], title: 'imports.clientsTitle', hint: 'imports.clientsHint' },
+  AGENTS: { template: '/api/v1/imports/templates/AGENTS.xlsx', sheets: ['01_Agents'], title: 'imports.agentsTitle', hint: 'imports.agentsHint' },
+  ACTIVITIES: { template: '/api/v1/imports/templates/ACTIVITIES.xlsx', sheets: ['07_Activities'], title: 'imports.activitiesTitle', hint: 'imports.activitiesHint' },
 }
+/** Every sheet of a Success workbook that some screen imports. */
+const SUCCESS_SHEETS = Object.values(SCOPES).flatMap((config) => config.sheets.map((name) => name.toLowerCase()))
+const MAX_SHEETS = 30 // CreateImportDto
 const CHUNK_SIZE = 500 // Section 17.10
 const MAX_FILE_BYTES = 25 * 1024 * 1024
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
 /** IMP-3: plan, send in chunks, check. Nothing is written until the next screen confirms it. */
-export function ImportNewPage({ scope = 'all' }: { scope?: ImportScope }) {
+export function ImportNewPage({ scope }: { scope: ImportScope }) {
   const config = SCOPES[scope]
   const { data: me } = useMe()
   const navigate = useNavigate()
@@ -71,21 +81,21 @@ export function ImportNewPage({ scope = 'all' }: { scope?: ImportScope }) {
         setProgress(null)
         return
       }
-      // This screen keeps only its own sheets of the workbook
-      const wanted = config.sheets?.map((name) => name.toLowerCase())
-      if (wanted) {
-        sheets = sheets.filter((sheet) => wanted.includes(sheet.name.trim().toLowerCase()))
-        if (sheets.length === 0) {
-          setError(t('imports.noSheetHere', { sheets: config.sheets!.join(', ') }))
-          setProgress(null)
-          return
-        }
+      // The Success sheets only: the API imports this screen's and reports the others as not part of it
+      const wanted = config.sheets.map((name) => name.toLowerCase())
+      const nameOf = (sheet: { name: string }) => sheet.name.trim().toLowerCase()
+      if (!sheets.some((sheet) => wanted.includes(nameOf(sheet)))) {
+        setError(t('imports.noSheetHere', { sheets: config.sheets.join(', ') }))
+        setProgress(null)
+        return
       }
+      sheets = sheets.filter((sheet) => SUCCESS_SHEETS.includes(nameOf(sheet))).slice(0, MAX_SHEETS)
 
       const plan = await api.post<ImportPlan>('/imports', {
         fileName: file.name,
         snapshotDate,
         kind: 'SUCCESS',
+        scope,
         sheets: sheets.map(({ name, headers }) => ({ name, headers })),
       })
       importId = plan.id
@@ -132,17 +142,17 @@ export function ImportNewPage({ scope = 'all' }: { scope?: ImportScope }) {
     <>
       <PageHeader title={t(config.title)} subtitle={t(config.hint)} />
       <Container className="grid gap-6 pb-8 lg:grid-cols-2">
-        <section className="rounded-lg bg-chrome p-5">
+        <section className="rounded-lg border border-band bg-canvas p-5">
           <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
           <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
             <li>{t('imports.step1')}</li>
             <li>{t('imports.step2')}</li>
             <li>{t('imports.step3')}</li>
           </ol>
-          <a href={config.template} download className={buttonClass('secondary')}>
+          <LinkButton href={config.template} download variant="secondary">
             <Download aria-hidden size={16} />
             {t('imports.downloadTemplate')}
-          </a>
+          </LinkButton>
 
           <label
             onDragOver={(event) => {
@@ -179,33 +189,35 @@ export function ImportNewPage({ scope = 'all' }: { scope?: ImportScope }) {
           </Button>
         </section>
 
-        {scope === 'clients' ? (
-          <section className="rounded-lg bg-chrome p-5">
+        {scope === 'CLIENTS' ? (
+          <section className="rounded-lg border border-band bg-canvas p-5">
             <h2 className="text-subhead text-ink">{t('imports.optionManualClient')}</h2>
             <p className="mt-3 mb-4 text-caption text-ink-list">{t('imports.manualClientHint')}</p>
-            <Link to="/clients?create=1" className={buttonClass('secondary')}>
+            <LinkButton to="/clients?create=1" variant="secondary">
               <PencilLine aria-hidden size={16} />
               {t('clients.add')}
-            </Link>
+            </LinkButton>
           </section>
-        ) : (
-          <section className="rounded-lg bg-chrome p-5">
+        ) : scope === 'AGENTS' ? (
+          <section className="rounded-lg border border-band bg-canvas p-5">
             <h2 className="text-subhead text-ink">{t('imports.optionManual')}</h2>
             <p className="mt-3 mb-4 text-caption text-ink-list">{t(hasPermission(me, 'agents.edit_tree') ? 'imports.manualHint' : 'imports.manualNotAllowed')}</p>
             {hasPermission(me, 'agents.edit_tree') && (
-              <Link to="/agents?create=1" className={buttonClass('secondary')}>
+              <LinkButton to="/agents?create=1" variant="secondary">
                 <PencilLine aria-hidden size={16} />
                 {t('agents.add')}
-              </Link>
+              </LinkButton>
             )}
           </section>
-        )}
+        ) : null}
       </Container>
     </>
   )
 }
 
-/** Decided 27/11/2026: "Nhập khách hàng". */
-export const ClientImportPage = () => <ImportNewPage scope="clients" />
-/** Decided 27/11/2026: "Nhập đại lý". */
-export const AgentImportPage = () => <ImportNewPage scope="agents" />
+/** Decided 27/11/2026: "Nhập khách hàng" (02-05). */
+export const ClientImportPage = () => <ImportNewPage scope="CLIENTS" />
+/** Decided 30/11/2026: "Nhập đại lý" is the agent tree only (01). */
+export const AgentImportPage = () => <ImportNewPage scope="AGENTS" />
+/** Decided 30/11/2026: "Nhập hoạt động" (07). */
+export const ActivityImportPage = () => <ImportNewPage scope="ACTIVITIES" />

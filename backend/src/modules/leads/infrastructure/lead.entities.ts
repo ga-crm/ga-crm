@@ -278,18 +278,6 @@ export class Task {
   @Column({ type: 'timestamptz' }) createdAt: Date;
 }
 
-/** LEAD-38 */
-@Entity('saved_filters')
-export class SavedFilter {
-  @id() id: string;
-  @Column({ type: 'uuid' }) tenantId: string;
-  @Column({ type: 'uuid' }) userId: string;
-  @Column({ type: 'text', default: 'leads' }) screen: string;
-  @Column({ type: 'text' }) name: string;
-  @Column({ type: 'jsonb' }) query: Record<string, string>;
-  @Column({ type: 'timestamptz' }) createdAt: Date;
-}
-
 /**
  * OPT-1, and the GA's own lists of section 5.2 (phone source, lost reason). The region list was
  * dropped on 26/11/2026: the province and commune say where a lead is.
@@ -324,5 +312,7 @@ export class LeadOption {
   @Column({ type: 'boolean', default: true }) active: boolean;
   @Column({ type: 'integer' }) sortOrder: number;
   @Column({ type: 'boolean', default: false }) builtIn: boolean;
+  /** Decided 29/11/2026: one of OPTION_ICONS, shown beside the label. */
+  @Column({ type: 'text', nullable: true }) icon: string | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt: Date;
 }

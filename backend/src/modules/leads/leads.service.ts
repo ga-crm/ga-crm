@@ -11,7 +11,7 @@ import {
 import { normalizeName, parsePhone } from '../../common/normalize.js';
 import { escapeLike, isId } from '../../common/pagination.js';
 import type { Actor, Scope } from '../../common/rbac.js';
-import { Permission, Role, seesPhoneOf } from '../../common/rbac.js';
+import { hasClientBook, Permission, Role, seesPhoneOf } from '../../common/rbac.js';
 import { newId, withoutNulls } from '../../core/persistence/ids.js';
 import { rowsOf } from '../../core/persistence/sql.js';
 import { insertRows, updateRows } from '../../core/persistence/upsert.js';
@@ -81,6 +81,8 @@ const FAR_FUTURE = '2999-01-01T00:00:00Z';
 const SUPPORTED_BY_VIEWER = `EXISTS (SELECT 1 FROM lead_supporters supporter
   WHERE supporter.tenant_id = lead.tenantId AND supporter.lead_id = lead.id
     AND supporter.user_id = :supporterId)`;
+/** Lead history rows that hold a note's text (NOTE-8). */
+const NOTE_HISTORY = ['noteEdited', 'noteDeleted'];
 /** Section 16 kanban: cards per column; the count says how many more there are. */
 const BOARD_CARDS = 50;
 /** NOTE-8 */
@@ -217,13 +219,17 @@ export class LeadsService {
    * Decided 26/11/2026: who adds and removes a lead's supporters: whoever works the lead (LEAD-7),
    * or a line manager for a lead of their own line.
    */
+  /**
+   * Decided 29/11/2026: only the GA director and Admin add or remove a lead's supporters; whoever
+   * works the lead asks them for one (a SUPPORT request).
+   */
+  // eslint-disable-next-line @typescript-eslint/require-await
   async managesSupport(
     actor: Actor,
-    lead: Pick<Lead, 'assignedAgentCode'>,
-    db: EntityManager,
+    _lead: Pick<Lead, 'assignedAgentCode'>,
+    _db: EntityManager,
   ): Promise<boolean> {
-    if (this.canWork(actor, lead)) return true;
-    return this.assignsInLine(actor) && (await this.inReach(actor, lead, db));
+    return actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin);
   }
 
   /** Live leads of the tenant: not in the bin (LEAD-40) and not erased (PDP-6). */
@@ -342,9 +348,38 @@ export class LeadsService {
     return lead;
   }
 
+  /** Decided 29/11/2026: the lead is given to this person's agent code. */
+  private isAssignee(actor: Actor, lead: Pick<Lead, 'assignedAgentCode'>): boolean {
+    return !!actor.agentCode && lead.assignedAgentCode === actor.agentCode;
+  }
+
+  /**
+   * Decided 29/11/2026: the notes and recorded contacts of a lead are its assignee's own record.
+   * The GA director and Admin read them too; supporters and line managers use the comments.
+   */
+  private seesNotes(actor: Actor, lead: Pick<Lead, 'assignedAgentCode'>): boolean {
+    return (
+      this.isAssignee(actor, lead) ||
+      actor.roles.includes(Role.GAD) ||
+      actor.roles.includes(Role.Admin)
+    );
+  }
+
+  /** Decided 29/11/2026: only the assignee writes notes and records contacts (403 otherwise). */
+  private async requireAssignee(
+    actor: Actor,
+    id: string,
+    db: EntityManager,
+  ): Promise<Lead> {
+    const lead = await this.requireVisible(actor, id, db);
+    if (!this.isAssignee(actor, lead))
+      throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.LeadNotYours);
+    return lead;
+  }
+
   /**
    * Decided 26/11/2026: the assignee and the lead's supporters work on it together. A supporter
-   * (a mentor, say) writes notes and shares its tasks; the lead's own fields, its status and the
+   * (a mentor, say) shares its tasks (notes are the assignee's own since 29/11/2026); the lead's own fields, its status and the
    * record of contacts stay with whoever works it (LEAD-7), and its phone stays masked (PDP-3).
    */
   private async requireContributor(
@@ -1051,6 +1086,9 @@ export class LeadsService {
         builder.andWhere('lead.assignedAgentCode = :mine', {
           mine: actor.agentCode ?? '-',
         });
+      // Decided 29/11/2026: the leads the viewer supports, in a tab of their own
+      if (query.supporting)
+        builder.andWhere(SUPPORTED_BY_VIEWER, { supporterId: actor.id });
       return builder;
     };
     const ordered = (builder: SelectQueryBuilder<Lead>) => {
@@ -1304,6 +1342,9 @@ export class LeadsService {
       ).getCount();
       const isNew = await this.newlyAssigned(await base(), actor).getCount();
       const newComment = await this.newComment(await base(), actor).getCount();
+      const supporting = await (await base())
+        .andWhere(SUPPORTED_BY_VIEWER, { supporterId: actor.id })
+        .getCount();
       // Decided 27/11/2026: the pool, for those who see unassigned leads
       const released = manages || actor.roles.includes(Role.GAD)
         ? await (
@@ -1314,7 +1355,16 @@ export class LeadsService {
             )
             .getCount()
         : 0;
-      return { all, mine, unassigned, overdue, isNew, newComment, released };
+      return {
+        all,
+        mine,
+        supporting,
+        unassigned,
+        overdue,
+        isNew,
+        newComment,
+        released,
+      };
     });
   }
 
@@ -1359,10 +1409,14 @@ export class LeadsService {
         );
 
       const owned = { tenantId: scope.tenantId, leadId: lead.id };
-      const interactions = await db.getRepository(Interaction).find({
-        where: owned,
-        order: { occurredAt: 'ASC', id: 'ASC' },
-      });
+      // Decided 29/11/2026: the notes are the assignee's own; the director and Admin read them
+      const seesNotes = this.seesNotes(actor, lead);
+      const interactions = seesNotes
+        ? await db.getRepository(Interaction).find({
+            where: owned,
+            order: { occurredAt: 'ASC', id: 'ASC' },
+          })
+        : [];
       const comments = await db.getRepository(Comment).find({
         where: owned,
         order: { createdAt: 'ASC', id: 'ASC' },
@@ -1375,10 +1429,15 @@ export class LeadsService {
         .orderBy('task.dueAt', 'ASC')
         .addOrderBy('task.id', 'ASC')
         .getMany();
-      const history = await db.getRepository(LeadHistory).find({
-        where: owned,
-        order: { changedAt: 'DESC', id: 'DESC' },
-      });
+      const history = (
+        await db.getRepository(LeadHistory).find({
+          where: owned,
+          order: { changedAt: 'DESC', id: 'DESC' },
+        })
+      ).filter(
+        // An edited or deleted note keeps its text in the history, so it is the notes' to show
+        (item) => seesNotes || !NOTE_HISTORY.includes(item.field),
+      );
 
       const canWork = this.canWork(actor, lead);
       const manages = this.manages(actor);
@@ -1409,9 +1468,9 @@ export class LeadsService {
           )
         : undefined;
       const { ms } = await this.deadline(scope, db);
-      // CUS-5 + PDP-4: Marketing and Admin (no agent reach) do not see client pages, so the client
-      // a lead became stays a fact without its id or name
-      const seesClients = actor.reach !== 'NONE';
+      // CUS-5 + PDP-4: someone without a client book does not see client pages, so the client a lead
+      // became stays a fact without its id or name. Admin has one since 27/11/2026.
+      const seesClients = hasClientBook(actor);
       // LEAD-32: the client this lead became; the clients module owns that table
       const [linkedClient] =
         seesClients && lead.linkStatus === 'CONFIRMED' && lead.clientId
@@ -1573,7 +1632,10 @@ export class LeadsService {
         // LEAD-32: from PROPOSAL on, or once won
         canLink: canWork && canLinkLead(lead),
         canWork,
-        // Decided 26/11/2026: notes and tasks are shared with the lead's supporters
+        // Decided 29/11/2026: only the assignee writes notes and records contacts
+        canNote: this.isAssignee(actor, lead),
+        seesNotes,
+        // Decided 26/11/2026: tasks are shared with the lead's supporters
         canContribute:
           canWork ||
           (await this.supportedBy(actor.id, [lead.id], db)).has(lead.id),
@@ -2007,7 +2069,7 @@ export class LeadsService {
 
   async addNote(actor: Actor, id: string, body: string) {
     return this.tenantDb.run(this.scopeOf(actor), async (db) => {
-      const lead = await this.requireContributor(actor, id, db);
+      const lead = await this.requireAssignee(actor, id, db);
       const now = new Date();
       const note = await db.getRepository(Interaction).save(
         db.getRepository(Interaction).create({
@@ -2046,7 +2108,7 @@ export class LeadsService {
     if (occurredAt.getTime() > now.getTime() + 60_000)
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
     return this.tenantDb.run(this.scopeOf(actor), async (db) => {
-      const lead = await this.requireWorkable(actor, id, db);
+      const lead = await this.requireAssignee(actor, id, db);
       const { tenantId } = lead;
       const activity = await db.getRepository(Interaction).save(
         db.getRepository(Interaction).create({
@@ -2201,7 +2263,8 @@ export class LeadsService {
       const notice = (type: 'MENTION' | 'LEAD_COMMENT'): NotificationInput => ({
         type,
         data: { leadId: lead.id },
-        link: `/leads/${lead.id}`,
+        // Decided 29/11/2026: comments have their own tab on the lead page
+        link: `/leads/${lead.id}?tab=comments`,
       });
       // CMT-5: the people mentioned hear it first-hand
       if (mentions.length > 0)
@@ -2417,23 +2480,65 @@ export class LeadsService {
     for (const write of plan.writes)
       if (write.values.source)
         write.values.source = sourceCode.get(write.values.source)!;
+    // What the file's updates are compared with: the links its texts may change, and the agent a
+    // file note on an unmoved lead belongs to (NOTE-7)
+    const updatedIds = plan.writes.flatMap((write) => write.leadId ?? []);
+    const stored = new Map(
+      (updatedIds.length === 0
+        ? []
+        : await db.getRepository(Lead).find({
+            select: {
+              id: true,
+              province: true,
+              provinceCode: true,
+              wardCode: true,
+              productInterest: true,
+              productCode: true,
+              assignedAgentCode: true,
+            },
+            where: { tenantId, id: In(updatedIds) },
+          })
+      ).map((lead) => [lead.id, lead]),
+    );
+    const sameText = (a: string | null | undefined, b: string | null) =>
+      normalizeName(a ?? '') === normalizeName(b ?? '');
     // TENANT-5: a "SẢN PHẨM" cell naming a catalogue product (code or name) links the lead to it;
-    // the text stays as written either way
+    // the text stays as written either way. A changed text naming no product unlinks it.
     const productOf = await this.products.matchText(
       db,
       plan.writes.flatMap((write) => write.values.productInterest || []),
     );
     for (const write of plan.writes) {
-      const code =
-        write.values.productInterest &&
-        productOf.get(write.values.productInterest);
-      if (code) (write.values as Record<string, unknown>).productCode = code;
+      const text = write.values.productInterest;
+      if (!text) continue;
+      const values = write.values as Record<string, unknown>;
+      const code = productOf.get(text);
+      if (code) values.productCode = code;
+      const lead = write.leadId ? stored.get(write.leadId) : undefined;
+      if (!code && lead?.productCode && !sameText(text, lead.productInterest))
+        values.productCode = null;
     }
-    // Decided 26/11/2026: a "TỈNH/TP" cell naming a current province links the lead to it
+    // Decided 26/11/2026: a "TỈNH/TP" cell naming a current province links the lead to it. As the
+    // manual update does, another province drops the commune of the old one, and a changed text
+    // naming no province unlinks both; the history names the commune dropped.
+    const droppedWard = new Map<string, string | null>();
     for (const write of plan.writes) {
-      const provinceCode = this.geo.matchProvince(write.values.province);
-      if (provinceCode)
-        (write.values as Record<string, unknown>).provinceCode = provinceCode;
+      const text = write.values.province;
+      if (!text) continue;
+      const values = write.values as Record<string, unknown>;
+      const provinceCode = this.geo.matchProvince(text);
+      if (provinceCode) values.provinceCode = provinceCode;
+      const lead = write.leadId ? stored.get(write.leadId) : undefined;
+      if (!lead) continue;
+      const next =
+        provinceCode ??
+        (sameText(text, lead.province) ? lead.provinceCode : null);
+      if (next === lead.provinceCode) continue;
+      values.provinceCode = next;
+      if (lead.wardCode) {
+        values.wardCode = null;
+        droppedWard.set(lead.id, this.geo.ward(lead.wardCode)?.name ?? null);
+      }
     }
 
     // IMP-28: campaigns named in the file are created when missing
@@ -2482,6 +2587,10 @@ export class LeadsService {
             assignedAgentCode: write.assignTo,
             assignedBy: userId,
             assignedAt: now,
+            // Decided 27/11/2026, as assignMany: an assignee takes the lead out of the pool
+            releasedAt: null,
+            releasedFrom: null,
+            releaseReason: null,
           }
         : {};
       if (write.leadId)
@@ -2521,6 +2630,18 @@ export class LeadsService {
           lastImportId: importId,
         });
 
+      // Decided 26/11/2026: the commune another province dropped
+      if (droppedWard.has(leadId))
+        historyRows.push({
+          field: 'ward',
+          oldValue: droppedWard.get(leadId) ?? null,
+          newValue: null,
+          tenantId,
+          leadId,
+          importId,
+          changedBy: userId,
+          changedAt: stamp,
+        });
       // IMP-29: history carries the date of the file row
       for (const row of write.history)
         historyRows.push({
@@ -2546,12 +2667,17 @@ export class LeadsService {
         });
         if (write.leadId) movedIds.push(leadId);
       }
-      // NOTE-7
+      // NOTE-7: the note belongs to whoever looks after the lead now, moved by the file or not
       if (write.note)
         notes.push({
           tenantId,
           leadId,
-          agentCode: write.assignTo ?? null,
+          agentCode:
+            write.assignTo ??
+            (write.leadId
+              ? stored.get(write.leadId)?.assignedAgentCode
+              : null) ??
+            null,
           type: 'NOTE',
           note: write.note,
           occurredAt: stamp,

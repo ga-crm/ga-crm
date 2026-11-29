@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { LeadDetail, LeadRow } from '../lib/types'
-import { Button, Checkbox, Field, FormError, Input, MODAL_FOOTER, PickList, Radio, RadioGroup, Textarea } from './ui'
+import { Button, Checkbox, DialogBody, DialogFooter, DialogForm, Field, FormError, Input, PickList, Radio, RadioGroup, Textarea } from './ui'
 
 type Lead = LeadDetail['lead']
 
@@ -29,12 +29,17 @@ export function DeleteLeadForm({ lead, onClose }: { lead: Lead; onClose: () => v
   })
   const ready = reason.trim().length > 0 && (mode === 'SOFT' || understood)
   return (
-    <form
-      noValidate
+    <DialogForm
       onSubmit={(event) => {
         event.preventDefault()
         if (ready) remove.mutate()
       }}
+      onCancel={onClose}
+      submitLabel={t(mode === 'SOFT' ? 'leads.deleteSubmit' : 'leads.erasePdpSubmit')}
+      danger
+      pending={remove.isPending}
+      submitDisabled={!ready}
+      error={remove.isError ? errorMessage(remove.error) : undefined}
     >
       <p id="delete-mode-label" className="mb-1 text-caption font-medium text-ink">
         {t('leads.deleteMode')}
@@ -57,16 +62,7 @@ export function DeleteLeadForm({ lead, onClose }: { lead: Lead; onClose: () => v
         <Checkbox className="mt-0.5" disabled={mode !== 'PDP'} checked={mode === 'PDP' && understood} onChange={(checked) => setUnderstood(checked)} />
         {t('leads.deletePdpConfirm')}
       </label>
-      <FormError message={remove.isError ? errorMessage(remove.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" variant="danger" disabled={!ready || remove.isPending}>
-          {t(mode === 'SOFT' ? 'leads.deleteSubmit' : 'leads.erasePdpSubmit')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -87,41 +83,43 @@ export function MergeLeadForm({ lead, onClose }: { lead: Lead; onClose: () => vo
     },
   })
   return (
-    <div>
-      <p className="mb-3 text-caption text-ink-meta">{t('leads.mergeHelp', { name: lead.fullName })}</p>
-      <Field label={t('leads.mergeSearch')} htmlFor="merge-search">
-        <Input
-          id="merge-search"
-          placeholder={t('placeholder.mergeSearch')}
-          value={q}
-          onChange={(event) => {
-            setQ(event.target.value)
-            setPicked(null)
-          }}
+    <>
+      <DialogBody>
+        <p className="mb-3 text-caption text-ink-meta">{t('leads.mergeHelp', { name: lead.fullName })}</p>
+        <Field label={t('leads.mergeSearch')} htmlFor="merge-search">
+          <Input
+            id="merge-search"
+            placeholder={t('placeholder.mergeSearch')}
+            value={q}
+            onChange={(event) => {
+              setQ(event.target.value)
+              setPicked(null)
+            }}
+          />
+        </Field>
+        <PickList
+          label={t('leads.mergeSearch')}
+          className="h-56"
+          empty={term.length < 2 ? t('leads.mergeTypeMore') : found.data ? t('leads.mergeNone') : undefined}
+          options={options.map((item) => ({
+            value: item.id,
+            label: item.fullName,
+            meta: `${item.phone} · ${item.agentName ?? item.assignedAgentCode ?? t('leads.unassigned')}`,
+          }))}
+          value={picked?.id ?? null}
+          onChange={(id) => setPicked(options.find((item) => item.id === id) ?? null)}
         />
-      </Field>
-      <PickList
-        label={t('leads.mergeSearch')}
-        className="h-56"
-        empty={term.length < 2 ? t('leads.mergeTypeMore') : found.data ? t('leads.mergeNone') : undefined}
-        options={options.map((item) => ({
-          value: item.id,
-          label: item.fullName,
-          meta: `${item.phone} · ${item.agentName ?? item.assignedAgentCode ?? t('leads.unassigned')}`,
-        }))}
-        value={picked?.id ?? null}
-        onChange={(id) => setPicked(options.find((item) => item.id === id) ?? null)}
-      />
-      <p className="mt-2 min-h-10 text-caption text-ink-body">{picked ? t('leads.mergeSummary', { other: picked.fullName, phone: picked.phone, name: lead.fullName }) : ''}</p>
-      <FormError message={merge.isError ? errorMessage(merge.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <p className="mt-2 min-h-10 text-caption text-ink-body">{picked ? t('leads.mergeSummary', { other: picked.fullName, phone: picked.phone, name: lead.fullName }) : ''}</p>
+        <FormError message={merge.isError ? errorMessage(merge.error) : undefined} />
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" variant="secondary" onClick={onClose}>
           {t('common.cancel')}
         </Button>
         <Button disabled={!picked || merge.isPending} onClick={() => picked && merge.mutate(picked)}>
           {t('leads.mergeSubmit')}
         </Button>
-      </div>
-    </div>
+      </DialogFooter>
+    </>
   )
 }

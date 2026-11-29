@@ -1,6 +1,10 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Ellipsis, Info, Search, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import type { ComponentProps, ElementType, ReactNode, Ref } from 'react'
+import { X, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleMinus, CircleX, Copy, Ellipsis, Eye, EyeOff, Info, Minus, Search, SlidersHorizontal, Star, TriangleAlert } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { isValidElement, useEffect, useRef, useState } from 'react'
+import { Button as AntButton } from 'antd'
+import type { ButtonProps as AntButtonProps } from 'antd'
+import { useHref, useNavigate } from 'react-router-dom'
+import type { ComponentProps, ElementType, FormEvent, ReactNode, Ref } from 'react'
 import { Alert as AlertBox } from '@/components/shadcn/alert'
 import {
   AlertDialog,
@@ -12,9 +16,11 @@ import {
 } from '@/components/shadcn/alert-dialog'
 import { Badge as BadgeBase } from '@/components/shadcn/badge'
 import { Card as CardBase } from '@/components/shadcn/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
 import { Checkbox as CheckboxBase } from '@/components/shadcn/checkbox'
+import { Switch as SwitchBase } from '@/components/shadcn/switch'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/shadcn/command'
-import { Dialog as DialogRoot, DialogContent, DialogTitle } from '@/components/shadcn/dialog'
+import { Dialog as DialogRoot, DialogContent, DialogDescription, DialogTitle } from '@/components/shadcn/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu'
 import { Input as InputBase } from '@/components/shadcn/input'
 import { Label } from '@/components/shadcn/label'
@@ -28,7 +34,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/shadcn/too
 import { cn } from '@/lib/utils'
 import { t } from '../i18n'
 import { toast } from '../lib/toast'
-import { buttonClass, type ButtonVariant } from './buttonStyles'
+import type { ButtonVariant } from './buttonStyles'
 
 export { Toaster } from '@/components/shadcn/sonner'
 export { TooltipProvider } from '@/components/shadcn/tooltip'
@@ -58,31 +64,223 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 }
 
 
+/**
+ * Decided 30/11/2026: every button is Ant Design's Button, one size everywhere (36 px from 768 px,
+ * 44 px on phones; AntdTheme and index.css). The app's kinds map onto antd's: primary is the main
+ * action, secondary antd's default, dashed, ghost a blue text button, danger a red outlined one. A
+ * button holding only an icon (aria-hidden) is square.
+ */
+function antdLook(variant: ButtonVariant): Pick<AntButtonProps, 'type' | 'color' | 'variant' | 'danger'> {
+  if (variant === 'primary') return { type: 'primary' }
+  if (variant === 'dashed') return { type: 'dashed' }
+  if (variant === 'ghost') return { color: 'primary', variant: 'text' }
+  if (variant === 'danger') return { danger: true }
+  return { type: 'default' }
+}
+
+const onlyIcon = (children: ReactNode) => isValidElement<{ 'aria-hidden'?: unknown }>(children) && !!children.props['aria-hidden']
+
 export function Button({
   variant = 'primary',
   className,
   type = 'button',
+  children,
+  ref,
   ...props
-}: ComponentProps<'button'> & { variant?: ButtonVariant }) {
-  return <button type={type} data-slot="button" className={buttonClass(variant, className)} {...props} />
+}: Omit<ComponentProps<'button'>, 'color'> & { variant?: ButtonVariant }) {
+  return (
+    <AntButton
+      {...(props as Omit<AntButtonProps, 'type' | 'color' | 'variant'>)}
+      ref={ref}
+      {...antdLook(variant)}
+      htmlType={type}
+      className={className}
+      icon={onlyIcon(children) ? children : undefined}
+    >
+      {onlyIcon(children) ? undefined : children}
+    </AntButton>
+  )
 }
 
-/** Fields are 44 px on phones and 36 px from 768 px up; the border is the hairline token. */
-const FIELD_CLASS =
-  'h-auto min-h-11 w-full rounded-md border-input bg-canvas px-3 text-link text-ink-body placeholder:text-ink-meta aria-invalid:border-alert md:min-h-9 md:text-caption'
-
-export function Input({ className, ...props }: ComponentProps<'input'>) {
-  return <InputBase className={cn(FIELD_CLASS, 'read-only:border-band read-only:bg-chrome', className)} {...props} />
+/**
+ * A link that looks like a button: a screen of the app (`to`, opened by the router, so a new tab
+ * still works) or a file (`href`, with `download`).
+ */
+export function LinkButton({
+  to,
+  href,
+  download,
+  variant = 'secondary',
+  className,
+  children,
+}: { to?: string; href?: string; download?: boolean; variant?: ButtonVariant; className?: string; children: ReactNode }) {
+  const navigate = useNavigate()
+  const target = useHref(to ?? '.')
+  return (
+    <AntButton
+      {...antdLook(variant)}
+      href={to ? target : href}
+      download={download || undefined}
+      className={className}
+      onClick={(event) => {
+        // Keep the browser's own handling for a new tab or window
+        if (!to || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        navigate(to)
+      }}
+    >
+      {children}
+    </AntButton>
+  )
 }
+
+/*
+ * Text fields follow Ant Design's input (chosen 29/11/2026, docs/decisions.md) in the app's colours:
+ * a light grey border, blue on hover, the brand blue and a 2 px pale ring when chosen, a light
+ * placeholder that stays as it is, and a grey fill when disabled. Heights stay 44 px on phones and
+ * 36 px from 768 px up. The ring is always drawn and transparent at rest, so choosing a field only
+ * fades its colour in: an outline that appears on focus starts from the text colour and flashes dark.
+ * Fields carry data-own-focus, which keeps the app-wide focus outline (index.css) off them.
+ */
+const FIELD_SIZE = 'h-auto min-h-11 w-full min-w-0 px-3 md:min-h-9'
+const FIELD_TEXT = 'text-link text-ink-body md:text-caption placeholder:text-ink/25'
+const FIELD_FRAME =
+  'rounded-md border border-ink/15 bg-canvas outline-2 outline-solid outline-transparent transition-[border-color,background-color,outline-color] duration-200 ease-out motion-reduce:transition-none'
+const FIELD_STATES =
+  'hover:not-focus-visible:border-primary/70 focus-visible:border-primary focus-visible:outline-primary/10 aria-invalid:border-alert aria-invalid:hover:not-focus-visible:border-alert/70 aria-invalid:focus-visible:border-alert aria-invalid:focus-visible:outline-alert/10'
+const FIELD_DISABLED = 'disabled:cursor-not-allowed disabled:bg-ink/4 disabled:text-ink/25 disabled:opacity-100 disabled:hover:not-focus-visible:border-ink/15'
+const FIELD_CLASS = cn(FIELD_SIZE, FIELD_TEXT, FIELD_FRAME, FIELD_STATES, FIELD_DISABLED)
+/** A read-only field shows its value on a grey fill and does not react to the mouse. */
+const FIELD_READ_ONLY = 'read-only:bg-chrome read-only:hover:not-focus-visible:border-ink/15'
+
+/** Sets a field's value as typing would, so React's onChange and React Hook Form both see it. */
+function typeInto(input: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+export type InputProps = ComponentProps<'input'> & {
+  /** An icon in front of the text, such as a search glass. */
+  icon?: ReactNode
+  /** Text or an icon after the text, such as a unit. */
+  suffix?: ReactNode
+  /** A button that empties the field, shown while it has text. */
+  allowClear?: boolean
+  /** The number of characters typed, against `maxLength` when there is one. */
+  showCount?: boolean
+}
+
+/**
+ * A text field. With `icon`, `suffix`, `allowClear` or `showCount`, or as a password (which gets a
+ * button to show it), the border moves to a box around the field and those parts, and `className`
+ * goes on that box. Works the same with `value` and with React Hook Form's `register`.
+ */
+export function Input({ className, icon, suffix, allowClear = false, showCount = false, ref, onChange, ...props }: InputProps) {
+  const password = props.type === 'password'
+  const [shown, setShown] = useState(false)
+  const inner = useRef<HTMLInputElement | null>(null)
+  const controlled = props.value !== undefined
+  const [typed, setTyped] = useState(() => String(props.defaultValue ?? ''))
+  const text = controlled ? String(props.value ?? '') : typed
+  if (!icon && !suffix && !allowClear && !showCount && !password) {
+    return <InputBase data-own-focus ref={ref} onChange={onChange} className={cn(FIELD_CLASS, FIELD_READ_ONLY, className)} {...props} />
+  }
+  const setRef = (element: HTMLInputElement | null) => {
+    inner.current = element
+    // React Hook Form registers through the ref and may have filled the field already
+    if (element && !controlled && element.value !== typed) setTyped(element.value)
+    if (typeof ref === 'function') ref(element)
+    else if (ref) ref.current = element
+  }
+  const still = props.disabled || props.readOnly
+  const invalid = props['aria-invalid'] === true || props['aria-invalid'] === 'true'
+  return (
+    <div
+      data-slot="input-box"
+      className={cn(
+        FIELD_SIZE,
+        FIELD_FRAME,
+        'flex items-center gap-2',
+        !still && 'hover:not-focus-within:border-primary/70 focus-within:border-primary focus-within:outline-primary/10',
+        invalid && 'border-alert hover:not-focus-within:border-alert/70 focus-within:border-alert focus-within:outline-alert/10',
+        props.readOnly && 'bg-chrome',
+        props.disabled && 'cursor-not-allowed bg-ink/4',
+        className,
+      )}
+    >
+      {icon && <span className="flex flex-none text-ink/45 [&_svg]:size-4">{icon}</span>}
+      <input
+        data-slot="input"
+        data-own-focus
+        ref={setRef}
+        {...props}
+        type={password && shown ? 'text' : props.type}
+        onChange={(event) => {
+          if (!controlled) setTyped(event.target.value)
+          onChange?.(event)
+        }}
+        className={cn(FIELD_TEXT, 'min-w-0 flex-1 self-stretch bg-transparent outline-none disabled:cursor-not-allowed disabled:text-ink/25')}
+      />
+      {allowClear && !still && (
+        // Kept in place and faded while empty, so the text never shifts when it appears
+        <button
+          type="button"
+          aria-label={t('common.clear')}
+          tabIndex={text ? 0 : -1}
+          onClick={() => {
+            if (!inner.current) return
+            typeInto(inner.current, '')
+            inner.current.focus()
+          }}
+          className={cn(FIELD_BUTTON, 'text-ink/25 hover:text-ink/45', !text && 'pointer-events-none opacity-0')}
+        >
+          <CircleX aria-hidden size={16} />
+        </button>
+      )}
+      {password && (
+        <button
+          type="button"
+          aria-label={shown ? t('field.hidePassword') : t('field.showPassword')}
+          aria-pressed={shown}
+          disabled={props.disabled}
+          onClick={() => setShown(!shown)}
+          className={cn(FIELD_BUTTON, 'text-ink/45 hover:text-ink')}
+        >
+          {shown ? <Eye aria-hidden size={16} /> : <EyeOff aria-hidden size={16} />}
+        </button>
+      )}
+      {showCount && (
+        <span className="flex-none text-caption text-ink/45 tabular-nums">
+          {props.maxLength ? t('field.count', { count: text.length, max: props.maxLength }) : text.length}
+        </span>
+      )}
+      {suffix && <span className="flex flex-none items-center text-caption text-ink/45 [&_svg]:size-4">{suffix}</span>}
+    </div>
+  )
+}
+
+/** A button inside a field: 32 px to tap on phones, 24 px from 768 px up. */
+const FIELD_BUTTON =
+  '-mx-1 flex size-8 flex-none cursor-pointer items-center justify-center rounded-sm transition-[color,opacity] duration-200 ease-out motion-reduce:transition-none md:size-6 disabled:cursor-not-allowed'
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   // Sized by `rows`, as before: shadcn's textarea grows with its content, which would move a dialog
-  return <TextareaBase className={cn(FIELD_CLASS, 'min-h-0 py-2 field-sizing-fixed md:min-h-0', className)} {...props} />
+  return <TextareaBase data-own-focus className={cn(FIELD_CLASS, FIELD_READ_ONLY, 'min-h-0 py-2 field-sizing-fixed md:min-h-0', className)} {...props} />
 }
 
-/** shadcn/ui NativeSelect: a real <select>, so forms register it and phones show their own picker. */
+/**
+ * shadcn/ui NativeSelect: a real <select>, so forms register it and phones show their own picker.
+ * While its empty first choice ("Chọn ...") is picked, it reads as a placeholder.
+ */
 export function Select({ className, ...props }: Omit<ComponentProps<'select'>, 'size'>) {
-  return <NativeSelect wrapperClassName={cn('block w-full', className)} className={cn(FIELD_CLASS, 'pr-9')} {...props} />
+  return (
+    <NativeSelect
+      data-own-focus
+      wrapperClassName={cn('block w-full', className)}
+      className={cn(FIELD_CLASS, 'pr-9 has-[option[value=""]:checked]:text-ink/25 [&_option]:text-ink-body')}
+      {...props}
+    />
+  )
 }
 
 /**
@@ -104,6 +302,19 @@ export function Checkbox({
       {...props}
     />
   )
+}
+
+/**
+ * shadcn/ui Switch (Radix): an on / off setting that applies at once, such as showing a value in
+ * pickers. Give it an `aria-label` in a table, or put it in a <label> with its text.
+ */
+export function Switch({
+  checked,
+  onChange,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof SwitchBase>, 'checked' | 'onCheckedChange' | 'onChange'> & { checked: boolean; onChange: (checked: boolean) => void }) {
+  return <SwitchBase checked={checked} onCheckedChange={onChange} className={cn('cursor-pointer data-[state=unchecked]:bg-ink/20', className)} {...props} />
 }
 
 /** shadcn/ui RadioGroup: one choice of a few. Each `Radio` sits in a <label> with its text. */
@@ -201,9 +412,34 @@ export function IconButton({
 /** The look of every tooltip: dark on light themes, light on dark ones. */
 export const TOOLTIP_CLASS = 'bg-ink px-2.5 py-1 text-caption text-canvas [&_svg]:bg-ink [&_svg]:fill-ink'
 
+/**
+ * One line cut with "…"; when it is cut, the whole text shows in a tooltip on hover or focus.
+ * `children` may hold a link (then the link takes the focus); otherwise the line itself is focusable.
+ */
+export function TruncatedText({ text, className, children }: { text: string; className?: string; children?: ReactNode }) {
+  const line = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState(false)
+  const cut = () => {
+    const element = line.current
+    return !!element && element.scrollWidth > element.clientWidth + 1
+  }
+  return (
+    <Tooltip open={open} onOpenChange={(next) => setOpen(next && cut())}>
+      <TooltipTrigger asChild>
+        <span ref={line} tabIndex={children ? undefined : 0} className={cn('block min-w-0 truncate rounded-sm', className)}>
+          {children ?? text}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className={cn(TOOLTIP_CLASS, 'max-w-sm break-words whitespace-pre-wrap')}>{text}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 export interface PickOption {
   value: string
   label: string
+  /** Decided 29/11/2026: drawn before the name (a list value's icon). */
+  icon?: ReactNode
   /** Shown after the name: a code, a count. */
   meta?: ReactNode
 }
@@ -259,6 +495,7 @@ export function PickList({
               className={cn('cursor-pointer gap-2 rounded-none px-3 py-2 text-caption text-ink-list data-[selected=true]:bg-chrome', chosen && 'bg-band-blue font-medium text-primary-deep data-[selected=true]:bg-band-blue')}
             >
               <Check aria-hidden size={14} className={cn('flex-none text-primary-deep', chosen ? 'opacity-100' : 'opacity-0')} />
+              {option.icon}
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
               {option.meta !== undefined && <span className="flex-none text-ink-meta tabular-nums">{option.meta}</span>}
             </CommandItem>
@@ -333,6 +570,7 @@ export function PickField({
           title={valueLabel}
           className={cn(FIELD_CLASS, 'flex cursor-pointer items-center gap-2 border text-left disabled:cursor-not-allowed disabled:opacity-50')}
         >
+          {valueLabel && options.find((option) => option.value === value)?.icon}
           <span className={cn('min-w-0 flex-1 truncate', !valueLabel && 'text-ink-meta')}>{valueLabel || placeholder}</span>
           <ChevronDown aria-hidden size={16} className="flex-none text-ink-meta" />
         </button>
@@ -416,42 +654,93 @@ export function SearchInput({
   className?: string
 }) {
   return (
-    <div className={cn('relative w-full', className)}>
-      <Search aria-hidden size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-meta" />
-      <InputBase
-        type="text"
-        role="searchbox"
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
-        className={cn(FIELD_CLASS, 'pr-9 pl-9')}
-      />
-      {value && (
-        <button
-          type="button"
-          aria-label={t('common.clear')}
-          onClick={() => onValueChange('')}
-          className="absolute top-1/2 right-1 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-meta hover:text-ink md:size-7"
-        >
-          <X aria-hidden size={14} />
-        </button>
-      )}
-    </div>
+    <Input
+      type="text"
+      role="searchbox"
+      aria-label={label}
+      placeholder={placeholder}
+      value={value}
+      onChange={(event) => onValueChange(event.target.value)}
+      icon={<Search aria-hidden />}
+      allowClear
+      className={cn('w-full', className)}
+    />
   )
 }
 
 /** One control of a FilterBand. The placeholder explains it on screen; the name is for screen readers. */
-export function FilterField({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
+export function FilterField({ label, showLabel, className = '', children }: { label: string; /** Inside `MoreFilters`, where the controls stand apart from the list. */ showLabel?: boolean; className?: string; children: ReactNode }) {
   return (
     <label className={`block w-full ${className}`}>
-      <span className="sr-only">{label}</span>
+      <span className={showLabel ? 'mb-1 block text-caption text-ink-meta' : 'sr-only'}>{label}</span>
       {children}
     </label>
   )
 }
 
+/**
+ * Decided 29/11/2026: a list keeps its main filters in the band and gathers the rest behind one
+ * "Bộ lọc" button, which says how many of them are on. Each filter applies at once, as in the band.
+ */
+export function MoreFilters({ count, onClear, children }: { count: number; onClear: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="secondary" className={cn('w-full flex-none sm:w-auto', count > 0 && 'is-active')}>
+          <SlidersHorizontal aria-hidden size={16} />
+          {t('common.moreFilters')}
+          {count > 0 && <span className="rounded-sm bg-primary px-1.5 text-caption text-on-primary tabular-nums">{count}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(38rem,calc(100vw-2rem))] border-hairline bg-canvas p-0">
+        <div className="flex items-center justify-between border-b border-band px-4 py-3">
+          <p className="text-link font-medium text-ink">{t('common.moreFilters')}</p>
+          <Button variant="ghost" disabled={count === 0} onClick={onClear}>
+            {t('common.clearFilters')}
+          </Button>
+        </div>
+        <div className="grid max-h-[60vh] gap-3 overflow-y-auto p-4 sm:grid-cols-2">{children}</div>
+        <div className="flex justify-end border-t border-band px-4 py-3">
+          <Button onClick={() => setOpen(false)}>{t('common.done')}</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 /** Shown only while a filter is on, so the way back to the full list is obvious. */
+/**
+ * Decided 30/11/2026 (Ant Design's closable tags): the filters a list is using, each named with its
+ * value and removable on its own, then one action that clears them all. Nothing shows while none is on.
+ */
+export function FilterTags({ items, onClearAll }: { items: { key: string; label: string; value: string; onRemove: () => void }[]; onClearAll: () => void }) {
+  if (items.length === 0) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-band pt-2.5">
+      <span className="text-caption text-ink-meta">{t('common.activeFilters')}</span>
+      {items.map((item) => (
+        <span key={item.key} className="inline-flex max-w-full items-center gap-1 rounded-sm border border-primary/30 bg-band-blue py-0.5 pr-1 pl-2 text-caption text-primary-deep">
+          <span className="truncate">
+            <span className="text-ink-meta">{item.label}:</span> {item.value}
+          </span>
+          <button
+            type="button"
+            aria-label={t('common.removeFilter', { label: item.label, value: item.value })}
+            onClick={item.onRemove}
+            className="flex size-5 flex-none cursor-pointer items-center justify-center rounded-sm text-primary-deep/70 hover:bg-primary/10 hover:text-primary-deep"
+          >
+            <X aria-hidden size={12} />
+          </button>
+        </span>
+      ))}
+      <Button variant="ghost" onClick={onClearAll}>
+        {t('common.clearFilters')}
+      </Button>
+    </div>
+  )
+}
+
 export function ClearFilters({ active, onClear }: { active: boolean; onClear: () => void }) {
   if (!active) return null
   return (
@@ -484,17 +773,39 @@ export function TabBar({
   className?: string
 }) {
   const list = useRef<HTMLDivElement>(null)
-  // On a phone the bar scrolls sideways: keep the selected tab in view, also when opened from the URL
+  // On a phone the bar scrolls sideways: keep the selected tab in view, also when opened from the URL.
+  // Only the bar moves: scrollIntoView would also scroll the content pane and hide the page's top.
+  // Tabs widen when their counts arrive, so this runs again whenever a tab changes size.
   useEffect(() => {
-    list.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const bar = list.current
+    if (!bar) return
+    const place = () => {
+      const tab = bar.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      if (!tab) return
+      const edges = bar.getBoundingClientRect()
+      const box = tab.getBoundingClientRect()
+      // The bar's 4 px of padding keeps the focus ring in view too
+      if (box.left < edges.left + 4) bar.scrollLeft -= edges.left + 4 - box.left
+      else if (box.right > edges.right - 4) bar.scrollLeft += box.right - (edges.right - 4)
+    }
+    const observer = new ResizeObserver(place)
+    for (const tab of bar.querySelectorAll('[role="tab"]')) observer.observe(tab)
+    return () => {
+      observer.disconnect()
+    }
   }, [value, items.length])
   return (
-    <Tabs value={value} onValueChange={onValueChange} activationMode="manual" className="min-w-0 flex-1 gap-0">
+    // Decided 30/11/2026: every tab bar keeps 12 px below it, so what follows never sits against it
+    <Tabs value={value} onValueChange={onValueChange} activationMode="manual" className="mb-3 min-w-0 flex-1 gap-0">
       <TabsList
         ref={list}
+        variant="line"
         aria-label={label}
         className={cn(
-          'flex h-auto w-full justify-start gap-1 overflow-x-auto overflow-y-hidden rounded-none bg-transparent p-0 pb-2 group-data-[orientation=horizontal]/tabs:h-auto',
+          // Decided 29/11/2026, Ant Design's line tabs: a hairline under the whole bar, the selected
+          // tab blue on a light blue band with a 2 px line under it. Room for a tab's focus ring at the sides and top.
+          // It scrolls sideways when the tabs do not fit, without a bar: the selected tab is kept in view
+          'scrollbar-none -mx-1 flex h-auto w-[calc(100%+0.5rem)] justify-start gap-1 overflow-x-auto overflow-y-hidden rounded-none border-b border-band bg-transparent p-0 px-1 pt-1 group-data-[orientation=horizontal]/tabs:h-auto',
           className,
         )}
       >
@@ -503,8 +814,9 @@ export function TabBar({
             key={item.value}
             value={item.value}
             className={cn(
-              // One look for every tab bar: the selected tab is a light blue band
-              'h-auto flex-none cursor-pointer rounded-md px-3 py-1.5 text-caption font-normal whitespace-nowrap text-ink-nav after:hidden hover:bg-chrome hover:text-ink data-[state=active]:bg-band-blue data-[state=active]:font-medium data-[state=active]:text-primary-deep',
+              // One look for every tab bar
+              'h-auto flex-none cursor-pointer rounded-none rounded-t-md border-0 px-3 pt-2 pb-2.5 text-caption font-normal whitespace-nowrap text-ink-nav transition-colors duration-200 ease-out hover:text-primary group-data-[variant=line]/tabs-list:hover:bg-chrome data-[state=active]:font-medium group-data-[variant=line]/tabs-list:data-[state=active]:bg-band-blue data-[state=active]:text-primary motion-reduce:transition-none',
+              'after:bg-primary after:duration-200 after:ease-out group-data-[orientation=horizontal]/tabs:after:bottom-0 motion-reduce:after:transition-none',
             )}
           >
             {item.label}
@@ -512,30 +824,6 @@ export function TabBar({
         ))}
       </TabsList>
     </Tabs>
-  )
-}
-
-/** A column header that sorts the list. `direction` is null while another order is in use. */
-export function SortButton({ label, direction, onToggle }: { label: string; direction: 'asc' | 'desc' | null; onToggle: () => void }) {
-  const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown
-  return (
-    <button type="button" title={t('common.sort')} onClick={onToggle} className="-mx-1 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 font-medium hover:text-primary">
-      {label}
-      <Icon aria-hidden size={14} className={direction ? '' : 'text-ink-meta'} />
-    </button>
-  )
-}
-
-/** Scroll area of a list: the header row and the pagination stay in place while rows move. */
-export function TableScroll({ children, loading = false }: { children: ReactNode; loading?: boolean }) {
-  return (
-    <div
-      tabIndex={0}
-      aria-busy={loading}
-      className={`table-scroll min-h-0 overflow-x-auto transition-opacity duration-150 motion-reduce:transition-none md:flex-1 md:overflow-auto ${loading ? 'opacity-60 delay-150' : ''}`}
-    >
-      {children}
-    </div>
   )
 }
 
@@ -561,8 +849,17 @@ export function PresenceDot({ status, label: text, className }: { status: 'onlin
 }
 
 /** A content section on the canvas. Nothing here is bordered or elevated. */
+/** A page's main block (usually a list): a white frame on the layout grey that fills the rest of the page. */
 export function Card({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <section className={`${CONTAINER} flex flex-col md:min-h-64 md:flex-1 ${className}`}>{children}</section>
+  return (
+    // From 768 px only the list scrolls, so the frame fills the page; on phones the page scrolls
+    <section className={`${CONTAINER} flex flex-col pb-4 md:min-h-64 md:flex-1 md:pb-6 ${className}`}>
+      {/* Holding a table, the card is its frame: no padding, the table runs to the edges (index.css) */}
+      <div className="list-card flex flex-col rounded-lg border border-band bg-canvas p-3 has-[>.data-grid]:overflow-hidden has-[>.data-grid]:p-0 md:min-h-0 md:flex-1 md:p-4 md:has-[>.data-grid]:p-0">
+        {children}
+      </div>
+    </section>
+  )
 }
 
 /**
@@ -571,33 +868,78 @@ export function Card({ className = '', children }: { className?: string; childre
  */
 export function Panel({ as: Tag = 'section', className, children, ...props }: { as?: ElementType; className?: string; children: ReactNode } & Omit<ComponentProps<'section'>, 'children' | 'className'>) {
   return (
-    <CardBase asChild className={cn('block gap-0 rounded-lg border-band bg-transparent p-4 text-ink-body sm:p-5', className)}>
+    <CardBase asChild className={cn('block gap-0 rounded-lg border-band bg-canvas p-4 text-ink-body sm:p-5', className)}>
       <Tag {...props}>{children}</Tag>
     </CardBase>
   )
 }
 
-/** Full-width flat band that holds a page's filters. */
+/**
+ * Decided 29/11/2026: a section of a detail page that folds away. Its title row is the button,
+ * with an arrow that turns; it starts open unless told otherwise.
+ */
+export function FoldPanel({ title, defaultOpen = true, bodyClassName, children }: { title: ReactNode; defaultOpen?: boolean; bodyClassName?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <section className="overflow-hidden rounded-lg border border-band bg-canvas">
+        <h2>
+          <CollapsibleTrigger className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-subhead text-ink transition-colors duration-200 ease-out hover:bg-chrome motion-reduce:transition-none sm:px-5">
+            {title}
+            <ChevronDown aria-hidden size={18} className={cn('flex-none text-ink-meta transition-transform duration-200 ease-out motion-reduce:transition-none', !open && '-rotate-90')} />
+          </CollapsibleTrigger>
+        </h2>
+        <CollapsibleContent className={cn('border-t border-band px-4 pt-2 pb-4 sm:px-5', bodyClassName)}>{children}</CollapsibleContent>
+      </section>
+    </Collapsible>
+  )
+}
+
+/** The white frame that holds a page's filters, above its list. */
 export function FilterBand({ className = '', children }: { className?: string; children: ReactNode }) {
   return (
-    <div className="flex-none bg-chrome">
-      <div className={`${CONTAINER} py-2.5 ${className}`}>{children}</div>
+    <div className={`${CONTAINER} flex-none pb-3`}>
+      <div className={`rounded-lg border border-band bg-canvas px-3 py-2.5 md:px-4 ${className}`}>{children}</div>
     </div>
   )
 }
 
+// Decided 29/11/2026 (sample B, Ant Design's Tag): a light band, a border of the same colour, an icon
 const BADGE_TONES = {
-  info: 'bg-band-blue text-primary-deep',
-  muted: 'bg-chrome text-ink-meta',
-  success: 'bg-success-band text-success',
-  warning: 'bg-warning-band text-warning',
-  danger: 'bg-alert-band text-alert',
-  notable: 'bg-notable-band text-notable',
+  info: 'border-primary/35 bg-band-blue text-primary-deep',
+  // One step darker than the content background, so a grey tag shows on white and on grey alike
+  muted: 'border-ink/15 bg-band text-ink-meta',
+  success: 'border-success/35 bg-success-band text-success',
+  warning: 'border-warning/35 bg-warning-band text-warning',
+  danger: 'border-alert/35 bg-alert-band text-alert',
+  notable: 'border-notable/35 bg-notable-band text-notable',
 }
 export type BadgeTone = keyof typeof BADGE_TONES
 
-export function Badge({ tone = 'info', children }: { tone?: BadgeTone; children: ReactNode }) {
-  return <BadgeBase className={cn('rounded-sm border-0 px-2 py-0.5 text-caption font-normal', BADGE_TONES[tone])}>{children}</BadgeBase>
+/** The icon a tag shows when its caller names none: what the tone means. */
+const BADGE_ICONS: Record<BadgeTone, LucideIcon> = {
+  info: Info,
+  muted: CircleMinus,
+  success: CircleCheck,
+  warning: CircleAlert,
+  danger: CircleX,
+  notable: Star,
+}
+
+/**
+ * A status label. It never grows past its container (a table cell, say): a label too long for the
+ * room ends in "…", and the whole label shows on hover. `icon` names what the label is about; null
+ * leaves the icon out.
+ */
+export function Badge({ tone = 'info', icon, children }: { tone?: BadgeTone; icon?: LucideIcon | null; children: ReactNode }) {
+  const text = typeof children === 'string' ? children : undefined
+  const Icon = icon === null ? null : (icon ?? BADGE_ICONS[tone])
+  return (
+    <BadgeBase title={text} className={cn('max-w-full min-w-0 shrink gap-1 rounded-sm border px-1.5 py-px text-caption font-normal', BADGE_TONES[tone])}>
+      {Icon && <Icon aria-hidden className="size-[13px]! flex-none" />}
+      {text ? <span className="min-w-0 truncate">{text}</span> : children}
+    </BadgeBase>
+  )
 }
 
 /** shadcn/ui Alert for an error in place of content (role="alert"). */
@@ -671,16 +1013,17 @@ export function Pagination({
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
   return (
-    <nav aria-label={t('common.pagination')} className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-hairline py-2 text-caption text-ink-meta tabular-nums">
+    <nav aria-label={t('common.pagination')} className="table-pager flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 text-caption text-ink-meta tabular-nums">
       <span>{t('common.showing', { from, to, total })}</span>
       <span className="flex items-center gap-4">
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2 whitespace-nowrap">
           {t('common.pageSize')}
           <NativeSelect
             size="sm"
+            wrapperClassName="flex-none"
             value={pageSize}
             onChange={(event) => onPageSize(Number(event.target.value))}
-            className="h-auto min-h-11 border-input bg-canvas pr-8 pl-2 text-caption text-ink-body md:min-h-8"
+            className="h-auto min-h-11 min-w-16 border-input bg-canvas pr-8 pl-2 text-caption text-ink-body md:min-h-8"
           >
             {PAGE_SIZES.map((size) => (
               <option key={size} value={size}>
@@ -703,28 +1046,141 @@ export function Pagination({
   )
 }
 
-/** Footer of a dialog; it stays visible when a tall form scrolls. */
 /** Fields of a wide dialog: three across, so a long form stays short. */
 export const WIDE_FORM_GRID = 'grid gap-x-4 sm:grid-cols-2 md:grid-cols-3'
 
-export const MODAL_FOOTER = 'sticky bottom-0 -mx-6 mt-1 flex justify-end gap-2 border-t border-band bg-canvas px-6 py-3'
+/*
+ * The one modal template. Every dialog is built from these parts, so they all look and behave alike:
+ *
+ *   <Dialog title description? size? open onClose>         header with title, description and close
+ *     <DialogForm onSubmit onCancel submitLabel pending error>   a form: body + error line + footer
+ *       <Field ...>...</Field>
+ *     </DialogForm>
+ *   </Dialog>
+ *
+ * A dialog that is not a form uses <DialogBody> (scrolls) and <DialogFooter> (stays) instead.
+ * Sizes: sm for a short message or link, md (default) for a form, lg for a form with a list,
+ * xl for a long form laid out with WIDE_FORM_GRID.
+ */
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl'
+
+const DIALOG_WIDTH: Record<DialogSize, string> = {
+  sm: 'sm:max-w-md',
+  md: 'sm:max-w-lg',
+  lg: 'sm:max-w-2xl',
+  xl: 'sm:max-w-4xl',
+}
+const DIALOG_SHELL = 'flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0 text-ink-body'
+const DIALOG_HEADER = 'flex-none border-b border-band py-4 pr-12 pl-6'
+const DIALOG_TITLE = 'text-subhead font-medium text-ink'
+const DIALOG_DESCRIPTION = 'mt-1 text-caption text-ink-meta'
+const DIALOG_BODY = 'min-h-0 flex-1 overflow-y-auto px-6 pt-4'
+const DIALOG_FOOTER = 'flex flex-none flex-wrap items-center justify-end gap-2 border-t border-band bg-canvas px-6 py-3'
 
 /**
  * shadcn/ui Dialog (Radix): focus trap, Esc to close and aria-modal (section 21.3). A click outside does
- * not close it, so typed input is never lost by a stray click.
+ * not close it, so typed input is never lost by a stray click. The header stays put; the body scrolls
+ * and the footer stays in view however tall the content is.
  */
-export function Dialog({ title, open, onClose, wide = false, children }: { title: string; open: boolean; onClose: () => void; wide?: boolean; children: ReactNode }) {
+export function Dialog({
+  title,
+  description,
+  open,
+  onClose,
+  size = 'md',
+  children,
+}: {
+  title: string
+  /** One line under the title saying what the dialog is for. */
+  description?: string
+  open: boolean
+  onClose: () => void
+  size?: DialogSize
+  children: ReactNode
+}) {
   return (
     <DialogRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
-        aria-describedby={undefined}
+        // Without a description Radix wants aria-describedby cleared; with one it links it itself
+        {...(!description && { 'aria-describedby': undefined })}
         onInteractOutside={(event) => event.preventDefault()}
-        className={cn('flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 text-ink-body', wide ? 'max-w-4xl sm:max-w-4xl' : 'max-w-lg sm:max-w-lg')}
+        className={cn(DIALOG_SHELL, DIALOG_WIDTH[size])}
       >
-        <DialogTitle className="flex-none border-b border-band py-4 pr-12 pl-6 text-subhead font-medium text-ink">{title}</DialogTitle>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4">{children}</div>
+        <div className={DIALOG_HEADER}>
+          <DialogTitle className={DIALOG_TITLE}>{title}</DialogTitle>
+          {description && <DialogDescription className={DIALOG_DESCRIPTION}>{description}</DialogDescription>}
+        </div>
+        {children}
       </DialogContent>
     </DialogRoot>
+  )
+}
+
+/** The part of a dialog that scrolls. */
+export function DialogBody({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn(DIALOG_BODY, className)}>{children}</div>
+}
+
+/** The actions of a dialog, always in view. `start` sits on the left, apart from the buttons. */
+export function DialogFooter({ start, children }: { start?: ReactNode; children: ReactNode }) {
+  return (
+    <div className={DIALOG_FOOTER}>
+      {start && <div className="mr-auto min-w-0 text-caption text-ink-meta">{start}</div>}
+      {children}
+    </div>
+  )
+}
+
+/**
+ * A dialog that is a form: fields in the body, one line for an error of the whole form (reserved, so
+ * the dialog never jumps), then Cancel and the submit button. Map errors that belong to a field with
+ * `errorField` and `form.setError`, and pass only the rest as `error`.
+ */
+export function DialogForm({
+  onSubmit,
+  onCancel,
+  submitLabel,
+  cancelLabel,
+  pending,
+  submitDisabled,
+  danger,
+  error,
+  footerStart,
+  extraActions,
+  bodyClassName,
+  children,
+}: {
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  onCancel: () => void
+  submitLabel: string
+  cancelLabel?: string
+  pending?: boolean
+  submitDisabled?: boolean
+  danger?: boolean
+  error?: string
+  /** Text or a control on the left of the footer, such as a count. */
+  footerStart?: ReactNode
+  /** More buttons between Cancel and the submit button. */
+  extraActions?: ReactNode
+  bodyClassName?: string
+  children: ReactNode
+}) {
+  return (
+    <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+      <DialogBody className={bodyClassName}>
+        {children}
+        <FormError message={error} />
+      </DialogBody>
+      <DialogFooter start={footerStart}>
+        <Button variant="secondary" onClick={onCancel}>
+          {cancelLabel ?? t('common.cancel')}
+        </Button>
+        {extraActions}
+        <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={pending || submitDisabled}>
+          {submitLabel}
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }
 
@@ -749,15 +1205,15 @@ export function ConfirmDialog({
   if (message !== null && message !== shown) setShown(message)
   return (
     <AlertDialog open={message !== null} onOpenChange={(next) => !next && onClose()}>
-      <AlertDialogContent className="w-[calc(100%-2rem)] gap-0 p-0 text-ink-body sm:max-w-lg">
-        <AlertDialogHeader className="border-b border-band px-6 py-4">
-          <AlertDialogTitle className="text-subhead font-medium text-ink">{t('common.confirm')}</AlertDialogTitle>
+      <AlertDialogContent className={cn(DIALOG_SHELL, DIALOG_WIDTH.sm)}>
+        <AlertDialogHeader className={cn(DIALOG_HEADER, 'gap-0 pr-6 text-left')}>
+          <AlertDialogTitle className={DIALOG_TITLE}>{t('common.confirm')}</AlertDialogTitle>
         </AlertDialogHeader>
-        <div className="px-6 pt-4">
+        <div className={DIALOG_BODY}>
           <AlertDialogDescription className="mb-2 text-link text-ink-body">{shown}</AlertDialogDescription>
           <FormError message={error} />
         </div>
-        <AlertDialogFooter className="border-t border-band px-6 py-3">
+        <AlertDialogFooter className={DIALOG_FOOTER}>
           <Button variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
@@ -779,9 +1235,11 @@ export function CopyLink({ url, hint, onClose }: { url: string; hint: string; on
   }
   return (
     <>
-      <p className="mb-4 text-link">{hint}</p>
-      <Input readOnly value={url} aria-label={hint} onFocus={(event) => event.target.select()} />
-      <div className={`${MODAL_FOOTER} mt-4`}>
+      <DialogBody className="pb-4">
+        <p className="mb-4 text-link">{hint}</p>
+        <Input readOnly value={url} aria-label={hint} onFocus={(event) => event.target.select()} />
+      </DialogBody>
+      <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {t('common.close')}
         </Button>
@@ -789,8 +1247,46 @@ export function CopyLink({ url, hint, onClose }: { url: string; hint: string; on
           {copied ? <Check aria-hidden size={16} /> : <Copy aria-hidden size={16} />}
           {copied ? t('common.copied') : t('common.copy')}
         </Button>
-      </div>
+      </DialogFooter>
     </>
+  )
+}
+
+/**
+ * A list cell with no value yet: says so in words instead of a lone dash. `tag` draws it as a grey
+ * badge, for columns whose values are badges.
+ */
+export function NotSet({ children, tag }: { children?: ReactNode; tag?: boolean }) {
+  const text = children ?? t('common.notSet')
+  return tag ? <Badge tone="muted" icon={Minus}>{text}</Badge> : <span className="text-ink-meta">{text}</span>
+}
+
+/**
+ * A customer's phone in a list: "SĐT: 0912345678" and a button that copies it. A masked number
+ * (decided 27/11/2026, only the agent and the director see it) gets no button: it is not worth copying.
+ */
+export function PhoneLine({ phone, name }: { phone: string | null | undefined; name: string }) {
+  const full = !!phone && !phone.includes('*')
+  const copy = async () => {
+    if (!phone) return
+    await navigator.clipboard.writeText(phone)
+    toast.info(t('toast.phoneCopied', { phone }))
+  }
+  return (
+    <span className="flex items-center gap-1 text-ink-meta tabular-nums">
+      <span className="truncate">{t('leads.phoneShort', { phone: phone || '-' })}</span>
+      {full && (
+        <button
+          type="button"
+          aria-label={t('leads.copyPhone', { name })}
+          title={t('leads.copyPhoneTitle')}
+          onClick={copy}
+          className="flex size-7 flex-none cursor-pointer items-center justify-center rounded-sm text-ink-meta transition-colors duration-200 ease-out hover:bg-band-blue hover:text-primary motion-reduce:transition-none md:size-6"
+        >
+          <Copy aria-hidden size={14} />
+        </button>
+      )}
+    </span>
   )
 }
 

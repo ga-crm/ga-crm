@@ -1,0 +1,203 @@
+import { ConfigProvider, Table, theme as antdTheme } from 'antd'
+import type { TableColumnsType, TableProps, ThemeConfig } from 'antd'
+import viVN from 'antd/locale/vi_VN'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { cn } from '../lib/utils'
+
+/**
+ * Decided 30/11/2026: every table of the app is Ant Design's Table, dressed in the app's tokens.
+ * Antd needs real colours (it derives hover and border shades from them), so the provider reads the
+ * active theme's custom properties and reads them again whenever the theme or accent changes.
+ */
+
+const HEX = /^#[0-9a-f]{6}$/i
+
+function readVar(style: CSSStyleDeclaration, name: string, fallback: string): string {
+  const value = style.getPropertyValue(name).trim()
+  return HEX.test(value) ? value : fallback
+}
+
+/** `amount` of `color` over `base`, as hex (the same mix the old table drew with color-mix). */
+function mix(color: string, base: string, amount: number): string {
+  const channel = (hex: string, index: number) => parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16)
+  return `#${[0, 1, 2].map((index) => Math.round(channel(base, index) + (channel(color, index) - channel(base, index)) * amount).toString(16).padStart(2, '0')).join('')}`
+}
+
+function luminance(hex: string): number {
+  return [0, 1, 2].map((index) => parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0)
+}
+
+function readTheme(): ThemeConfig {
+  const style = getComputedStyle(document.documentElement)
+  const canvas = readVar(style, '--color-canvas', '#ffffff')
+  const ink = readVar(style, '--color-ink', '#000000')
+  const primary = readVar(style, '--color-primary', '#0057d2')
+  const head = mix(ink, canvas, 0.03)
+  const rule = mix(ink, canvas, 0.07)
+  return {
+    algorithm: luminance(canvas) < 0.4 ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+    token: {
+      colorPrimary: primary,
+      colorLink: primary,
+      colorBgBase: canvas,
+      colorTextBase: ink,
+      colorBgContainer: canvas,
+      colorText: readVar(style, '--color-ink-list', '#354a5f'),
+      colorTextHeading: ink,
+      colorTextDescription: readVar(style, '--color-ink-meta', '#475e75'),
+      colorBorderSecondary: rule,
+      fontFamily: style.getPropertyValue('--font-sans').trim() || 'inherit',
+      fontSize: 14,
+      borderRadius: 6,
+      motionDurationMid: '0.2s',
+    },
+    components: {
+      // Decided 30/11/2026: every button is antd's, one height, no shadow (design rules)
+      Button: {
+        controlHeight: 36,
+        paddingInline: 14,
+        fontWeight: 500,
+        borderRadius: 8,
+        primaryShadow: 'none',
+        defaultShadow: 'none',
+        dangerShadow: 'none',
+        defaultBorderColor: mix(ink, canvas, 0.2),
+        defaultColor: readVar(style, '--color-ink-body', '#223548'),
+      },
+      Table: {
+        headerBg: head,
+        headerColor: ink,
+        headerSortActiveBg: mix(ink, canvas, 0.06),
+        headerSortHoverBg: mix(ink, canvas, 0.06),
+        fixedHeaderSortActiveBg: mix(ink, canvas, 0.06),
+        bodySortBg: canvas,
+        rowHoverBg: head,
+        rowSelectedBg: mix(primary, canvas, 0.07),
+        rowSelectedHoverBg: mix(primary, canvas, 0.11),
+        footerBg: head,
+        borderColor: rule,
+        headerSplitColor: rule,
+        headerBorderRadius: 0,
+        cellPaddingBlock: 12,
+        cellPaddingInline: 16,
+        cellFontSize: 14,
+        selectionColumnWidth: 44,
+      },
+    },
+  }
+}
+
+/** Gives antd the active theme's colours, in Vietnamese. */
+export function AntdTheme({ children }: { children: ReactNode }) {
+  const [config, setConfig] = useState<ThemeConfig>(readTheme)
+  useEffect(() => {
+    // applyAppearance (lib/theme.ts) changes data-theme and the accent's inline properties on <html>
+    const observer = new MutationObserver(() => setConfig(readTheme()))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'class'] })
+    const system = matchMedia('(prefers-color-scheme: dark)')
+    const onSystem = () => setConfig(readTheme())
+    system.addEventListener('change', onSystem)
+    return () => {
+      observer.disconnect()
+      system.removeEventListener('change', onSystem)
+    }
+  }, [])
+  return (
+    <ConfigProvider theme={config} locale={viVN}>
+      {children}
+    </ConfigProvider>
+  )
+}
+
+export type DataColumns<T> = TableColumnsType<T>
+export type SortOrder = 'asc' | 'desc' | null
+
+interface DataTableProps<T extends object> {
+  columns: DataColumns<T>
+  rows: readonly T[]
+  rowKey: TableProps<T>['rowKey']
+  /** Width from which the table scrolls sideways; columns keep their widths. */
+  minWidth?: number
+  /** The previous page stays while the next one loads; it fades. */
+  loading?: boolean
+  /**
+   * A list's table fills its card and only its rows scroll, under a fixed header (default). A table
+   * inside a page section passes false and grows with its rows.
+   */
+  fill?: boolean
+  /** A totals row, fixed at the bottom: `Table.Summary.Cell`s. */
+  summary?: ReactNode
+  /** One column sorted by the server, named by the column's `key`. */
+  sort?: { key: string; order: SortOrder; onChange: (order: SortOrder) => void }
+  rowSelection?: TableProps<T>['rowSelection']
+  rowClassName?: TableProps<T>['rowClassName']
+  onRow?: TableProps<T>['onRow']
+  className?: string
+}
+
+const TO_ANTD = { asc: 'ascend', desc: 'descend' } as const
+
+/**
+ * The app's table: Ant Design's Table in a frame, rules between every cell, a grey header, the pager
+ * (`Pagination`) of the list below it. Pages render their own empty state, so this never shows antd's.
+ */
+export function DataTable<T extends object>({ columns, rows, rowKey, minWidth, loading = false, fill = true, summary, sort, rowSelection, rowClassName, onRow, className }: DataTableProps<T>) {
+  const sorted = sort
+    ? columns.map((column) =>
+        column.key === sort.key ? { ...column, sorter: true, sortDirections: ['descend', 'ascend'] as const, sortOrder: sort.order ? TO_ANTD[sort.order] : null, showSorterTooltip: false } : column,
+      )
+    : columns
+  const frame = useRef<HTMLDivElement>(null)
+  // The horizontal scrollbar runs only under the columns that move, not under fixed ones (index.css)
+  useEffect(() => {
+    const element = frame.current
+    if (!element) return
+    const measure = () => {
+      const width = (selector: string) => [...element.querySelectorAll<HTMLElement>(`.ant-table-thead > tr > th${selector}:not(.ant-table-cell-scrollbar)`)].reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0)
+      element.style.setProperty('--fix-start', `${width('.ant-table-cell-fix-start')}px`)
+      element.style.setProperty('--fix-end', `${width('.ant-table-cell-fix-end')}px`)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    const head = element.querySelector('.ant-table-thead')
+    if (head) observer.observe(head)
+    return () => {
+      observer.disconnect()
+    }
+    // Set up again only when the columns change; the observer follows size changes in between
+  }, [columns.length])
+  return (
+    <div ref={frame} className={cn('data-grid', fill && 'is-fill', loading && 'is-loading', className)} aria-busy={loading}>
+      <Table<T>
+        bordered
+        columns={sorted as DataColumns<T>}
+        dataSource={rows as T[]}
+        rowKey={rowKey}
+        pagination={false}
+        tableLayout="fixed"
+        // A list's header stays while its rows scroll; the height comes from the card (index.css)
+        scroll={{ x: minWidth ?? 'max-content', y: fill ? 400 : undefined }}
+        rowSelection={rowSelection}
+        rowClassName={rowClassName}
+        onRow={onRow}
+        locale={{ emptyText: ' ' }}
+        summary={
+          summary
+            ? () => (
+                <Table.Summary fixed="bottom">
+                  <Table.Summary.Row>{summary}</Table.Summary.Row>
+                </Table.Summary>
+              )
+            : undefined
+        }
+        onChange={(_pagination, _filters, sorter) => {
+          if (!sort) return
+          const one = Array.isArray(sorter) ? sorter[0] : sorter
+          sort.onChange(one?.order === 'ascend' ? 'asc' : one?.order === 'descend' ? 'desc' : null)
+        }}
+      />
+    </div>
+  )
+}

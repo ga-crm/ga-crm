@@ -1,0 +1,58 @@
+import {
+  Briefcase,
+  Building2,
+  Calendar,
+  Gift,
+  Globe,
+  Handshake,
+  Heart,
+  Link,
+  Mail,
+  MapPin,
+  Megaphone,
+  MessageCircle,
+  Newspaper,
+  Phone,
+  Presentation,
+  QrCode,
+  Search,
+  Share2,
+  ShieldCheck,
+  Star,
+  Store,
+  Tv,
+  UserPlus,
+  Users,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+
+/**
+ * Decided 29/11/2026: the icons a value of a GA's lists may carry, by the name the API stores. Keep
+ * in step with OPTION_ICONS in backend/src/modules/leads/lead-options.dto.ts.
+ */
+export const OPTION_ICONS: Readonly<Record<string, LucideIcon>> = {
+  globe: Globe,
+  'message-circle': MessageCircle,
+  users: Users,
+  'user-plus': UserPlus,
+  handshake: Handshake,
+  megaphone: Megaphone,
+  presentation: Presentation,
+  phone: Phone,
+  mail: Mail,
+  calendar: Calendar,
+  'map-pin': MapPin,
+  store: Store,
+  'building-2': Building2,
+  briefcase: Briefcase,
+  newspaper: Newspaper,
+  tv: Tv,
+  search: Search,
+  'share-2': Share2,
+  'qr-code': QrCode,
+  link: Link,
+  gift: Gift,
+  star: Star,
+  heart: Heart,
+  'shield-check': ShieldCheck,
+}

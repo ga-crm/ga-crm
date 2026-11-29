@@ -83,6 +83,41 @@ export function buildProductLines(input: {
 export const POLICY_DELETE_DAYS = 7;
 
 /**
+ * Decided 29/11/2026 (list 30/11/2026): every basic fact of the client is filled, which puts a
+ * "verified" check by their name: phone, birthday (date or day and month), gender, marital status,
+ * tier and at least one looking-after agent.
+ */
+export function hasBasicFacts(client: {
+  phone: string | null;
+  dob: string | null;
+  birthDayMonth: string | null;
+  gender: string | null;
+  maritalStatus: string | null;
+  tier: string | null;
+  ownerAgentCodes: string[];
+}): boolean {
+  return (
+    !!client.phone &&
+    !!(client.dob || client.birthDayMonth) &&
+    !!client.gender &&
+    !!client.maritalStatus &&
+    !!client.tier &&
+    client.ownerAgentCodes.length > 0
+  );
+}
+
+/**
+ * Decided 29/11/2026: the "Nhập tay" label. A client or policy entered by hand stops being labelled
+ * so once a Success file has written it, since DLVN's record now backs it.
+ */
+export function enteredByHand(record: {
+  origin: string;
+  lastImportId: string | null;
+}): boolean {
+  return record.origin === 'MANUAL' && !record.lastImportId;
+}
+
+/**
  * POL-7: a policy entered by hand by mistake may be deleted while it is still only the GA's: entered
  * by hand, never written by a Success import (which would make it DLVN's record), and at most 7
  * days old.

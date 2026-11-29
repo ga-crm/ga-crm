@@ -19,10 +19,11 @@ export const TENANT_ROLES = [
 ] as const;
 
 /**
- * ROLE-2: these roles must carry an agent code. Decided 27/11/2026: the GA director may have one
- * (then they sit on the tree as SUM) but need not, as the former GA heads had none.
+ * ROLE-2, widened 29/11/2026: every role of a GA must carry an agent code. The code is the
+ * person's business code: clients and leads belong to the code, not to the account, so they stay
+ * when the person leaves. Accounts made before keep working until they are edited.
  */
-export const AGENT_ROLES: readonly Role[] = [Role.FC, Role.UM, Role.BM];
+export const AGENT_ROLES: readonly Role[] = TENANT_ROLES;
 
 /** PERM-1: roles editable in the permission matrix. The GA director is fixed and holds everything. */
 const CONFIGURABLE_ROLES = [
@@ -79,6 +80,8 @@ export const DEFAULT_GRANTS: Grants = {
     Permission.CampaignsManage,
     Permission.ReportsViewAll,
     Permission.CatalogManage,
+    // Decided 29/11/2026: Admin sells too, so they get the assistant like the other agents
+    Permission.AiUse,
   ],
   [Role.BM]: [Permission.ImportsUpload, Permission.AiUse, Permission.LeadsAssignLine],
   [Role.UM]: [Permission.ImportsUpload, Permission.AiUse, Permission.LeadsAssignLine],
@@ -106,6 +109,19 @@ export function seesPhoneOf(
 ): boolean {
   if (actor.roles.includes(Role.GAD)) return true;
   return !!actor.agentCode && ownerCodes.includes(actor.agentCode);
+}
+
+/**
+ * CUS-5 as changed 27/11/2026: who has clients to see. Every role sells: the GA director and Admin
+ * see every client (Admin without the phone), anyone else the clients they look after, by their
+ * agent code. Not `reach`, which is about the agent tree: Admin's reach stays NONE.
+ */
+export function hasClientBook(actor: Pick<Actor, 'roles' | 'agentCode'>): boolean {
+  return (
+    actor.roles.includes(Role.GAD) ||
+    actor.roles.includes(Role.Admin) ||
+    !!actor.agentCode
+  );
 }
 
 /** ROLE-1 + section 4.2: union of all role grants; the GA director always holds every permission. */

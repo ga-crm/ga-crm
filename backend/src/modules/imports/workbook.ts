@@ -51,7 +51,8 @@ export async function buildTemplate(
   for (const line of [
     '1. Mỗi dòng một bản ghi trong sheet dữ liệu. Giữ nguyên tiêu đề cột.',
     '2. Các dòng mẫu chỉ để tham khảo: hãy xóa chúng trước khi điền dữ liệu thật.',
-    '3. Tải file lên màn hình Nhập dữ liệu. Hệ thống chỉ ghi dữ liệu sau khi bạn xem trước và bấm xác nhận.',
+    // Decided 30/11/2026: each screen of "Dữ liệu" imports only the sheets of its own template
+    '3. Tải file lên đúng màn hình đã tải file mẫu này trong mục Dữ liệu. Hệ thống chỉ ghi dữ liệu sau khi bạn xem trước và bấm xác nhận.',
     '4. Không thêm cột CCCD/CMND, tài khoản ngân hàng hoặc thông tin sức khỏe.',
   ]) {
     readme.addRow([line]);

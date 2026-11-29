@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { Alert, Badge, Button, Card, Container, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner, TableScroll } from '../components/ui'
-import { buttonClass } from '../components/buttonStyles'
+import { Alert, Badge, Button, Card, Container, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner, LinkButton } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import type { DataColumns } from '../components/DataTable'
 import type { BadgeTone } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
-import type { ImportDetail, ImportProgress, ImportSheet } from '../lib/types'
+import type { ImportDetail, ImportProblem, ImportProgress, ImportSheet } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 
 const SEVERITIES = ['error', 'warning', 'skipped']
@@ -46,6 +47,9 @@ function BatchProgress({ status, progress }: { status: string; progress: ImportP
   return <Alert>{t('imports.batchesFailed', { batches: progress.failedBatches, rows: progress.failedRows })}</Alert>
 }
 
+/** Decided 30/11/2026: what an import took in; a Success import made before scopes took several kinds. */
+const importScopeKey = (item: Pick<ImportDetail, 'kind' | 'scope'>) => `imports.scope.${item.kind === 'LEADS' ? 'LEADS' : (item.scope ?? 'SUCCESS')}`
+
 const IMPORT_STATUS_TONES: Record<string, BadgeTone> = {
   PARSING: 'muted',
   VALIDATED: 'warning',
@@ -62,61 +66,48 @@ const SHEET_STATUS_TONES: Record<string, BadgeTone> = {
 }
 
 function SheetTable({ sheets }: { sheets: ImportSheet[] }) {
+  // A sheet that is not read shows its reason across the six figure columns
+  const figure = (key: 'found' | 'inserted' | 'updated' | 'skipped' | 'rejected' | 'warnings', title: string, width: number, first = false): DataColumns<ImportSheet>[number] => ({
+    key,
+    title,
+    width,
+    onCell: (sheet) => (sheet.status === 'READY' ? { className: key === 'rejected' && sheet.rejected ? 'font-medium text-alert' : '' } : first ? { colSpan: 6, className: 'text-ink-meta' } : { colSpan: 0 }),
+    render: (_value, sheet) =>
+      sheet.status === 'READY' ? sheet[key] : first ? (sheet.reason ? tDynamic(`imports.reason.${sheet.reason}`, sheet.reason) : tDynamic(`imports.reason.${sheet.status}`, '')) : null,
+  })
   return (
-    <div className="overflow-x-auto">
-      <table className="data-table min-w-[760px] table-fixed">
-        <colgroup>
-          <col />
-          <col className="w-[200px]" />
-          <col className="w-[80px]" />
-          <col className="w-[80px]" />
-          <col className="w-[90px]" />
-          <col className="w-[110px]" />
-          <col className="w-[100px]" />
-          <col className="w-[100px]" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th>{t('imports.sheet')}</th>
-            <th>{t('imports.sheetStatus')}</th>
-            <th>{t('imports.found')}</th>
-            <th>{t('imports.inserted')}</th>
-            <th>{t('imports.updated')}</th>
-            <th>{t('imports.skipped')}</th>
-            <th>{t('imports.rejected')}</th>
-            <th>{t('imports.warnings')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sheets.map((sheet) => (
-            <tr key={sheet.name}>
-              <td title={sheet.name} className="truncate font-medium text-ink">
-                {sheet.name}
-              </td>
-              <td>
-                <Badge tone={SHEET_STATUS_TONES[sheet.status]}>{tDynamic(`imports.sheetStatus.${sheet.status}`, sheet.status)}</Badge>
-              </td>
-              {sheet.status === 'READY' ? (
-                <>
-                  <td>{sheet.found}</td>
-                  <td>{sheet.inserted}</td>
-                  <td>{sheet.updated}</td>
-                  <td>{sheet.skipped}</td>
-                  <td className={sheet.rejected ? 'font-medium text-alert' : ''}>{sheet.rejected}</td>
-                  <td>{sheet.warnings}</td>
-                </>
-              ) : (
-                <td colSpan={6} className="text-ink-meta">
-                  {sheet.reason ? tDynamic(`imports.reason.${sheet.reason}`, sheet.reason) : tDynamic(`imports.reason.${sheet.status}`, '')}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable<ImportSheet>
+      rows={sheets}
+      rowKey="name"
+      minWidth={760}
+      fill={false}
+      columns={[
+        { key: 'sheet', title: t('imports.sheet'), width: 220, ellipsis: true, className: 'font-medium text-ink', render: (_value, sheet) => <span title={sheet.name}>{sheet.name}</span> },
+        {
+          key: 'status',
+          title: t('imports.sheetStatus'),
+          width: 200,
+          render: (_value, sheet) => <Badge tone={SHEET_STATUS_TONES[sheet.status]}>{tDynamic(`imports.sheetStatus.${sheet.status}`, sheet.status)}</Badge>,
+        },
+        figure('found', t('imports.found'), 80, true),
+        figure('inserted', t('imports.inserted'), 80),
+        figure('updated', t('imports.updated'), 90),
+        figure('skipped', t('imports.skipped'), 110),
+        figure('rejected', t('imports.rejected'), 100),
+        figure('warnings', t('imports.warnings'), 100),
+      ]}
+    />
   )
 }
+
+/** What a finished import says, by what it took in (decided 30/11/2026). */
+const DONE_TOASTS = {
+  LEADS: 'toast.importLeadsDone',
+  AGENTS: 'toast.importAgentsDone',
+  CLIENTS: 'toast.importClientsDone',
+  ACTIVITIES: 'toast.importActivitiesDone',
+  SUCCESS: 'toast.importDone',
+} as const
 
 function Actions({ detail }: { detail: ImportDetail }) {
   const queryClient = useQueryClient()
@@ -133,7 +124,7 @@ function Actions({ detail }: { detail: ImportDetail }) {
       const written = done.sheets.reduce((sum, sheet) => sum + sheet.inserted + sheet.updated, 0)
       const refused = done.sheets.reduce((sum, sheet) => sum + sheet.rejected, 0)
       if (refused > 0) toast.warning(t('toast.importPartial', { written, refused }), t('toast.importPartialDetail'))
-      else toast.success(t(detail.kind === 'LEADS' ? 'toast.importLeadsDone' : 'toast.importAgentsDone', { written }))
+      else toast.success(t(DONE_TOASTS[detail.kind === 'LEADS' ? 'LEADS' : (detail.scope ?? 'SUCCESS')], { written }))
     },
     onError: (error) => toast.error(t('toast.importCommitFailed'), errorMessage(error)),
   })
@@ -194,7 +185,12 @@ export function ImportDetailPage() {
     <>
       <PageHeader
         title={data.fileName}
-        subtitle={t('imports.summary', { date: data.snapshotDate.split('-').reverse().join('/'), user: data.userName ?? '-', at: formatDateTime(data.createdAt) })}
+        subtitle={t('imports.summary', {
+          scope: tDynamic(importScopeKey(data), data.kind),
+          date: data.snapshotDate.split('-').reverse().join('/'),
+          user: data.userName ?? '-',
+          at: formatDateTime(data.createdAt),
+        })}
         action={<Badge tone={IMPORT_STATUS_TONES[data.status]}>{tDynamic(`imports.status.${data.status}`, data.status)}</Badge>}
       />
       <Container className="flex-none space-y-3 pb-4">
@@ -218,10 +214,10 @@ export function ImportDetailPage() {
                 {data.skippedTotal > 0 && <option value="skipped">{t('imports.onlySkipped', { count: data.skippedTotal })}</option>}
               </Select>
             </FilterField>
-            <a href={`/api/v1/imports/${data.id}/report.xlsx`} download className={buttonClass('secondary')}>
+            <LinkButton href={`/api/v1/imports/${data.id}/report.xlsx`} download variant="secondary">
               <Download aria-hidden size={16} />
               {t('imports.downloadReport')}
-            </a>
+            </LinkButton>
           </FilterBand>
           <Card>
             {errors.isPending && <Spinner />}
@@ -229,43 +225,26 @@ export function ImportDetailPage() {
             {errors.data && errors.data.items.length === 0 && <EmptyState>{t('imports.noProblems')}</EmptyState>}
             {errors.data && errors.data.items.length > 0 && (
               <>
-                <TableScroll loading={errors.isPlaceholderData}>
-                  <table className="data-table min-w-[900px] table-fixed">
-                    <colgroup>
-                      <col className="w-[70px]" />
-                      <col className="w-[190px]" />
-                      <col className="w-[170px]" />
-                      <col className="w-[100px]" />
-                      <col />
-                    </colgroup>
-                    <thead>
-                      <tr>
-                        <th>{t('imports.row')}</th>
-                        <th>{t('imports.column')}</th>
-                        <th>{t('imports.recordKey')}</th>
-                        <th>{t('imports.severity')}</th>
-                        <th>{t('imports.message')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {errors.data.items.map((item) => (
-                        <tr key={item.id}>
-                          <td>{item.row}</td>
-                          <td title={item.column ?? undefined} className="truncate">
-                            {item.column ?? '-'}
-                          </td>
-                          <td title={item.recordKey ?? undefined} className="truncate">
-                            {item.recordKey ?? '-'}
-                          </td>
-                          <td>
-                            <Badge tone={item.severity === 'error' ? 'danger' : item.severity === 'warning' ? 'warning' : 'muted'}>{t(item.severity === 'error' ? 'imports.error' : item.severity === 'warning' ? 'imports.warning' : 'imports.skippedLabel')}</Badge>
-                          </td>
-                          <td className="whitespace-normal">{item.messageVi}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableScroll>
+                <DataTable<ImportProblem>
+                  rows={errors.data.items}
+                  rowKey="id"
+                  loading={errors.isPlaceholderData}
+                  minWidth={900}
+                  columns={[
+                    { key: 'row', title: t('imports.row'), width: 70, render: (_value, item) => item.row },
+                    { key: 'column', title: t('imports.column'), width: 190, ellipsis: true, render: (_value, item) => <span title={item.column ?? undefined}>{item.column ?? '-'}</span> },
+                    { key: 'recordKey', title: t('imports.recordKey'), width: 170, ellipsis: true, render: (_value, item) => <span title={item.recordKey ?? undefined}>{item.recordKey ?? '-'}</span> },
+                    {
+                      key: 'severity',
+                      title: t('imports.severity'),
+                      width: 100,
+                      render: (_value, item) => (
+                        <Badge tone={item.severity === 'error' ? 'danger' : item.severity === 'warning' ? 'warning' : 'muted'}>{t(item.severity === 'error' ? 'imports.error' : item.severity === 'warning' ? 'imports.warning' : 'imports.skippedLabel')}</Badge>
+                      ),
+                    },
+                    { key: 'message', title: t('imports.message'), width: 370, className: 'whitespace-normal', render: (_value, item) => item.messageVi },
+                  ]}
+                />
                 <Pagination page={errors.data.page} pageSize={errors.data.pageSize} total={errors.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
               </>
             )}

@@ -45,7 +45,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:12`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:13`
 
-Đã trích dẫn trong: `backend/src/core/persistence/upsert.ts`, `backend/src/modules/imports/activity-plan.ts`, `backend/src/modules/imports/agent-plan.spec.ts`, `backend/src/modules/imports/agent-plan.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/imports/success-cells.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/client-assign.e2e-spec.ts`, `backend/test/imports.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/core/persistence/upsert.ts`, `backend/src/modules/imports/activity-plan.ts`, `backend/src/modules/imports/agent-plan.spec.ts`, `backend/src/modules/imports/agent-plan.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/imports/success-cells.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/client-assign.e2e-spec.ts`, `backend/test/imports.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `frontend/src/lib/productFile.ts`
 
 - **IMP-5** Thiếu cột tùy chọn không bao giờ xóa giá trị đã lưu. **Trường GA tự quản lý** (số điện thoại khách hàng; tên / ngày sinh / giới tính người được bảo hiểm và thời hạn trên dòng chương trình) không bao giờ bị nhập file ghi hay xóa [Cooked].
 
@@ -149,7 +149,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:38`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:39`
 
-Đã trích dẫn trong: `backend/src/modules/imports/success-plan.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/imports.e2e-spec.ts`
 
 - **IMP-18** Dòng đầu tiên của một hợp đồng trong file mang các trường của hợp đồng.
 
@@ -173,7 +173,7 @@ Chưa có trong code
 
 Nguồn: `requirement/12-nhap-du-lieu.md:42`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/agent-plan.spec.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/imports.e2e-spec.ts`, `frontend/src/components/ClientHistory.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/agent-plan.spec.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/import-batches.e2e-spec.ts`, `backend/test/imports.e2e-spec.ts`, `frontend/src/components/ClientHistory.tsx`, `frontend/src/lib/types.ts`
 
 - **IMP-21** Mọi cột thay đổi trên bản ghi đã có được ghi `recordChanges` (thực thể, khóa, trường, cũ, mới, lần nhập, ai, khi nào); với tập đại lý của hợp đồng, trường `agents` lưu dạng `9000001:60;9000003:40` → `9000003:100`. Bản ghi mới và trường không đổi không ghi.
 
@@ -213,7 +213,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:48`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:49`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
 
 - **IMP-26** **Bản ghi mới hơn thắng**: `updatedAt` của lead là thời điểm thay đổi dữ liệu gần nhất (thay đổi trên CRM đóng dấu giờ chính xác; nhập file đóng dấu "NGÀY CẬP NHẬT LEAD" của dòng lúc 00:00 giờ Việt Nam). Dòng file chỉ cập nhật lead đã có khi ngày của dòng sau `updatedAt`; nếu không, hoặc dòng không có ngày, giữ dữ liệu CRM và liệt kê dòng là để riêng (`lead_not_newer`, tính vào bỏ qua). Cùng ngày → CRM thắng.
 
@@ -261,7 +261,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:56`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:57`
 
-Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/modules/imports/activity-plan.spec.ts`, `backend/src/modules/imports/activity-plan.ts`, `backend/src/modules/imports/infrastructure/import.entities.ts`, `backend/src/modules/imports/success-cells.ts`, `backend/test/client-assign.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/modules/imports/activity-plan.spec.ts`, `backend/src/modules/imports/activity-plan.ts`, `backend/src/modules/imports/infrastructure/import.entities.ts`, `backend/src/modules/imports/success-cells.ts`, `backend/src/modules/leads/lead-rules.ts`, `backend/test/client-assign.e2e-spec.ts`
 
 - **IMP-32** `activityDate` = ngày Việt Nam của `started_at`; `phoneKey` = số khách đã che (4 số đầu + `***` + 3 số cuối) từ `customer_phone` (cột mới tùy chọn đã đề nghị Success / IT), nếu không có thì `call_phone_hash`, nếu không thì `customer_id` khi là số điện thoại.
 

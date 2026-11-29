@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -18,6 +18,7 @@ interface Option {
   active: boolean;
   sortOrder: number;
   builtIn: boolean;
+  icon: string | null;
 }
 
 /** Section 5.3: the lead catalogue (OPT), with required scenarios 13-17 of section 23.2. */
@@ -224,6 +225,21 @@ describe('Lead catalogue (e2e)', () => {
     expect(audit?.meta.after.label).toBe('Cần gọi lại để hỏi');
   });
 
+  it('decided 29/11/2026: a value carries an icon from the fixed set, which everyone reads', async () => {
+    const source = await find(head, 'source', 'Facebook');
+    expect(source.icon).toBeNull();
+    const { body } = await edit(head, source.id, { icon: 'share-2' }).expect(200);
+    expect(body).toMatchObject({ code: 'Facebook', icon: 'share-2' });
+    expect((await find(fc, 'source', 'Facebook')).icon).toBe('share-2');
+    // Only the set's names, and only the director edits
+    await edit(head, source.id, { icon: 'skull' }).expect(400);
+    await edit(head, source.id, { icon: '<svg>' }).expect(400);
+    await edit(fc, source.id, { icon: 'globe' }).expect(403);
+    // null takes it off
+    await edit(head, source.id, { icon: null }).expect(200);
+    expect((await find(head, 'source', 'Facebook')).icon).toBeNull();
+  });
+
   it('test 15 + OPT-5: system values and values in use cannot be deleted, only hidden', async () => {
     const life = await find(head, 'interest', 'LIFE');
     expect(
@@ -342,40 +358,39 @@ describe('Lead catalogue (e2e)', () => {
     }
   });
 
-  it('OPT-13: a known source keeps its catalogue spelling; a hidden one is refused; a new one joins', async () => {
+  it('OPT-13 + OPT-8 (decided 29/11/2026): a known source keeps its catalogue spelling; a hidden or new one is refused', async () => {
     const id = await newLead(marketing, { source: 'tiktok' });
     expect((await rawLead(id))?.source).toBe('TikTok');
 
     const tiktok = await find(head, 'source', 'TikTok');
     await edit(head, tiktok.id, { active: false }).expect(200);
-    const hidden = await marketing
-      .post(`${API}/leads`)
-      .send({
-        fullName: 'A',
-        phone: nextPhone(),
-        source: 'TikTok',
-        consent: false,
-      })
-      .expect(400);
-    expect(hidden.body.error).toBe('unknown_option');
+    const refused = async (agent: Agent, source: string) =>
+      (
+        await agent
+          .post(`${API}/leads`)
+          .send({ fullName: 'A', phone: nextPhone(), source })
+          .expect(400)
+      ).body.error;
+    expect(await refused(marketing, 'TikTok')).toBe('unknown_option');
 
-    await newLead(marketing, { source: 'Hội chợ' });
-    expect(await find(head, 'source', 'Hội chợ')).toMatchObject({
-      active: true,
-      builtIn: false,
-    });
+    // Only the director adds a source, on "Nguồn gốc lead"; a lead form only picks one
+    for (const agent of [marketing, fc, head])
+      expect(await refused(agent, 'Hội chợ')).toBe('unknown_option');
+    expect((await options(head)).some((item) => item.label === 'Hội chợ')).toBe(
+      false,
+    );
+    await add(head, { kind: 'source', label: 'Hội chợ' }).expect(201);
+    await add(marketing, { kind: 'source', label: 'Hội chợ 2' }).expect(403);
+    expect(
+      (await rawLead(await newLead(fc, { source: 'hội chợ' })))?.source,
+    ).toBe('Hội chợ');
   });
 
-  it('OPT-13 (decided 24/11/2026): whoever makes a lead may bring a new source; a renamed one is found by label or code', async () => {
-    // An agent without leads.manage types a source the GA does not have yet
+  it('OPT-3: a renamed source is found by its new label or its code', async () => {
+    await add(head, { kind: 'source', label: 'Hàng xóm' }).expect(201);
     const own = await newLead(fc, { source: 'Hàng xóm' });
     expect((await rawLead(own))?.source).toBe('Hàng xóm');
-    expect(await find(head, 'source', 'Hàng xóm')).toMatchObject({
-      active: true,
-      builtIn: false,
-    });
 
-    // OPT-3: renaming keeps the code; the new label and the old code both lead to it
     const renamed = await find(head, 'source', 'Hàng xóm');
     await edit(head, renamed.id, { label: 'Láng giềng' }).expect(200);
     const before = (await options(head)).filter(
@@ -388,19 +403,6 @@ describe('Lead catalogue (e2e)', () => {
     expect(
       (await options(head)).filter((item) => item.kind === 'source').length,
     ).toBe(before);
-
-    // OPT-3: a value added by hand is a catalogue label, 60 characters at most
-    const long = await fc
-      .post(`${API}/leads`)
-      .send({
-        fullName: 'A',
-        phone: nextPhone(),
-        source: 'x'.repeat(61),
-        consent: false,
-      })
-      .expect(400);
-    expect(long.body.error).toBe('invalid_input');
-    expect(long.body.issues[0].path).toBe('source');
   });
 
   it('test 17 + IMP-25 + OPT-10: a lead file may use labels the GA renamed or added; its new sources join the catalogue', async () => {

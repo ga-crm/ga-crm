@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -15,7 +15,7 @@ describe('Product catalogue (e2e)', () => {
   let platform: Agent;
   let head: Agent;
   let fc: Agent;
-  let marketing: Agent;
+  let admin: Agent;
   let head2: Agent;
 
   const as = async (email: string, password = PASSWORD) => {
@@ -46,7 +46,7 @@ describe('Product catalogue (e2e)', () => {
       process.env.PLATFORM_ADMIN_EMAIL!,
       process.env.PLATFORM_ADMIN_PASSWORD!,
     );
-    [head, fc, marketing, head2] = await Promise.all([
+    [head, fc, admin, head2] = await Promise.all([
       as(demoEmail(1, 'head')),
       as(demoEmail(1, 'fc')),
       as(demoEmail(1, 'admin')),
@@ -69,8 +69,8 @@ describe('Product catalogue (e2e)', () => {
     await stopApp(app);
   });
 
-  it('TENANT-5: only the Platform Admin writes; a file upserts by code and is audited as an import', async () => {
-    for (const agent of [head, fc])
+  it('TENANT-5: only the Platform Admin and the GA director write; a file upserts by code and is audited as an import', async () => {
+    for (const agent of [fc, admin])
       await save(agent, [product('HV-01', 'Hỗ Trợ Viện Phí')]).expect(403);
 
     expect(
@@ -106,16 +106,55 @@ describe('Product catalogue (e2e)', () => {
       minEntryAge: 1,
       active: true,
     });
+    // IMP-5: a column the file lacks (fit_rule) keeps what the product has
+    await save(
+      platform,
+      [
+        product('ULP-01', 'An Phát Đầu Tư Thịnh Vượng', {
+          productRole: 'Chính',
+          category: 'Liên kết đơn vị',
+          triggerEvent: 'Sinh con',
+        }),
+      ],
+      true,
+    ).expect(200);
+    expect(
+      await connection
+        .collection('products')
+        .findOne({ productCode: 'ULP-01' }),
+    ).toMatchObject({ fitRule: 'Tuổi 18-60', triggerEvent: 'Sinh con' });
     expect(
       await connection
         .collection('auditEvents')
         .countDocuments({ entity: 'products', action: 'IMPORT' }),
-    ).toBe(2);
+    ).toBe(3);
     // A file naming one code twice is refused as a whole
     await save(platform, [product('X-1', 'A'), product('X-1', 'B')]).expect(
       400,
     );
     await save(platform, [product('bad code!', 'A')]).expect(400);
+  });
+
+  it("decided 30/11/2026: a GA director edits the shared catalogue too, audited in their GA's log", async () => {
+    expect(
+      (await save(head, [product('GD-01', 'Sản Phẩm Giám Đốc Thêm')]).expect(200))
+        .body,
+    ).toEqual({ inserted: 1, updated: 0 });
+    await head
+      .patch(`${API}/platform/products/GD-01`)
+      .send({ active: false })
+      .expect(204);
+    // Every GA shares the catalogue, so the hidden product is gone for GA-2 too
+    const shown = (await head2.get(`${API}/products`).expect(200)).body.items as {
+      productCode: string;
+    }[];
+    expect(shown.map((item) => item.productCode)).not.toContain('GD-01');
+    const events = await connection
+      .collection('auditEvents')
+      .find({ entity: 'products', entityId: 'GD-01' })
+      .toArray();
+    expect(events).toHaveLength(2);
+    expect(events.every((event) => event.tenantId)).toBe(true);
   });
 
   it('TENANT-5: everyone in a GA reads the shown products, never their matching rules', async () => {
@@ -212,8 +251,10 @@ describe('Product catalogue (e2e)', () => {
     expect(
       (await page(head)).policies?.map((item) => item.policyNo).sort(),
     ).toEqual(['700000001', '700000002']);
-    // Marketing has no client book: the product, without policies (CUS-5)
-    expect((await page(marketing)).policies).toBeNull();
+    // Decided 27/11/2026: Admin sells too and sees every client, so every policy of the product
+    expect(
+      (await page(admin)).policies?.map((item) => item.policyNo).sort(),
+    ).toEqual(['700000001', '700000002']);
     // GA-2 reads the same catalogue but none of GA-1's policies
     expect((await page(head2)).policies).toEqual([]);
     await fc.get(`${API}/products/KHONG_CO`).expect(404);

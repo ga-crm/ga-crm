@@ -1,9 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import { t } from '../i18n'
 import { queries } from '../lib/queries'
-import { buttonClass } from './buttonStyles'
-import { Button } from './ui'
+import { Button, LinkButton } from './ui'
 
 const STATUS_KEY = { DISABLED: 'departed.status.DISABLED', ARCHIVED: 'departed.status.ARCHIVED', STOPPED: 'departed.status.STOPPED' } as const
 
@@ -42,14 +40,14 @@ export function DepartedWorkNotice({ variant, onShowLeads }: { variant: 'leads' 
               {t('departed.counts', { leads: item.openLeads, clients: item.clients })}
             </span>
             {item.openLeads > 0 && (
-              <Link to={`/leads?assignee=${item.agentCode}`} className={buttonClass('ghost')}>
+              <LinkButton to={`/leads?assignee=${item.agentCode}`} variant="ghost">
                 {t('departed.reassignLeads')}
-              </Link>
+              </LinkButton>
             )}
             {item.clients > 0 && (
-              <Link to={`/clients?agents=${item.agentCode}`} className={buttonClass('ghost')}>
+              <LinkButton to={`/clients?agents=${item.agentCode}`} variant="ghost">
                 {t('departed.showClients')}
-              </Link>
+              </LinkButton>
             )}
           </li>
         ))}

@@ -1,5 +1,6 @@
 import { normalizeName } from '../../common/normalize.js';
 import {
+  isSystemCare,
   type LeadCareStatus,
   type LeadInterest,
   type LeadStage,
@@ -255,21 +256,31 @@ export function planLeads(
       const history: LeadHistoryRow[] = [];
       const interest = data.interest ?? current.interest;
       const careStatus = data.careStatus ?? current.careStatus;
-      if (data.interest && data.interest !== current.interest) {
+      const interestChanged =
+        !!data.interest && data.interest !== current.interest;
+      const careChanged =
+        !!data.careStatus && data.careStatus !== current.careStatus;
+      if (interestChanged) {
         history.push({
           field: 'interest',
           oldValue: current.interest,
           newValue: data.interest,
         });
       }
-      if (data.careStatus && data.careStatus !== current.careStatus) {
+      if (careChanged) {
         history.push({
           field: 'careStatus',
           oldValue: current.careStatus,
           newValue: data.careStatus,
         });
       }
-      const stage = stageFor(careStatus, interest, current.stage);
+      // OPT-7, as the manual update: only a new interest or a new system care status moves the
+      // stage, so a row repeating what the lead already has never brings a LOST lead back
+      const drivesStage =
+        interestChanged || (careChanged && isSystemCare(careStatus));
+      const stage = drivesStage
+        ? stageFor(careStatus, interest, current.stage)
+        : current.stage;
       if (stage !== current.stage) {
         history.push({
           field: 'stage',

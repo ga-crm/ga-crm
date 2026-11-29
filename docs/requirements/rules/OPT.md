@@ -68,7 +68,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:38`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:39`
 
-Đã trích dẫn trong: `backend/src/modules/leads/lead-rules.spec.ts`, `backend/src/modules/leads/lead-rules.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-options.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/lead-rules.spec.ts`, `backend/src/modules/leads/lead-rules.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/lead-options.e2e-spec.ts`
 
 - **OPT-7** Giá trị Trạng thái hiện tại GA thêm **chỉ là nhãn**: không làm lead thành đã chốt hay thất bại, không đổi giai đoạn. Chỉ 4 mã hệ thống điều khiển giai đoạn (LEAD-16).
 
@@ -116,6 +116,6 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:44`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:45`
 
-Đã trích dẫn trong: `backend/src/modules/leads/lead-options.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-options.e2e-spec.ts`, `frontend/src/components/OptionPicker.tsx`, `frontend/src/pages/LeadDetailPage.tsx`, `frontend/src/pages/LeadsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/lead-options.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-options.e2e-spec.ts`, `frontend/src/pages/LeadDetailPage.tsx`, `frontend/src/pages/LeadsPage.tsx`
 
 - **OPT-13** Nguồn: danh mục dùng cho ô lọc và form thêm lead; file nhập vẫn ghi nhận nguồn mới (thêm vào danh mục) **[QĐ đề xuất: OPEN]** - có bắt buộc nguồn phải nằm trong danh mục khi tạo tay không.

@@ -333,7 +333,8 @@ export class LeadLinkService implements OnModuleInit {
 
   /**
    * LEAD-33: after a Success import, each linked lead moves on to SUBMITTED or ISSUED as the data
-   * shows, never back. History carries the import. Returns how many leads moved.
+   * shows, never back. A removed lead stays as it is. History carries the import, and each move is
+   * audited with it. Returns how many leads moved.
    */
   async advanceLinkedLeads(
     scope: Scope,
@@ -346,7 +347,7 @@ export class LeadLinkService implements OnModuleInit {
       .getRepository(Lead)
       .createQueryBuilder('lead')
       .where(
-        `lead.tenantId = :tenantId AND lead.linkStatus = 'CONFIRMED' AND lead.stage NOT IN ('ISSUED', 'LOST')`,
+        `lead.tenantId = :tenantId AND lead.linkStatus = 'CONFIRMED' AND lead.stage NOT IN ('ISSUED', 'LOST') AND lead.deletedAt IS NULL`,
         { tenantId: scope.tenantId },
       )
       .getMany();
@@ -404,6 +405,23 @@ export class LeadLinkService implements OnModuleInit {
       await db
         .getRepository(Lead)
         .update({ id: lead.id, tenantId: scope.tenantId }, patch);
+      // AUD-4: field names only, because the values are personal data
+      await this.audit.record(
+        {
+          tenantId: scope.tenantId,
+          userId,
+          action: AuditAction.Update,
+          entity: 'lead',
+          entityId: lead.id,
+          meta: {
+            importId,
+            fields: Object.keys(patch).filter(
+              (field) => field !== 'updatedAt' && field !== 'lastImportId',
+            ),
+          },
+        },
+        db,
+      );
     }
     if (rows.length > 0) await db.getRepository(LeadHistory).insert(rows);
     return moved;

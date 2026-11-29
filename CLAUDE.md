@@ -13,7 +13,7 @@ Non-negotiable:
 7. All UI text lives in `frontend/src/i18n/vi.json`. Code, comments, skills, this file and commit messages are in English. Project records in `docs/` are in Vietnamese because the project owner reads them.
 8. Errors leave the API as `{ error: <code>, issues?: [...] }`. Every code in `backend/src/common/errors.ts` needs a message in `vi.json`; a test enforces this.
 9. Every route is private unless marked `@Public()`. Permissions are checked by the API even when the UI hides the action.
-10. UI follows `requirement/desigin/desigin.md`: use the tokens in `frontend/src/index.css` and the components in `frontend/src/components/ui.tsx`, which are built on shadcn/ui (`frontend/src/components/shadcn`, Radix). Reach for a shadcn component before writing a widget by hand. Blue acts, bands separate sections, no shadows, no pills, no letter-spacing.
+10. UI follows `requirement/desigin/desigin.md`: use the tokens in `frontend/src/index.css` and the components in `frontend/src/components/ui.tsx`, which are built on shadcn/ui (`frontend/src/components/shadcn`, Radix). Reach for a shadcn component before writing a widget by hand. Tables and buttons are the exception: every table is Ant Design's Table through `DataTable` (`frontend/src/components/DataTable.tsx`) and every button is Ant Design's Button through `Button` / `LinkButton` in `ui.tsx`, themed from the same tokens (decided 30/11/2026). Blue acts, bands separate sections, no shadows, no pills, no letter-spacing.
 
 Way of working:
 
@@ -21,7 +21,7 @@ Way of working:
 - Ask the Product Owner when a business rule is unclear. Do not invent insurance rules.
 - At the end of a session, update `docs/HANDOFF.md`, `docs/ROADMAP.md` and `docs/decisions.md`, then run `npm run docs:rules`.
 - Code reaches `main` through a pull request from a branch; CI (`.github/workflows/ci.yml`) must be green. Run `npm run check` before pushing (the pre-push hook does it once `npm run hooks:install` has run). Never commit to `staging` or merge it into `main`: it is generated from `main` by "Promote to staging" (`deploy/README.md`).
-- Commands: `npm run dev:api`, `npm run dev:web`, `npm test`, `npm --prefix backend run typecheck`, `npm --prefix backend run lint`, `npm --prefix frontend run lint`, `npm run seed`. Never run `npm run seed:reset` on someone's data without asking: it drops the database.
+- Commands: `npm run dev:api`, `npm run dev:web`, `npm test`, `npm --prefix backend run typecheck`, `npm --prefix backend run lint`, `npm --prefix frontend run lint`, `npm run db:migrate`. There is no seed command (removed 29/11/2026): demo data lives only in the Docker database. Never drop or empty that database without asking.
 - `DEV_ACCOUNT_SWITCHER=true` in `.env` turns on the account switcher (header and sign-in page) for testing roles; the API refuses to start with it on in production and production builds never show it.
 - The API is `backend` (NestJS, TypeORM 1.x, PostgreSQL 18; schema changes are hand-written SQL migrations, no Drizzle).
 - The API is ESM: relative imports end in `.js`. Use `import type` for types in decorated signatures.

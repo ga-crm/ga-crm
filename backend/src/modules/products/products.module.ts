@@ -26,11 +26,14 @@ import type { Actor } from '../../common/rbac.js';
 import { SaveProductsDto, UpdateProductDto } from './products.dto.js';
 import { ProductsService } from './products.service.js';
 
-/** TENANT-5: the Platform Admin keeps the product catalogue every GA shares. */
+/**
+ * TENANT-5: the Platform Admin keeps the product catalogue every GA shares. Decided 30/11/2026: a GA
+ * director has the same rights over it (add, edit, hide, load file 11_Products).
+ */
 @ApiTags('Platform')
 @ApiCookieAuth(SESSION_COOKIE)
-@ApiForbiddenResponse({ description: 'forbidden: chỉ Quản trị nền tảng' })
-@RequireRoles(Role.PlatformAdmin)
+@ApiForbiddenResponse({ description: 'forbidden: chỉ Quản trị nền tảng hoặc Giám đốc GA' })
+@RequireRoles(Role.PlatformAdmin, Role.GAD)
 @Controller('platform/products')
 export class PlatformProductsController {
   constructor(private readonly products: ProductsService) {}

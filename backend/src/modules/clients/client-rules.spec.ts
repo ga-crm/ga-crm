@@ -1,6 +1,6 @@
 import {
   birthDayMonthOf,
-  buildProductLines, policyDeletable } from './client-rules.js';
+  buildProductLines, enteredByHand, hasBasicFacts, policyDeletable } from './client-rules.js';
 
 // TENANT-5: products of the shared catalogue, by code
 const products = new Map([
@@ -96,6 +96,12 @@ describe('POL-7: deleting a policy entered by hand', () => {
   const now = new Date('2026-11-14T10:00:00Z');
   const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
 
+  it('decided 29/11/2026: "Nhập tay" until a Success file writes the record', () => {
+    expect(enteredByHand({ origin: 'MANUAL', lastImportId: null })).toBe(true);
+    expect(enteredByHand({ origin: 'MANUAL', lastImportId: 'i' })).toBe(false);
+    expect(enteredByHand({ origin: 'IMPORT', lastImportId: 'i' })).toBe(false);
+  });
+
   it('allows a hand-entered policy no import has touched, up to 7 days old', () => {
     expect(policyDeletable({ origin: 'MANUAL', lastImportId: null, createdAt: daysAgo(7) }, now)).toBe(true);
     expect(policyDeletable({ origin: 'MANUAL', lastImportId: null, createdAt: daysAgo(7.01) }, now)).toBe(false);
@@ -104,5 +110,26 @@ describe('POL-7: deleting a policy entered by hand', () => {
   it('never allows one from Success, or one an import has since written', () => {
     expect(policyDeletable({ origin: 'IMPORT', lastImportId: 'i', createdAt: daysAgo(1) }, now)).toBe(false);
     expect(policyDeletable({ origin: 'MANUAL', lastImportId: 'i', createdAt: daysAgo(1) }, now)).toBe(false);
+  });
+});
+
+describe('decided 29/11/2026: the verified check by a client', () => {
+  const full = {
+    phone: '0912345678',
+    dob: '1990-01-02',
+    birthDayMonth: null,
+    gender: 'Nam',
+    maritalStatus: 'Đã kết hôn',
+    tier: 'Vàng',
+    ownerAgentCodes: ['00900006'],
+  };
+
+  it('needs every basic fact; a day and month stands in for the birth date', () => {
+    expect(hasBasicFacts(full)).toBe(true);
+    expect(hasBasicFacts({ ...full, dob: null, birthDayMonth: '02/01' })).toBe(true);
+    expect(hasBasicFacts({ ...full, dob: null })).toBe(false);
+    expect(hasBasicFacts({ ...full, phone: null })).toBe(false);
+    expect(hasBasicFacts({ ...full, maritalStatus: null })).toBe(false);
+    expect(hasBasicFacts({ ...full, ownerAgentCodes: [] })).toBe(false);
   });
 });

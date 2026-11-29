@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, Card, EmptyState, PageHeader, Pagination, Spinner, TableScroll } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import { Alert, Button, Card, EmptyState, PageHeader, Pagination, Spinner } from '../components/ui'
 import { formatDateTime, t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
@@ -43,54 +44,34 @@ export function DeletedLeadsPage() {
         {list.isError && <Alert className="m-4">{errorMessage(list.error)}</Alert>}
         {list.data && list.data.items.length === 0 && <EmptyState>{t('leads.deletedEmpty')}</EmptyState>}
         {list.data && list.data.items.length > 0 && (
-          <TableScroll>
-            <table className="data-table min-w-[880px] table-fixed">
-              <colgroup>
-                <col />
-                <col className="w-[130px]" />
-                <col className="w-[150px]" />
-                <col className="w-[150px]" />
-                <col className="w-[220px]" />
-                <col className="w-[130px]" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th className="col-first">{t('leads.colName')}</th>
-                  <th>{t('leads.colPhone')}</th>
-                  <th>{t('leads.deletedAt')}</th>
-                  <th>{t('leads.deletedBy')}</th>
-                  <th>{t('leads.deleteReason')}</th>
-                  <th className="col-actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {list.data.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="col-first truncate" title={item.fullName}>
-                      {item.fullName}
-                    </td>
-                    <td className="tabular-nums">{item.phone ?? '-'}</td>
-                    <td>{formatDateTime(item.deletedAt)}</td>
-                    <td className="truncate">{item.deletedBy ?? '-'}</td>
-                    <td className="truncate" title={item.reason ?? ''}>
-                      {item.reason ?? '-'}
-                    </td>
-                    <td className="col-actions">
-                      {item.mergedInto ? (
-                        <Link to={`/leads/${item.mergedInto}`} className="text-caption text-primary hover:underline">
-                          {t('leads.mergedOpen')}
-                        </Link>
-                      ) : (
-                        <Button variant="ghost" disabled={restore.isPending} title={t('leads.restoreUntil', { at: formatDateTime(item.restorableUntil) })} onClick={() => restore.mutate(item)}>
-                          {t('leads.restore')}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+          <DataTable<DeletedLead>
+            rows={list.data.items}
+            rowKey="id"
+            minWidth={880}
+            columns={[
+              { key: 'name', title: t('leads.colName'), width: 240, fixed: 'left', ellipsis: true, render: (_value, item) => <span title={item.fullName}>{item.fullName}</span> },
+              { key: 'phone', title: t('leads.colPhone'), width: 130, className: 'tabular-nums', render: (_value, item) => item.phone ?? '-' },
+              { key: 'deletedAt', title: t('leads.deletedAt'), width: 150, render: (_value, item) => formatDateTime(item.deletedAt) },
+              { key: 'deletedBy', title: t('leads.deletedBy'), width: 150, ellipsis: true, render: (_value, item) => item.deletedBy ?? '-' },
+              { key: 'reason', title: t('leads.deleteReason'), width: 220, ellipsis: true, render: (_value, item) => <span title={item.reason ?? ''}>{item.reason ?? '-'}</span> },
+              {
+                key: 'actions',
+                title: '',
+                width: 130,
+                fixed: 'right',
+                render: (_value, item) =>
+                  item.mergedInto ? (
+                    <Link to={`/leads/${item.mergedInto}`} className="text-caption text-primary hover:underline">
+                      {t('leads.mergedOpen')}
+                    </Link>
+                  ) : (
+                    <Button variant="ghost" disabled={restore.isPending} title={t('leads.restoreUntil', { at: formatDateTime(item.restorableUntil) })} onClick={() => restore.mutate(item)}>
+                      {t('leads.restore')}
+                    </Button>
+                  ),
+              },
+            ]}
+          />
         )}
         {list.data && list.data.total > 0 && <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />}
       </Card>

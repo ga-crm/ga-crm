@@ -9,7 +9,10 @@ import {
   PREMIUM_FREQUENCIES,
   PRODUCT_ROLES,
 } from '../clients/client.constants.js';
-import { SUCCESS_ACTIVITY_STATUSES } from './infrastructure/import.entities.js';
+import {
+  type ImportScope,
+  SUCCESS_ACTIVITY_STATUSES,
+} from './infrastructure/import.entities.js';
 
 export type CellType =
   | 'agentRef'
@@ -90,6 +93,7 @@ export const AGENTS_SHEET: SheetTemplate = {
       field: 'gender',
       type: 'text',
       requiredColumn: false,
+      maxLength: 50,
       note: 'Không bắt buộc.',
     },
     {
@@ -112,6 +116,7 @@ export const AGENTS_SHEET: SheetTemplate = {
       field: 'phone',
       type: 'text',
       requiredColumn: false,
+      maxLength: 30,
       note: 'Không bắt buộc.',
     },
     {
@@ -133,6 +138,7 @@ export const AGENTS_SHEET: SheetTemplate = {
       field: 'officeCode',
       type: 'text',
       requiredColumn: false,
+      maxLength: 50,
       note: 'Mã văn phòng. Không bắt buộc.',
     },
   ],
@@ -198,6 +204,7 @@ export const LEADS_SHEET: SheetTemplate = {
       field: 'fullName',
       type: 'text',
       requiredColumn: true,
+      maxLength: 200,
       aliases: ['TÊN KH', 'Họ tên'],
       note: 'Bắt buộc.',
     },
@@ -247,6 +254,7 @@ export const LEADS_SHEET: SheetTemplate = {
       field: 'campaignName',
       type: 'text',
       requiredColumn: false,
+      maxLength: 200,
       note: 'Chiến dịch chưa có sẽ được tạo mới theo tên.',
     },
     {
@@ -323,6 +331,7 @@ export const LEADS_SHEET: SheetTemplate = {
       field: 'gender',
       type: 'text',
       requiredColumn: false,
+      maxLength: 50,
       note: 'Không bắt buộc.',
     },
     {
@@ -330,6 +339,7 @@ export const LEADS_SHEET: SheetTemplate = {
       field: 'email',
       type: 'text',
       requiredColumn: false,
+      maxLength: 254,
       note: 'Không bắt buộc.',
     },
     {
@@ -522,6 +532,7 @@ export const CLIENTS_SHEET: SheetTemplate = {
       field: 'name',
       type: 'text',
       requiredColumn: true,
+      maxLength: 200,
       note: 'Họ tên khách hàng.',
     },
     {
@@ -576,20 +587,6 @@ export const CLIENTS_SHEET: SheetTemplate = {
       note: 'Số nguyên. Không bắt buộc.',
     },
     {
-      header: 'Sử dụng D-Connect',
-      field: 'usesDconnect',
-      type: 'yesNo',
-      requiredColumn: false,
-      note: 'Có hoặc Chưa. Không bắt buộc.',
-    },
-    {
-      header: 'Thời gian đăng nhập D-Connect gần nhất',
-      field: 'dconnectLastLoginAt',
-      type: 'datetime',
-      requiredColumn: false,
-      note: 'Định dạng dd/mm/yyyy hh:mm. Không bắt buộc.',
-    },
-    {
       header: 'Đã cập nhật Căn cước',
       field: 'idUpdated',
       type: 'yesNo',
@@ -629,8 +626,6 @@ export const CLIENTS_SHEET: SheetTemplate = {
       'Nam',
       'Đã kết hôn',
       '1200',
-      'Có',
-      '01/11/2026 08:30',
       'Có',
       'Có',
       '15/03/2024 10:00',
@@ -684,6 +679,7 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'insuredName',
       type: 'text',
       requiredColumn: true,
+      maxLength: 200,
       note: 'Họ tên người được bảo hiểm chính.',
     },
     {
@@ -691,6 +687,7 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'status',
       type: 'text',
       requiredColumn: true,
+      maxLength: 100,
       note: 'Ghi như trên Success, ví dụ Đang hiệu lực.',
     },
     {
@@ -935,6 +932,7 @@ export const PRODUCTS_SHEET: SheetTemplate = {
       field: 'status',
       type: 'text',
       requiredColumn: false,
+      maxLength: 100,
       note: 'Ghi như trên Success. Không bắt buộc.',
     },
   ],
@@ -1257,21 +1255,21 @@ export const ACTIVITIES_SHEET: SheetTemplate = {
 };
 
 /**
- * Decided 27/11/2026: the "Dữ liệu" screens say what they take in. "Nhập khách hàng" takes the
- * clients and their policies, policy lines and applications; "Nhập đại lý" the agent tree and the
- * agents' activities. Both are cuts of the same Success workbook, so a full file still imports on
- * either screen, which keeps only its own sheets.
+ * Decided 30/11/2026 (replacing 27/11/2026): each "Dữ liệu" screen does one job, and no two screens
+ * import the same data. "Nhập khách hàng" takes the clients with their policies, policy lines and
+ * applications; "Nhập đại lý" the agent tree; "Nhập hoạt động" the agents' activities. The server
+ * plans and writes only the sheets of the import's scope; any other sheet is left out.
  */
-export const SUCCESS_SCOPES = {
-  clients: [
+export const SUCCESS_SCOPES: Record<ImportScope, readonly string[]> = {
+  CLIENTS: [
     '02_Clients',
     '03_Policies',
     '04_Policy_Products',
     '05_Applications',
   ],
-  agents: ['01_Agents', '07_Activities'],
-} as const;
-export type SuccessScope = keyof typeof SUCCESS_SCOPES;
+  AGENTS: ['01_Agents'],
+  ACTIVITIES: ['07_Activities'],
+};
 
 export const TEMPLATES_BY_KIND = {
   SUCCESS: [

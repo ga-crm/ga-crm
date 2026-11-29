@@ -3,12 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, FileUp, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Button, Container, Dialog, EmptyState, Field, FormError, Input, MODAL_FOOTER, PageHeader, PickList, SearchInput, Select, Spinner, WIDE_FORM_GRID } from '../components/ui'
-import { buttonClass } from '../components/buttonStyles'
+import { CONTAINER, Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, Field, FormError, Input, PageHeader, PickList, SearchInput, Select, Spinner, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
 import { t } from '../i18n'
 import { indexTree, managerCandidates, searchTree, visibleRows } from '../lib/agentTree'
 import { api, errorField, errorMessage } from '../lib/api'
@@ -40,7 +38,7 @@ const agentSchema = z
   .refine((values) => !values.endDate || !values.startDate || values.endDate >= values.startDate, { path: ['endDate'], message: t('validation.endBeforeStart') })
 type AgentValues = z.infer<typeof agentSchema>
 
-const FIELD_ERRORS = { agent_exists: 'agentCode', manager_not_found: 'managerCode' } as const
+const FIELD_ERRORS = { agent_exists: 'agentCode', manager_not_found: 'managerCode', end_before_start: 'endDate' } as const
 
 /** AGT-5: search by name or code, so a GA with thousands of agents does not mean a huge dropdown. */
 function ManagerPicker({ items, value, onChange, id }: { items: AgentNode[]; value: string; onChange: (code: string) => void; id: string }) {
@@ -116,7 +114,7 @@ function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; it
   const seesPersonal = !agent || agent.phone !== undefined
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !errorField(save.error, FIELD_ERRORS) ? errorMessage(save.error) : undefined}>
       <div className={WIDE_FORM_GRID}>
         <Field label={t('agents.code')} htmlFor="agent-code" required error={errors.agentCode?.message}>
           <Input id="agent-code" placeholder={t('placeholder.agentCode')} inputMode="numeric" readOnly={editing} aria-invalid={!!errors.agentCode} {...form.register('agentCode')} />
@@ -172,16 +170,7 @@ function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; it
           </div>
         )}
       </div>
-      <FormError message={save.isError && !errorField(save.error, FIELD_ERRORS) ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -199,21 +188,23 @@ function ManagerForm({ agent, items, onClose }: { agent: AgentDetail; items: Age
     },
   })
   return (
-    <div>
-      <p className="mb-3 text-caption text-ink-meta">{t('agents.managerHint')}</p>
-      <ManagerPicker id="manager-picker" items={candidates} value={managerCode} onChange={setManagerCode} />
-      <div className="mt-3">
-        <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      </div>
-      <div className={MODAL_FOOTER}>
+    <>
+      <DialogBody>
+        <p className="mb-3 text-caption text-ink-meta">{t('agents.managerHint')}</p>
+        <ManagerPicker id="manager-picker" items={candidates} value={managerCode} onChange={setManagerCode} />
+        <div className="mt-3">
+          <FormError message={save.isError ? errorMessage(save.error) : undefined} />
+        </div>
+      </DialogBody>
+      <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {t('common.cancel')}
         </Button>
         <Button disabled={save.isPending} onClick={() => save.mutate()}>
           {t('common.save')}
         </Button>
-      </div>
-    </div>
+      </DialogFooter>
+    </>
   )
 }
 
@@ -318,10 +309,10 @@ export function AgentsPage() {
         action={
           <span className="flex flex-wrap gap-2">
             {canUpload && (
-              <Link to="/agents/import" className={buttonClass('secondary')}>
+              <LinkButton to="/agents/import" variant="secondary">
                 <FileUp aria-hidden size={16} />
                 {t('agents.import')}
-              </Link>
+              </LinkButton>
             )}
             {canEdit && (
               <Button onClick={() => url.set({ create: 1 }, { push: true })}>
@@ -333,8 +324,8 @@ export function AgentsPage() {
         }
       />
 
-      <div className="flex-none bg-chrome">
-        <Container className="flex flex-wrap items-center gap-3 py-2.5">
+      <div className={`${CONTAINER} flex-none pb-3`}>
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-band bg-canvas px-3 py-2.5 md:px-4">
           <SearchInput className="min-w-48 flex-1 sm:max-w-md" label={t('common.search')} placeholder={t('agents.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />
           <span className="flex gap-1">
             <Button variant="ghost" onClick={() => expandAll(true)}>
@@ -344,11 +335,11 @@ export function AgentsPage() {
               {t('agents.collapseAll')}
             </Button>
           </span>
-        </Container>
+        </div>
       </div>
 
-      <Container className="flex min-h-0 flex-1 flex-col gap-6 py-3 lg:flex-row">
-        <div className="min-w-0 flex-1 overflow-auto lg:h-full">
+      <Container className="flex min-h-0 flex-1 flex-col gap-4 pb-4 lg:flex-row md:pb-6">
+        <div className="min-w-0 flex-1 overflow-auto rounded-lg border border-band bg-canvas p-3 lg:h-full">
           {tree.isPending && <Spinner />}
           {tree.isError && <Alert>{errorMessage(tree.error)}</Alert>}
           {tree.data && items.length === 0 && <EmptyState>{canEdit || canUpload ? t('agents.empty') : t('agents.emptyReadOnly')}</EmptyState>}
@@ -384,7 +375,7 @@ export function AgentsPage() {
           )}
         </div>
 
-        <aside className="flex-none overflow-auto rounded-lg bg-chrome p-5 lg:h-full lg:w-96">
+        <aside className="flex-none overflow-auto rounded-lg border border-band bg-canvas p-5 lg:h-full lg:w-96">
           {selected ? (
             <AgentPanel
               key={selected}
@@ -400,10 +391,10 @@ export function AgentsPage() {
         </aside>
       </Container>
 
-      <Dialog wide title={t('agents.addTitle')} open={creating && canEdit} onClose={closeDialogs}>
+      <Dialog size="xl" title={t('agents.addTitle')} open={creating && canEdit} onClose={closeDialogs}>
         {creating && canEdit && <AgentForm items={items} onClose={closeDialogs} onSaved={(code) => url.set({ create: null, agent: code })} />}
       </Dialog>
-      <Dialog wide title={t('agents.editTitle')} open={url.get('edit') === '1' && canEdit && !!selectedAgent.data} onClose={closeDialogs}>
+      <Dialog size="xl" title={t('agents.editTitle')} open={url.get('edit') === '1' && canEdit && !!selectedAgent.data} onClose={closeDialogs}>
         {url.get('edit') === '1' && canEdit && selectedAgent.data && <AgentForm key={selected} agent={selectedAgent.data} items={items} onClose={closeDialogs} onSaved={closeDialogs} />}
       </Dialog>
       <Dialog title={t('agents.changeManager')} open={url.get('move') === '1' && canEdit && !!selectedAgent.data} onClose={closeDialogs}>

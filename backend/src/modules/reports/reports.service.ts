@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ApiException, ErrorCode, forbidden } from '../../common/errors.js';
-import { Permission, Role } from '../../common/rbac.js';
+import { hasClientBook, Permission, Role } from '../../common/rbac.js';
 import type { Actor, Scope } from '../../common/rbac.js';
 import { and, positional, sql } from '../../core/persistence/fragment.js';
 import { rowsOf } from '../../core/persistence/sql.js';
@@ -573,12 +573,16 @@ export class ReportsService {
    * Decided 26/11/2026: the activities behind one number of R2, with whether each counts and why
    * not (a repeat of the same person that day, or a Success draft / rejected row), so a manager can
    * check it against the lead or Success. Only agents in the viewer's report (RPT-3). Someone
-   * without a client book (Marketing, Admin) sees no Success content or client name (CUS-16).
+   * without a client book sees no Success content or client name (CUS-16); Admin has one since
+   * 27/11/2026. Phones are never part of it.
    */
   async activityDetails(actor: Actor, query: ActivityDetailsQueryDto) {
     const { from, to, start, end } = this.period(query);
     const LIMIT = 500;
-    const detailed = actor.reach !== 'NONE';
+    const detailed = hasClientBook(actor);
+    // Decided 29/11/2026: a lead's notes are its assignee's own; the director and Admin read them
+    const readsLeadNotes =
+      actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin);
     return this.run(actor, async (db, scope) => {
       const crmParams: unknown[] = [scope.tenantId, start, end, query.agents];
       const crm = await rowsOf<{
@@ -662,7 +666,13 @@ export class ReportsService {
               clientId: detailed ? item.clientId : null,
               person:
                 item.leadName ?? (detailed && onClient ? item.clientName : null),
-              text: onClient && !detailed ? null : item.note,
+              text: onClient
+                ? detailed
+                  ? item.note
+                  : null
+                : readsLeadNotes || item.agentCode === actor.agentCode
+                  ? item.note
+                  : null,
               location: null,
             };
           }

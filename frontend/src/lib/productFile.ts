@@ -19,6 +19,12 @@ export const headerKey = (value: string): string =>
 
 type Field = keyof ProductRow
 
+/**
+ * A row as the file gives it. IMP-5: a column the file lacks is left out, so the API keeps what the
+ * product has; a blank cell of a column the file has is null and clears the value.
+ */
+export type ProductFileRow = Pick<ProductRow, 'productCode' | 'productName' | 'productRole'> & Partial<Omit<ProductRow, 'productCode' | 'productName' | 'productRole'>>
+
 /** Section 19.9: the columns of 11_Products, by their header as written in the file. */
 const COLUMNS: Record<string, Field> = {
   product_code: 'productCode',
@@ -59,7 +65,7 @@ export interface ProductFilePreview {
   /** Rows that hold anything below the header. */
   found: number
   /** Valid rows, ready to send. */
-  rows: ProductRow[]
+  rows: ProductFileRow[]
   /** Rows left out, with the Excel row number. */
   problems: { r: number; code: string | null; reasons: RowProblem[] }[]
   /** Required headers the sheet lacks; nothing can be read without them. */
@@ -85,7 +91,7 @@ function age(cell: Cell | undefined): number | null | undefined {
 }
 
 /** Checks one data row; a row is sent only when it has no problem, so the API never sees a bad one. */
-export function readProductRow(fields: readonly (Field | null)[], cells: readonly Cell[]): { row: ProductRow; reasons: RowProblem[] } {
+export function readProductRow(fields: readonly (Field | null)[], cells: readonly Cell[]): { row: ProductFileRow; reasons: RowProblem[] } {
   const value = (field: Field) => {
     const index = fields.indexOf(field)
     return index < 0 ? undefined : cells[index]
@@ -105,19 +111,18 @@ export function readProductRow(fields: readonly (Field | null)[], cells: readonl
   const statusText = text(value('ruleStatus'))
   const ruleStatus = statusText === null ? undefined : RULE_STATUSES.find((status) => status === statusText.toUpperCase())
   if (statusText !== null && !ruleStatus) reasons.push('badRuleStatus')
-  const row: ProductRow = {
+  // IMP-5: only the columns the file has; undefined leaves the stored value untouched
+  const optional: Partial<Record<Field, unknown>> = {}
+  const put = (field: Field, read: unknown) => {
+    if (fields.includes(field)) optional[field] = read
+  }
+  for (const field of ['category', 'gender', 'waitingPeriod', 'keyBenefits', 'fitRule', 'triggerEvent'] as const) put(field, text(value(field)))
+  for (const field of ['minEntryAge', 'maxEntryAge', 'maxCoverAge'] as const) put(field, ages[field] ?? null)
+  const row: ProductFileRow = {
     productCode: code ?? '',
     productName: name ?? '',
     productRole: role ?? '',
-    category: text(value('category')),
-    minEntryAge: ages.minEntryAge ?? null,
-    maxEntryAge: ages.maxEntryAge ?? null,
-    maxCoverAge: ages.maxCoverAge ?? null,
-    gender: text(value('gender')),
-    waitingPeriod: text(value('waitingPeriod')),
-    keyBenefits: text(value('keyBenefits')),
-    fitRule: text(value('fitRule')),
-    triggerEvent: text(value('triggerEvent')),
+    ...(optional as Partial<ProductRow>),
     // Left out when blank, so an update keeps the status the product has
     ...(ruleStatus && { ruleStatus: ruleStatus as RuleStatus }),
   }

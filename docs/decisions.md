@@ -1227,8 +1227,8 @@ Chủ dự án yêu cầu ngày 26/11/2026: trang lead có phần "nhân viên �
 | Dữ liệu | Bảng `lead_supporters` (lead, người dùng, người thêm, thời điểm), duy nhất theo (lead, người dùng). Người hỗ trợ là **người dùng** đang hoạt động của GA (có hoặc không có mã đại lý), không phải người được giao của lead. Migration `LeadSupporters1764777600000` | Một lead vẫn chỉ có một người được giao (LEAD-7); người hỗ trợ là quan hệ thêm |
 | Thấy lead (LEAD-6) | `LeadsService.visible` (điểm duy nhất giới hạn lead mỗi người thấy) nhận thêm lead mà người xem là người hỗ trợ: danh sách, bảng kanban, đếm, chi tiết, @nhắc tên đều theo | Không phải sửa từng API |
 | Che số điện thoại (PDP-3) | Không đổi quy tắc: ai **không làm việc được** trên lead (LEAD-7) thì API trả số đã che `0912***678`. Người hỗ trợ không làm việc được trên lead nên số luôn được che ở chi tiết, danh sách, kanban và lịch sử đổi số; tìm theo số điện thoại vốn chỉ dành cho người quản lý lead | Che ở backend, đúng yêu cầu; test `lead-supporters.e2e-spec.ts` kiểm tra số thật không xuất hiện trong mọi phản hồi |
-| Người hỗ trợ làm được gì | Chủ dự án làm rõ 26/11/2026: người được giao và người hỗ trợ **cùng làm việc trên một lead**, thêm người hỗ trợ không thay người được giao (ví dụ: anh B được giao liên hệ khách A, anh C làm mentor hỗ trợ anh B tư vấn). Người hỗ trợ: xem mọi trường trừ số điện thoại, **ghi chú**, **tạo / sửa / hoàn thành việc cần làm** của lead (việc vẫn đứng tên người được giao), **góp ý** (CMT-1), tự rời. Không làm: sửa thông tin lead, cập nhật Nhu cầu / Trạng thái / Giai đoạn, **ghi liên hệ** (gọi, Zalo, gặp), liên kết khách hàng, thêm / bỏ người hỗ trợ khác. API trả `canContribute` (ghi chú, việc) bên cạnh `canWork` | Ghi liên hệ chuyển lead sang "Đã liên hệ" và đóng việc "liên hệ trong 48 giờ" của người được giao (LEAD-18, LEAD-29), nên vẫn là việc của người được giao. Chủ dự án xác nhận ngày 26/11/2026: giữ như vậy, người hỗ trợ không ghi liên hệ |
-| Ai thêm / bỏ | Người làm việc được trên lead (người được giao, người quản lý lead) và quản lý tuyến có `leads.assign_line` với lead trong tuyến mình. Thêm thì báo cho người được thêm (thông báo `LEAD_SUPPORT`), ghi lịch sử lead ("Thêm người hỗ trợ" / "Bỏ người hỗ trợ" kèm tên, không phải giá trị cũ đổi thành mới) và audit `CREATE` / `DELETE` `lead_supporter` | |
+| Người hỗ trợ làm được gì | Chủ dự án làm rõ 26/11/2026: người được giao và người hỗ trợ **cùng làm việc trên một lead**, thêm người hỗ trợ không thay người được giao (ví dụ: anh B được giao liên hệ khách A, anh C làm mentor hỗ trợ anh B tư vấn). Người hỗ trợ: xem mọi trường trừ số điện thoại, ~~**ghi chú**~~ (bỏ từ 29/11/2026), **tạo / sửa / hoàn thành việc cần làm** của lead (việc vẫn đứng tên người được giao), **góp ý** (CMT-1), tự rời. Không làm: sửa thông tin lead, cập nhật Nhu cầu / Trạng thái / Giai đoạn, **ghi liên hệ** (gọi, Zalo, gặp), liên kết khách hàng, thêm / bỏ người hỗ trợ khác. API trả `canContribute` (ghi chú, việc) bên cạnh `canWork` | Ghi liên hệ chuyển lead sang "Đã liên hệ" và đóng việc "liên hệ trong 48 giờ" của người được giao (LEAD-18, LEAD-29), nên vẫn là việc của người được giao. Chủ dự án xác nhận ngày 26/11/2026: giữ như vậy, người hỗ trợ không ghi liên hệ |
+| Ai thêm / bỏ | ~~Người làm việc được trên lead (người được giao, người quản lý lead) và quản lý tuyến có `leads.assign_line` với lead trong tuyến mình.~~ Từ 29/11/2026 chỉ Giám đốc GA và Quản trị viên, xem mục "Người hỗ trợ qua yêu cầu". Thêm thì báo cho người được thêm (thông báo `LEAD_SUPPORT`), ghi lịch sử lead ("Thêm người hỗ trợ" / "Bỏ người hỗ trợ" kèm tên, không phải giá trị cũ đổi thành mới) và audit `CREATE` / `DELETE` `lead_supporter` | |
 | Phân công | Lead chỉ thấy vì hỗ trợ không phải của mình để phân công: `canAssign` chỉ đúng với lead trong tuyến; "Chọn tất cả theo bộ lọc" (LEAD-24) không lấy các lead này; trên danh sách dòng đó có nhãn "Hỗ trợ" và không chọn được | Trước đây coi mọi lead quản lý tuyến thấy là lead trong tuyến |
 | Giao diện | Trang lead có thẻ "Người hỗ trợ (n)": danh sách, ô chọn người và nút thêm, bỏ / rời. Người hỗ trợ thấy dòng nhắc số điện thoại được che | |
 | API | `GET /leads/:id` trả thêm `supporters`, `supporting`, `canSupport`; `GET /leads/:id/supporters/candidates`, `POST /leads/:id/supporters {userId}`, `DELETE /leads/:id/supporters/:userId` | |
@@ -1273,16 +1273,21 @@ Chủ dự án yêu cầu ngày 26-27/11/2026, trả lời các câu hỏi làm 
 | Vai trò | Giám đốc GA → Quản trị viên → Trưởng ban → Trưởng nhóm → Tư vấn viên. **Bỏ Marketing** (Quản trị viên nhận việc của Marketing). **Gộp Chủ GA vào Giám đốc GA** (mã `GAD`): quyền cao nhất. Quản trị viên nền tảng giữ nguyên |
 | Mọi vai trò là nhân viên kinh doanh | Ai cũng có thể có khách riêng (lead, khách có hợp đồng) theo mã đại lý của mình, kể cả Quản trị viên |
 | Thấy khách | Giám đốc: tất cả. Quản trị viên: tất cả nhưng chỉ phần mô tả. Trưởng ban, Trưởng nhóm, Tư vấn viên: **chỉ khách của mình**; quản lý tuyến xem số liệu báo cáo của tuyến, không xem khách của tuyến dưới |
-| Số điện thoại khách | Chỉ **người phụ trách khách** và **Giám đốc** thấy; mọi người khác (kể cả Quản trị viên, người hỗ trợ) nhận số đã che từ API |
+| Số điện thoại khách | Chỉ **người phụ trách khách** và **Giám đốc** thấy; mọi người khác (kể cả Quản trị viên, người hỗ trợ) nhận số đã che từ API. Từ 29/11/2026 số bị che **không còn chữ số nào** (`**********`, cùng độ dài cho mọi số), thay cho cách cũ để lộ 4 số đầu và 3 số cuối (`0912***678`); áp dụng cho trang lead, trang khách, lịch sử đổi số và nhật ký. Dạng `0912***678` chỉ còn làm khóa ghép khách giữa CRM và file Success (IMP-32), không bao giờ trả ra ngoài |
 | Bỏ khách | Lead 30 ngày không được chăm sóc (Giám đốc đổi số ngày trong Cài đặt GA), hoặc được đánh dấu Chốt xịt / Không quan tâm, rời người phụ trách về **kho chờ phân công**. Giám đốc và Quản trị viên thấy kho |
 | Phân công | Giám đốc phân công có hiệu lực ngay. Quản trị viên, Trưởng ban, Trưởng nhóm phân công thành **yêu cầu chờ Giám đốc duyệt**; trong lúc chờ, khách vẫn ở chỗ cũ. Người nhận khách thấy số điện thoại từ khi phân công có hiệu lực |
 | Quản trị viên bị hạn chế | Không sửa Cài đặt GA, Ma trận phân quyền, Cài đặt trợ lý AI; không xem Nhật ký, Tra cứu trò chuyện; không duyệt phân công |
-| Phần 1 (xong 27/11/2026) | Migration `DropMarketingRole`: tài khoản Marketing thành Quản trị viên, quyền của Marketing trong ma trận gộp vào Quản trị viên. Migration `GaDirector`: tài khoản Chủ GA (`GA_HEAD`) thành Giám đốc GA (`GAD`); Giám đốc GA luôn có mọi quyền, thấy toàn GA, không còn trong ma trận; mã đại lý **không bắt buộc** với Giám đốc GA (Chủ GA cũ chưa có mã; có mã thì nằm trong cây hạng SUM). Mã lỗi `last_ga_head` giữ tên, nghĩa là "GA phải còn ít nhất một Giám đốc GA đang hoạt động". Tài khoản Marketing cũ giờ là Quản trị viên nên phải cài xác thực hai lớp (USER-16) |
+| Phần 1 (xong 27/11/2026) | Migration `DropMarketingRole`: tài khoản Marketing thành Quản trị viên, quyền của Marketing trong ma trận gộp vào Quản trị viên. Migration `GaDirector`: tài khoản Chủ GA (`GA_HEAD`) thành Giám đốc GA (`GAD`); Giám đốc GA luôn có mọi quyền, thấy toàn GA, không còn trong ma trận; mã đại lý lúc đó không bắt buộc với Giám đốc GA (từ 29/11/2026 thì bắt buộc với mọi người, xem dòng "Mã đại lý bắt buộc với mọi người"); có mã thì nằm trong cây hạng SUM. Mã lỗi `last_ga_head` giữ tên, nghĩa là "GA phải còn ít nhất một Giám đốc GA đang hoạt động". Tài khoản Marketing cũ giờ là Quản trị viên nên phải cài xác thực hai lớp (USER-16) |
 | Phần 2 (xong 27/11/2026) | Lead: Giám đốc và người có `leads.manage` (Quản trị viên) thấy mọi lead; người khác chỉ lead của mình (`AccessService.leadAgentCodes`). Khách hàng: Giám đốc và Quản trị viên thấy mọi khách; người khác chỉ khách mình phụ trách (`ClientsService.reach`). Số điện thoại lead và khách, lịch sử đổi số, và địa chỉ liên hệ của hợp đồng chỉ trả cho người phụ trách và Giám đốc (`seesPhoneOf`); tìm theo số chỉ ra khách mà người tìm thấy được số. Danh sách việc "của đội" chỉ còn cho Giám đốc. Chỉ Giám đốc thêm khách cho đại lý khác; người khác thêm cho chính mình. Báo cáo của quản lý tuyến vẫn tính cả tuyến (số liệu, không có khách) |
 | Phần 3 (xong 27/11/2026) | Lead được đánh dấu Chốt xịt (`careStatus` DROPPED), Không quan tâm (`careStatus` hoặc `interest` NOT_INTERESTED), hoặc quá số ngày không liên hệ (`leadRules.abandonDays`, mặc định 30, tính từ lần liên hệ gần nhất hoặc lúc được giao; Giám đốc đổi trong Cài đặt GA) thì về **kho chờ phân công**: bỏ người phụ trách, ghi `released_at`, `released_from`, `release_reason` (migration `LeadRelease`), hủy mọi việc đang mở của lead, ghi lịch sử ("Về kho chờ phân công", người thay đổi để trống = "Hệ thống" khi do vòng quét hằng ngày) và audit `ASSIGN`. Vòng quét chạy cùng vòng thông báo buổi sáng (`RemindersService.morning`). Danh sách lead có tab "Khách bị bỏ" cho Giám đốc và Quản trị viên; trang lead ghi ngày, người phụ trách cũ và lý do. Giao lại thì xóa dấu "bị bỏ" và người mới thấy số điện thoại |
 | Ngoại lệ phần 3 | Lead tự khai thác của tư vấn viên còn làm việc không về kho, kể cả khi bị đánh dấu Chốt xịt hay quá hạn chăm sóc (LEAD-9) | Chủ dự án xác nhận ngày 27/11/2026 |
 | Chưa làm (phần 3) | Dòng của file 13_Leads đặt Chốt xịt / Không quan tâm chưa đưa lead về kho (chỉ thao tác trên ứng dụng và vòng quét); chưa có thông báo khi lead về kho | |
 | Phần 4 (xong 27/11/2026) | Bảng `assignment_requests` (migration `AssignmentRequests`). Giám đốc phân công lead (`POST /leads/assign`) hay khách (`POST /clients/assign`) thì có hiệu lực ngay. Người khác có quyền phân công (Quản trị viên với `leads.manage`, quản lý tuyến với `leads.assign_line`, ai được cấp `clients.assign`) thì API tạo **yêu cầu chờ duyệt** (trả `{ assigned: 0, requested, requestId }`), khách ở nguyên chỗ cũ, Giám đốc nhận thông báo `ASSIGN_REQUESTED`. Không ai yêu cầu chuyển khách mình không thấy (quản lý tuyến chỉ chuyển được lead của chính mình). Trang "Duyệt phân công" (`/assignment-requests`): Giám đốc thấy mọi yêu cầu, Duyệt (áp dụng như Giám đốc tự giao: lịch sử, audit, thông báo người nhận) hoặc Từ chối kèm ghi chú; người gửi thấy yêu cầu của mình, rút được yêu cầu còn chờ, nhận thông báo `ASSIGN_DECIDED`. Trang không trả số điện thoại khách. Audit `assignment_request` khi gửi và khi xử lý |
+| Rà soát 29/11/2026 | Quản trị viên được tính là có "sổ khách" ở mọi nơi (`hasClientBook` trong `common/rbac.ts`), khớp với danh sách khách: trang lead hiện khách hàng mà lead đã trở thành, trang sản phẩm hiện hợp đồng, Quản trị viên được nhắc tên (@) trong bình luận về khách, báo cáo "chi tiết hoạt động" hiện tên khách và nội dung Success. Số điện thoại vẫn bị che |
+| Quản trị viên trên Cây đại lý | Chủ dự án quyết định 29/11/2026: Quản trị viên có mã đại lý nằm trên cây **hạng FC, ngay dưới Giám đốc GA** (quản lý chọn trên form bị bỏ qua; Giám đốc chưa có trên cây thì Quản trị viên đứng đầu nhánh). Nhờ vậy Quản trị viên tự thêm khách cho mình, được Giám đốc giao lead và khách, thấy số điện thoại khách của mình. Migration `AdminOnTree` đưa các Quản trị viên đã có mã lên cây |
+| Mã đại lý bắt buộc với mọi người | Chủ dự án quyết định 29/11/2026 (mở rộng ROLE-2): **mọi vai trò trong GA** (Giám đốc GA, Quản trị viên, Trưởng ban, Trưởng nhóm, Tư vấn viên) phải có mã đại lý → `400 agent_code_required`. Mã đại lý là **mã kinh doanh** định danh nhân viên. Tạo GA ở trang nền tảng cũng bắt buộc mã cho Giám đốc. Tài khoản tạo trước chưa có mã vẫn dùng được, đến lần sửa tài khoản thì phải nhập mã |
+| Khách và lead không phụ thuộc tài khoản | Lead và khách gắn với **mã đại lý**, không gắn với tài khoản người dùng. Nhân viên nghỉ thì tài khoản được lưu trữ (USER-9), không xóa; lead và khách vẫn còn nguyên dưới mã của họ, hiện ở "Người đã nghỉ" để Giám đốc giao lại. Chỉ lời mời chưa chấp nhận và chưa có lịch sử mới bị xóa hẳn (USER-14). Lưu ý USER-13: lưu trữ trả lại mã, người mới nhận lại mã đó sẽ nhận luôn khách còn đứng tên mã |
+| Trợ lý AI | Chủ dự án quyết định 29/11/2026: Quản trị viên được dùng trợ lý AI mặc định (`ai.use`), như Trưởng ban, Trưởng nhóm, Tư vấn viên. Migration `AdminAiUse` thêm quyền này cho Quản trị viên trong ma trận phân quyền của các GA đã có; Giám đốc vẫn bỏ được ở Ma trận phân quyền. Cài đặt trợ lý AI vẫn chỉ Giám đốc |
 | Ngoại lệ phần 4 | Tạo lead có chọn người phụ trách và file 13_Leads có cột TÊN TVV vẫn giao ngay, không qua duyệt: đây là việc chia lead mới hằng ngày của Quản trị viên. Chỉ việc chuyển lead hoặc khách đã có người phụ trách sang người khác mới chờ Giám đốc duyệt | Chủ dự án quyết định ngày 27/11/2026 |
 
 ## 2026-11-27: Nhóm "Dữ liệu" tách theo loại dữ liệu: Nhập lead, Nhập khách hàng, Nhập đại lý
@@ -1307,6 +1312,180 @@ Chủ dự án yêu cầu ngày 27/11/2026: bỏ ô "Nhóm tuổi" ở cả back
 | API và giao diện | Form thêm / sửa khách không còn ô Nhóm tuổi (gửi `ageBand` thì `400 invalid_input`); danh sách, trang khách, gợi ý liên kết lead, ô chọn người trong gia đình không còn hiện nhóm tuổi. Trang khách ghi "Ngày sinh" (ngày sinh đầy đủ, hoặc ngày-tháng khi chỉ có vậy) | Lịch sử thay đổi cũ vẫn hiện nhãn "Nhóm tuổi" |
 | File Success 02_Clients | Bỏ cột `age_band` khỏi file mẫu và khỏi danh mục giá trị; file thật còn cột này thì cột bị bỏ qua | |
 | Gợi ý lead thành khách (LEAD-32) | Điểm "cùng tuổi" (0,1) chỉ còn khi khách có ngày sinh đầy đủ (lệch không quá 3 tuổi); trước đây khách chỉ có nhóm tuổi cũng được tính | Gợi ý cho khách nhập từ Success (thường chỉ có ngày-tháng sinh) bớt một tiêu chí |
+
+## 2026-11-29: Ô nhập liệu theo kiểu Ant Design; một mẫu chung cho mọi hộp thoại
+
+Chủ dự án chọn 29/11/2026, sau khi xem các mẫu đặt cạnh nhau (trang xem thử, đã xóa).
+
+| Điểm | Quyết định |
+|---|---|
+| Ô nhập (`Input`, `Textarea`, `Select`) | Theo ô nhập của Ant Design, dùng màu của app: viền xám nhạt, rê chuột viền xanh, khi chọn viền xanh và quầng xanh nhạt 2px, chữ gợi ý rất nhạt và không đổi khi chọn, ô bị khóa nền xám nhạt. Chiều cao giữ 36px (44px trên điện thoại) và góc bo 8px theo design hiện tại, khác 32px / 6px của Ant Design |
+| Phần kèm trong ô | `Input` có thêm biểu tượng phía trước, chữ phía sau, nút xóa nhanh (hiện khi có chữ), đếm ký tự; ô mật khẩu tự có nút hiện / ẩn. Ô tìm kiếm của các danh sách dùng biểu tượng kính lúp và nút xóa nhanh này |
+| Ô chọn đang ở lựa chọn trống | Chữ nhạt như chữ gợi ý ("Chọn ...", "Tất cả ...") |
+| Bố cục và màu | Chủ dự án yêu cầu 29/11/2026, theo bố cục của Ant Design: header và thanh bên (sider) nền trắng, ngăn với nội dung bằng đường kẻ mảnh; vùng nội dung nền xám nhạt, mỗi khối của trang là một khung trắng bo góc (bộ lọc, danh sách, thông tin). Thay cho cách cũ: header, thanh bên và dải bộ lọc cùng màu xám, nội dung nền trắng. Thanh bên rộng 240px, mỗi dòng cao 44px |
+| Bảng dữ liệu | Chủ dự án chọn 29/11/2026 kiểu bảng có khung của Ant Design: khung bo góc nhạt bao quanh bảng, tiêu đề nền xám rất nhạt, đường kẻ giữa mọi cột và mọi dòng, dòng cao hơn (cách trên dưới 12px), rê chuột thì dòng xám nhạt, dòng được tích chọn (danh sách lead, khách hàng) nền xanh nhạt. Bảng của một danh sách cuộn bên trong khung, và dải phân trang nằm trong cùng khung đó, ngay dưới các dòng, nền xám như hàng tiêu đề |
+| Hộp thoại | Mọi hộp thoại dùng một mẫu: phần đầu (tiêu đề, mô tả), phần thân cuộn được, phần chân cố định; 4 cỡ sm / md / lg / xl. Form trong hộp thoại dùng `DialogForm` (một dòng lỗi giữ chỗ, nút Hủy rồi nút chính). Nút Hủy cùng một kiểu ở mọi hộp thoại |
+
+## 2026-11-29: Nguồn gốc lead chỉ Giám đốc GA thêm (thay OPT-13 ngày 24/11/2026)
+
+Chủ dự án yêu cầu 29/11/2026.
+
+| Điểm | Quyết định |
+|---|---|
+| Form thêm / sửa lead | Ô "Nguồn gốc" chỉ chọn trong danh sách của GA; gõ chỉ để tìm, không thêm giá trị mới. API từ chối nguồn gốc không có trong danh sách hoặc đã ẩn (`400 unknown_option`), kể cả với Giám đốc |
+| Ai thêm nguồn gốc | Chỉ Giám đốc GA, ở mục mới **"Nguồn gốc lead"** trên thanh bên (nhóm Thiết lập, `/lead-sources`); Quản trị viên xem. Trang "Danh mục" bỏ tab Nguồn gốc |
+| Vẫn tự thêm | File lead (IMP-25) và form đăng ký công khai (CMP-4) vẫn ghi nguồn gốc mới vào danh sách như trước |
+| GA mới | Danh sách nguồn gốc trống cho đến khi Giám đốc thêm; form lead báo "Giám đốc GA thêm nguồn gốc ở mục Nguồn gốc lead". Dữ liệu mẫu có sẵn 5 nguồn gốc (Facebook, Zalo, Giới thiệu, Hội thảo, Website) |
+
+## 2026-11-29: Ẩn ô "Đồng ý liên hệ" trên ứng dụng
+
+Chủ dự án yêu cầu 29/11/2026: form thêm lead, form sửa lead, trang lead và form tạo lead cho người thân không còn ô / dòng "Đồng ý liên hệ". Lead tạo trên ứng dụng lưu là chưa hỏi; sửa lead không đổi giá trị đã lưu. Form đăng ký công khai và file lead vẫn ghi giá trị này; lịch sử thay đổi cũ vẫn hiện.
+
+## 2026-11-29: Bỏ code seed; dữ liệu demo chỉ nằm trong database Docker
+
+Chủ dự án yêu cầu 29/11/2026: xóa các file seed khỏi source code (`backend/src/seed/`, lệnh `npm run seed`, `npm run seed:reset`, test `seed`). Dữ liệu demo chỉ còn trong database Docker của máy dev: GA `GA-TEST` với đủ vai trò, 44 lead, 60 khách hàng trên 45 hợp đồng, người thân, lịch sử chăm sóc, khách giới thiệu (nạp một lần ngày 29/11/2026 qua chính các dịch vụ của ứng dụng). Database mới chỉ có Quản trị nền tảng. Dữ liệu cố định của test tích hợp chuyển sang `backend/test/support/demo-data.ts` (chỉ test dùng).
+
+## 2026-11-29: Người hỗ trợ qua yêu cầu, Giám đốc GA duyệt
+
+Chủ dự án yêu cầu 29/11/2026: nhân viên không tự thêm người hỗ trợ và không tự rời hỗ trợ; mọi thay đổi đi qua trang **"Duyệt yêu cầu"** (trước là "Duyệt phân công"). Thay cho dòng "Ai thêm / bỏ" của mục "Người hỗ trợ" ngày 26/11/2026.
+
+| Điểm | Quyết định |
+|---|---|
+| Ai thêm / bỏ | Chỉ **Giám đốc GA** và **Quản trị viên** thêm hoặc bỏ người hỗ trợ (`managesSupport`). Người được giao, người quản lý lead, quản lý tuyến không còn nút thêm; gọi API thì `403` |
+| Yêu cầu người hỗ trợ | Người làm việc được trên lead bấm **"Yêu cầu hỗ trợ"**, ghi cần hỗ trợ gì (không bắt buộc, tối đa 500 ký tự) → yêu cầu `SUPPORT` báo cho Giám đốc GA và Quản trị viên. Họ bấm "Chọn người hỗ trợ" trên trang Duyệt yêu cầu, hoặc thêm thẳng ở trang lead; thêm người hỗ trợ là trả lời mọi yêu cầu đang chờ của lead đó (Đã duyệt, báo người gửi). Có thể từ chối kèm ghi chú. Một lead chỉ có một yêu cầu đang chờ: gửi lại trả về yêu cầu cũ; người gửi rút được |
+| Xin rời hỗ trợ | Người hỗ trợ bấm **"Xin rời hỗ trợ"** → yêu cầu `LEAVE_SUPPORT` chỉ Giám đốc GA duyệt (Quản trị viên không duyệt loại này). Trong lúc chờ vẫn là người hỗ trợ như cũ; duyệt thì rời, lead hết hiện với người đó. Giám đốc GA tự rời được ngay |
+| Dữ liệu | Bảng `assignment_requests` nhận thêm hai loại `SUPPORT`, `LEAVE_SUPPORT` và cột `reason`. Migration `LeaveSupportRequests1765641600000`. Audit `CREATE` / `UPDATE` `assignment_request` như yêu cầu phân công |
+| API | `POST /leads/:id/support-requests {reason?}`; `DELETE /leads/:id/supporters/:userId` trả `200 {requested, requestId}` (trước là `204`); `POST /assignment-requests/:id/approve {userId}` với yêu cầu `SUPPORT`. `GET /leads/:id` trả thêm `canRequestSupport`, `supportRequest`, `leaveRequestId` |
+
+## 2026-11-29: Góp ý của lead thành tab riêng, không nhắc tên (@)
+
+Chủ dự án yêu cầu 29/11/2026: lead là khách của người được giao, nên phần "Góp ý" tách khỏi tab Thông tin thành tab **"Góp ý (n)"** trên trang lead, và ô góp ý **không còn nhắc tên (@)** cùng dòng hướng dẫn. Góp ý vẫn đến những người đang xem được lead và người được giao vẫn thấy nhãn "Góp ý mới" (CMT-1, CMT-3). Thông báo góp ý mở thẳng tab này (`/leads/:id?tab=comments`). Góp ý ở trang khách hàng giữ nguyên nhắc tên. API vẫn nhận `mentions` cho lead, nhưng chỉ nhận người xem được lead như trước.
+
+## 2026-11-29: Tab "Đang hỗ trợ" trong danh sách lead
+
+Chủ dự án báo 29/11/2026: được thêm làm người hỗ trợ nhưng lead không hiện trong danh sách của mình, chỉ mở được qua thông báo. Lý do: tab "Lead của tôi" chỉ lấy lead **được giao** cho mình, còn Tư vấn viên không có tab "Tất cả". Danh sách lead có thêm tab **"Đang hỗ trợ (n)"** cho mọi người (`GET /leads?supporting=1`, `GET /leads/counts` trả thêm `supporting`). "Lead của tôi" giữ nghĩa cũ.
+
+## 2026-11-29: Bỏ "Bộ lọc đã lưu" (khác LEAD-38)
+
+Chủ dự án yêu cầu 29/11/2026: bỏ hẳn phần lưu bộ lọc có tên của danh sách lead, cả giao diện lẫn API. Đã xóa `GET/POST /leads/filters`, `DELETE /leads/filters/:id`, mã lỗi `filter_exists`, `filter_limit` và bảng `saved_filters` (migration `DropSavedFilters1765728000000`, xóa luôn các bộ lọc đã lưu). Bộ lọc đang dùng vẫn nằm trên địa chỉ trang như trước, nên tải lại trang hay gửi đường dẫn vẫn giữ được.
+
+## 2026-11-29: Dải bộ lọc của danh sách lead gọn lại
+
+Chủ dự án yêu cầu 29/11/2026: trên dải lọc chỉ còn ô tìm tên / số điện thoại và Trạng thái; các bộ lọc còn lại (Nhu cầu, Giai đoạn, Nguồn gốc, Chiến dịch, Sản phẩm, Tỉnh / thành, Xã / phường, Người được giao, Từ ngày, Đến ngày) nằm trong nút **"Bộ lọc"**, nút ghi số bộ lọc đang bật. Thành phần dùng chung `MoreFilters` trong `components/ui.tsx`.
+
+## 2026-11-29: Thanh tab kiểu gạch chân, trang lead sắp lại
+
+Chủ dự án yêu cầu 29/11/2026, theo Ant Design:
+- **Thanh tab** (mọi màn hình): một đường kẻ mảnh dưới cả thanh; tab đang chọn chữ xanh, có vạch xanh 2px dưới chữ; thay cho nền xanh nhạt quanh tab.
+- **Trang lead**: nút **"Sửa thông tin lead"** nằm trên đầu trang, ngang tên lead và cạnh nút "Phân công" (Tư vấn viên chỉ thấy nút sửa). Tiêu đề từng phần ("Thông tin", "Cập nhật trạng thái", "Góp ý") nằm ngoài khung, khung chỉ chứa nội dung.
+
+## 2026-11-29: Ghi chú là của riêng người phụ trách lead; tách khỏi Góp ý
+
+Chủ dự án quyết định 29/11/2026: "Ghi chú" và "Góp ý" là hai nghiệp vụ khác nhau.
+- **Ghi chú cá nhân** (ghi chú và ghi liên hệ Gọi điện / Zalo / Gặp mặt, NOTE-1..4): **chỉ người phụ trách lead** (người được giao) viết → người khác gọi API nhận `403 lead_not_yours`. **Chỉ người phụ trách, Giám đốc GA và Quản trị viên đọc**; người hỗ trợ và quản lý tuyến không nhận ghi chú từ API (`interactions` rỗng, lịch sử sửa / xóa ghi chú cũng ẩn). `GET /leads/:id` trả thêm `canNote`, `seesNotes`. Thay cho quyết định 26/11/2026 cho người hỗ trợ viết ghi chú.
+- **Góp ý** (CMT) là kênh trao đổi của mọi người xem được lead, ở tab riêng.
+- Giao diện: phần "Ghi chú cá nhân (n)" dạng sổ ghi chú (ô viết trên cùng, ghi chú mới nhất trước, mỗi mục ghi thời gian và loại liên hệ, chỉ ghi tên người viết khi khác người phụ trách). Giám đốc và Quản trị viên thấy dòng nhắc dùng tab Góp ý; người khác không thấy phần này.
+- Báo cáo "chi tiết hoạt động" (R2): nội dung ghi chú liên hệ trên lead chỉ hiện với Giám đốc GA, Quản trị viên và chính tư vấn viên ghi nó; quản lý tuyến vẫn thấy dòng hoạt động (loại, thời gian, lead) nhưng không thấy nội dung.
+
+## 2026-11-29: Tag kiểu Ant Design, có icon
+
+Chủ dự án chọn 29/11/2026 (mẫu B trong các mẫu xem thử): mọi tag trạng thái có nền nhạt, viền cùng màu và icon trước chữ. Tag xám đậm hơn nền nội dung một bậc để thấy rõ trên nền xám. Icon theo nghĩa: Quá hạn (đồng hồ báo), Mới được giao (người +), Hỗ trợ (bắt tay), Góp ý mới (tin nhắn), Lead tự khai thác (người), giai đoạn (lá cờ), trạng thái chăm sóc và nhu cầu theo từng giá trị (giá trị GA tự thêm dùng chấm tròn), tín hiệu khách hàng (lịch, ví, đồng hồ cát, bánh sinh nhật, vòng tròn gạch), hạng khách hàng giữ icon riêng. Tag không nêu icon thì dùng icon theo màu (thông tin, đạt, cảnh báo, lỗi, nổi bật, trống).
+
+## 2026-11-29: Bỏ D-Connect (khác CUS-2, MAN-2, tín hiệu NO_DCONNECT)
+
+Chủ dự án quyết định 29/11/2026: ứng dụng độc lập, không lưu hay liên kết dữ liệu của ứng dụng bên ngoài. Bỏ hẳn "Sử dụng D-Connect" và "Thời gian đăng nhập D-Connect gần nhất": cột trong bảng `clients` (migration `DropDconnect1765814400000`, dữ liệu cũ xóa luôn), trường của API khách hàng (`usesDconnect`, `dconnectLastLoginAt`), hai cột của mẫu `02_Clients` (file Success còn hai cột này thì bị bỏ qua, không báo lỗi), dòng "D-Connect" ở trang khách hàng và tín hiệu chăm sóc `NO_DCONNECT`. Việc cần làm đã tạo từ tín hiệu này trước đây vẫn giữ nhãn.
+
+## 2026-11-29: Đầu trang khách hàng: hạng cạnh tên, dấu đã đủ thông tin
+
+Chủ dự án yêu cầu 29/11/2026: tag hạng nằm cùng hàng với tên khách. Khi khách đủ thông tin cơ bản (số điện thoại, ngày sinh hoặc ngày-tháng sinh, giới tính, tình trạng hôn nhân, hạng, có tư vấn viên phụ trách) thì cạnh tên có dấu tích xanh; rê chuột hoặc tab tới để xem tooltip liệt kê các thông tin đã đủ. Thiếu một mục thì không có dấu.
+
+## 2026-11-29: Tag "Nhập tay" mất khi file Success đã ghi vào
+
+Chủ dự án quyết định 29/11/2026: khách hàng và hợp đồng chỉ mang tag "Nhập tay" (và dòng "Do tư vấn viên nhập tay, chưa có trong file Success") khi được nhập tay **và chưa từng được file Success ghi vào**. Khi một lần nhập Success đã cập nhật bản ghi (`last_import_id`), API trả `manual: false`. Nguồn tạo (`origin = MANUAL`) vẫn giữ nguyên để xét quyền xóa hợp đồng (POL-7).
+
+## 2026-11-29: Giám đốc GA và Quản trị viên mở danh sách khách là thấy tất cả
+
+Chủ dự án báo 29/11/2026: Giám đốc không thấy khách của Tư vấn viên trong danh sách. Lý do: từ khi Giám đốc có mã đại lý (27/11/2026), bộ lọc "Khách hàng của" mặc định là "Khách hàng của tôi". Nay với Giám đốc GA và Quản trị viên (người thấy mọi khách), mặc định là **"Tất cả khách hàng"**; muốn xem khách của riêng mình thì chọn "Khách hàng của tôi" (`agents=MINE`). Người khác vẫn chỉ thấy khách của mình. Thay cho dòng "the director's own list is theirs" của quyết định 27/11/2026 (CUS-7).
+
+## 2026-11-29: Biểu tượng cho giá trị danh mục lead
+
+Chủ dự án yêu cầu 29/11/2026: mỗi giá trị trong danh mục lead (nguồn gốc, nhu cầu, trạng thái…) có thể gắn một biểu tượng chọn từ bộ cố định 24 biểu tượng, hiện cạnh tên. API **chỉ lưu tên biểu tượng** (cột `lead_options.icon`, ví dụ `share-2`), kiểm tra theo danh sách `OPTION_ICONS`; giao diện tự vẽ hình (`frontend/src/lib/optionIcons.tsx`, hai danh sách phải giữ giống nhau). Chỉ Giám đốc GA đổi được (`PATCH /lead-options/:id {icon}`, `null` để bỏ), có audit. Biểu tượng nguồn gốc hiện ở danh sách lead, trang lead, xem nhanh lead và trong ô chọn nguồn gốc. Migration `LeadOptionIcons1765900800000`.
+
+## 2026-11-30: Bảng báo cáo theo mẫu bảng danh sách
+
+Chủ dự án yêu cầu 30/11/2026: bảng báo cáo dùng cùng mẫu với các bảng danh sách. Dòng giải thích của báo cáo nằm **trên khung bảng**, không nằm trong khung. Dòng "Tổng cộng" chuyển thành chân bảng (`tfoot`), nền xám giống tiêu đề bảng và thanh phân trang, luôn hiện ở đáy khung khi cuộn các dòng; thanh cuộn dọc chạy giữa hàng tiêu đề và dòng tổng, khoảng trống cạnh thanh cuộn và dải thanh cuộn ngang dưới dòng tổng được tô cùng màu xám với hai hàng đó; hai hàng này đứng yên, không nhích 1 px khi bắt đầu hoặc hết cuộn; thanh cuộn ngang bắt đầu sau cột tên (cột đứng yên khi cuộn ngang), không chạy dưới chữ "Tổng cộng". Tên đại lý và tên cột hiện đầy đủ, không cắt "...": tên dài xuống dòng; mỗi cột tự rộng ra theo tên của nó để tên cột luôn nằm trên một dòng.
+
+## 2026-11-30: Mọi bảng dùng Table của Ant Design
+
+Chủ dự án quyết định 30/11/2026: thay toàn bộ bảng của ứng dụng bằng Table của Ant Design (antd 6.7.0), thay cho bảng tự viết (`.data-table`). Đây là ngoại lệ của quy tắc "dùng shadcn trước": các phần khác vẫn dùng shadcn/Radix.
+
+- Mọi bảng đi qua một khung chung `DataTable` (`frontend/src/components/DataTable.tsx`): có viền, tiêu đề nền xám, kẻ giữa mọi cột và dòng. Cột tên cố định bên trái, cột thao tác cố định bên phải. Dòng "Tổng cộng" của báo cáo là dòng tổng của antd, luôn ở đáy bảng.
+- Màu lấy từ token của giao diện đang chọn (`AntdTheme` trong `main.tsx`) và đổi theo khi người dùng đổi giao diện hoặc màu nhấn trong Cài đặt. Antd hiển thị tiếng Việt.
+- Bảng danh sách vẫn lấp đầy khung, chỉ các dòng cuộn dưới hàng tiêu đề cố định. Thanh phân trang vẫn là `Pagination` của ứng dụng, nằm ngay dưới bảng. Bảng trong tab, mục chi tiết hay hộp thoại cao theo số dòng.
+- Sắp xếp giữ cách cũ (không → giảm dần → tăng dần, lưu trong URL); chọn nhiều dòng dùng ô chọn của antd.
+- Gói tải lớn thêm vì có antd; `CLAUDE.md` và skill `ga-crm-ui` đã cập nhật quy tắc.
+- Danh sách khách hàng: cột "Khách hàng" và hàng tiêu đề cố định khi cuộn. Dấu xác minh (đủ thông tin cơ bản: số điện thoại, ngày sinh, giới tính, tình trạng hôn nhân, hạng, tư vấn viên phụ trách) hiện cạnh tên ngay trong danh sách, như trên trang khách hàng. API danh sách trả thêm `verified`, tính theo `hasBasicFacts` (`client-rules.ts`).
+
+## 2026-11-30: Trang Sản phẩm dạng bảng
+
+Chủ dự án yêu cầu 30/11/2026: trang Sản phẩm của GA đổi từ danh sách dòng sang bảng (`DataTable`). Các cột: tên sản phẩm (cố định bên trái, mở trang sản phẩm), mã, vai trò (Chính / Bổ trợ), nhóm quyền lợi, tuổi tham gia, bảo vệ đến tuổi, giới tính, thời gian chờ. Ngoài ô tìm kiếm có thêm bộ lọc theo vai trò và nhóm quyền lợi, lưu trong URL; vẫn lọc ngay trên trình duyệt vì danh mục nhỏ (TENANT-5).
+
+## 2026-11-30: Giám đốc GA quản lý danh mục sản phẩm
+
+Chủ dự án quyết định 30/11/2026: Giám đốc GA có cùng quyền với Quản trị nền tảng trên danh mục sản phẩm dùng chung: thêm, sửa, ẩn / hiện sản phẩm và nạp file 11_Products. Khác TENANT-5 (chỉ Platform Admin nạp).
+
+- Danh mục vẫn dùng chung mọi GA, nên thay đổi của Giám đốc một GA hiện ra ở mọi GA.
+- API: `/platform/products` nhận cả `GAD`; nhật ký kiểm toán ghi `tenant_id` của GA người sửa (Platform Admin vẫn là `null`).
+- Giao diện: trang Sản phẩm có nút "Quản lý danh mục" cho Giám đốc, mở màn hình quản lý danh mục tại `/products/manage` (cùng màn hình của Quản trị nền tảng).
+
+## 2026-11-30: Bố cục trang Nguồn gốc lead và Danh mục
+
+Chủ dự án yêu cầu 30/11/2026: thiết kế lại trang Nguồn gốc lead (dùng chung bố cục với trang Danh mục).
+
+- Ô thêm giá trị mới nằm trong dải công cụ phía trên bảng; bên phải dải ghi số giá trị và số đang hiện. Lỗi khi thêm hiện cùng dòng, không làm dải cao lên. Nút "Thêm nhiều" lên góc phải tiêu đề trang.
+- Bảng: cột số thứ tự; biểu tượng đứng trước tên hiển thị trong cùng một cột; "Hiện trong ô chọn", "Tính là cơ hội", "Khóa sau khi chọn" dùng công tắc bật / tắt (shadcn Switch, thêm vào bộ component) thay ô tích; giá trị đã ẩn có chữ xám; nút xóa là biểu tượng thùng rác ở cột thao tác cố định bên phải.
+- Trang Nguồn gốc lead bỏ đoạn giải thích thứ hai (trùng với mô tả dưới tiêu đề); trang Danh mục giữ lời giải thích của từng thẻ, đặt ngay trên bảng.
+
+## 2026-11-30: Khoảng cách 12 px và nút của Ant Design
+
+Chủ dự án yêu cầu 30/11/2026:
+
+- Các khối của một trang (tiêu đề, thanh tab, dải bộ lọc, dòng ghi chú, thông báo, bảng) cách nhau đều 12 px. Thanh tab tự có 12 px bên dưới; thông báo "người nghỉ việc" không chiếm chỗ khi không có gì để báo; Trang chủ cũng dùng 12 px giữa các khối và giữa các thẻ.
+- Mọi nút dùng Button của Ant Design (`Button` và `LinkButton` trong `ui.tsx`), một chiều cao cố định: 36 px từ 768 px, 44 px trên điện thoại (vùng chạm tối thiểu). Các loại nút cũ ánh xạ sang antd: chính → primary, phụ → default, nét đứt → dashed, ghost → nút chữ xanh, xóa → danger. Nút chỉ có biểu tượng là hình vuông. Liên kết trông như nút (nhập file, tải mẫu, mở trang) dùng `LinkButton`, vẫn mở được trong thẻ mới. Không đổ bóng.
+
+## 2026-11-30: Thanh tìm kiếm chung trên header
+
+Chủ dự án yêu cầu 30/11/2026: một ô tìm kiếm trên header (bấm vào hoặc Ctrl / ⌘ + K) tìm cùng lúc **chức năng** (các màn hình người đó được mở, so khớp không dấu) và **khách hàng / lead** (theo tên không dấu, số điện thoại, mã hợp đồng), kết quả hiện ngay khi gõ (chờ 150 ms sau phím cuối, từ 2 ký tự). Mỗi nhóm hiện tối đa 5 kết quả, có dòng "Xem tất cả" mở danh sách đã lọc; bấm hoặc Enter vào khách hàng / lead mở trang chi tiết. Không dùng Elasticsearch: tìm qua API danh sách sẵn có (`GET /clients?q=`, `GET /leads?q=`), nên phạm vi xem (CUS-8) và che số điện thoại (quy tắc 3) giữ nguyên.
+
+## 2026-11-30: Panel chào mừng trên Trang chủ
+
+Chủ dự án yêu cầu 30/11/2026: Trang chủ mở đầu bằng một panel chào người dùng trước phần Tổng quan: ngày hôm nay (giờ Việt Nam), lời chào theo buổi (sáng 4-11h, trưa 11-13h, chiều 13-18h, tối) kèm tên, một câu tóm tắt việc và lead mới hôm nay, và 4 ô số bấm được: việc hôm nay, việc quá hạn, lead mới, sinh nhật khách hôm nay (lấy từ `GET /today`, cùng dữ liệu với phần "Hôm nay"). Nền là màu `hero` của giao diện, không đổ bóng. Quản trị nền tảng chỉ thấy lời chào.
+
+## 2026-11-30: Nhập dữ liệu: mỗi màn hình một việc, khớp với form nhập tay
+
+Chủ dự án yêu cầu 30/11/2026: kiểm tra các file nhập có khớp với form nhập tay không, tách mỗi phần nhập một nhiệm vụ không trùng nhau, kiểm tra nghiệp vụ và chạy test kỹ. Thay cho dòng "File Success đủ sheet" của quyết định 27/11/2026.
+
+| Mục | Quyết định |
+|---|---|
+| Màn hình | **Nhập lead** (`/leads/import`, chỉ một sheet 13_Leads; sheet tên 01_..07_ của Success không chọn được), **Nhập khách hàng** (`/clients/import`: 02_Clients, 03_Policies, 04_Policy_Products, 05_Applications), **Nhập đại lý** (`/agents/import`: chỉ 01_Agents), **Nhập hoạt động** (`/activities/import`, mới: chỉ 07_Activities). Bỏ màn nhập gộp `/imports/new` (chuyển về Lịch sử nhập) và mẫu `SUCCESS.xlsx`; có mẫu riêng `ACTIVITIES.xlsx` |
+| API giữ ranh giới | `POST /imports` kiểu SUCCESS bắt buộc `scope` (`CLIENTS`, `AGENTS`, `ACTIVITIES`). Sheet thuộc phần khác trong cùng file được báo "không thuộc lần nhập này" (`other_scope`) và không bao giờ ghi. Cột `imports.scope` (migration `ImportScope1765987200000`); Lịch sử nhập có cột "Loại dữ liệu" |
+| Thứ tự nhập | Vì đại lý và hợp đồng không còn đi cùng một lần nhập, cần nhập đại lý trước; hợp đồng nêu đại lý chưa có trên cây báo `agent_not_found` |
+| Giới hạn khớp form | Độ dài tối đa trong file bằng form nhập tay: tên lead 200, email 254, giới tính 50, tên chiến dịch 200; tên khách 200; tình trạng hợp đồng 100, tên người được BH 200; tình trạng dòng sản phẩm 100; tên đại lý 200, SĐT 30, giới tính 50, mã văn phòng 50. Test so trực tiếp với `@MaxLength` của DTO (`templates.spec.ts`) |
+| Ngày và số | Ngày sinh trong file (01_Agents, 02_Clients) theo cùng quy tắc form: từ 01/01/1900 tới hôm nay (`invalid_birth_date`). TUỔI của lead 0-120 (`invalid_age`). Ngày nghỉ của đại lý không trước ngày vào, ở cả form (API kiểm tra theo ngày đã lưu, lỗi `end_before_start`) và file |
+| Dữ liệu khách hàng | Giới tính trong 02_Clients được chuẩn hóa (NAM, nu, Male… → Nam / Nữ); form sửa không gửi lại giá trị lạ không đổi. File có ngày sinh thì tự có ngày/tháng sinh (nhắc sinh nhật), như nhập tay |
+| File sản phẩm 11_Products | Cột không có trong file thì giữ nguyên dữ liệu cũ (IMP-5); ô trống trong cột có mặt vẫn xóa giá trị |
+| Lead từ file | Giao lead bằng file xóa dấu "bị trả về kho" như giao tay; đổi tỉnh thì bỏ xã cũ, tỉnh / sản phẩm không khớp thì bỏ mã cũ; file không còn đưa lead Chốt xịt trở lại (OPT-7) khi nhu cầu / trạng thái không đổi; ghi chú từ file mang mã tư vấn viên đang phụ trách; lựa chọn người phụ trách cho tên gõ trên Mac (NFD) được giữ |
+| Lead gắn khách | Nhập khách hàng chuyển giai đoạn lead đã gắn (bỏ qua lead đã xóa) và ghi nhật ký UPDATE cho từng lead, cùng transaction |
+| Bảo mật (quy tắc 3) | Lỗi và báo cáo lỗi của lần nhập lead che số điện thoại (`**********`) với người không phải người nhập hay Giám đốc GA (ví dụ Admin) |
+| Lỗi đã sửa | Lô nhập lỗi không còn ghi lịch sử dòng sản phẩm; dòng 03 bị từ chối (ngoài phạm vi, sai đại lý, vượt 100%) không còn gán mã Success cho khách nhập tay của người khác, và chỉ dòng đại lý đầu tiên của hợp đồng được dùng (IMP-18) |
+
+## 2026-11-30: Toast theo kiểu thông báo của Ant Design
+
+Chủ dự án yêu cầu 30/11/2026: biểu tượng và nút đóng cố định, chữ dài không làm lệch. Toast nay là thẻ nền trắng (`canvas`), viền mảnh, một vạch 3 px màu theo loại (xanh lá thành công, xanh dương thông tin, vàng cảnh báo, đỏ lỗi) ở cạnh trái, biểu tượng cùng màu trong cột 20 px, chữ ở cột giữa tự xuống dòng (cả chuỗi không có dấu cách), nút đóng cố định ở góc trên bên phải. Không đổ bóng. Quy tắc bố cục nằm ở `frontend/src/lib/toastStyles.ts`, có test `frontend/test/toast-layout.test.ts`.
+
+## 2026-11-30: Nền "đang chọn" theo màu nhấn
+
+Chủ dự án báo 30/11/2026: đổi màu nhấn (ví dụ xanh lá) nhưng nền của tab đang chọn vẫn xanh dương. Nền nhạt của mục đang chọn (`band-blue`: tab đang chọn, nút phân đoạn đang bật, mục sidebar đang mở, dòng được chọn, toast thông tin…) nay là một sắc nhạt của màu nhấn trên nền trang (8% ở giao diện sáng, 16% ở giao diện tối), đặt cùng lúc với các màu nhấn khác trong `applyAppearance` (`lib/theme.ts`). Màu chữ nhấn được chỉnh để vẫn đạt tương phản 4.5 (7 với giao diện tương phản cao) trên nền này; `theme.test.ts` kiểm tra với mọi màu nhấn. Màu nhấn mặc định giữ nguyên màu đã thiết kế cho từng giao diện.
 
 ## Not built yet
 

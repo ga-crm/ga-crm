@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Badge, Card, ClearFilters, EmptyState, FilterBand, FilterField, PageHeader, Pagination, SearchInput, Select, SortButton, Spinner, TableScroll } from '../components/ui'
+import { Alert, Badge, Card, ClearFilters, EmptyState, FilterBand, FilterField, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import type { BadgeTone } from '../components/ui'
 import { errorMessage } from '../lib/api'
 import { queries } from '../lib/queries'
 import { TENANT_ROLES } from '../lib/types'
+import type { AuditItem } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
@@ -93,45 +95,43 @@ export function AuditPage() {
         {events.data && events.data.items.length === 0 && <EmptyState>{t('audit.empty')}</EmptyState>}
         {events.data && events.data.items.length > 0 && (
           <>
-            <TableScroll loading={events.isPlaceholderData}>
-              <table className="data-table min-w-[1000px] table-fixed">
-                <colgroup>
-                  <col className="w-[152px]" />
-                  <col />
-                  <col className="w-[240px]" />
-                  <col className="w-[220px]" />
-                  <col className="w-[160px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th aria-sort={ascending ? 'ascending' : 'descending'}>
-                      <SortButton label={t('audit.at')} direction={ascending ? 'asc' : 'desc'} onToggle={() => url.set({ order: ascending ? null : 'asc', page: null })} />
-                    </th>
-                    <th>{t('audit.actor')}</th>
-                    <th>{t('audit.action')}</th>
-                    <th>{t('audit.entity')}</th>
-                    <th>{t('audit.ip')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {events.data.items.map((event) => (
-                    <tr key={event.id} className="h-[59px]">
-                      <td className="whitespace-nowrap text-ink-meta">{formatDateTime(event.at)}</td>
-                      <td>{event.actor.kind === 'user' ? <Person name={event.actor.name} email={event.actor.email} /> : t(OTHER_ACTORS[event.actor.kind])}</td>
-                      <td>
-                        <Badge tone={ACTION_TONES[event.action] ?? 'muted'}>{tDynamic(`auditAction.${event.action}`, event.action)}</Badge>
-                      </td>
-                      <td>
-                        <span className="block truncate text-ink-meta">{tDynamic(`auditEntity.${event.entity}`, event.entity)}</span>
-                        {event.target?.kind === 'user' && <span title={event.target.name} className="block truncate text-ink">{event.target.name}</span>}
-                        {event.target?.kind === 'deleted' && <span className="block truncate text-ink-meta">{t('audit.targetDeleted')}</span>}
-                      </td>
-                      <td title={event.ip ?? undefined} className="truncate text-ink-meta">{event.ip ?? '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <DataTable<AuditItem>
+              rows={events.data.items}
+              rowKey="id"
+              loading={events.isPlaceholderData}
+              minWidth={1000}
+              // Newest first unless the URL asks for the oldest; antd's unsorted step after oldest is newest first again
+              sort={{ key: 'at', order: ascending ? 'asc' : 'desc', onChange: (next) => url.set({ order: next === 'asc' ? 'asc' : null, page: null }) }}
+              rowClassName={() => 'h-[59px]'}
+              columns={[
+                { key: 'at', title: t('audit.at'), width: 152, className: 'whitespace-nowrap text-ink-meta', render: (_value, event) => formatDateTime(event.at) },
+                {
+                  key: 'actor',
+                  title: t('audit.actor'),
+                  width: 228,
+                  render: (_value, event) => (event.actor.kind === 'user' ? <Person name={event.actor.name} email={event.actor.email} /> : t(OTHER_ACTORS[event.actor.kind])),
+                },
+                {
+                  key: 'action',
+                  title: t('audit.action'),
+                  width: 240,
+                  render: (_value, event) => <Badge tone={ACTION_TONES[event.action] ?? 'muted'}>{tDynamic(`auditAction.${event.action}`, event.action)}</Badge>,
+                },
+                {
+                  key: 'entity',
+                  title: t('audit.entity'),
+                  width: 220,
+                  render: (_value, event) => (
+                    <>
+                      <span className="block truncate text-ink-meta">{tDynamic(`auditEntity.${event.entity}`, event.entity)}</span>
+                      {event.target?.kind === 'user' && <span title={event.target.name} className="block truncate text-ink">{event.target.name}</span>}
+                      {event.target?.kind === 'deleted' && <span className="block truncate text-ink-meta">{t('audit.targetDeleted')}</span>}
+                    </>
+                  ),
+                },
+                { key: 'ip', title: t('audit.ip'), width: 160, ellipsis: true, className: 'text-ink-meta', render: (_value, event) => <span title={event.ip ?? undefined}>{event.ip ?? '-'}</span> },
+              ]}
+            />
             <Pagination page={events.data.page} pageSize={events.data.pageSize} total={events.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}

@@ -3,7 +3,7 @@ import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { clientIdOf } from './support/clients.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -74,6 +74,10 @@ describe('Client assignment, history and Success activities (e2e)', () => {
           fileName: 'success.xlsx',
           snapshotDate: '2026-11-10',
           kind: 'SUCCESS',
+          // Decided 30/11/2026: 07_Activities has its own screen
+          scope: sheets.some((sheet) => sheet.name === '07_Activities')
+            ? 'ACTIVITIES'
+            : 'CLIENTS',
           sheets: sheets.map(({ name, headers }) => ({ name, headers })),
         })
         .expect(201)

@@ -78,8 +78,18 @@ export function stageFor(
   return current;
 }
 
-/** PDP-3: `0912***678`. */
-export const maskPhone = (phone: string): string =>
+/**
+ * PDP-3, tightened 29/11/2026 (project owner): a phone someone may not see shows no digit at all,
+ * not even the first or last ones, and not its length. Used for every API answer and audit entry.
+ */
+export const PHONE_HIDDEN = '**********';
+export const maskPhone = (_phone: string): string => PHONE_HIDDEN;
+
+/**
+ * IMP-32: the key that matches one customer between the CRM and Success, in the only shape Success
+ * files carry phones (`0912***678`). It compares records inside the server and is never shown.
+ */
+export const phoneMatchKey = (phone: string): string =>
   `${phone.slice(0, 4)}***${phone.slice(-3)}`;
 
 /** LEAD-29 */

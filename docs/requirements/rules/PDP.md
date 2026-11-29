@@ -32,7 +32,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:29`
 
 Nguồn: `requirement/03-quy-tac-chung.md:30`
 
-Đã trích dẫn trong: `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-link.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/leads.service.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/lib/types.ts`
 
 - **PDP-4** Marketing chỉ xem dữ liệu Success qua view đã che: tên viết tắt (`L. T. K.`), mã khách hàng thành hash có salt theo tenant, không có ngày sinh / ngày-tháng sinh, không số điện thoại, không điểm thưởng, không cờ người thụ hưởng; giữ giới tính, nhóm tuổi, hạng, hôn nhân, sản phẩm, số tiền bảo hiểm, phí, định kỳ, trạng thái, ngày, mã đại lý. Lead và chiến dịch Marketing xem đầy đủ.
 

@@ -18,7 +18,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { CurrentActor, SESSION_COOKIE } from '../../common/auth.decorators.js';
 import type { Actor } from '../../common/rbac.js';
 import { AssignmentsService } from './assignments.service.js';
@@ -33,6 +33,14 @@ export class ListAssignmentRequestsDto {
   @IsOptional()
   @IsIn(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'])
   status?: string;
+}
+
+/** Decided 29/11/2026: who will support the lead, when answering a request for a supporter. */
+export class ApproveAssignmentDto {
+  @ApiPropertyOptional({ description: 'Người hỗ trợ được chọn; bắt buộc với yêu cầu SUPPORT.' })
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
 }
 
 export class RejectAssignmentDto {
@@ -68,12 +76,17 @@ export class AssignmentsController {
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Duyệt yêu cầu phân công',
-    description: 'Chỉ Giám đốc GA. Phân công có hiệu lực như Giám đốc tự giao.',
+    summary: 'Duyệt yêu cầu',
+    description:
+      'Phân công và rời hỗ trợ: chỉ Giám đốc GA, có hiệu lực như Giám đốc tự làm. Yêu cầu người hỗ trợ: Giám đốc GA hoặc Quản trị viên, gửi kèm `userId` người được chọn.',
   })
   @ApiConflictResponse({ description: 'request_decided' })
-  approve(@CurrentActor() actor: Actor, @Param('id') id: string) {
-    return this.assignments.approve(actor, id);
+  approve(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() dto: ApproveAssignmentDto,
+  ) {
+    return this.assignments.approve(actor, id, dto.userId);
   }
 
   @Post(':id/reject')

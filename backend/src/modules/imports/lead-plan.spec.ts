@@ -212,6 +212,54 @@ describe('planLeads: existing leads', () => {
     expect(grant.writes[0].values.consentMarketing).toBe(true);
   });
 
+  it('OPT-7: a row repeating what a LOST lead already has does not bring it back', () => {
+    for (const lead of [
+      // Released for "Không quan tâm" (decided 27/11/2026), no care status
+      { stage: 'LOST', interest: 'NOT_INTERESTED' },
+      // A care status the GA added is only a label, so the lead stayed LOST
+      { stage: 'LOST', interest: 'LIFE', careStatus: 'GA_CALLBACK' },
+    ] as Partial<ExistingLead>[]) {
+      const result = plan(
+        [
+          row(2, {
+            rowDate: '2026-11-02',
+            interest: lead.interest,
+            careStatus: lead.careStatus,
+            fullName: 'Tên mới',
+          }),
+        ],
+        existing(lead),
+      );
+      expect(result.writes[0].values.stage, lead.interest).toBe('LOST');
+      expect(result.writes[0].history, lead.interest).toEqual([]);
+    }
+  });
+
+  it('OPT-7: a new care status the GA added is a label change, not a stage change', () => {
+    const result = plan(
+      [row(2, { rowDate: '2026-11-02', careStatus: 'GA_CALLBACK' })],
+      existing({ stage: 'LOST', interest: 'LIFE', careStatus: 'DROPPED' }),
+    );
+    expect(result.writes[0].values.stage).toBe('LOST');
+    expect(result.writes[0].history).toEqual([
+      { field: 'careStatus', oldValue: 'DROPPED', newValue: 'GA_CALLBACK' },
+    ]);
+  });
+
+  it('OPT-7: a new interest or system care status still moves the stage', () => {
+    const interest = plan(
+      [row(2, { rowDate: '2026-11-02', interest: 'LIFE' })],
+      existing({ stage: 'LOST', interest: 'NOT_INTERESTED' }),
+    );
+    expect(interest.writes[0].values.stage).toBe('CONTACTED');
+
+    const care = plan(
+      [row(2, { rowDate: '2026-11-02', careStatus: 'DROPPED' })],
+      existing({ stage: 'CONTACTED', interest: 'LIFE', careStatus: 'CARING' }),
+    );
+    expect(care.writes[0].values.stage).toBe('LOST');
+  });
+
   it('NOTE-7: an unchanged progress note makes no new note', () => {
     const result = plan(
       [row(2, { rowDate: '2026-11-02', progressNote: 'Giữ' })],

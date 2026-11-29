@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ContactRound } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useMe } from '../auth/useMe'
-import { buttonClass } from '../components/buttonStyles'
-import { Alert, Badge, Container, EmptyState, Notice, Spinner } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import { Alert, Badge, Container, EmptyState, Notice, Spinner, LinkButton } from '../components/ui'
 import { formatVnd, t } from '../i18n'
 import { ApiError, errorMessage } from '../lib/api'
 import { rolesLabel } from '../lib/clientLabels'
@@ -28,7 +28,7 @@ function Fact({ label, value, multiline = false }: { label: string; value?: stri
 /** TENANT-5: what the catalogue says about the product. */
 function ProductInfo({ product }: { product: ProductView }) {
   return (
-    <section className="rounded-lg bg-chrome p-5">
+    <section className="rounded-lg border border-band bg-canvas p-5">
       <h2 className="mb-2 text-subhead text-ink">{t('products.info')}</h2>
       <dl>
         <Fact label={t('products.code')} value={product.productCode} />
@@ -74,52 +74,48 @@ function ProductPolicies({ policies }: { policies: ProductPolicy[] }) {
         <EmptyState>{t('products.noPolicies')}</EmptyState>
       ) : (
         <>
-          <div className="overflow-x-auto">
-            <table className="data-table min-w-[860px] table-fixed">
-              <colgroup>
-                <col className="w-[130px]" />
-                <col className="w-[150px]" />
-                <col />
-                <col className="w-[200px]" />
-                <col className="w-[160px]" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>{t('products.policyNo')}</th>
-                  <th>{t('products.policyStatus')}</th>
-                  <th>{t('products.people')}</th>
-                  <th>{t('products.insured')}</th>
-                  <th className="text-right">{t('products.sumAssured')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {policies.map((policy) => (
-                  <tr key={policy.policyNo} className="align-top">
-                    <td className="tabular-nums">{policy.policyNo}</td>
-                    <td>{policy.status ? <Badge tone={policy.active ? 'success' : 'warning'}>{policy.status}</Badge> : <Badge tone="muted">{t('products.noStatus')}</Badge>}</td>
-                    <td>
-                      <People people={policy.people} />
-                    </td>
-                    {/* One line per insured person carrying this product */}
-                    <td>
-                      {policy.lines.map((line, index) => (
-                        <span key={index} className="block truncate" title={line.insuredName ?? undefined}>
-                          {line.insuredName ?? '-'}
-                        </span>
-                      ))}
-                    </td>
-                    <td className="text-right tabular-nums">
-                      {policy.lines.map((line, index) => (
-                        <span key={index} className="block">
-                          {formatVnd(line.sumAssuredVnd)}
-                        </span>
-                      ))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable<ProductPolicy>
+            rows={policies}
+            rowKey="policyNo"
+            minWidth={860}
+            fill={false}
+            rowClassName="align-top"
+            columns={[
+              { key: 'policyNo', title: t('products.policyNo'), width: 130, className: 'tabular-nums', render: (_value, policy) => policy.policyNo },
+              {
+                key: 'status',
+                title: t('products.policyStatus'),
+                width: 150,
+                render: (_value, policy) => (policy.status ? <Badge tone={policy.active ? 'success' : 'warning'}>{policy.status}</Badge> : <Badge tone="muted">{t('products.noStatus')}</Badge>),
+              },
+              { key: 'people', title: t('products.people'), width: 220, render: (_value, policy) => <People people={policy.people} /> },
+              // One line per insured person carrying this product
+              {
+                key: 'insured',
+                title: t('products.insured'),
+                width: 200,
+                render: (_value, policy) =>
+                  policy.lines.map((line, index) => (
+                    <span key={index} className="block truncate" title={line.insuredName ?? undefined}>
+                      {line.insuredName ?? '-'}
+                    </span>
+                  )),
+              },
+              {
+                key: 'sumAssured',
+                title: t('products.sumAssured'),
+                width: 160,
+                align: 'right',
+                className: 'tabular-nums',
+                render: (_value, policy) =>
+                  policy.lines.map((line, index) => (
+                    <span key={index} className="block">
+                      {formatVnd(line.sumAssuredVnd)}
+                    </span>
+                  )),
+              },
+            ]}
+          />
           {policies.length >= MAX_POLICIES && <p className="mt-2 text-caption text-ink-meta">{t('products.policiesCapped')}</p>}
         </>
       )}
@@ -153,10 +149,10 @@ export function ProductDetailPage() {
           </p>
         </div>
         {me && canUseLeads(me) && (
-          <Link to={`/leads?product=${encodeURIComponent(product.productCode)}`} className={buttonClass('secondary')}>
+          <LinkButton to={`/leads?product=${encodeURIComponent(product.productCode)}`} variant="secondary">
             <ContactRound aria-hidden size={16} />
             {t('products.leads')}
-          </Link>
+          </LinkButton>
         )}
       </header>
       {!product.active && (

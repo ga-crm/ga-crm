@@ -74,15 +74,17 @@ describe('themes', () => {
     })
 
     it('makes any accent readable', () => {
-      const surfaces = { canvas: theme.canvas, chrome: theme.chrome, bandBlue: theme['band-blue'] }
+      const surfaces = { canvas: theme.canvas, chrome: theme.chrome }
       for (const accent of [...ACCENT_PRESETS.map((preset) => preset.color), ...CUSTOM_ACCENTS]) {
-        const { primary, deep, onPrimary, hero } = deriveAccent(accent, surfaces)
+        const { primary, deep, onPrimary, hero, band } = deriveAccent(accent, surfaces)
         expect(contrast(primary, theme.canvas), `${accent} link on canvas`).toBeGreaterThanOrEqual(4.5)
         expect(contrast(primary, theme.chrome), `${accent} link on chrome`).toBeGreaterThanOrEqual(4.5)
         expect(contrast(onPrimary, primary), `${accent} button label`).toBeGreaterThanOrEqual(4.5)
         expect(contrast(onPrimary, deep), `${accent} button hover`).toBeGreaterThanOrEqual(4.5)
         expect(contrast(theme['on-hero'], hero), `${accent} hero text`).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(deep, theme['band-blue']), `${accent} badge text`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(deep, band), `${accent} badge text`).toBeGreaterThanOrEqual(4.5)
+        // Decided 30/11/2026: the chosen-item band follows the accent and keeps its text readable
+        expect(contrast(primary, band), `${accent} active tab`).toBeGreaterThanOrEqual(4.5)
       }
     })
   })
@@ -102,7 +104,7 @@ describe('themes', () => {
   })
 
   it('leaves the default accent untouched on the light theme', () => {
-    const { primary } = deriveAccent('#0057d2', { canvas: base.canvas, chrome: base.chrome, bandBlue: base['band-blue'] })
+    const { primary } = deriveAccent('#0057d2', { canvas: base.canvas, chrome: base.chrome })
     expect(primary).toBe('#0057d2')
   })
 })

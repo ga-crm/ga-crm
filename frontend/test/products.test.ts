@@ -70,6 +70,12 @@ describe('11_Products file (TENANT-5)', () => {
     expect('ruleStatus' in product).toBe(false)
   })
 
+  it('IMP-5: a column the file lacks is left out, so an update keeps what the product has', () => {
+    const [product] = previewProducts('11_Products', ['product_code', 'product_name', 'product_role', 'max_entry_age', 'gender'], [row(2, ['P1', 'A', 'Chính', null, 'Nam'])]).rows
+    expect(product).toEqual({ productCode: 'P1', productName: 'A', productRole: 'Chính', maxEntryAge: null, gender: 'Nam' })
+    for (const field of ['category', 'minEntryAge', 'maxCoverAge', 'waitingPeriod', 'keyBenefits', 'fitRule', 'triggerEvent']) expect(field in product).toBe(false)
+  })
+
   it('names the required columns a sheet lacks', () => {
     expect(previewProducts('Sheet1', ['product_code', 'category'], [row(2, ['P1', 'x'])]).missingHeaders).toEqual(['product_name', 'product_role'])
   })

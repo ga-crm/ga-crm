@@ -1,26 +1,38 @@
 import type { INestApplicationContext } from '@nestjs/common';
-import { Role } from '../common/rbac.js';
-import { normalizeName } from '../common/normalize.js';
-import { PlatformDb } from '../core/tenancy/platform-db.js';
-import { Product } from '../modules/products/product.entity.js';
-import { AgentsService } from '../modules/agents/agents.service.js';
+import { Role } from '../../src/common/rbac.js';
+import { normalizeName } from '../../src/common/normalize.js';
+import { PlatformDb } from '../../src/core/tenancy/platform-db.js';
+import { TenantDb } from '../../src/core/tenancy/tenant-db.js';
+import { LeadOptionsService } from '../../src/modules/leads/lead-options.service.js';
+import { Product } from '../../src/modules/products/product.entity.js';
+import { AgentsService } from '../../src/modules/agents/agents.service.js';
 import {
+  Agent,
   AGENT_STATUSES,
   type AgentRank,
-} from '../modules/agents/infrastructure/agent.entity.js';
-import { Tenant } from '../modules/tenants/infrastructure/tenant.entity.js';
-import { TenantsService } from '../modules/tenants/tenants.service.js';
-import { UsersService } from '../modules/users/users.service.js';
+} from '../../src/modules/agents/infrastructure/agent.entity.js';
+import { Tenant } from '../../src/modules/tenants/infrastructure/tenant.entity.js';
+import { TenantsService } from '../../src/modules/tenants/tenants.service.js';
+import { UsersService } from '../../src/modules/users/users.service.js';
 
 const HIERARCHY: {
   key: string;
   name: string;
   roles: Role[];
-  agentSuffix?: string;
+  agentSuffix: string;
+  /** Who they report to, when not the one before them in this list */
+  manager?: string;
 }[] = [
   // Decided 27/11/2026: one GA director, who is also the agent at the top of the tree (SUM)
   { key: 'head', name: 'Giám đốc GA', roles: [Role.GAD], agentSuffix: '01' },
-  { key: 'admin', name: 'Quản trị viên', roles: [Role.Admin] },
+  // Decided 29/11/2026: every account has an agent code; Admin is FC right under the director
+  {
+    key: 'admin',
+    name: 'Quản trị viên',
+    roles: [Role.Admin],
+    agentSuffix: '11',
+    manager: 'head',
+  },
   { key: 'bm', name: 'Trưởng ban', roles: [Role.BM], agentSuffix: '02' },
   {
     key: 'um',
@@ -31,8 +43,18 @@ const HIERARCHY: {
   { key: 'fc', name: 'Tư vấn viên', roles: [Role.FC], agentSuffix: '04' },
 ];
 
+/** The lead sources a demo GA starts with (the showcase's leads use the same ones). */
+export const DEMO_SOURCES = [
+  'Facebook',
+  'Zalo',
+  'Giới thiệu',
+  'Hội thảo',
+  'Website',
+];
+
 const AGENT_RANK_BY_KEY: Record<string, AgentRank> = {
   head: 'SUM',
+  admin: 'FC',
   bm: 'BM',
   um: 'UM',
   fc: 'FC',
@@ -106,13 +128,24 @@ export const DEMO_PRODUCTS = [
 ] as const;
 
 /** Section 27.2 fixture: the regional GAs, each with a full hierarchy. Skips a GA that already exists. */
+/** A GA to fill: a demo one, or an existing GA whose accounts have other addresses. */
+export interface DemoGa {
+  number: number;
+  gaCode: string;
+  name: string;
+  email?: (key: string) => string;
+}
+
 export async function seedDemoData(
   app: INestApplicationContext,
   password: string,
+  targets: readonly DemoGa[] = DEMO_TENANTS,
 ): Promise<string[]> {
   const tenants = app.get(TenantsService);
   const users = app.get(UsersService);
   const agents = app.get(AgentsService);
+  const leadOptions = app.get(LeadOptionsService);
+  const tenantDb = app.get(TenantDb);
   const platformDb = app.get(PlatformDb);
   const created: string[] = [];
 
@@ -137,8 +170,9 @@ export async function seedDemoData(
       .execute();
   });
 
-  for (const { number, gaCode, name } of DEMO_TENANTS) {
+  for (const { number, gaCode, name, email: emailOf } of targets) {
     const code = (suffix: string) => `00${number}000${suffix}`;
+    const emailFor = (key: string) => emailOf?.(key) ?? demoEmail(number, key);
     const existing = await platformDb.run('platform-console', (db) =>
       db.getRepository(Tenant).findOneBy({ gaCode }),
     );
@@ -149,27 +183,74 @@ export async function seedDemoData(
       ));
 
     // AGT-2: each agent role reports to the one above it. A GA with a tree is left alone.
-    const chain = HIERARCHY.filter((person) => person.agentSuffix);
-    await agents.seedDemo(
-      { tenantId: tenant.id },
-      chain.map((person, index) => ({
-        agentCode: code(person.agentSuffix!),
+    const spine = HIERARCHY.filter((person) => !person.manager);
+    const suffixOf = (key: string) =>
+      HIERARCHY.find((person) => person.key === key)!.agentSuffix;
+    const rows = HIERARCHY.map((person) => {
+      const index = spine.indexOf(person);
+      const manager = person.manager
+        ? code(suffixOf(person.manager))
+        : index > 0
+          ? code(spine[index - 1].agentSuffix)
+          : null;
+      return {
+        agentCode: code(person.agentSuffix),
         name: `${person.name} ${number}`,
         rank: AGENT_RANK_BY_KEY[person.key],
         status: AGENT_STATUSES[0],
         startDate: '2024-01-01',
-        managerCode: index > 0 ? code(chain[index - 1].agentSuffix!) : null,
-      })),
+        managerCode: manager,
+      };
+    });
+    // Only the codes the GA does not have yet: an existing tree stays as it is
+    await tenantDb.run({ tenantId: tenant.id }, async (db) => {
+      const repo = db.getRepository(Agent);
+      const known = new Set(
+        (await repo.findBy({ tenantId: tenant.id })).map(
+          (agent) => agent.agentCode,
+        ),
+      );
+      const missing = rows.filter((row) => !known.has(row.agentCode));
+      if (missing.length === 0) return;
+      await repo.insert(
+        missing.map((row) => ({
+          ...row,
+          tenantId: tenant.id,
+          nameNorm: normalizeName(row.name),
+        })),
+      );
+      await agents.rebuildTree({ tenantId: tenant.id }, db);
+    });
+    // Decided 29/11/2026: lead forms only pick sources the GA director added, so a demo GA starts
+    // with a few (as a director would add them on "Nguồn gốc lead"). Known ones are left alone.
+    await tenantDb.run({ tenantId: tenant.id }, (db) =>
+      leadOptions.registerSources(
+        { tenantId: tenant.id },
+        null,
+        DEMO_SOURCES,
+        db,
+      ),
     );
-    if (existing) continue;
-
     for (const { key, name: userName, roles, agentSuffix } of HIERARCHY) {
-      const email = demoEmail(number, key);
+      const email = emailFor(key);
+      // An existing GA keeps the accounts it has (its director, a code already in use)
+      if (existing) {
+        const taken = await tenantDb.run(
+          { tenantId: tenant.id },
+          (db) =>
+            db.query(
+              `SELECT 1 FROM users WHERE tenant_id = $1 AND status <> 'ARCHIVED'
+                AND (email = $2 OR agent_code = $3)`,
+              [tenant.id, email, code(agentSuffix)],
+            ) as Promise<unknown[]>,
+        );
+        if (taken.length > 0) continue;
+      }
       await users.createActive(tenant.id, {
         email,
         name: `${userName} ${number}`,
         roles,
-        agentCode: agentSuffix ? code(agentSuffix) : undefined,
+        agentCode: code(agentSuffix),
         password,
       });
       created.push(email);

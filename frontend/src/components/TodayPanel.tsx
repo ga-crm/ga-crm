@@ -5,13 +5,17 @@ import { Link } from 'react-router-dom'
 import { useMe } from '../auth/useMe'
 import { formatDateTime, formatVnd, t } from '../i18n'
 import { errorMessage } from '../lib/api'
-import { buttonClass } from './buttonStyles'
 import { showDate } from '../lib/leadLabels'
 import { canSeeReports, canUseLeads } from '../lib/nav'
 import { queries } from '../lib/queries'
 import { useUrlState } from '../lib/useUrlState'
 import { TaskForm, TaskList } from './Tasks'
-import { Alert, Badge, Button, Container, Dialog, Panel, Spinner, TableScroll } from './ui'
+import type { TodayData } from '../lib/types'
+import { DataTable } from './DataTable'
+import { Alert, Badge, Button, Container, Dialog, Panel, Spinner, LinkButton } from './ui'
+
+/** Section 16.2: one agent's last Success upload. */
+type UploadRow = NonNullable<TodayData['uploads']>[number]
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -27,7 +31,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 
 function Counter({ label, value, to, alert = false }: { label: string; value: number; to: string; alert?: boolean }) {
   return (
-    <Link to={to} className="block rounded-lg bg-chrome px-4 py-3 hover:bg-band">
+    <Link to={to} className="block rounded-lg border border-band bg-canvas px-4 py-3 hover:bg-chrome">
       <span className="block text-caption text-ink-meta">{label}</span>
       <span className={`mt-1 block text-subhead tabular-nums ${alert && value > 0 ? 'text-alert' : 'text-ink'}`}>{value}</span>
     </Link>
@@ -49,21 +53,21 @@ export function TodayPanel() {
   const usesLeads = canUseLeads(me)
 
   return (
-    <Container className="flex-none py-6">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+    <Container className="flex-none pb-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="w-full text-section-title text-ink sm:mr-auto sm:w-auto">{t('today.title')}</h2>
         {usesLeads && (
-          <Link to="/leads?create=1" className={buttonClass('secondary')}>
+          <LinkButton to="/leads?create=1" variant="secondary">
             <Plus size={16} aria-hidden />
             {t('today.quickLead')}
-          </Link>
+          </LinkButton>
         )}
         <Button onClick={() => url.set({ task: 'new' }, { push: true })}>
           <Plus size={16} aria-hidden />
           {t('today.quickTask')}
         </Button>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         {/* TASK-5: tasks due today and late come first */}
         <Section
           title={t('today.tasks')}
@@ -75,7 +79,7 @@ export function TodayPanel() {
         >
           <TaskList items={tasks} empty={t('today.noTasks')} />
         </Section>
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-3">
           {usesLeads && (
             <Section title={t('today.leads')}>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -135,31 +139,17 @@ export function TodayPanel() {
         <div className="mt-4">
           <Section title={t('today.uploads')}>
             <p className="mb-2 text-caption text-ink-meta">{t('today.uploadsHelp')}</p>
-            <TableScroll>
-              <table className="data-table min-w-[480px] table-fixed">
-                <colgroup>
-                  <col />
-                  <col className="w-[200px]" />
-                  <col className="w-[90px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>{t('reports.agent')}</th>
-                    <th>{t('today.lastUpload')}</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.uploads.map((item) => (
-                    <tr key={item.agentCode}>
-                      <td className="truncate">{`${item.name} (${item.agentCode})`}</td>
-                      <td className="text-ink-meta">{item.lastUploadAt ? formatDateTime(item.lastUploadAt) : t('today.neverUploaded')}</td>
-                      <td>{item.stale && <Badge tone="warning">{t('today.stale')}</Badge>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <DataTable<UploadRow>
+              rows={data.uploads}
+              rowKey="agentCode"
+              minWidth={480}
+              fill={false}
+              columns={[
+                { key: 'agent', title: t('reports.agent'), width: 190, ellipsis: true, render: (_value, item) => `${item.name} (${item.agentCode})` },
+                { key: 'lastUpload', title: t('today.lastUpload'), width: 200, className: 'text-ink-meta', render: (_value, item) => (item.lastUploadAt ? formatDateTime(item.lastUploadAt) : t('today.neverUploaded')) },
+                { key: 'stale', title: '', width: 90, render: (_value, item) => item.stale && <Badge tone="warning">{t('today.stale')}</Badge> },
+              ]}
+            />
           </Section>
         </div>
       )}

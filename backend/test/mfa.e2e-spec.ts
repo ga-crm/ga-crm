@@ -4,7 +4,7 @@ import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
 import { withinOneMinuteWindow } from './support/minute-window.js';
 import { base32Decode, timeStep, totpAt } from '../src/common/totp.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';

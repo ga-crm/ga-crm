@@ -4,6 +4,7 @@ import {
   maskPhone,
   parseCareStatus,
   parseInterest,
+  phoneMatchKey,
   stageFor,
 } from './lead-rules.js';
 
@@ -73,7 +74,11 @@ describe('Danh mục lead in the rules', () => {
 
 describe('maskPhone', () => {
   it('PDP-3', () => {
-    expect(maskPhone('0912345678')).toBe('0912***678');
+    // Decided 29/11/2026: no digit and no length shows
+    expect(maskPhone('0912345678')).toBe('**********');
+    expect(maskPhone('+84912345678901')).toBe('**********');
+    // The Success matching key keeps its own shape and is never shown
+    expect(phoneMatchKey('0912345678')).toBe('0912***678');
   });
 });
 

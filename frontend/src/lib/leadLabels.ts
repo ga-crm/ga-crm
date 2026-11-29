@@ -1,3 +1,5 @@
+import { CircleDot, CircleHelp, CircleX, HandHeart, HeartPulse, PhoneMissed, ShieldCheck, ThumbsDown, Trophy } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { BadgeTone } from '../components/ui'
 import { t, tDynamic } from '../i18n'
 import type { LeadCatalogue } from './leadOptions'
@@ -19,6 +21,23 @@ const CARE_TONES: Record<string, BadgeTone> = {
 
 export const interestTone = (value: string): BadgeTone => INTEREST_TONES[value] ?? 'muted'
 export const careTone = (value: string): BadgeTone => CARE_TONES[value] ?? 'muted'
+
+// Decided 29/11/2026: every status tag carries an icon; a GA's own values get a plain dot
+const INTEREST_ICONS: Record<string, LucideIcon> = {
+  NOT_REACHED: PhoneMissed,
+  UNDETERMINED: CircleHelp,
+  NOT_INTERESTED: ThumbsDown,
+  LIFE: ShieldCheck,
+  HEALTH_CARD: HeartPulse,
+}
+const CARE_ICONS: Record<string, LucideIcon> = {
+  CARING: HandHeart,
+  WON: Trophy,
+  DROPPED: CircleX,
+  NOT_INTERESTED: ThumbsDown,
+}
+export const interestIcon = (value: string): LucideIcon => INTEREST_ICONS[value] ?? CircleDot
+export const careIcon = (value: string): LucideIcon => CARE_ICONS[value] ?? CircleDot
 
 /** DATA-2: stored as YYYY-MM-DD, shown as dd/mm/yyyy. */
 export const showDate = (value?: string | null): string | null => (value ? value.split('-').reverse().join('/') : null)

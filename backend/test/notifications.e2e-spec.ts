@@ -3,7 +3,7 @@ import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
 import { RemindersService } from '../src/modules/work/reminders.service.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -125,7 +125,12 @@ describe('Notifications (e2e)', () => {
         (
           await head
             .post(`${API}/leads`)
-            .send({ fullName: 'Lead Lô', phone, source: 'Facebook', consent: true })
+            .send({
+              fullName: 'Lead Lô',
+              phone,
+              source: 'Facebook',
+              consent: true,
+            })
             .expect(201)
         ).body.id,
       );
@@ -152,7 +157,8 @@ describe('Notifications (e2e)', () => {
       .expect(201);
     const notices = await stored('fc', 'LEAD_COMMENT');
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ link: `/leads/${leadId}` });
+    // Decided 29/11/2026: it opens the lead's comments tab
+    expect(notices[0]).toMatchObject({ link: `/leads/${leadId}?tab=comments` });
   });
 
   it('NTF-3: a user turns an event off and stops receiving it', async () => {
@@ -164,8 +170,8 @@ describe('Notifications (e2e)', () => {
       .put(`${API}/notifications/prefs`)
       .send({ items: [{ type: 'NOT_A_TYPE', inApp: false }] })
       .expect(400);
-    const prefs = (await fc.get(`${API}/notifications/prefs`).expect(200))
-      .body.items as { type: string; inApp: boolean }[];
+    const prefs = (await fc.get(`${API}/notifications/prefs`).expect(200)).body
+      .items as { type: string; inApp: boolean }[];
     expect(prefs.find((item) => item.type === 'LEAD_COMMENT')?.inApp).toBe(
       false,
     );
@@ -202,7 +208,7 @@ describe('Notifications (e2e)', () => {
     );
   });
 
-  it('Section 17.12: marking read touches only one\'s own notifications (TEN-7)', async () => {
+  it("Section 17.12: marking read touches only one's own notifications (TEN-7)", async () => {
     const before = await inbox(fc);
     const first = before.items[0];
     expect((await inbox(head2)).items).toHaveLength(0);
@@ -244,9 +250,10 @@ describe('Notifications (e2e)', () => {
     );
     expect(notices).toHaveLength(1);
     const { items } = await inbox(fc);
-    expect(
-      items.find((item) => item.data.taskId === taskId),
-    ).toMatchObject({ subject: 'Gửi bảng minh họa', link: '/tasks' });
+    expect(items.find((item) => item.data.taskId === taskId)).toMatchObject({
+      subject: 'Gửi bảng minh họa',
+      link: '/tasks',
+    });
   });
 
   it('TASK-7: 15 minutes before an appointment', async () => {
@@ -303,7 +310,10 @@ describe('Notifications (e2e)', () => {
       .expect(204);
     await fc
       .post(`${API}/tasks`)
-      .send({ title: 'Việc để quá hạn', dueAt: vn(inDays(1), '08:00').toISOString() })
+      .send({
+        title: 'Việc để quá hạn',
+        dueAt: vn(inDays(1), '08:00').toISOString(),
+      })
       .expect(201);
 
     const morning = inDays(3);
@@ -365,6 +375,7 @@ describe('Notifications (e2e)', () => {
           email: 'moi.thongbao@ga1.gacrm.local',
           name: 'Người Mới',
           roles: ['ADMIN'],
+          agentCode: '00190001',
         })
         .expect(201)
     ).body as { inviteUrl: string };
@@ -380,7 +391,9 @@ describe('Notifications (e2e)', () => {
   });
 
   it('NTF-5: a disabled user receives nothing', async () => {
-    await head.post(`${API}/users/${userIds.bm.toString()}/disable`).expect(204);
+    await head
+      .post(`${API}/users/${userIds.bm.toString()}/disable`)
+      .expect(204);
     await head
       .post(`${API}/leads`)
       .send({

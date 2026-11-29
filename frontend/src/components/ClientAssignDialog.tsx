@@ -7,7 +7,7 @@ import { normalizeName } from '../lib/agentTree'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
-import { Button, Dialog, FormError, MODAL_FOOTER, PickList } from './ui'
+import { Button, Dialog, DialogBody, DialogFooter, FormError, PickList } from './ui'
 
 const NOBODY = ''
 
@@ -49,29 +49,31 @@ export function ClientAssignDialog({ clientIds, open, onClose, onDone }: { clien
 
   return (
     <Dialog title={t('clients.assignTitle', { count: clientIds.length })} open={open} onClose={close}>
-      <p className="mb-3 text-caption text-ink-meta">{t('clients.assignHint')}</p>
-      <PickList
-        label={t('clients.assignee')}
-        placeholder={t('clients.assignSearch')}
-        search={search}
-        onSearchChange={setSearch}
-        loading={tree.isPending}
-        note={tree.data && shown.length === 0 ? t('clients.noAgents') : undefined}
-        options={[{ value: NOBODY, label: t('clients.unassign') }, ...shown.map((agent) => ({ value: agent.agentCode, label: agent.name, meta: agent.agentCode }))]}
-        value={chosen}
-        onChange={setChosen}
-      />
-      <div className="mt-3">
-        <FormError message={assign.isError ? errorMessage(assign.error) : undefined} />
-      </div>
-      <div className={MODAL_FOOTER}>
+      <DialogBody>
+        <p className="mb-3 text-caption text-ink-meta">{t('clients.assignHint')}</p>
+        <PickList
+          label={t('clients.assignee')}
+          placeholder={t('clients.assignSearch')}
+          search={search}
+          onSearchChange={setSearch}
+          loading={tree.isPending}
+          note={tree.data && shown.length === 0 ? t('clients.noAgents') : undefined}
+          options={[{ value: NOBODY, label: t('clients.unassign') }, ...shown.map((agent) => ({ value: agent.agentCode, label: agent.name, meta: agent.agentCode }))]}
+          value={chosen}
+          onChange={setChosen}
+        />
+        <div className="mt-3">
+          <FormError message={assign.isError ? errorMessage(assign.error) : undefined} />
+        </div>
+      </DialogBody>
+      <DialogFooter>
         <Button variant="secondary" onClick={close}>
           {t('common.cancel')}
         </Button>
         <Button disabled={chosen === null || assign.isPending} onClick={() => assign.mutate()}>
           {t(director ? 'clients.assign' : 'assignments.send')}
         </Button>
-      </div>
+      </DialogFooter>
     </Dialog>
   )
 }

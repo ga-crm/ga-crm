@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -14,8 +14,8 @@ type Column = {
   items: { id: string; canWork: boolean; phone: string }[];
 };
 
-/** LEAD-19 kanban, NOTE-8 editing notes, LEAD-38 saved filters (slice 3c). */
-describe('Lead board, note editing and saved filters (e2e)', () => {
+/** LEAD-19 kanban, NOTE-8 editing notes (slice 3c). Saved filters were dropped 29/11/2026. */
+describe('Lead board and note editing (e2e)', () => {
   let app: INestApplication;
   let head: Agent;
   let fc: Agent;
@@ -214,51 +214,5 @@ describe('Lead board, note editing and saved filters (e2e)', () => {
       (await history(leadId)).find((item) => item.field === 'noteDeleted')
         ?.oldValue,
     ).toBe('Ghi nhầm lead');
-  });
-
-  it('LEAD-38: filters are saved per person, named once, and private', async () => {
-    const saved = (
-      await fc
-        .post(`${API}/leads/filters`)
-        .send({
-          name: 'Facebook quá hạn',
-          query: { source: 'FACEBOOK', tab: 'overdue', page: '3' },
-        })
-        .expect(201)
-    ).body.id as string;
-    const { body } = await fc.get(`${API}/leads/filters`).expect(200);
-    expect(body.items).toEqual([
-      {
-        id: saved,
-        name: 'Facebook quá hạn',
-        query: { source: 'FACEBOOK', tab: 'overdue' },
-      },
-    ]);
-    const duplicate = await fc
-      .post(`${API}/leads/filters`)
-      .send({ name: 'Facebook quá hạn', query: {} })
-      .expect(409);
-    expect(duplicate.body.error).toBe('filter_exists');
-    await fc
-      .post(`${API}/leads/filters`)
-      .send({ name: 'Sai', query: { 'bad-key': 'x' } })
-      .expect(400);
-    expect(
-      (await um.get(`${API}/leads/filters`).expect(200)).body.items,
-    ).toEqual([]);
-    await um.delete(`${API}/leads/filters/${saved}`).expect(404);
-    await head2.delete(`${API}/leads/filters/${saved}`).expect(404);
-    await fc.delete(`${API}/leads/filters/${saved}`).expect(204);
-
-    for (let index = 0; index < 20; index += 1)
-      await fc
-        .post(`${API}/leads/filters`)
-        .send({ name: `Bộ lọc ${index}`, query: {} })
-        .expect(201);
-    const limit = await fc
-      .post(`${API}/leads/filters`)
-      .send({ name: 'Bộ lọc 21', query: {} })
-      .expect(409);
-    expect(limit.body.error).toBe('filter_limit');
   });
 });

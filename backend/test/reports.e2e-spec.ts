@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -28,7 +28,7 @@ describe('Reports (e2e)', () => {
   let head: Agent;
   let fc: Agent;
   let um: Agent;
-  let marketing: Agent;
+  let admin: Agent;
   let head2: Agent;
   const leadIds: string[] = [];
 
@@ -53,7 +53,7 @@ describe('Reports (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
-    [head, fc, um, marketing, head2] = await Promise.all([
+    [head, fc, um, admin, head2] = await Promise.all([
       as('head'),
       as('fc'),
       as('um'),
@@ -125,6 +125,8 @@ describe('Reports (e2e)', () => {
       [`agent:${UM}`, 3, null],
       [`agent:${FC}`, 3, null],
       [`agent:${PEER}`, 2, null],
+      // Decided 29/11/2026: Admin sells too, as FC right under the director
+      ['agent:00100011', 1, null],
       ['unassigned', 0, null],
     ]);
     expect(row(rows, `agent:${FC}`)).toEqual({
@@ -161,7 +163,7 @@ describe('Reports (e2e)', () => {
     expect(
       (await report(um, 'conversion')).rows.map((item) => item.key),
     ).toEqual([`group:${UM}`, `agent:${UM}`, `agent:${FC}`]);
-    const all = await report(marketing, 'conversion');
+    const all = await report(admin, 'conversion');
     expect(all.rows.at(-1)?.key).toBe('unassigned');
     expect(all.total.total).toBe(5);
   });
@@ -198,6 +200,7 @@ describe('Reports (e2e)', () => {
         activityId: 'S4',
         activityType: 'CALL',
         callType: 'zalo',
+        customerName: 'Chị Lan',
         status: 'locked',
       },
     ]);
@@ -265,6 +268,27 @@ describe('Reports (e2e)', () => {
     expect(
       (await details(head, { agents: `${UM},${FC}`, source: 'SUCCESS' })).items,
     ).toHaveLength(4);
+
+    // Decided 27/11/2026: Admin has a client book, so they see the same people as the director
+    // (CUS-16 hides them only from someone without one)
+    const forAdmin = await details(admin, { agents: FC });
+    expect(forAdmin.items.map((item) => [item.ref, item.person])).toEqual(
+      all.items.map((item) => [item.ref, item.person]),
+    );
+    expect(forAdmin.items.find((item) => item.ref === 'S4')?.person).toBe(
+      'Chị Lan',
+    );
+
+    // Decided 29/11/2026: a lead's notes are its assignee's own; the director, Admin and the agent
+    // read the text, a line manager sees the contact without it
+    const crmText = (items: Item[]) =>
+      (items.find((item) => item.source === 'CRM') as Item & { text: string | null })?.text;
+    expect(crmText(all.items)).toBe('Gọi lần đầu');
+    expect(crmText(forAdmin.items)).toBe('Gọi lần đầu');
+    expect(crmText((await details(fc, { agents: FC })).items)).toBe('Gọi lần đầu');
+    const forManager = (await details(um, { agents: FC })).items;
+    expect(forManager.some((item) => item.source === 'CRM')).toBe(true);
+    expect(crmText(forManager)).toBeNull();
 
     // RPT-3: a FC opens only their own row; another GA sees nothing of GA-1
     expect((await details(fc, { agents: FC })).counted).toBe(3);
@@ -358,12 +382,12 @@ describe('Reports (e2e)', () => {
       },
     });
     const campaign = (
-      await marketing
+      await admin
         .post(`${API}/campaigns`)
         .send({ name: 'Phễu thử', type: 'ADS', budgetVnd: 3_000_000 })
         .expect(201)
     ).body.id;
-    await marketing
+    await admin
       .post(`${API}/leads`)
       .send({
         fullName: 'Lead Chiến Dịch',

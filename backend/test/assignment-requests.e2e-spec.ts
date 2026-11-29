@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -218,6 +218,62 @@ describe('Assignments wait for the GA director (e2e)', () => {
       .findOne({ _id: clientId as never });
     expect(after?.ownerAgentCodes).toContain(UM);
     await director.put(`${API}/permissions`).send({ grants }).expect(204);
+  });
+
+  it('decided 29/11/2026: a request for a supporter is answered by the director or Admin picking someone', async () => {
+    const id = await lead(director, UM);
+    const fcId = (await connection
+      .collection('users')
+      .findOne({ email: demoEmail(1, 'fc') }))!._id as string;
+    const requestId = (
+      await um
+        .post(`${API}/leads/${id}/support-requests`)
+        .send({ reason: 'Cần người đi gặp cùng' })
+        .expect(201)
+    ).body.requestId as string;
+    // Admin sees it beside their own; the reason travels with it
+    const seen = (await requests(admin, 'PENDING')).find(
+      (item) => item.id === requestId,
+    ) as RequestView & { reason: string };
+    expect(seen).toMatchObject({
+      kind: 'SUPPORT',
+      reason: 'Cần người đi gặp cùng',
+      records: [expect.objectContaining({ id })],
+    });
+    // Approving names who supports; nobody else decides it
+    await fc
+      .post(`${API}/assignment-requests/${requestId}/approve`)
+      .send({ userId: fcId })
+      .expect(403);
+    await admin
+      .post(`${API}/assignment-requests/${requestId}/approve`)
+      .send({})
+      .expect(400);
+    await admin
+      .post(`${API}/assignment-requests/${requestId}/approve`)
+      .send({ userId: 'abc' })
+      .expect(400);
+    await admin
+      .post(`${API}/assignment-requests/${requestId}/approve`)
+      .send({ userId: fcId })
+      .expect(200);
+    expect(
+      (await fc.get(`${API}/leads/${id}`).expect(200)).body.supporting,
+    ).toBe(true);
+    expect(
+      (await requests(um)).find((item) => item.id === requestId)?.status,
+    ).toBe('APPROVED');
+
+    // Refused: nobody is added
+    const other = await lead(director, UM);
+    const refused = (
+      await um.post(`${API}/leads/${other}/support-requests`).send({}).expect(201)
+    ).body.requestId as string;
+    await admin
+      .post(`${API}/assignment-requests/${refused}/reject`)
+      .send({ note: 'Tự xử lý được' })
+      .expect(204);
+    await fc.get(`${API}/leads/${other}`).expect(404);
   });
 
   it('TEN-7: another GA sees none of the requests and cannot decide them', async () => {

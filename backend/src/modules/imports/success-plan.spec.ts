@@ -1,5 +1,6 @@
 import type { PolicyAgent } from '../clients/infrastructure/client.entities.js';
 import {
+  normalizeGender,
   parseDateTime,
   parseDayMonth,
   parseKey,
@@ -8,6 +9,7 @@ import {
 } from './success-cells.js';
 import type {
   ExistingPolicy,
+  ParsedClientRow,
   ParsedPolicyRow,
   SuccessPlanInput,
 } from './success-plan.js';
@@ -134,7 +136,7 @@ describe('Success cells', () => {
   });
 
   it('IMP-5 + IMP-7: blank cells stay absent; lists ignore case; bad cells are refused one by one', () => {
-    const fields = ['clientCode', 'name', 'tier', 'phone', 'usesDconnect'];
+    const fields = ['clientCode', 'name', 'tier', 'phone', 'idUpdated'];
     const ok = parseSuccessRow(
       CLIENTS_SHEET,
       fields,
@@ -145,7 +147,7 @@ describe('Success cells', () => {
       clientCode: '0000000001',
       name: 'Khách',
       tier: 'Vàng',
-      usesDconnect: true,
+      idUpdated: true,
     });
     expect(ok.issues).toEqual([
       expect.objectContaining({ code: 'padded_key', severity: 'warning' }),
@@ -163,6 +165,45 @@ describe('Success cells', () => {
       'invalid_list',
       'invalid_yes_no',
     ]);
+  });
+
+  it('02_Clients: known gender spellings become the form values; anything else is kept', () => {
+    const gender = (text: string) =>
+      parseSuccessRow(
+        CLIENTS_SHEET,
+        ['clientCode', 'name', 'gender'],
+        ['0000000001', 'Khách', text],
+        'clientCode',
+      ).data?.gender;
+    for (const text of ['NAM', 'nam', 'Male', 'm'])
+      expect(gender(text)).toBe('Nam');
+    for (const text of ['Nữ', 'NỮ', 'nu', 'FEMALE', 'f'])
+      expect(gender(text)).toBe('Nữ');
+    expect(normalizeGender('Khác')).toBe('Khác');
+  });
+
+  it('DATA-2: a birth date in the future or before 1900 is refused, as in the client form', () => {
+    const dob = (text: string) =>
+      parseSuccessRow(
+        CLIENTS_SHEET,
+        ['clientCode', 'name', 'dob'],
+        ['0000000001', 'Khách', text],
+        'clientCode',
+      );
+    expect(dob('12/05/1985').data?.dob).toBe('1985-05-12');
+    expect(dob('01/01/1900').data?.dob).toBe('1900-01-01');
+    for (const text of ['31/12/1899', '01/01/2999']) {
+      const row = dob(text);
+      expect(row.data).toBeNull();
+      expect(row.issues).toEqual([
+        expect.objectContaining({
+          code: 'invalid_birth_date',
+          value: text,
+          severity: 'error',
+        }),
+      ]);
+    }
+    expect(dob('31/02/1985').issues[0].code).toBe('invalid_date');
   });
 });
 
@@ -503,6 +544,29 @@ describe('planSuccess: 04, 05 and 02', () => {
       link: { agentCode: FC, source: 'CLIENTS_SHEET' },
       set: { birthMonth: 5, nameNorm: 'KHACH LA' },
     });
+  });
+
+  it('MAN-2: a birth date gives the birthday (dd/mm) as manual entry does, unless the file has its own', () => {
+    const plan = planSuccess(
+      input({
+        uploader: gaUploader,
+        clients: rows<ParsedClientRow>(
+          { clientCode: '0000000007', name: 'Khách', dob: '1985-05-12' },
+          {
+            clientCode: '0000000008',
+            name: 'Khách',
+            dob: '1985-05-12',
+            birthDayMonth: '13/06',
+          },
+          { clientCode: '0000000009', name: 'Khách' },
+        ),
+      }),
+    );
+    expect(plan.clients.map((client) => client.set)).toEqual([
+      expect.objectContaining({ birthDayMonth: '12/05', birthMonth: 5 }),
+      expect.objectContaining({ birthDayMonth: '13/06', birthMonth: 6 }),
+      expect.not.objectContaining({ birthDayMonth: expect.anything() }),
+    ]);
   });
 
   it('CUS-4: a manager or GA file only lets them see the clients; a file without an agent code adds no link', () => {

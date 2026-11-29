@@ -1,15 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { careTone, interestTone, showDate } from '../lib/leadLabels'
 import { useLeadOptions } from '../lib/leadOptions'
 import { queries } from '../lib/queries'
-import { buttonClass } from './buttonStyles'
 import { SidePanel } from './SidePanel'
-import { Alert, Badge, Spinner } from './ui'
+import { Alert, Badge, Spinner, LinkButton } from './ui'
+import { OptionLabel } from './OptionIcon'
 
 /** How many recent notes and contacts the panel shows; the full page has them all. */
 const RECENT = 3
@@ -44,10 +43,10 @@ export function LeadPeek({ id, onClose }: { id: string | null; onClose: () => vo
       description={lead?.phone}
       footer={
         id && (
-          <Link to={`/leads/${id}`} className={`${buttonClass('primary')} w-full justify-center`}>
+          <LinkButton to={`/leads/${id}`} variant="primary" className="w-full justify-center">
             {t('leads.openDetail')}
             <ArrowRight aria-hidden size={16} />
-          </Link>
+          </LinkButton>
         )
       }
     >
@@ -68,7 +67,7 @@ export function LeadPeek({ id, onClose }: { id: string | null; onClose: () => vo
 
           <dl className="divide-y divide-band rounded-md border border-band px-4 text-caption">
             <Fact label={t('leads.assignee')}>{data.assignee ? (data.assignee.name ?? data.assignee.agentCode) : t('leads.unassigned')}</Fact>
-            <Fact label={t('leads.source')}>{catalogue.label('source', lead.source)}</Fact>
+            <Fact label={t('leads.source')}><OptionLabel label={catalogue.label('source', lead.source)} icon={catalogue.icon('source', lead.source)} /></Fact>
             {data.campaign && <Fact label={t('leads.campaign')}>{data.campaign.name}</Fact>}
             <Fact label={t('leads.leadDate')}>{showDate(lead.leadDate)}</Fact>
             <Fact label={t('leads.nextAction')}>{lead.nextActionAt ? formatDateTime(lead.nextActionAt) : null}</Fact>
@@ -77,6 +76,8 @@ export function LeadPeek({ id, onClose }: { id: string | null; onClose: () => vo
             {lead.email && <Fact label={t('leads.email')}>{lead.email}</Fact>}
           </dl>
 
+          {/* Decided 29/11/2026: the notes are for the assignee, the director and Admin */}
+          {data.seesNotes && (
           <section>
             <h3 className="text-caption font-medium text-ink">{t('leads.notes')}</h3>
             {data.interactions.length === 0 ? (
@@ -95,6 +96,7 @@ export function LeadPeek({ id, onClose }: { id: string | null; onClose: () => vo
               </ol>
             )}
           </section>
+          )}
         </div>
       )}
     </SidePanel>

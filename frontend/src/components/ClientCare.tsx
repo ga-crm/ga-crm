@@ -8,13 +8,14 @@ import { showDate } from '../lib/leadLabels'
 import { keys } from '../lib/queries'
 import { groupLabel, groupList } from '../lib/clientLabels'
 import { COVERAGE_GROUPS } from '../lib/types'
-import type { ClientDetail, ClientSignal } from '../lib/types'
+import type { ClientDetail, ClientSignal, CoverageRow } from '../lib/types'
 import { addDays } from '../lib/calendarGrid'
 import { vietnamToday } from '../lib/reportPeriods'
 import { useUrlState } from '../lib/useUrlState'
 import { CommentThread } from './CommentThread'
 import { NoteComposer } from './NoteComposer'
 import { TaskForm } from './Tasks'
+import { DataTable } from './DataTable'
 import { Badge, Button, Dialog, Panel } from './ui'
 
 /** COV-5: people (the client and the family) × groups, sum assured of the products in force. */
@@ -23,44 +24,42 @@ export function CoverageCard({ detail }: { detail: ClientDetail }) {
   // Only the groups someone has, so the table fits beside the client's details
   const groups = COVERAGE_GROUPS.filter((group) => rows.some((row) => row.groups[group] !== undefined))
   return (
-    <section className="rounded-lg bg-chrome p-5">
+    <section className="rounded-lg border border-band bg-canvas p-5">
       <h2 className="text-subhead text-ink">{t('clients.coverage')}</h2>
       <p className="mt-1 mb-3 text-caption text-ink-meta">{t('clients.coverageHelp')}</p>
-      <div className="overflow-x-auto">
-        <table className="data-table w-full">
-          <thead>
-            <tr>
-              <th>{t('clients.coveragePerson')}</th>
-              {groups.map((group) => (
-                <th key={group} className="text-right">
-                  {groupLabel(group)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <td className="min-w-40">
-                  <span className="block font-medium text-ink-body">{row.name}</span>
-                  {!row.hasDetail ? (
-                    <span className="block text-ink-meta">{t('clients.coverageNoDetail')}</span>
-                  ) : (
-                    // COV-4: gaps only for someone with product detail
-                    // Plain text so a long list of groups wraps on a phone
-                    row.gaps.length > 0 && <span className="mt-0.5 block text-warning">{t('clients.gaps', { groups: row.gaps.map(groupLabel).join(', ') })}</span>
-                  )}
-                </td>
-                {groups.map((group) => (
-                  <td key={group} className="text-right whitespace-nowrap tabular-nums">
-                    {row.groups[group] === undefined ? <span className="text-ink-meta">-</span> : formatVnd(row.groups[group])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable<CoverageRow>
+        rows={rows}
+        rowKey="key"
+        minWidth={200 + groups.length * 140}
+        fill={false}
+        columns={[
+          {
+            key: 'person',
+            title: t('clients.coveragePerson'),
+            width: 200,
+            render: (_value, row) => (
+              <>
+                <span className="block font-medium text-ink-body">{row.name}</span>
+                {!row.hasDetail ? (
+                  <span className="block text-ink-meta">{t('clients.coverageNoDetail')}</span>
+                ) : (
+                  // COV-4: gaps only for someone with product detail
+                  // Plain text so a long list of groups wraps on a phone
+                  row.gaps.length > 0 && <span className="mt-0.5 block text-warning">{t('clients.gaps', { groups: row.gaps.map(groupLabel).join(', ') })}</span>
+                )}
+              </>
+            ),
+          },
+          ...groups.map((group) => ({
+            key: group,
+            title: groupLabel(group),
+            width: 140,
+            align: 'right' as const,
+            className: 'whitespace-nowrap tabular-nums',
+            render: (_value: unknown, row: CoverageRow) => (row.groups[group] === undefined ? <span className="text-ink-meta">-</span> : formatVnd(row.groups[group])),
+          })),
+        ]}
+      />
     </section>
   )
 }
@@ -186,7 +185,7 @@ export function ClientLeadSource({ detail }: { detail: ClientDetail }) {
     </div>
   )
   return (
-    <section className="max-w-3xl rounded-lg bg-chrome p-5">
+    <section className="max-w-3xl rounded-lg border border-band bg-canvas p-5">
       <p className="mb-2 text-caption text-ink-meta">{t('clients.leadHelp')}</p>
       <dl>
         {fact(

@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CampaignForm } from '../components/CampaignForm'
-import { Alert, Badge, Button, Card, ClearFilters, Dialog, EmptyState, FilterBand, FilterField, PageHeader, Pagination, SearchInput, Select, Spinner, TableScroll } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import { Alert, Badge, Button, Card, ClearFilters, Dialog, EmptyState, FilterBand, FilterField, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
 import { formatVnd, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { campaignStatusTone } from '../lib/campaignLabels'
@@ -83,56 +84,57 @@ export function CampaignsPage() {
         {campaigns.data && items.length === 0 && <EmptyState>{filtered ? t('campaigns.noMatch') : t('campaigns.empty')}</EmptyState>}
         {campaigns.data && items.length > 0 && (
           <>
-            <TableScroll loading={campaigns.isPlaceholderData}>
-              <table className="data-table min-w-[960px] table-fixed">
-                <colgroup>
-                  <col />
-                  <col className="w-[150px]" />
-                  <col className="w-[190px]" />
-                  <col className="w-[130px]" />
-                  <col className="w-[80px]" />
-                  <col className="w-[80px]" />
-                  <col className="w-[130px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>{t('campaigns.name')}</th>
-                    <th>{t('campaigns.type')}</th>
-                    <th>{t('campaigns.dates')}</th>
-                    <th className="text-right">{t('campaigns.budget')}</th>
-                    <th className="text-right">{t('campaigns.leads')}</th>
-                    <th className="text-right">{t('campaigns.won')}</th>
-                    <th className="text-right">{t('campaigns.costPerLead')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((campaign) => (
-                    <tr key={campaign.id}>
-                      <td>
-                        <Link to={`/campaigns/${campaign.id}`} title={campaign.name} className="block truncate font-medium text-primary hover:underline">
-                          {campaign.name}
-                        </Link>
-                        <span className="mt-1 flex flex-wrap items-center gap-1">
-                          <Badge tone={campaignStatusTone(campaign.status)}>{tDynamic(`campaignStatus.${campaign.status}`, campaign.status)}</Badge>
-                          {campaign.channel && <span className="truncate text-ink-meta">{campaign.channel}</span>}
+            <DataTable<CampaignRow>
+              rows={items}
+              rowKey="id"
+              loading={campaigns.isPlaceholderData}
+              minWidth={1100}
+              columns={[
+                {
+                  key: 'name',
+                  title: t('campaigns.name'),
+                  width: 240,
+                  fixed: 'left',
+                  render: (_value, campaign) => (
+                    <Link to={`/campaigns/${campaign.id}`} title={campaign.name} className="block truncate font-medium text-primary hover:underline">
+                      {campaign.name}
+                    </Link>
+                  ),
+                },
+                // Decided 29/11/2026: the status in a column of its own, the channel under the type
+                {
+                  key: 'status',
+                  title: t('campaigns.status'),
+                  width: 140,
+                  render: (_value, campaign) => <Badge tone={campaignStatusTone(campaign.status)}>{tDynamic(`campaignStatus.${campaign.status}`, campaign.status)}</Badge>,
+                },
+                {
+                  key: 'type',
+                  title: t('campaigns.type'),
+                  width: 150,
+                  render: (_value, campaign) => (
+                    <>
+                      <span className="block truncate">{tDynamic(`campaignType.${campaign.type}`, campaign.type)}</span>
+                      {campaign.channel && (
+                        <span className="block truncate text-ink-meta" title={campaign.channel}>
+                          {campaign.channel}
                         </span>
-                      </td>
-                      <td className="truncate">{tDynamic(`campaignType.${campaign.type}`, campaign.type)}</td>
-                      <td className="whitespace-nowrap text-ink-meta">{datesOf(campaign)}</td>
-                      <td className="text-right tabular-nums">{formatVnd(campaign.budgetVnd)}</td>
-                      <td className="text-right tabular-nums">{campaign.leads}</td>
-                      <td className="text-right tabular-nums">{campaign.won}</td>
-                      <td className="text-right tabular-nums">{formatVnd(campaign.costPerLeadVnd)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+                      )}
+                    </>
+                  ),
+                },
+                { key: 'dates', title: t('campaigns.dates'), width: 190, className: 'whitespace-nowrap text-ink-meta', render: (_value, campaign) => datesOf(campaign) },
+                { key: 'budget', title: t('campaigns.budget'), width: 130, align: 'right', className: 'tabular-nums', render: (_value, campaign) => formatVnd(campaign.budgetVnd) },
+                { key: 'leads', title: t('campaigns.leads'), width: 80, align: 'right', className: 'tabular-nums', render: (_value, campaign) => campaign.leads },
+                { key: 'won', title: t('campaigns.won'), width: 80, align: 'right', className: 'tabular-nums', render: (_value, campaign) => campaign.won },
+                { key: 'costPerLead', title: t('campaigns.costPerLead'), width: 130, align: 'right', className: 'tabular-nums', render: (_value, campaign) => formatVnd(campaign.costPerLeadVnd) },
+              ]}
+            />
             <Pagination page={campaigns.data.page} pageSize={campaigns.data.pageSize} total={campaigns.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}
       </Card>
-      <Dialog wide title={t('campaigns.addTitle')} open={creating && canManage} onClose={() => url.set({ create: null })}>
+      <Dialog size="xl" title={t('campaigns.addTitle')} open={creating && canManage} onClose={() => url.set({ create: null })}>
         {creating && canManage && <CampaignForm onClose={() => url.set({ create: null })} onSaved={(id) => navigate(`/campaigns/${id}`)} />}
       </Dialog>
     </>

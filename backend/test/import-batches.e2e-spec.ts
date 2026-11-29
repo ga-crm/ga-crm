@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { ownerDb } from './support/owner-db.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 import { BATCH_THRESHOLD, ImportsService } from '../src/modules/imports/imports.service.js';
 
 const API = '/api/v1';
@@ -71,6 +71,7 @@ describe('Importing a large file in batches (e2e)', () => {
         fileName: 'cay-lon.xlsx',
         snapshotDate: '2026-11-14',
         kind: 'SUCCESS',
+        scope: 'AGENTS',
         sheets: [{ name: SHEET, headers: HEADERS }],
       })
       .expect(201);
@@ -159,6 +160,7 @@ describe('Importing a large file in batches (e2e)', () => {
         fileName: 'khach-hang-lon.xlsx',
         snapshotDate: '2026-11-14',
         kind: 'SUCCESS',
+        scope: 'CLIENTS',
         sheets: [{ name: '02_Clients', headers: ['Mã Khách Hàng', 'Bên Mua BH', 'Nhóm Khách Hàng', 'Ngày Sinh', 'Giới Tính'] }],
       })
       .expect(201);
@@ -184,6 +186,108 @@ describe('Importing a large file in batches (e2e)', () => {
       `SELECT count(*)::int AS n FROM clients WHERE success_code LIKE '55%' AND owner_agent_codes = ARRAY['00100004']::text[]`,
     );
     expect(rows[0].n).toBe(2_100);
+  });
+
+  it('IMP-21: a policy whose batch failed leaves no history of its product lines either', async () => {
+    const fc = await as('fc');
+    const POLICY_HEADERS = [
+      'Số HĐBH',
+      'Mã KH BMBH',
+      'Mã đại lý',
+      'Bên mua BH',
+      'NĐBH chính',
+      'Tình trạng',
+      'Ngày hiệu lực',
+      'Ngày đáo hạn',
+      'Định kỳ đóng phí',
+      'Phí định kỳ/cơ bản định kỳ',
+    ];
+    const PRODUCT_HEADERS = ['Số HĐBH', 'product_code', 'product_role', 'Tình trạng'];
+    const policies = ['660000001', '660000002'];
+    type Sheet = { name: string; headers: string[]; rows: Cell[][] };
+    /** Starts a Success import of the clients scope, sends every sheet in plan order, validates. */
+    const send = async (sheets: Sheet[]) => {
+      const { body } = await fc
+        .post(`${API}/imports`)
+        .send({
+          fileName: 'hop-dong.xlsx',
+          snapshotDate: '2026-11-14',
+          kind: 'SUCCESS',
+          scope: 'CLIENTS',
+          sheets: sheets.map(({ name, headers }) => ({ name, headers })),
+        })
+        .expect(201);
+      const id = body.id as string;
+      for (const sheet of sheets) {
+        // Rows are written in header order; the API takes the cells in the order of the plan's columns
+        const { present } = (body.sheets as { name: string; present: number[] }[]).find((item) => item.name === sheet.name)!;
+        const rows = sheet.rows.map((row) => present.map((column) => row[column] ?? null));
+        for (let at = 0; at < rows.length; at += 500)
+          await fc
+            .post(`${API}/imports/${id}/rows`)
+            .send({ sheet: sheet.name, rows: rows.slice(at, at + 500).map((c, index) => ({ r: 2 + at + index, c })) })
+            .expect(200);
+      }
+      await fc.post(`${API}/imports/${id}/validate`).expect(200);
+      return id;
+    };
+    const policyRows = policies.map((policyNo, index) => [
+      policyNo,
+      `661000000${index + 1}`,
+      '00100004',
+      'KHÁCH LÔ',
+      'KHÁCH LÔ',
+      'Đang hiệu lực',
+      '01/06/2024',
+      '01/06/2044',
+      'Năm',
+      '12000000',
+    ]);
+    const productRows = (status: string) => policies.map((policyNo) => [policyNo, 'P001', 'Chính', status]);
+    const first = await send([
+      { name: '03_Policies', headers: POLICY_HEADERS, rows: policyRows },
+      { name: '04_Policy_Products', headers: PRODUCT_HEADERS, rows: productRows('Đang hiệu lực') },
+    ]);
+    await fc.post(`${API}/imports/${first}/commit`).expect(200);
+
+    // A trigger that refuses the new product status of one policy makes their shared batch fail
+    await ownerDb().query(`
+      CREATE OR REPLACE FUNCTION test_refuse_policy() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.policy_no = '${policies[0]}' AND NEW.products::text LIKE '%Mất hiệu lực%' THEN
+          RAISE EXCEPTION 'refused by test';
+        END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER test_refuse_policy BEFORE INSERT OR UPDATE ON policies FOR EACH ROW EXECUTE FUNCTION test_refuse_policy();
+    `);
+    try {
+      // Enough clients to be written batch by batch, and a new status on both product lines
+      const clients = Array.from({ length: BATCH_THRESHOLD }, (_, index) => [`66${String(index).padStart(8, '0')}`, `Khách ${index}`]);
+      const id = await send([
+        { name: '02_Clients', headers: ['Mã Khách Hàng', 'Bên Mua BH'], rows: clients },
+        { name: '03_Policies', headers: POLICY_HEADERS, rows: policyRows },
+        { name: '04_Policy_Products', headers: PRODUCT_HEADERS, rows: productRows('Mất hiệu lực') },
+      ]);
+      expect((await fc.post(`${API}/imports/${id}/commit`).expect(200)).body.status).toBe('COMMITTING');
+      await app.get(ImportsService).waitForCommit(id);
+      const done = (await fc.get(`${API}/imports/${id}`).expect(200)).body as Detail;
+      expect(done.status).toBe('COMMITTED');
+      expect(done.progress?.failedBatches).toBe(1);
+
+      const { rows: history } = await ownerDb().query<{ entity: string }>(
+        `SELECT entity FROM record_changes WHERE import_id = $1 AND entity IN ('policy', 'policy_product')`,
+        [id],
+      );
+      expect(history).toEqual([]);
+      const { rows: problems } = await ownerDb().query<{ sheet: string }>(
+        `SELECT DISTINCT sheet FROM import_errors WHERE import_id = $1 AND code = 'batch_failed' ORDER BY sheet`,
+        [id],
+      );
+      expect(problems.map((item) => item.sheet)).toEqual(['03_Policies', '04_Policy_Products']);
+    } finally {
+      await ownerDb().query(`DROP TRIGGER IF EXISTS test_refuse_policy ON policies; DROP FUNCTION IF EXISTS test_refuse_policy()`);
+    }
   });
 
   it('a running write cannot be confirmed or cancelled again', async () => {

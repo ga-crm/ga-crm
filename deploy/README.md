@@ -109,7 +109,7 @@ Trong environment `staging`, đặt **Deployment branches and tags** thành "Sel
 
 ## Bước 4. Deploy
 
-Tab Actions > Promote to staging > Run workflow, chọn nhánh `main`. Sau đó vào https://221-132-21-32.sslip.io, đăng nhập bằng Platform Admin, cài MFA, rồi tạo GA và mời người dùng. Staging chạy ở chế độ production nên không có dữ liệu demo (`npm run seed` từ chối production) và không có bộ đổi tài khoản.
+Tab Actions > Promote to staging > Run workflow, chọn nhánh `main`. Sau đó vào https://221-132-21-32.sslip.io, đăng nhập bằng Platform Admin, cài MFA, rồi tạo GA và mời người dùng. Staging chạy ở chế độ production nên không có dữ liệu demo (repo không còn lệnh seed) và không có bộ đổi tài khoản.
 
 Chạy lại khi `main` không có gì mới vẫn được: bước đồng bộ báo không có gì đổi, rồi build và deploy lại commit `staging` hiện có.
 

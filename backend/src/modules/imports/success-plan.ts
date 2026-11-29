@@ -4,6 +4,7 @@ import {
   HIDDEN_FIELDS,
   type LinkSource,
 } from '../clients/client.constants.js';
+import { birthDayMonthOf } from '../clients/client-rules.js';
 import type {
   PolicyAgent,
   PolicyClient,
@@ -30,9 +31,6 @@ export interface ParsedClientRow {
   gender?: string;
   maritalStatus?: string;
   loyaltyPoints?: number;
-  usesDconnect?: boolean;
-  /** ISO string while staged. */
-  dconnectLastLoginAt?: string;
   idUpdated?: boolean;
   ekycRegistered?: boolean;
   ekycRegisteredAt?: string;
@@ -727,6 +725,10 @@ export function planSuccess(input: SuccessPlanInput): SuccessPlan {
         ...row.data,
         nameNorm: normalizeName(row.data.name),
       };
+      // MAN-2, as manual entry does: birthday reminders read birth_day_month, so a birth date
+      // gives it unless the file has its own birth_day_month
+      if (row.data.dob && !row.data.birthDayMonth)
+        set.birthDayMonth = birthDayMonthOf(row.data.dob);
       const month = birthMonthOf(row.data);
       if (month !== undefined) set.birthMonth = month;
       let changed = !existing;
