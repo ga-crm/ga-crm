@@ -16,7 +16,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:4`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:5`
 
-Đã trích dẫn trong: `backend/src/modules/leads/lead-options.service.ts`, `backend/src/modules/platform/platform.service.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/leads/lead-options.service.ts`, `backend/src/modules/platform/platform.service.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`
 
 - **TENANT-2** Chỉ Platform Admin tạo tenant, cùng Chủ GA đầu tiên (email, tên, mã đại lý tùy chọn). Chủ GA được tạo ở trạng thái INVITED kèm link mời (file 06). Trùng mã → `409 ga_code_taken`. Tenant mới được khởi tạo: quyền mặc định, cài đặt, Danh mục lead mặc định (5.3), 3 chương trình bảo hiểm mặc định (5.4), trợ lý AI mặc định.
 

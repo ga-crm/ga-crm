@@ -3,6 +3,7 @@ import { mapDuplicateKey } from '../../common/errors.js';
 import { Role } from '../../common/rbac.js';
 import type { Actor, Scope } from '../../common/rbac.js';
 import { PlatformDb } from '../../core/tenancy/platform-db.js';
+import { AgentsService } from '../agents/agents.service.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
 import { MfaService } from '../auth/mfa.service.js';
 import {
@@ -29,6 +30,7 @@ export class PlatformService {
     private readonly tenants: TenantsService,
     private readonly usersService: UsersService,
     private readonly audit: AuditService,
+    private readonly agents: AgentsService,
     private readonly mfa: MfaService,
     private readonly realtime: RealtimeService,
   ) {}
@@ -78,6 +80,17 @@ export class PlatformService {
           scope,
           actor.id,
           { ...dto.head, roles: [Role.GAD] },
+          db,
+        );
+        // Decided 29/11/2026: a director with an agent code heads the GA's agent tree from the start
+        await this.agents.addForUser(
+          scope,
+          actor,
+          {
+            agentCode: dto.head.agentCode ?? null,
+            name: dto.head.name,
+            roles: [Role.GAD],
+          },
           db,
         );
         await this.audit.record(

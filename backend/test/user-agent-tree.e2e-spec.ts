@@ -191,7 +191,10 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
       .patch(`${API}/users/${id}`)
       .send({ roles: ['UM'], agentCode: '00100094', managerCode: BM })
       .expect(200);
-    expect(saved.body).toMatchObject({ agentCode: '00100094', addedToTree: true });
+    expect(saved.body).toMatchObject({
+      agentCode: '00100094',
+      addedToTree: true,
+    });
     expect(
       (await tree(head)).find((agent) => agent.agentCode === '00100094'),
     ).toMatchObject({ rank: 'UM', managerCode: BM });
@@ -262,5 +265,56 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(
       (await tree(head2)).some((agent) => agent.agentCode === '00100091'),
     ).toBe(false);
+  });
+
+  it('a GA created by the Platform Admin has its director at the top of the tree (decided 29/11/2026)', async () => {
+    const admin = request.agent(app.getHttpServer());
+    await admin
+      .post(`${API}/auth/sign-in/email`)
+      .send({
+        email: process.env.PLATFORM_ADMIN_EMAIL,
+        password: process.env.PLATFORM_ADMIN_PASSWORD,
+      })
+      .expect(200);
+    const { body } = await admin
+      .post(`${API}/platform/tenants`)
+      .send({
+        gaCode: 'GA-TREE',
+        name: 'GA có cây',
+        head: {
+          email: 'giamdoc@ga-tree.test.local',
+          name: 'Giám Đốc Cây',
+          agentCode: '00900001',
+        },
+      })
+      .expect(201);
+    const director = request.agent(app.getHttpServer());
+    await director
+      .post(`${API}/invites/accept`)
+      .send({ token: body.inviteUrl.split('/invite/')[1], password: PASSWORD })
+      .expect(201);
+
+    expect(await tree(director)).toEqual([
+      expect.objectContaining({
+        agentCode: '00900001',
+        rank: 'SUM',
+        managerCode: null,
+        depth: 0,
+      }),
+    ]);
+    // The first staff member already has someone above them
+    const fc = {
+      email: 'fc@ga-tree.test.local',
+      name: 'Tư Vấn Cây',
+      roles: ['FC'],
+      agentCode: '00900002',
+    };
+    expect((await invite(director, fc).expect(400)).body.error).toBe(
+      'manager_required',
+    );
+    await invite(director, { ...fc, managerCode: '00900001' }).expect(201);
+    expect(
+      (await tree(director)).find((agent) => agent.agentCode === '00900002'),
+    ).toMatchObject({ ancestors: ['00900001'], depth: 1 });
   });
 });

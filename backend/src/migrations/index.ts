@@ -27,6 +27,7 @@ import { GaDirector1765036800000 } from './1765036800000-ga-director.js';
 import { LeadRelease1765123200000 } from './1765123200000-lead-release.js';
 import { AssignmentRequests1765209600000 } from './1765209600000-assignment-requests.js';
 import { DropClientAgeBand1765296000000 } from './1765296000000-drop-client-age-band.js';
+import { DirectorOnTree1765382400000 } from './1765382400000-director-on-tree.js';
 
 /** In order. Listed rather than globbed, so the ESM build loads them without file scanning. */
 export const MIGRATIONS = [
@@ -59,4 +60,5 @@ export const MIGRATIONS = [
   LeadRelease1765123200000,
   AssignmentRequests1765209600000,
   DropClientAgeBand1765296000000,
+  DirectorOnTree1765382400000,
 ];

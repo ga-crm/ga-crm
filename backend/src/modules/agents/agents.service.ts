@@ -272,7 +272,8 @@ export class AgentsService {
    * A code already on the tree is left as it is: the tree stays the place to move an agent, and a
    * later 01_Agents import updates the agent like any other.
    * Returns whether the agent was added. Without `agents.edit_tree` nothing is added and the
-   * user list keeps warning about the code (USER-7).
+   * user list keeps warning about the code (USER-7). The Platform Admin creating a GA (TENANT-2)
+   * puts its director at the top of the tree (decided 29/11/2026).
    */
   async addForUser(
     scope: Scope,
@@ -287,7 +288,11 @@ export class AgentsService {
   ): Promise<boolean> {
     const rank = RANK_OF_ROLE.find(([role]) => user.roles.includes(role))?.[1];
     if (!rank || !user.agentCode) return false;
-    if (!actor.permissions.includes(Permission.AgentsEditTree)) return false;
+    if (
+      !actor.permissions.includes(Permission.AgentsEditTree) &&
+      !actor.roles.includes(Role.PlatformAdmin)
+    )
+      return false;
     const agents = db.getRepository(Agent);
     if (
       await agents.existsBy({
