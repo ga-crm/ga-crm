@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Fact, PolicyAgents, PolicyBadges, PolicyPeople, PolicyProducts } from './PolicyParts'
-import { Button, IconButton, RowMenu, Spinner } from './ui'
+import { FACT_GRID } from '../lib/factGrid'
+import { Button, FoldPanel, IconButton, RowMenu, Spinner } from './ui'
 import { t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { money, policySumAssured, yesNo } from '../lib/clientLabels'
@@ -33,10 +34,9 @@ function ContactAddress({ clientId, policy }: { clientId: string; policy: Client
 
 function Band({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg bg-chrome p-5">
-      <h2 className="mb-2 text-subhead text-ink">{title}</h2>
-      <dl className="grid gap-x-8 lg:grid-cols-2">{children}</dl>
-    </section>
+    <FoldPanel title={title}>
+      <dl className={FACT_GRID.two}>{children}</dl>
+    </FoldPanel>
   )
 }
 
@@ -106,7 +106,7 @@ export function PolicyDetail({ clientId, policy, onBack, onEdit, onDelete }: { c
         <Fact label={t('clients.apl')} value={money(policy.aplDebtVnd)} />
       </Band>
       <PolicyProducts policy={policy} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <PolicyPeople people={policy.people} />
         <PolicyAgents policy={policy} />
       </div>

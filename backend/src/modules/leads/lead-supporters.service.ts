@@ -11,8 +11,13 @@ import type { Actor, Scope } from '../../common/rbac.js';
 import { rowsOf } from '../../core/persistence/sql.js';
 import { TenantDb } from '../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import {
+  assignsOutright,
+  requestAssignment,
+} from '../assignments/assignment-requests.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { LeadHistory } from './infrastructure/lead.entities.js';
+import { Lead as LeadEntity } from './infrastructure/lead.entities.js';
 import type { Lead } from './infrastructure/lead.entities.js';
 import { LeadsService } from './leads.service.js';
 
@@ -72,6 +77,12 @@ export class LeadSupportersService {
         supporters,
         supporting: supporters.some((item) => item.userId === actor.id),
         canSupport: await this.leads.managesSupport(actor, lead, db),
+        leaveRequestId: await this.leaveRequest(scope, actor.id, lead.id, db),
+        // Decided 29/11/2026: whoever works the lead asks for a supporter
+        canRequestSupport:
+          this.leads.mayWork(actor, lead) &&
+          !(await this.leads.managesSupport(actor, lead, db)),
+        supportRequest: await this.supportRequest(scope, actor, lead.id, db),
       };
     });
   }
@@ -178,6 +189,39 @@ export class LeadSupportersService {
         },
         db,
       );
+      // Decided 29/11/2026: a supporter added answers the lead's requests for one
+      const answered = await rowsOf<{ id: string; requestedBy: string }>(
+        db,
+        `UPDATE assignment_requests
+            SET status = 'APPROVED', decided_by = $3, decided_at = now()
+          WHERE tenant_id = $1 AND kind = 'SUPPORT' AND status = 'PENDING' AND record_ids[1] = $2::uuid
+          RETURNING id, requested_by AS "requestedBy"`,
+        [scope.tenantId, lead.id, actor.id],
+      );
+      for (const request of answered) {
+        await this.audit.record(
+          {
+            tenantId: scope.tenantId,
+            userId: actor.id,
+            action: AuditAction.Update,
+            entity: 'assignment_request',
+            entityId: request.id,
+            meta: { status: 'APPROVED', kind: 'SUPPORT', count: 1, userId: person.id },
+          },
+          db,
+        );
+        if (request.requestedBy !== actor.id)
+          await this.notifications.notify(
+            scope,
+            [request.requestedBy],
+            {
+              type: 'ASSIGN_DECIDED',
+              data: { requestId: request.id, status: 'APPROVED', count: 1, kind: 'SUPPORT', leadId: lead.id },
+              link: `/leads/${lead.id}?tab=support`,
+            },
+            db,
+          );
+      }
       if (person.id !== actor.id)
         await this.notifications.notify(
           scope,
@@ -192,15 +236,164 @@ export class LeadSupportersService {
     });
   }
 
-  /** Whoever manages the lead's supporters removes one; a supporter may leave by themselves. */
-  async remove(actor: Actor, id: string, userId: string): Promise<void> {
+  /** The request for a supporter on this lead that still waits, if any. */
+  private async supportRequest(
+    scope: Scope,
+    actor: Actor,
+    leadId: string,
+    db: EntityManager,
+  ): Promise<{ id: string; mine: boolean } | null> {
+    const [row] = await rowsOf<{ id: string; requestedBy: string }>(
+      db,
+      `SELECT id, requested_by AS "requestedBy" FROM assignment_requests
+        WHERE tenant_id = $1 AND kind = 'SUPPORT' AND status = 'PENDING' AND record_ids[1] = $2::uuid
+        ORDER BY created_at LIMIT 1`,
+      [scope.tenantId, leadId],
+    );
+    return row ? { id: row.id, mine: row.requestedBy === actor.id } : null;
+  }
+
+  /**
+   * Decided 29/11/2026: whoever works the lead asks the GA director and Admin for a supporter, with
+   * what they need. A request already waiting for the lead is returned instead of a second one.
+   */
+  async requestSupport(
+    actor: Actor,
+    id: string,
+    reason?: string,
+  ): Promise<{ requestId: string }> {
+    const scope = this.scopeOf(actor);
+    return this.tenantDb.run(scope, async (db) => {
+      const lead = await this.leads.visibleLead(actor, id, db);
+      if (!this.leads.mayWork(actor, lead)) throw forbidden();
+      const waiting = await this.supportRequest(scope, actor, lead.id, db);
+      if (waiting) return { requestId: waiting.id };
+      const requestId = await requestAssignment(
+        db,
+        scope,
+        actor,
+        'SUPPORT',
+        [lead.id],
+        null,
+        this.notifications,
+        reason?.trim() || null,
+      );
+      await this.audit.record(
+        {
+          tenantId: scope.tenantId,
+          userId: actor.id,
+          action: AuditAction.Create,
+          entity: 'assignment_request',
+          entityId: requestId,
+          meta: { kind: 'SUPPORT', leadId: lead.id },
+        },
+        db,
+      );
+      return { requestId };
+    });
+  }
+
+  /** The supporter's request to leave this lead that still waits for the director, if any. */
+  private async leaveRequest(
+    scope: Scope,
+    userId: string,
+    leadId: string,
+    db: EntityManager,
+  ): Promise<string | null> {
+    const [row] = await rowsOf<{ id: string }>(
+      db,
+      `SELECT id FROM assignment_requests
+        WHERE tenant_id = $1 AND kind = 'LEAVE_SUPPORT' AND status = 'PENDING'
+          AND requested_by = $2 AND record_ids[1] = $3::uuid
+        LIMIT 1`,
+      [scope.tenantId, userId, leadId],
+    );
+    return row?.id ?? null;
+  }
+
+  /**
+   * Whoever manages the lead's supporters removes one. Decided 29/11/2026: a supporter who wants
+   * to leave asks the GA director (a LEAVE_SUPPORT request on "Duyệt yêu cầu") and keeps
+   * supporting until they approve; asking twice returns the request already waiting. The
+   * director leaves at once.
+   */
+  async remove(
+    actor: Actor,
+    id: string,
+    userId: string,
+  ): Promise<{ requested: boolean; requestId: string | null }> {
     const scope = this.scopeOf(actor);
     if (!isId(userId)) throw notFound();
-    await this.tenantDb.run(scope, async (db) => {
-      const lead =
-        userId === actor.id
-          ? await this.leads.visibleLead(actor, id, db)
-          : await this.manageable(actor, id, db);
+    return this.tenantDb.run(scope, async (db) => {
+      const leaving = userId === actor.id;
+      const lead = leaving
+        ? await this.leads.visibleLead(actor, id, db)
+        : await this.manageable(actor, id, db);
+      if (leaving && !assignsOutright(actor)) {
+        const [supporting] = await rowsOf<{ found: number }>(
+          db,
+          `SELECT 1 AS found FROM lead_supporters
+            WHERE tenant_id = $1 AND lead_id = $2 AND user_id = $3`,
+          [scope.tenantId, lead.id, actor.id],
+        );
+        if (!supporting) throw notFound();
+        const waiting = await this.leaveRequest(scope, actor.id, lead.id, db);
+        if (waiting) return { requested: true, requestId: waiting };
+        const requestId = await requestAssignment(
+          db,
+          scope,
+          actor,
+          'LEAVE_SUPPORT',
+          [lead.id],
+          null,
+          this.notifications,
+        );
+        await this.audit.record(
+          {
+            tenantId: scope.tenantId,
+            userId: actor.id,
+            action: AuditAction.Create,
+            entity: 'assignment_request',
+            entityId: requestId,
+            meta: { kind: 'LEAVE_SUPPORT', leadId: lead.id },
+          },
+          db,
+        );
+        return { requested: true, requestId };
+      }
+      await this.drop(scope, actor, lead, userId, db);
+      return { requested: false, requestId: null };
+    });
+  }
+
+  /**
+   * Decided 29/11/2026: the director approved a supporter's request to leave. Applied as the
+   * director's change (history, audit); a supporter already gone changes nothing.
+   */
+  async leaveApproved(
+    director: Actor,
+    leadId: string,
+    userId: string,
+    db: EntityManager,
+  ): Promise<void> {
+    const scope = this.scopeOf(director);
+    const [lead] = await db.getRepository(LeadEntity).findBy({
+      tenantId: scope.tenantId,
+      id: leadId,
+    });
+    if (!lead) return;
+    await this.drop(scope, director, lead, userId, db, true);
+  }
+
+  private async drop(
+    scope: Scope,
+    actor: Actor,
+    lead: Lead,
+    userId: string,
+    db: EntityManager,
+    quiet = false,
+  ): Promise<void> {
+    {
       const removed = await rowsOf<{ name: string }>(
         db,
         `WITH gone AS (
@@ -209,7 +402,10 @@ export class LeadSupportersService {
          SELECT u.name FROM gone JOIN users u ON u.tenant_id = $1 AND u.id = gone.user_id`,
         [scope.tenantId, lead.id, userId],
       );
-      if (removed.length === 0) throw notFound();
+      if (removed.length === 0) {
+        if (quiet) return;
+        throw notFound();
+      }
       await this.history(lead, actor, 'supporterRemoved', removed[0].name, db);
       await this.audit.record(
         {
@@ -222,6 +418,6 @@ export class LeadSupportersService {
         },
         db,
       );
-    });
+    }
   }
 }

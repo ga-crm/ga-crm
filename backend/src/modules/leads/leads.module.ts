@@ -10,7 +10,6 @@ import { LeadRemovalService } from './lead-removal.service.js';
 import { LeadsController } from './leads.controller.js';
 import { LeadSupportersService } from './lead-supporters.service.js';
 import { LeadsService } from './leads.service.js';
-import { SavedFiltersService } from './saved-filters.service.js';
 
 @Module({
   imports: [
@@ -26,8 +25,12 @@ import { SavedFiltersService } from './saved-filters.service.js';
     LeadOptionsService,
     LeadRemovalService,
     LeadSupportersService,
-    SavedFiltersService,
   ],
-  exports: [LeadsService, LeadOptionsService, LeadRemovalService],
+  exports: [
+    LeadsService,
+    LeadOptionsService,
+    LeadRemovalService,
+    LeadSupportersService,
+  ],
 })
 export class LeadsModule {}

@@ -16,6 +16,7 @@ export const pages = {
   clients: () => import('../pages/ClientsPage').then((module) => module.ClientsPage),
   clientDetail: () => import('../pages/ClientDetailPage').then((module) => module.ClientDetailPage),
   catalog: () => import('../pages/CatalogPage').then((module) => module.CatalogPage),
+  leadSources: () => import('../pages/CatalogPage').then((module) => module.LeadSourcesPage),
   gaSettings: () => import('../pages/GaSettingsPage').then((module) => module.GaSettingsPage),
   audit: () => import('../pages/AuditPage').then((module) => module.AuditPage),
   tenants: () => import('../pages/TenantsPage').then((module) => module.TenantsPage),
@@ -42,9 +43,9 @@ export const pages = {
   reports: () => import('../pages/ReportsPage').then((module) => module.ReportsPage),
   leadImport: () => import('../pages/LeadImportPage').then((module) => module.LeadImportPage),
   agents: () => import('../pages/AgentsPage').then((module) => module.AgentsPage),
-  importNew: () => import('../pages/ImportNewPage').then((module) => module.ImportNewPage),
   clientImport: () => import('../pages/ImportNewPage').then((module) => module.ClientImportPage),
   agentImport: () => import('../pages/ImportNewPage').then((module) => module.AgentImportPage),
+  activityImport: () => import('../pages/ImportNewPage').then((module) => module.ActivityImportPage),
   imports: () => import('../pages/ImportsPage').then((module) => module.ImportsPage),
   importDetail: () => import('../pages/ImportDetailPage').then((module) => module.ImportDetailPage),
 }

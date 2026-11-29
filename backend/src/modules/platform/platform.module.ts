@@ -4,6 +4,7 @@ import {
   Module,
   OnApplicationBootstrap,
 } from '@nestjs/common';
+import { AgentsModule } from '../agents/agents.module.js';
 import { ConfigService } from '@nestjs/config';
 import { Role } from '../../common/rbac.js';
 import type { Env } from '../../config/env.validation.js';
@@ -51,7 +52,7 @@ class PlatformAdminBootstrap implements OnApplicationBootstrap {
 }
 
 @Module({
-  imports: [TenantsModule, UsersModule, AuthModule],
+  imports: [TenantsModule, UsersModule, AuthModule, AgentsModule],
   controllers: [PlatformController, PlatformSettingsController],
   providers: [PlatformService, PlatformAdminBootstrap],
 })

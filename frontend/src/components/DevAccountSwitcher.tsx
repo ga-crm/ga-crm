@@ -9,14 +9,9 @@ import { queries } from '../lib/queries'
 import { setSessionUser } from '../lib/queryClient'
 import { toast } from '../lib/toast'
 import type { DevAccount, Me } from '../lib/types'
-import { buttonClass } from './buttonStyles'
-import { Badge } from './ui'
+import { Badge, Button } from './ui'
+import { initials } from '../lib/initials'
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter((word) => /\p{L}/u.test(word))
-  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words
-  return letters.map((word) => word[0].toUpperCase()).join('') || '?'
-}
 
 /** Accounts grouped by GA, the platform first, as the API orders them. */
 function byGa(items: DevAccount[]) {
@@ -56,20 +51,23 @@ export function DevAccountSwitcher({ me, variant = 'header' }: { me?: Me | null;
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={variant === 'login' ? undefined : t('devSwitch.button')}
-        title={variant === 'login' ? undefined : t('devSwitch.button')}
-        onClick={() => setOpen(true)}
-        className={
-          variant === 'login'
-            ? buttonClass('secondary', 'w-full')
-            : 'flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-caption text-ink-nav hover:bg-band hover:text-ink'
-        }
-      >
-        <UsersRound aria-hidden size={18} className="flex-none" />
-        <span className={variant === 'login' ? '' : 'hidden md:inline'}>{variant === 'login' ? t('devSwitch.loginButton') : t('devSwitch.button')}</span>
-      </button>
+      {variant === 'login' ? (
+        <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
+          <UsersRound aria-hidden size={18} className="flex-none" />
+          <span>{t('devSwitch.loginButton')}</span>
+        </Button>
+      ) : (
+        <button
+          type="button"
+          aria-label={t('devSwitch.button')}
+          title={t('devSwitch.button')}
+          onClick={() => setOpen(true)}
+          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-caption text-ink-nav hover:bg-band hover:text-ink"
+        >
+          <UsersRound aria-hidden size={18} className="flex-none" />
+          <span className="hidden md:inline">{t('devSwitch.button')}</span>
+        </button>
+      )}
 
       <CommandDialog
         open={open}

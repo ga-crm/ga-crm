@@ -1,13 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Download } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { utils, writeFile } from 'xlsx'
 import { hasPermission } from '../auth/access'
 import { ActivityDetailsDialog } from '../components/ActivityDetailsDialog'
 import type { ActivityCell } from '../components/ActivityDetailsDialog'
 import { useMe } from '../auth/useMe'
-import { Alert, Button, Card, Container, EmptyState, FilterBand, FilterField, Input, PageHeader, Segmented, Select, Spinner, TabBar, TableScroll } from '../components/ui'
+import { Alert, Button, Card, Container, EmptyState, FilterBand, FilterField, Input, PageHeader, Segmented, Select, Spinner, TabBar } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import { usePhone } from '../lib/usePhone'
+import { Table } from 'antd'
 import { formatDateTime, formatVnd, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { api, errorMessage } from '../lib/api'
@@ -33,6 +36,26 @@ interface Column {
   note?: string
   /** R2 (26/11/2026): the activities a number of this column opens: one type, one source, or all. */
   opens?: { type?: string; source?: 'CRM' | 'SUCCESS' }
+}
+
+let measureCanvas: HTMLCanvasElement | null = null
+
+/** How wide `text` draws in the table's caption type; a rough guess where canvas is missing. */
+function textWidth(text: string, weight: number): number {
+  measureCanvas ??= document.createElement('canvas')
+  const context = measureCanvas.getContext('2d')
+  if (!context) return text.length * 8
+  context.font = `${weight} 14px ${getComputedStyle(document.body).fontFamily}`
+  return context.measureText(text).width
+}
+
+/**
+ * Decided 30/11/2026: a column is as wide as its name (and its source note), so every title reads on
+ * one line, never cut or wrapped (cell padding 2 x 16 px, plus room for rounding).
+ */
+function columnWidth(column: Column): number {
+  const text = Math.max(textWidth(column.label, 500), column.note ? textWidth(column.note, 400) : 0)
+  return Math.max(column.wide ? 136 : 88, Math.ceil(text) + 38)
 }
 
 interface Context {
@@ -193,6 +216,23 @@ export function ReportsPage() {
   const report = useQuery(queries.report(name, { from, to, ...(name === 'funnel' ? { groupBy } : {}) }))
   const data = report.data
   const columns = columnsOf({ name, data, from, to, groupBy })
+  // Titles are measured in the web font, so measure again once it has loaded (a first visit renders
+  // before it arrives, with the narrower fallback font)
+  const [fontsLoaded, setFontsLoaded] = useState(() => document.fonts.status === 'loaded')
+  useEffect(() => {
+    if (fontsLoaded) return
+    let live = true
+    void document.fonts.ready.then(() => {
+      if (live) setFontsLoaded(true)
+    })
+    return () => {
+      live = false
+    }
+  }, [fontsLoaded])
+  // `fontsLoaded` changing re-renders the page, which measures again
+  const widths = columns.map(columnWidth)
+  // The names column stays put when the table scrolls sideways, so it is narrower on phones
+  const firstWidth = usePhone() ? 160 : 300
   const firstColumn = name === 'funnel' ? t(`reports.groupBy.${groupBy}` as MessageKey) : t('reports.agent')
   const [collapsed, setCollapsed] = useState<{ key: string; set: ReadonlySet<string> } | null>(null)
   // A new report or period starts from the default layout
@@ -317,8 +357,9 @@ export function ReportsPage() {
         </div>
       </FilterBand>
 
-      <Card>
-        <p className="flex-none px-4 py-2 text-caption text-ink-meta">
+      {/* Decided 30/11/2026: the note sits above the table's frame, as on the other lists */}
+      <Container className="flex-none pb-3">
+        <p className="text-caption text-ink-meta">
           {t(`reports.help.${name}` as MessageKey)}
           {/* 26/11/2026: how far the Success data goes, so a low number is not read as idle */}
           {name === 'activities' && data?.successAsOf && (
@@ -329,107 +370,106 @@ export function ReportsPage() {
             </span>
           )}
         </p>
+      </Container>
+      <Card>
         {report.isPending && <Spinner />}
         {report.isError && <Alert className="m-4">{errorMessage(report.error)}</Alert>}
         {data && rows.length === 0 && <EmptyState>{t('reports.empty')}</EmptyState>}
         {data && rows.length > 0 && (
-          <TableScroll loading={report.isPlaceholderData}>
-            <table className="data-table table-fixed" style={{ minWidth: 160 + columns.reduce((sum, column) => sum + (column.wide ? 136 : 104), 0) }}>
-              <colgroup>
-                <col className="w-[160px] md:w-[280px]" />
-                {columns.map((column) => (
-                  <col key={column.key} className={column.wide ? 'w-[136px]' : 'w-[104px]'} />
-                ))}
-              </colgroup>
-              <thead>
-                <tr>
-                  <th className="col-first">{firstColumn}</th>
-                  {columns.map((column) => (
-                    <th key={column.key} className="text-right" title={column.hint ?? column.label}>
-                      <span className="line-clamp-2 whitespace-normal">{column.label}</span>
-                      {column.note && <span className="block font-normal whitespace-normal text-ink-meta">{column.note}</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows
-                  .filter((row) => !hidden(row))
-                  .map((row) => {
-                    const label = rowLabel(row, hasGroup)
-                    const open = !closed.has(row.key)
+          <DataTable<ReportRow>
+            rows={rows.filter((row) => !hidden(row))}
+            rowKey="key"
+            loading={report.isPlaceholderData}
+            minWidth={firstWidth + widths.reduce((sum, width) => sum + width, 0)}
+            rowClassName={(row) => (row.kind === 'group' ? 'font-medium' : '')}
+            columns={[
+              {
+                key: 'name',
+                title: firstColumn,
+                width: firstWidth,
+                fixed: 'left',
+                render: (_value, row) => {
+                  const label = rowLabel(row, hasGroup)
+                  const open = !closed.has(row.key)
+                  return (
+                    <span className="flex min-w-0 items-start gap-1" style={{ paddingLeft: row.depth * 16 }}>
+                      {row.kind === 'group' ? (
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          aria-label={t(open ? 'reports.collapse' : 'reports.expand', { name: label })}
+                          onClick={() => {
+                            const next = new Set(closed)
+                            if (open) next.add(row.key)
+                            else next.delete(row.key)
+                            setClosed(next)
+                          }}
+                          className="-my-0.5 flex size-6 flex-none cursor-pointer items-center justify-center rounded-md text-ink-meta hover:bg-chrome"
+                        >
+                          {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+                        </button>
+                      ) : (
+                        // Keeps names under their group's name; a report without groups needs none
+                        groups.size > 0 && <span className="w-6 flex-none" aria-hidden />
+                      )}
+                      <span className="min-w-0 break-words">{label}</span>
+                    </span>
+                  )
+                },
+              },
+              ...columns.map((column, index) => ({
+                key: column.key,
+                width: widths[index],
+                align: 'right' as const,
+                title: (
+                  <span title={column.hint ?? column.label}>
+                    <span className="block">{column.label}</span>
+                    {column.note && <span className="block font-normal text-ink-meta">{column.note}</span>}
+                  </span>
+                ),
+                className: 'tabular-nums',
+                render: (_value: unknown, row: ReportRow) => {
+                  const value = column.value(row.values)
+                  const to = value !== 0 ? linkTo(row, column) : null
+                  const opens = value !== 0 && column.opens && agentsOf(row).length > 0
+                  if (to)
                     return (
-                      <tr key={row.key} className={row.kind === 'group' ? 'font-medium' : undefined}>
-                        <td className="col-first">
-                          <span className="flex min-w-0 items-center gap-1" style={{ paddingLeft: row.depth * 16 }}>
-                            {row.kind === 'group' ? (
-                              <button
-                                type="button"
-                                aria-expanded={open}
-                                aria-label={t(open ? 'reports.collapse' : 'reports.expand', { name: label })}
-                                onClick={() => {
-                                  const next = new Set(closed)
-                                  if (open) next.add(row.key)
-                                  else next.delete(row.key)
-                                  setClosed(next)
-                                }}
-                                className="flex size-6 flex-none cursor-pointer items-center justify-center rounded-md text-ink-meta hover:bg-chrome"
-                              >
-                                {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
-                              </button>
-                            ) : (
-                              // Keeps names under their group's name; a report without groups needs none
-                              groups.size > 0 && <span className="w-6 flex-none" aria-hidden />
-                            )}
-                            <span className="truncate" title={label}>
-                              {label}
-                            </span>
-                          </span>
-                        </td>
-                        {columns.map((column) => {
-                          const value = column.value(row.values)
-                          const to = value !== 0 ? linkTo(row, column) : null
-                          const opens = value !== 0 && column.opens && agentsOf(row).length > 0
-                          return (
-                            <td key={column.key} className="text-right tabular-nums">
-                              {to ? (
-                                <Link to={to} className="text-primary hover:underline">
-                                  {value}
-                                </Link>
-                              ) : opens ? (
-                                <button type="button" className="cursor-pointer text-primary hover:underline" aria-label={t('reports.detail.open', { what: column.label, name: label })} onClick={() => url.set({ cell: `${row.key}|${column.key}` }, { push: true })}>
-                                  {value}
-                                </button>
-                              ) : (
-                                value
-                              )}
-                            </td>
-                          )
-                        })}
-                      </tr>
+                      <Link to={to} className="text-primary hover:underline">
+                        {value}
+                      </Link>
                     )
-                  })}
-                {/* Inside the body, so it takes the table's cell styles */}
-                <tr className="font-medium">
-                  <td className="col-first border-t border-hairline">{t('reports.total')}</td>
-                  {columns.map((column) => {
-                    const value = column.value(data.total)
+                  if (opens)
                     return (
-                      <td key={column.key} className="border-t border-hairline text-right tabular-nums">
-                        {value !== 0 && column.opens && allAgents.length > 0 ? (
-                          <button type="button" className="cursor-pointer text-primary hover:underline" aria-label={t('reports.detail.open', { what: column.label, name: t('reports.total') })} onClick={() => url.set({ cell: `total|${column.key}` }, { push: true })}>
-                            {value}
-                          </button>
-                        ) : (
-                          value
-                        )}
-                      </td>
+                      <button type="button" className="cursor-pointer text-primary hover:underline" aria-label={t('reports.detail.open', { what: column.label, name: rowLabel(row, hasGroup) })} onClick={() => url.set({ cell: `${row.key}|${column.key}` }, { push: true })}>
+                        {value}
+                      </button>
                     )
-                  })}
-                </tr>
-              </tbody>
-            </table>
-          </TableScroll>
+                  return value
+                },
+              })),
+            ]}
+            summary={
+              <>
+                <Table.Summary.Cell index={0} className="font-medium">
+                  {t('reports.total')}
+                </Table.Summary.Cell>
+                {columns.map((column, index) => {
+                  const value = column.value(data.total)
+                  return (
+                    <Table.Summary.Cell key={column.key} index={index + 1} align="right" className="font-medium tabular-nums">
+                      {value !== 0 && column.opens && allAgents.length > 0 ? (
+                        <button type="button" className="cursor-pointer text-primary hover:underline" aria-label={t('reports.detail.open', { what: column.label, name: t('reports.total') })} onClick={() => url.set({ cell: `total|${column.key}` }, { push: true })}>
+                          {value}
+                        </button>
+                      ) : (
+                        value
+                      )}
+                    </Table.Summary.Cell>
+                  )
+                })}
+              </>
+            }
+          />
         )}
       </Card>
       <ActivityDetailsDialog cell={cell} from={from} to={to} onClose={() => url.set({ cell: null })} />

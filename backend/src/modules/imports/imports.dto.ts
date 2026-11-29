@@ -13,14 +13,18 @@ import {
   MaxLength,
   Min,
   Validate,
+  ValidateIf,
   ValidateNested,
+  type ValidationArguments,
   ValidatorConstraint,
   type ValidatorConstraintInterface,
 } from 'class-validator';
 import { PageQueryDto } from '../../common/pagination.js';
 import {
   IMPORT_KINDS,
+  IMPORT_SCOPES,
   type ImportKind,
+  type ImportScope,
 } from './infrastructure/import.entities.js';
 
 export const MAX_ROWS_PER_CHUNK = 500; // Section 17.10
@@ -102,6 +106,19 @@ export class MatchAgentsDto {
   values: string[];
 }
 
+/** Decided 30/11/2026: a lead file is one sheet the person picked (IMP-23). */
+@ValidatorConstraint({ name: 'importSheets' })
+class ImportSheetsConstraint implements ValidatorConstraintInterface {
+  validate(sheets: unknown, args: ValidationArguments): boolean {
+    const { kind } = args.object as { kind?: unknown };
+    return kind !== 'LEADS' || !Array.isArray(sheets) || sheets.length <= 1;
+  }
+
+  defaultMessage(): string {
+    return 'a lead import takes one sheet';
+  }
+}
+
 export class CreateImportDto {
   @ApiProperty({ example: 'cay-dai-ly.xlsx' })
   @IsString()
@@ -116,9 +133,25 @@ export class CreateImportDto {
   @IsIn(IMPORT_KINDS)
   kind: ImportKind;
 
-  @ApiProperty({ type: [SheetHeadersDto] })
+  @ApiPropertyOptional({
+    enum: IMPORT_SCOPES,
+    description:
+      'Bắt buộc với SUCCESS: CLIENTS (02-05), AGENTS (01) hoặc ACTIVITIES (07). Sheet khác trong file không được nhập.',
+  })
+  @ValidateIf(
+    (dto: { kind?: unknown; scope?: unknown }) =>
+      dto.kind === 'SUCCESS' || dto.scope !== undefined,
+  )
+  @IsIn(IMPORT_SCOPES)
+  scope?: ImportScope;
+
+  @ApiProperty({
+    type: [SheetHeadersDto],
+    description: 'LEADS: đúng một sheet.',
+  })
   @IsArray()
   @ArrayMaxSize(30)
+  @Validate(ImportSheetsConstraint)
   @ValidateNested({ each: true })
   @Type(() => SheetHeadersDto)
   sheets: SheetHeadersDto[];

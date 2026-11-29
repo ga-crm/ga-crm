@@ -20,6 +20,37 @@ import type {
   LeadOptionKind,
 } from './infrastructure/lead.entities.js';
 
+/**
+ * Decided 29/11/2026: the icons a list value may carry (Lucide names; the web app draws them). Keep
+ * in step with OPTION_ICONS in frontend/src/lib/optionIcons.tsx.
+ */
+export const OPTION_ICONS = [
+  'globe',
+  'message-circle',
+  'users',
+  'user-plus',
+  'handshake',
+  'megaphone',
+  'presentation',
+  'phone',
+  'mail',
+  'calendar',
+  'map-pin',
+  'store',
+  'building-2',
+  'briefcase',
+  'newspaper',
+  'tv',
+  'search',
+  'share-2',
+  'qr-code',
+  'link',
+  'gift',
+  'star',
+  'heart',
+  'shield-check',
+] as const;
+
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
@@ -90,6 +121,11 @@ export class UpdateLeadOptionDto {
   @IsBoolean()
   active?: boolean;
 
+  @ApiPropertyOptional({ enum: OPTION_ICONS, nullable: true, description: 'Biểu tượng hiện cạnh tên; null để bỏ' })
+  @IsOptional()
+  @IsIn([...OPTION_ICONS, null])
+  icon?: string | null;
+
   @ApiPropertyOptional({ minimum: 0, maximum: 10000 })
   @IsOptional()
   @IsInt()
@@ -125,6 +161,9 @@ export class LeadOptionDto {
 
   @ApiProperty()
   builtIn: boolean;
+
+  @ApiProperty({ enum: OPTION_ICONS, nullable: true })
+  icon: string | null;
 }
 
 export class LeadOptionsDto {
@@ -142,4 +181,5 @@ export const toLeadOptionDto = (option: LeadOption): LeadOptionDto => ({
   active: option.active,
   sortOrder: option.sortOrder,
   builtIn: option.builtIn,
+  icon: option.icon ?? null,
 });

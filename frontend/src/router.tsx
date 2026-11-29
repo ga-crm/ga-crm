@@ -1,12 +1,12 @@
 import type { ComponentType } from 'react'
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { hasPermission, hasRole } from './auth/access'
 import { Allow, RequireAuth } from './auth/guards'
 import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
 import { RouteError } from './components/RouteError'
 import { Spinner } from './components/ui'
-import { canSeeAssignments, canImport, canImportLeads, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant } from './lib/nav'
+import { canSeeAssignments, canImport, canImportLeads, canEditProducts, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant } from './lib/nav'
 import { pages } from './lib/pages'
 import type { Me } from './lib/types'
 import { NotFoundPage } from './pages/ForbiddenPage'
@@ -67,13 +67,16 @@ export const router = createBrowserRouter([
                   { path: 'clients/:clientId', lazy: screen(pages.clientDetail, canUseClients) },
                   // TENANT-5: the shared product catalogue, read by everyone in a GA
                   { path: 'products', lazy: screen(pages.products, inTenant) },
+                  { path: 'products/manage', lazy: screen(pages.platformProducts, canEditProducts) },
                   { path: 'products/:code', lazy: screen(pages.productDetail, inTenant) },
                   { path: 'agents', lazy: screen(pages.agents, inTenant) },
                   { path: 'imports', lazy: screen(pages.imports, canReadImports) },
-                  { path: 'imports/new', lazy: screen(pages.importNew, canImport) },
-                  // Decided 27/11/2026: one screen per kind of data
+                  // Decided 30/11/2026: no screen imports everything; an old link lands on the history
+                  { path: 'imports/new', element: <Navigate to="/imports" replace /> },
+                  // Decided 30/11/2026: one screen per kind of data, and no two import the same data
                   { path: 'clients/import', lazy: screen(pages.clientImport, canImport) },
                   { path: 'agents/import', lazy: screen(pages.agentImport, canImport) },
+                  { path: 'activities/import', lazy: screen(pages.activityImport, canImport) },
                   { path: 'imports/:id', lazy: screen(pages.importDetail, canReadImports) },
                   { path: 'users', lazy: screen(pages.users, (me) => hasPermission(me, 'users.manage')) },
                   { path: 'chat', lazy: screen(pages.chat, (me) => !!me.tenant) },
@@ -84,6 +87,8 @@ export const router = createBrowserRouter([
                   { path: 'permissions', lazy: screen(pages.permissions, (me) => hasRole(me, 'GAD')) },
                   // Section 16.8: GAD edits, Admin reads (section 4.3)
                   { path: 'catalog', lazy: screen(pages.catalog, canSeeCatalog) },
+                  // Decided 29/11/2026: the director adds lead sources here; Admin reads them
+                  { path: 'lead-sources', lazy: screen(pages.leadSources, canSeeCatalog) },
                   // Section 5.2: GAD only
                   // Section 14.10: AI settings of the GA (ai.manage)
                   { path: 'ai', lazy: screen(pages.aiAdmin, (me) => !!me.tenant && hasPermission(me, 'ai.manage')) },

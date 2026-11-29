@@ -7,7 +7,7 @@ import { normalizeName } from '../lib/agentTree'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
-import { Button, Dialog, FormError, MODAL_FOOTER, PickList } from './ui'
+import { Button, Dialog, DialogBody, DialogFooter, FormError, PickList } from './ui'
 
 const NOBODY = ''
 
@@ -61,40 +61,42 @@ export function LeadAssignDialog({
 
   return (
     <Dialog title={t('leads.assignTitle', { count: leadIds.length })} open={open} onClose={close}>
-      <PickList
-        label={t('leads.assignee')}
-        placeholder={t('leads.assignSearch')}
-        search={search}
-        onSearchChange={setSearch}
-        loading={assignees.isPending}
-        note={allowUnassign ? undefined : t('leads.assignLineHint')}
-        options={[
-          ...(allowUnassign ? [{ value: NOBODY, label: t('leads.unassign') }] : []),
-          ...shown.map((agent) => ({
-            value: agent.agentCode,
-            label: agent.name,
-            meta: (
-              <>
-                {agent.agentCode}
-                <span className="ml-2 inline-block w-20 text-right">{t('leads.openLeads', { count: agent.openLeads })}</span>
-              </>
-            ),
-          })),
-        ]}
-        value={chosen}
-        onChange={setChosen}
-      />
-      <div className="mt-3">
-        <FormError message={assign.isError ? errorMessage(assign.error) : undefined} />
-      </div>
-      <div className={MODAL_FOOTER}>
+      <DialogBody>
+        <PickList
+          label={t('leads.assignee')}
+          placeholder={t('leads.assignSearch')}
+          search={search}
+          onSearchChange={setSearch}
+          loading={assignees.isPending}
+          note={allowUnassign ? undefined : t('leads.assignLineHint')}
+          options={[
+            ...(allowUnassign ? [{ value: NOBODY, label: t('leads.unassign') }] : []),
+            ...shown.map((agent) => ({
+              value: agent.agentCode,
+              label: agent.name,
+              meta: (
+                <>
+                  {agent.agentCode}
+                  <span className="ml-2 inline-block w-20 text-right">{t('leads.openLeads', { count: agent.openLeads })}</span>
+                </>
+              ),
+            })),
+          ]}
+          value={chosen}
+          onChange={setChosen}
+        />
+        <div className="mt-3">
+          <FormError message={assign.isError ? errorMessage(assign.error) : undefined} />
+        </div>
+      </DialogBody>
+      <DialogFooter>
         <Button variant="secondary" onClick={close}>
           {t('common.cancel')}
         </Button>
         <Button disabled={chosen === null || assign.isPending} onClick={() => assign.mutate()}>
           {t(director ? 'leads.assign' : 'assignments.send')}
         </Button>
-      </div>
+      </DialogFooter>
     </Dialog>
   )
 }

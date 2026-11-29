@@ -1,12 +1,18 @@
 import {
   APPLICATION_KEY,
   CLIENT_CODE,
+  GENDERS,
   POLICY_NO,
   PRODUCT_KEY,
 } from '../clients/client.constants.js';
 import { normalizeName, parsePhone } from '../../common/normalize.js';
 import type { Cell, RowIssue } from './cells.js';
-import { parseDate, parseWholeNumber, parseYesNo } from './cells.js';
+import {
+  parseDate,
+  parseWholeNumber,
+  parseYesNo,
+  readDateCell,
+} from './cells.js';
 import { SUCCESS_ACTIVITY_TYPES } from './infrastructure/import.entities.js';
 import type { SuccessActivityType } from './infrastructure/import.entities.js';
 import type { CellType, SheetTemplate, TemplateColumn } from './templates.js';
@@ -140,6 +146,24 @@ export function parseDayMonth(value: string): string | null {
   return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
 }
 
+const GENDER_SPELLINGS: [(typeof GENDERS)[number], readonly string[]][] = [
+  ['Nam', ['NAM', 'MALE', 'M']],
+  ['Nữ', ['NU', 'FEMALE', 'F']],
+];
+
+/**
+ * 02_Clients "Giới Tính" is free text in Success ("NAM", "nu", "Male"), while the client form takes
+ * only `Nam` or `Nữ` (GENDERS). Known spellings, in any case and with or without marks, become the
+ * form's value; anything else is kept as written.
+ */
+export function normalizeGender(value: string): string {
+  const wanted = normalizeName(value);
+  return (
+    GENDER_SPELLINGS.find(([, spellings]) => spellings.includes(wanted))?.[0] ??
+    value
+  );
+}
+
 /**
  * Section 19.3-19.5: every cell of one row of 02-05. Blank cells stay absent, so a missing value
  * never erases what is stored (IMP-5). Returns the record, or the reasons it cannot be used.
@@ -191,9 +215,9 @@ export function parseSuccessRow(
         break;
       }
       case 'date': {
-        const parsed = parseDate(text);
-        if (parsed) values[column.field] = parsed;
-        else fail(column, 'invalid_date', text);
+        const parsed = readDateCell(column.field, text);
+        if ('code' in parsed) fail(column, parsed.code, text);
+        else values[column.field] = parsed.date;
         break;
       }
       case 'datetime': {
@@ -256,7 +280,8 @@ export function parseSuccessRow(
         break;
       }
       default:
-        values[column.field] = text;
+        values[column.field] =
+          column.field === 'gender' ? normalizeGender(text) : text;
     }
   }
 

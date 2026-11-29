@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { Alert, Badge, Button, Card, ClearFilters, ConfirmDialog, CopyLink, Dialog, EmptyState, Field, FilterBand, FilterField, FormError, Input, MODAL_FOOTER, Notice, PageHeader, Pagination, SearchInput, Select, Spinner, TableScroll } from '../components/ui'
+import { Alert, Badge, Button, Card, ClearFilters, ConfirmDialog, CopyLink, Dialog, DialogBody, DialogFooter, EmptyState, Field, FilterBand, FilterField, FormError, Input, Notice, PageHeader, Pagination, SearchInput, Select, Spinner, DialogForm } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
@@ -28,10 +29,11 @@ const schema = z.object({
   name: z.string().trim().min(1, t('validation.required')).max(200),
   email: z.string().trim().pipe(z.email(t('validation.email'))),
   headName: z.string().trim().min(1, t('validation.required')).max(100),
+  // ROLE-2 as widened 29/11/2026: the director needs an agent code; they head the tree
   agentCode: z
     .string()
     .trim()
-    .regex(/^\d{0,20}$/, t('validation.agentCode')),
+    .regex(/^\d{1,20}$/, t('validation.agentCode')),
 })
 type FormValues = z.infer<typeof schema>
 
@@ -39,7 +41,7 @@ function CreateTenantForm({ onClose, onCreated }: { onClose: () => void; onCreat
   const form = useForm<FormValues>({ resolver: zodResolver(schema) })
   const create = useMutation({
     mutationFn: ({ gaCode, name, email, headName, agentCode }: FormValues) =>
-      api.post<{ inviteUrl: string }>('/platform/tenants', { gaCode, name, head: { email, name: headName, agentCode: agentCode || undefined } }),
+      api.post<{ inviteUrl: string }>('/platform/tenants', { gaCode, name, head: { email, name: headName, agentCode } }),
     onSuccess: ({ inviteUrl }) => onCreated(inviteUrl),
     onError: (error) => {
       const field = errorField(error, TENANT_FIELD_ERRORS)
@@ -48,7 +50,7 @@ function CreateTenantForm({ onClose, onCreated }: { onClose: () => void; onCreat
   })
   const { errors } = form.formState
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => create.mutate(values))} onCancel={onClose} submitLabel={t('tenants.create')} pending={create.isPending} error={create.isError && !errorField(create.error, TENANT_FIELD_ERRORS) ? errorMessage(create.error) : undefined}>
       <Field label={t('tenants.gaCode')} htmlFor="ga-code" required error={errors.gaCode?.message}>
         <Input id="ga-code" placeholder={t('placeholder.gaCode')} aria-invalid={!!errors.gaCode} {...form.register('gaCode')} />
       </Field>
@@ -61,19 +63,10 @@ function CreateTenantForm({ onClose, onCreated }: { onClose: () => void; onCreat
       <Field label={t('tenants.headName')} htmlFor="head-name" required error={errors.headName?.message}>
         <Input id="head-name" placeholder={t('placeholder.name')} aria-invalid={!!errors.headName} {...form.register('headName')} />
       </Field>
-      <Field label={t('tenants.headAgentCode')} htmlFor="head-agent" error={errors.agentCode?.message}>
-        <Input id="head-agent" placeholder={t('placeholder.agentCodeOptional')} inputMode="numeric" aria-invalid={!!errors.agentCode} {...form.register('agentCode')} />
+      <Field label={t('tenants.headAgentCode')} htmlFor="head-agent" required error={errors.agentCode?.message}>
+        <Input id="head-agent" placeholder={t('placeholder.agentCode')} inputMode="numeric" aria-invalid={!!errors.agentCode} {...form.register('agentCode')} />
       </Field>
-      <FormError message={create.isError && !errorField(create.error, TENANT_FIELD_ERRORS) ? errorMessage(create.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={create.isPending}>
-          {t('tenants.create')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -98,36 +91,38 @@ function TenantUsers({ tenant, onLink, onClose }: { tenant: Tenant; onLink: (url
     },
   })
   return (
-    <div>
-      <Notice>{t('tenants.auditHint')}</Notice>
-      <div className="mt-3 h-72 overflow-y-auto">
-      {users.isPending && <Spinner />}
-      <ul className="divide-y divide-band">
-        {users.data?.items.map((user) => (
-          <li key={user.id} className="flex items-center justify-between gap-2 py-2 text-caption">
-            <span className="min-w-0">
-              <span className="block font-medium text-ink">{user.name}</span>
-              <span className="block truncate text-ink-meta">{user.email}</span>
-            </span>
-            {user.status === 'INVITED' ? (
-              <Button variant="ghost" disabled={reinvite.isPending} onClick={() => reinvite.mutate(user)}>
-                {t('users.newLink')}
-              </Button>
-            ) : (
-              <span className="flex flex-none items-center gap-1">
-                {user.mfaEnabled && (
-                  <Button variant="ghost" onClick={() => setResetting(user)}>
-                    {t('users.mfaReset')}
+    <>
+      <DialogBody>
+        <Notice>{t('tenants.auditHint')}</Notice>
+        <div className="mt-3 h-72 overflow-y-auto">
+          {users.isPending && <Spinner />}
+          <ul className="divide-y divide-band">
+            {users.data?.items.map((user) => (
+              <li key={user.id} className="flex items-center justify-between gap-2 py-2 text-caption">
+                <span className="min-w-0">
+                  <span className="block font-medium text-ink">{user.name}</span>
+                  <span className="block truncate text-ink-meta">{user.email}</span>
+                </span>
+                {user.status === 'INVITED' ? (
+                  <Button variant="ghost" disabled={reinvite.isPending} onClick={() => reinvite.mutate(user)}>
+                    {t('users.newLink')}
                   </Button>
+                ) : (
+                  <span className="flex flex-none items-center gap-1">
+                    {user.mfaEnabled && (
+                      <Button variant="ghost" onClick={() => setResetting(user)}>
+                        {t('users.mfaReset')}
+                      </Button>
+                    )}
+                    <Badge tone={user.status === 'DISABLED' ? 'muted' : 'info'}>{tDynamic(`status.${user.status}`, user.status)}</Badge>
+                  </span>
                 )}
-                <Badge tone={user.status === 'DISABLED' ? 'muted' : 'info'}>{tDynamic(`status.${user.status}`, user.status)}</Badge>
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      </div>
-      <FormError message={users.isError ? errorMessage(users.error) : reinvite.isError ? errorMessage(reinvite.error) : undefined} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <FormError message={users.isError ? errorMessage(users.error) : reinvite.isError ? errorMessage(reinvite.error) : undefined} />
+      </DialogBody>
       <ConfirmDialog
         message={resetting ? t('users.confirmMfaReset', { name: resetting.name }) : null}
         pending={resetMfa.isPending}
@@ -135,12 +130,12 @@ function TenantUsers({ tenant, onLink, onClose }: { tenant: Tenant; onLink: (url
         onConfirm={() => resetting && resetMfa.mutate(resetting)}
         onClose={() => setResetting(null)}
       />
-      <div className={MODAL_FOOTER}>
+      <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {t('common.close')}
         </Button>
-      </div>
-    </div>
+      </DialogFooter>
+    </>
   )
 }
 
@@ -170,12 +165,16 @@ function PlanForm({ tenant, onClose }: { tenant: Tenant; onClose: () => void }) 
   })
   const ready = plan.trim() !== '' && !LIMIT_FIELDS.some((field) => bad(values[field]))
   return (
-    <form
-      noValidate
+    <DialogForm
       onSubmit={(event) => {
         event.preventDefault()
         if (ready) save.mutate()
       }}
+      onCancel={onClose}
+      submitLabel={t('common.save')}
+      pending={save.isPending}
+      submitDisabled={!ready}
+      error={save.isError ? errorMessage(save.error) : undefined}
     >
       <p className="mb-3 text-caption text-ink-meta">{t('tenants.planHelp', { users: tenant.users })}</p>
       <Field label={t('tenants.planName')} htmlFor="plan-name" required>
@@ -186,16 +185,7 @@ function PlanForm({ tenant, onClose }: { tenant: Tenant; onClose: () => void }) 
           <Input id={`limit-${field}`} inputMode="numeric" placeholder={t('placeholder.noLimit')} value={values[field]} aria-invalid={bad(values[field])} onChange={(event) => setValues((current) => ({ ...current, [field]: event.target.value }))} />
         </Field>
       ))}
-      <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={!ready || save.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -265,56 +255,51 @@ export function TenantsPage() {
         {tenants.data && tenants.data.items.length === 0 && <EmptyState>{t('tenants.empty')}</EmptyState>}
         {tenants.data && tenants.data.items.length > 0 && (
           <>
-            <TableScroll loading={tenants.isPlaceholderData}>
-              <table className="data-table min-w-[960px] table-fixed">
-                <colgroup>
-                  <col className="w-[140px]" />
-                  <col />
-                  <col className="w-[140px]" />
-                  <col className="w-[110px]" />
-                  <col className="w-[172px]" />
-                  <col className="w-[300px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>{t('tenants.gaCode')}</th>
-                    <th>{t('tenants.name')}</th>
-                    <th>{t('tenants.status')}</th>
-                    <th>{t('tenants.users')}</th>
-                    <th>{t('tenants.lastActivity')}</th>
-                    <th className="col-actions">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tenants.data.items.map((tenant) => (
-                    <tr key={tenant.id}>
-                      <td title={tenant.gaCode} className="truncate font-medium text-ink">{tenant.gaCode}</td>
-                      <td title={tenant.name} className="truncate">{tenant.name}</td>
-                      <td>
-                        <Badge tone={tenant.status === 'suspended' ? 'danger' : 'info'}>{tDynamic(`status.${tenant.status}`, tenant.status)}</Badge>
-                      </td>
-                      <td className="tabular-nums" title={tenant.plan}>
-                        {tenant.limits.maxUsers ? t('tenants.usersOfMax', { users: tenant.users, max: tenant.limits.maxUsers }) : tenant.users}
-                      </td>
-                      <td className="whitespace-nowrap text-ink-meta">{formatDateTime(tenant.lastActivityAt)}</td>
-                      <td className="col-actions">
-                        <span className="flex gap-1 whitespace-nowrap">
-                          <Button variant="ghost" onClick={() => url.set({ tenant: tenant.id }, { push: true })}>
-                            {t('tenants.viewUsers')}
-                          </Button>
-                          <Button variant="ghost" onClick={() => url.set({ plan: tenant.id }, { push: true })}>
-                            {t('tenants.plan')}
-                          </Button>
-                          <Button variant="ghost" onClick={() => setToggling(tenant)}>
-                            {tenant.status === 'active' ? t('tenants.suspend') : t('tenants.reactivate')}
-                          </Button>
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <DataTable<Tenant>
+              rows={tenants.data.items}
+              rowKey="id"
+              loading={tenants.isPlaceholderData}
+              minWidth={960}
+              columns={[
+                { key: 'gaCode', title: t('tenants.gaCode'), width: 140, ellipsis: true, className: 'font-medium text-ink', render: (_value, tenant) => <span title={tenant.gaCode}>{tenant.gaCode}</span> },
+                { key: 'name', title: t('tenants.name'), width: 240, ellipsis: true, render: (_value, tenant) => <span title={tenant.name}>{tenant.name}</span> },
+                {
+                  key: 'status',
+                  title: t('tenants.status'),
+                  width: 140,
+                  render: (_value, tenant) => <Badge tone={tenant.status === 'suspended' ? 'danger' : 'info'}>{tDynamic(`status.${tenant.status}`, tenant.status)}</Badge>,
+                },
+                {
+                  key: 'users',
+                  title: t('tenants.users'),
+                  width: 110,
+                  className: 'tabular-nums',
+                  render: (_value, tenant) => (
+                    <span title={tenant.plan}>{tenant.limits.maxUsers ? t('tenants.usersOfMax', { users: tenant.users, max: tenant.limits.maxUsers }) : tenant.users}</span>
+                  ),
+                },
+                { key: 'lastActivity', title: t('tenants.lastActivity'), width: 172, className: 'whitespace-nowrap text-ink-meta', render: (_value, tenant) => formatDateTime(tenant.lastActivityAt) },
+                {
+                  key: 'actions',
+                  title: t('common.actions'),
+                  width: 300,
+                  fixed: 'right',
+                  render: (_value, tenant) => (
+                    <span className="flex gap-1 whitespace-nowrap">
+                      <Button variant="ghost" onClick={() => url.set({ tenant: tenant.id }, { push: true })}>
+                        {t('tenants.viewUsers')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => url.set({ plan: tenant.id }, { push: true })}>
+                        {t('tenants.plan')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setToggling(tenant)}>
+                        {tenant.status === 'active' ? t('tenants.suspend') : t('tenants.reactivate')}
+                      </Button>
+                    </span>
+                  ),
+                },
+              ]}
+            />
             <Pagination page={tenants.data.page} pageSize={tenants.data.pageSize} total={tenants.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}

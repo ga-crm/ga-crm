@@ -1,4 +1,4 @@
-import { maskPhone } from '../leads/lead-rules.js';
+import { phoneMatchKey } from '../leads/lead-rules.js';
 
 /** Additive figures of one row; groups add them up (RPT-1). Rates are worked out on screen. */
 export type Metrics = Record<string, number>;
@@ -249,7 +249,7 @@ export function classifyActivities<
   };
   const crm = input.crm.map((item) => {
     const day = vietnamDay(item.occurredAt);
-    const phoneKey = item.phone ? maskPhone(item.phone) : null;
+    const phoneKey = item.phone ? phoneMatchKey(item.phone) : null;
     return {
       source: 'CRM' as const,
       item,

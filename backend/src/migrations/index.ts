@@ -27,6 +27,14 @@ import { GaDirector1765036800000 } from './1765036800000-ga-director.js';
 import { LeadRelease1765123200000 } from './1765123200000-lead-release.js';
 import { AssignmentRequests1765209600000 } from './1765209600000-assignment-requests.js';
 import { DropClientAgeBand1765296000000 } from './1765296000000-drop-client-age-band.js';
+import { DirectorOnTree1765382400000 } from './1765382400000-director-on-tree.js';
+import { AdminOnTree1765468800000 } from './1765468800000-admin-on-tree.js';
+import { AdminAiUse1765555200000 } from './1765555200000-admin-ai-use.js';
+import { LeaveSupportRequests1765641600000 } from './1765641600000-leave-support-requests.js';
+import { DropSavedFilters1765728000000 } from './1765728000000-drop-saved-filters.js';
+import { DropDconnect1765814400000 } from './1765814400000-drop-dconnect.js';
+import { LeadOptionIcons1765900800000 } from './1765900800000-lead-option-icons.js';
+import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
 
 /** In order. Listed rather than globbed, so the ESM build loads them without file scanning. */
 export const MIGRATIONS = [
@@ -59,4 +67,12 @@ export const MIGRATIONS = [
   LeadRelease1765123200000,
   AssignmentRequests1765209600000,
   DropClientAgeBand1765296000000,
+  DirectorOnTree1765382400000,
+  AdminOnTree1765468800000,
+  AdminAiUse1765555200000,
+  LeaveSupportRequests1765641600000,
+  DropSavedFilters1765728000000,
+  DropDconnect1765814400000,
+  LeadOptionIcons1765900800000,
+  ImportScope1765987200000,
 ];

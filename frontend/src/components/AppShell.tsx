@@ -1,3 +1,4 @@
+import { GlobalSearch } from './GlobalSearch'
 import { Menu } from 'lucide-react'
 import { Fragment } from 'react'
 import type { CSSProperties } from 'react'
@@ -16,8 +17,8 @@ import { NotificationBell } from './NotificationBell'
 import { AppSidebar } from './Sidebar'
 import { CONTAINER, IconButton, Logo } from './ui'
 
-/** The sidebar is 224 px wide, or 56 px when collapsed to icons (the widths the app always had). */
-const SIDEBAR_WIDTHS = { '--sidebar-width': '14rem', '--sidebar-width-icon': '3.5rem' } as CSSProperties
+/** The sidebar is 240 px wide (224 px until 29/11/2026, when its rows got roomier), or 56 px collapsed to icons. */
+const SIDEBAR_WIDTHS = { '--sidebar-width': '15rem', '--sidebar-width-icon': '3.5rem' } as CSSProperties
 
 /** Below 1024 px the sidebar is a drawer; this opens it. */
 function MenuButton() {
@@ -46,8 +47,10 @@ export function AppShell() {
   return (
     <SidebarProvider open={!collapsed} onOpenChange={(open) => setCollapsed(!open)} style={SIDEBAR_WIDTHS} className="h-dvh min-h-0 overflow-hidden">
       <AppSidebar me={me} />
-      <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-        <header className="z-30 flex h-15 flex-none items-center justify-between gap-4 bg-chrome px-4">
+      {/* Decided 29/11/2026 (Ant Design layout): white header and sider, content on the layout grey
+          with each block of a page in a white frame */}
+      <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-chrome">
+        <header className="z-30 flex h-15 flex-none items-center justify-between gap-4 border-b border-band bg-canvas px-4">
           <div className="flex min-w-0 items-center gap-2">
             <MenuButton />
             {/* From 1024 px the logo sits at the top of the sidebar */}
@@ -57,6 +60,7 @@ export function AppShell() {
             <p className="min-w-0 truncate pl-2 text-nav font-medium text-ink lg:pl-2">{me.tenant?.name ?? t('home.platform')}</p>
           </div>
           <div className="flex flex-none items-center gap-1 sm:gap-2">
+            <GlobalSearch me={me} />
             {/* NTF-1: notifications belong to a GA's users */}
             {me.tenant && <ChatButton />}
             {me.tenant && <NotificationBell />}

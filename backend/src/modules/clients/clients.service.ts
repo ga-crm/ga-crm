@@ -3,7 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { forbidden, notFound } from '../../common/errors.js';
 import { normalizeName } from '../../common/normalize.js';
 import { escapeLike } from '../../common/pagination.js';
-import { Role, seesPhoneOf } from '../../common/rbac.js';
+import { hasClientBook, Role, seesPhoneOf } from '../../common/rbac.js';
 import { maskPhone } from '../leads/lead-rules.js';
 import type { Actor, Scope } from '../../common/rbac.js';
 import {
@@ -30,7 +30,7 @@ import {
 } from './client-insights.js';
 import type { ListSignal } from './client-insights.js';
 import { deriveLinks, isActiveStatus } from './client-links.js';
-import { policyDeletable } from './client-rules.js';
+import { enteredByHand, hasBasicFacts, policyDeletable } from './client-rules.js';
 import type { ListClientsQueryDto } from './clients.dto.js';
 import { refId } from '../imports/success-plan.js';
 import type { SuccessPlan } from '../imports/success-plan.js';
@@ -170,7 +170,7 @@ export class ClientsService {
     clientId: string,
     db?: EntityManager,
   ): Promise<boolean> {
-    if (!actor.tenantId || actor.reach === 'NONE') return false;
+    if (!actor.tenantId || !hasClientBook(actor)) return false;
     const scope = this.scopeOf(actor);
     return this.tenantDb.run(
       scope,
@@ -471,15 +471,21 @@ export class ClientsService {
     reach: Reach,
     agents: string | undefined,
   ): Sql {
-    // CUS-7: "Khách hàng của" filters by ownership, so a manager's own list stays their own
+    // CUS-7: "Khách hàng của" filters by ownership. Decided 29/11/2026: the GA director and Admin,
+    // who see every client, start from all of them; MINE narrows to their own. Anyone else sees
+    // only their own book whatever they ask.
     const wanted =
       agents === 'ALL'
         ? null
-        : agents
-          ? agents.split(',')
-          : actor.agentCode
+        : agents === 'MINE'
+          ? actor.agentCode
             ? [actor.agentCode]
-            : null;
+            : []
+          : agents
+            ? agents.split(',')
+            : reach.all || !actor.agentCode
+              ? null
+              : [actor.agentCode];
     const allowed = wanted
       ? reach.all
         ? wanted
@@ -660,7 +666,9 @@ export class ClientsService {
               agentCode: code,
               name: agentNames.get(code) ?? null,
             })),
-            manual: client.origin === 'MANUAL',
+            manual: enteredByHand(client),
+            // Decided 30/11/2026: the verified check by the name, as on the client's page
+            verified: hasBasicFacts(client),
             // SIG-1 + CUS-14: the signal labels of the row
             ...listFlags(
               signals({
@@ -689,7 +697,8 @@ export class ClientsService {
     return this.tenantDb.run(scope, async (db) => {
       const product = (await this.products.byCode(db, [code])).get(code);
       if (!product) throw notFound();
-      if (actor.reach === 'NONE')
+      // Someone without a client book sees the product without policies (CUS-5)
+      if (!hasClientBook(actor))
         return { product: toProductView(product), policies: null };
       const reach = await this.reach(actor, db);
       const policies = await this.policies(
@@ -892,13 +901,11 @@ export class ClientsService {
           gender: client.gender,
           maritalStatus: client.maritalStatus,
           loyaltyPoints: client.loyaltyPoints,
-          usesDconnect: client.usesDconnect,
-          dconnectLastLoginAt: client.dconnectLastLoginAt,
           idUpdated: client.idUpdated,
           ekycRegistered: client.ekycRegistered,
           ekycRegisteredAt: client.ekycRegisteredAt,
           birthDayMonth: client.birthDayMonth,
-          manual: client.origin === 'MANUAL',
+          manual: enteredByHand(client),
           agents: client.ownerAgentCodes.map((code) => ({
             agentCode: code,
             name: agentNames.get(code) ?? null,
@@ -977,7 +984,7 @@ export class ClientsService {
             status: product.status ?? null,
             termYears: product.termYears ?? null,
           })),
-          manual: policy.origin === 'MANUAL',
+          manual: enteredByHand(policy),
           // POL-7: shown only to someone who may edit the client
           canDelete: canEdit && policyDeletable(policy, new Date()),
         })),

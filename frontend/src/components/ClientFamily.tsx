@@ -14,7 +14,8 @@ import { GENDERS, RELATIONS } from '../lib/types'
 import type { ClientDetail, FamilyMember, Relation } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 import { optionalText, phoneField, requiredText } from '../lib/validation'
-import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, FormError, Input, MODAL_FOOTER, Notice, PickList, RowMenu, Select, TableScroll, Textarea, WIDE_FORM_GRID } from './ui'
+import { DataTable } from './DataTable'
+import { Badge, Button, ConfirmDialog, Dialog, DialogBody, DialogFooter, DialogForm, EmptyState, Field, FormError, Input, Notice, PickList, RowMenu, Select, Textarea, TruncatedText, WIDE_FORM_GRID } from './ui'
 
 const relationLabel = (relation: Relation | null) => (relation ? tDynamic(`relation.${relation}`, relation) : t('family.unlabelled'))
 
@@ -118,7 +119,13 @@ function RelativeForm({ clientId, member, onClose }: { clientId: string; member?
   const fieldError = save.isError && errorField(save.error, RELATIVE_ERRORS)
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm
+      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      onCancel={onClose}
+      submitLabel={t('family.save')}
+      pending={save.isPending}
+      error={save.isError && !fieldError ? errorMessage(save.error) : undefined}
+    >
       <div className={WIDE_FORM_GRID}>
         <Field label={t('family.name')} htmlFor="family-name" required error={errors.fullName?.message}>
           <Input id="family-name" maxLength={200} placeholder={t('placeholder.relativeName')} aria-invalid={!!errors.fullName} {...form.register('fullName')} />
@@ -158,16 +165,7 @@ function RelativeForm({ clientId, member, onClose }: { clientId: string; member?
       <Field label={t('family.note')} htmlFor="family-note" error={errors.note?.message}>
         <Textarea id="family-note" rows={2} maxLength={1000} placeholder={t('placeholder.familyNote')} {...form.register('note')} />
       </Field>
-      <FormError message={save.isError && !fieldError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('family.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -230,12 +228,15 @@ function RelationForm({ clientId, member, onClose }: { clientId: string; member?
   const options = (results.data?.items ?? []).filter((item) => item.id !== clientId)
 
   return (
-    <form
-      noValidate
+    <DialogForm
       onSubmit={form.handleSubmit((values) => {
         if (!picked) return setPickError(true)
         save.mutate(values)
       })}
+      onCancel={onClose}
+      submitLabel={t('family.save')}
+      pending={save.isPending}
+      error={save.isError ? errorMessage(save.error) : undefined}
     >
       {member ? (
         <p className="mb-3 text-caption text-ink-body">
@@ -285,16 +286,7 @@ function RelationForm({ clientId, member, onClose }: { clientId: string; member?
           <Input id="relation-note" maxLength={1000} placeholder={t('placeholder.familyNote')} {...form.register('note')} />
         </Field>
       </div>
-      <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('family.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -303,7 +295,6 @@ const LEAD_ERRORS = { invalid_phone: 'phone', phone_exists: 'phone' } as const
 const leadSchema = z.object({
   phone: phoneField,
   // LEAD-3, changed 26/11/2026: may stay blank and be answered later
-  consent: z.enum(['', 'yes', 'no']),
 })
 type LeadValues = z.infer<typeof leadSchema>
 
@@ -313,7 +304,7 @@ function FamilyLeadForm({ clientId, member, onClose }: { clientId: string; membe
   const form = useForm<LeadValues>({
     resolver: zodResolver(leadSchema),
     mode: 'onTouched',
-    defaultValues: { phone: '', consent: '' },
+    defaultValues: { phone: '' },
   })
   const path = `/clients/${clientId}/family/${member.linkId}/lead`
   const done = async (linked: boolean) => {
@@ -325,7 +316,7 @@ function FamilyLeadForm({ clientId, member, onClose }: { clientId: string; membe
   const create = useMutation({
     mutationFn: (values: LeadValues) =>
       api.post(path, {
-        create: { phone: values.phone, ...(values.consent && { consent: values.consent === 'yes' }) },
+        create: { phone: values.phone },
       }),
     onSuccess: () => done(false),
     onError: (error) => {
@@ -341,39 +332,34 @@ function FamilyLeadForm({ clientId, member, onClose }: { clientId: string; membe
   const { errors } = form.formState
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
-      <p className="mb-3 text-caption text-ink-meta">{t('family.leadHint', { name: member.name })}</p>
-      <div className="grid gap-x-4 sm:grid-cols-2">
-        <Field label={t('leads.phone')} htmlFor="family-lead-phone" required error={errors.phone?.message}>
-          <Input id="family-lead-phone" inputMode="tel" placeholder={t('agents.phonePlaceholder')} aria-invalid={!!errors.phone} {...form.register('phone')} />
-        </Field>
-        <Field label={t('leads.consent')} htmlFor="family-lead-consent" error={errors.consent?.message}>
-          <Select id="family-lead-consent" aria-invalid={!!errors.consent} {...form.register('consent')}>
-            <option value="">{t('leads.consentLater')}</option>
-            <option value="yes">{t('leads.consentYes')}</option>
-            <option value="no">{t('leads.consentNo')}</option>
-          </Select>
-        </Field>
-      </div>
-      {/* The offer to link takes the line an error would, and its button sits in the footer, so the dialog keeps its height */}
-      {existing ? (
-        <p className="line-clamp-2 min-h-[42px] text-caption text-ink-body">{t('family.phoneTaken')}</p>
-      ) : (
-        <FormError message={link.isError ? errorMessage(link.error) : create.isError && !errorField(create.error, LEAD_ERRORS) ? errorMessage(create.error) : undefined} />
-      )}
-      <div className={MODAL_FOOTER}>
+    <form noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))} className="flex min-h-0 flex-1 flex-col">
+      <DialogBody>
+        <p className="mb-3 text-caption text-ink-meta">{t('family.leadHint', { name: member.name })}</p>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          <Field label={t('leads.phone')} htmlFor="family-lead-phone" required error={errors.phone?.message}>
+            <Input id="family-lead-phone" inputMode="tel" placeholder={t('agents.phonePlaceholder')} aria-invalid={!!errors.phone} {...form.register('phone')} />
+          </Field>
+        </div>
+        {/* The offer to link takes the line an error would, and its button sits in the footer, so the dialog keeps its height */}
+        {existing ? (
+          <p className="line-clamp-2 min-h-[42px] text-caption text-ink-body">{t('family.phoneTaken')}</p>
+        ) : (
+          <FormError message={link.isError ? errorMessage(link.error) : create.isError && !errorField(create.error, LEAD_ERRORS) ? errorMessage(create.error) : undefined} />
+        )}
+      </DialogBody>
+      <DialogFooter>
         {existing && (
           <Button type="button" variant="secondary" className="mr-auto" disabled={link.isPending} onClick={() => link.mutate(existing)}>
             {t('family.linkExisting')}
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={create.isPending}>
           {t('family.createLead')}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   )
 }
@@ -426,33 +412,82 @@ export function FamilyTab({ detail }: { detail: ClientDetail }) {
       {detail.family.length === 0 ? (
         <EmptyState>{t('family.empty')}</EmptyState>
       ) : (
-        <TableScroll>
-          <table className="data-table min-w-[1120px] table-fixed">
-            <colgroup>
-              <col />
-              <col className="w-[120px]" />
-              <col className="w-[80px]" />
-              <col className="w-[100px]" />
-              <col className="w-[120px]" />
-              <col className="w-[170px]" />
-              <col className="w-[160px]" />
-              <col className="w-[130px]" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>{t('family.name')}</th>
-                <th>{t('family.relation')}</th>
-                <th>{t('family.gender')}</th>
-                <th>{t('family.dob')}</th>
-                <th>{t('family.status')}</th>
-                <th>{t('family.shared')}</th>
-                <th>{t('family.coverage')}</th>
-                <th className="col-actions">{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.family.map((member) => {
+        <DataTable<FamilyMember>
+          rows={detail.family}
+          rowKey="key"
+          minWidth={1200}
+          fill={false}
+          columns={[
+            {
+              key: 'name',
+              title: t('family.name'),
+              width: 234,
+              render: (_value, member) => (
+                <>
+                  {member.canOpen ? (
+                    <Link to={`/clients/${member.clientId}`} title={member.name} className="block truncate font-medium text-primary hover:underline">
+                      {member.name}
+                    </Link>
+                  ) : (
+                    <span title={member.name} className="block truncate font-medium text-ink-body">
+                      {member.name}
+                    </span>
+                  )}
+                  <span className="block truncate text-ink-meta" title={member.note ?? undefined}>
+                    {member.note || (member.linkId ? '' : t('family.fromPolicy'))}
+                  </span>
+                  {member.leadId && (
+                    <Link to={`/leads/${member.leadId}`} className="text-caption text-primary hover:underline">
+                      {t('family.openLead')}
+                    </Link>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: 'relation',
+              title: t('family.relation'),
+              width: 150,
+              ellipsis: true,
+              render: (_value, member) => (
+                <span className={member.relation ? undefined : 'text-ink-meta'} title={relationLabel(member.relation)}>
+                  {relationLabel(member.relation)}
+                </span>
+              ),
+            },
+            { key: 'gender', title: t('family.gender'), width: 104, render: (_value, member) => member.gender ?? '-' },
+            { key: 'dob', title: t('family.dob'), width: 112, className: 'tabular-nums', render: (_value, member) => birthText(member) ?? '-' },
+            {
+              key: 'status',
+              title: t('family.status'),
+              width: 160,
+              render: (_value, member) => <Badge tone={member.isClient ? 'success' : 'muted'}>{t(member.isClient ? 'family.isClient' : 'family.notClient')}</Badge>,
+            },
+            {
+              key: 'shared',
+              title: t('family.shared'),
+              width: 200,
+              render: (_value, member) =>
+                member.sharedPolicies.length === 0 ? (
+                  <span className="text-ink-meta">-</span>
+                ) : (
+                  member.sharedPolicies.map((policy) => <TruncatedText key={policy.policyNo} text={policyRolesLabel(policy)} className="tabular-nums" />)
+                ),
+            },
+            { key: 'coverage', title: t('family.coverage'), width: 180, render: (_value, member) => <TruncatedText text={coverageSummary(coverageOf.get(member.key))} /> },
+            {
+              key: 'actions',
+              title: t('common.actions'),
+              width: 96,
+              fixed: 'right',
+              align: 'center',
+              render: (_value, member) => {
+                // Decided 29/11/2026: every action of a row in one menu
                 const menu = [
+                  {
+                    label: t(member.linkId ? 'family.edit' : 'family.label'),
+                    onSelect: () => open(`${member.linkId ? 'edit' : 'label'}:${member.key}`),
+                  },
                   ...(member.linkId && !member.clientId && !member.leadId
                     ? [
                         {
@@ -472,66 +507,20 @@ export function FamilyTab({ detail }: { detail: ClientDetail }) {
                     : []),
                 ]
                 return (
-                  <tr key={member.key}>
-                    <td>
-                      {member.canOpen ? (
-                        <Link to={`/clients/${member.clientId}`} title={member.name} className="block truncate font-medium text-primary hover:underline">
-                          {member.name}
-                        </Link>
-                      ) : (
-                        <span title={member.name} className="block truncate font-medium text-ink-body">
-                          {member.name}
-                        </span>
-                      )}
-                      <span className="block truncate text-ink-meta" title={member.note ?? undefined}>
-                        {member.note || (member.linkId ? '' : t('family.fromPolicy'))}
-                      </span>
-                      {member.leadId && (
-                        <Link to={`/leads/${member.leadId}`} className="text-caption text-primary hover:underline">
-                          {t('family.openLead')}
-                        </Link>
-                      )}
-                    </td>
-                    <td className={member.relation ? '' : 'text-ink-meta'}>{relationLabel(member.relation)}</td>
-                    <td>{member.gender ?? '-'}</td>
-                    <td className="tabular-nums">{birthText(member) ?? '-'}</td>
-                    <td>
-                      <Badge tone={member.isClient ? 'success' : 'muted'}>{t(member.isClient ? 'family.isClient' : 'family.notClient')}</Badge>
-                    </td>
-                    <td>
-                      {member.sharedPolicies.length === 0 ? (
-                        <span className="text-ink-meta">-</span>
-                      ) : (
-                        member.sharedPolicies.map((policy) => (
-                          <span key={policy.policyNo} className="block truncate tabular-nums" title={policyRolesLabel(policy)}>
-                            {policyRolesLabel(policy)}
-                          </span>
-                        ))
-                      )}
-                    </td>
-                    <td className="truncate" title={coverageSummary(coverageOf.get(member.key))}>
-                      {coverageSummary(coverageOf.get(member.key))}
-                    </td>
-                    <td className="col-actions">
-                      {canEdit && (
-                        <span className="flex items-center justify-end gap-1">
-                          <Button variant="ghost" onClick={() => open(`${member.linkId ? 'edit' : 'label'}:${member.key}`)}>
-                            {t(member.linkId ? 'family.edit' : 'family.label')}
-                          </Button>
-                          {menu.length > 0 && <RowMenu label={t('common.more')} items={menu} />}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
+                  canEdit && (
+                    <span className="flex justify-center">
+                      <RowMenu label={t('family.actionsFor', { name: member.name })} items={menu} />
+                    </span>
+                  )
                 )
-              })}
-            </tbody>
-          </table>
-        </TableScroll>
+              },
+            },
+          ]}
+        />
       )}
 
       <Dialog
-        wide
+        size="xl"
         title={
           target
             ? t(target.linkId ? 'family.editTitle' : 'family.labelTitle', {

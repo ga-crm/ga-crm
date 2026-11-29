@@ -1,5 +1,5 @@
 import { parsePhone } from '../../common/normalize.js';
-import { maskPhone } from '../leads/lead-rules.js';
+import { phoneMatchKey } from '../leads/lead-rules.js';
 import type { SuccessActivityType } from './infrastructure/import.entities.js';
 import type { SheetResult } from './success-plan.js';
 
@@ -63,10 +63,10 @@ export function phoneKeyOf(row: {
   callPhoneHash?: string;
   customerId?: string;
 }): string | undefined {
-  if (row.customerPhone) return maskPhone(row.customerPhone);
+  if (row.customerPhone) return phoneMatchKey(row.customerPhone);
   if (row.callPhoneHash) return row.callPhoneHash;
   const fromId = row.customerId ? parsePhone(row.customerId) : null;
-  return fromId ? maskPhone(fromId) : undefined;
+  return fromId ? phoneMatchKey(fromId) : undefined;
 }
 
 /** Stored values are text, numbers or dates (07_Activities has no nested fields). */

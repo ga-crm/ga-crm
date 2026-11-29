@@ -4,7 +4,8 @@ import { FileUp, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { Alert, Badge, Button, Card, ClearFilters, ConfirmDialog, Dialog, EmptyState, Field, FilterBand, FilterField, FormError, Input, MODAL_FOOTER, PageHeader, Pagination, RowMenu, SearchInput, Select, Spinner, TableScroll, Textarea, WIDE_FORM_GRID } from '../components/ui'
+import { Alert, Badge, Button, Card, ClearFilters, ConfirmDialog, Dialog, DialogBody, DialogFooter, EmptyState, Field, FilterBand, FilterField, FormError, Input, PageHeader, Pagination, RowMenu, SearchInput, Select, Spinner, Textarea, WIDE_FORM_GRID, DialogForm } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { t, tDynamic } from '../i18n'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { batches, PRODUCT_CODE, readProductFile } from '../lib/productFile'
@@ -117,7 +118,7 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
     </div>
   )
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('platformProducts.save')} pending={save.isPending} error={save.isError && !onField ? errorMessage(save.error) : undefined}>
       <div className={WIDE_FORM_GRID}>
         <Field label={t('products.code')} htmlFor="product-productCode" required error={errors.productCode?.message} hint={editing ? t('platformProducts.codeLocked') : t('platformProducts.codeHint')}>
           <Input id="product-productCode" readOnly={editing} maxLength={30} placeholder={t('placeholder.productCode')} aria-invalid={!!errors.productCode} {...form.register('productCode')} />
@@ -150,16 +151,7 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
         {longText('fitRule', t('platformProducts.fitRule'), t('placeholder.fitRule'))}
         {longText('triggerEvent', t('platformProducts.triggerEvent'), t('placeholder.triggerEvent'))}
       </div>
-      <FormError message={save.isError && !onField ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('platformProducts.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -214,73 +206,61 @@ function ProductFileForm({ onClose }: { onClose: () => void }) {
   const failure = upload.isError ? (sent > 0 ? t('platformProducts.partialFailed', { done: sent, total: rows.length, error: errorMessage(upload.error) }) : errorMessage(upload.error)) : undefined
   return (
     <>
-      <p className="mb-3 text-caption text-ink-meta">{t('platformProducts.uploadHint')}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" disabled={upload.isPending} onClick={() => picker.current?.click()}>
-          <FileUp aria-hidden size={16} />
-          {t('platformProducts.chooseFile')}
-        </Button>
-        <input
-          ref={picker}
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          hidden
-          onChange={(event) => {
-            const picked = event.target.files?.[0]
-            event.target.value = ''
-            if (picked) void choose(picked)
-          }}
-        />
-        <span className="min-w-0 flex-1 truncate text-caption text-ink-body" title={file?.name}>
-          {file ? file.name : t('platformProducts.noFile')}
-        </span>
-      </div>
-      {/* Reserved line, so the dialog keeps its height while a file is read */}
-      <p aria-live="polite" className="mt-3 min-h-[42px] text-caption text-ink-body">
-        {preview && t('platformProducts.summary', { sheet: preview.sheet, found: preview.found, valid: preview.rows.length, invalid: preview.problems.length })}
-        {upload.isPending && <span className="block text-ink-meta">{t('platformProducts.progress', { done: sent, total: rows.length })}</span>}
-      </p>
-      <h3 className="mb-1 text-caption font-medium text-ink">{t('platformProducts.problemsTitle')}</h3>
-      <div className="h-48 overflow-auto rounded-md border border-band">
-        {preview && preview.problems.length > 0 ? (
-          <table className="data-table min-w-[480px] table-fixed">
-            <colgroup>
-              <col className="w-[72px]" />
-              <col className="w-[150px]" />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>{t('platformProducts.row')}</th>
-                <th>{t('products.code')}</th>
-                <th>{t('platformProducts.reasons')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {preview.problems.map((problem) => (
-                <tr key={problem.r}>
-                  <td className="tabular-nums">{problem.r}</td>
-                  <td className="truncate" title={problem.code ?? undefined}>
-                    {problem.code ?? '-'}
-                  </td>
-                  <td>{problem.reasons.map((reason) => tDynamic(`products.problem.${reason}`, reason)).join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="p-3 text-caption text-ink-meta">-</p>
-        )}
-      </div>
-      <FormError message={readError ?? failure} />
-      <div className={MODAL_FOOTER}>
+      <DialogBody>
+        <p className="mb-3 text-caption text-ink-meta">{t('platformProducts.uploadHint')}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" disabled={upload.isPending} onClick={() => picker.current?.click()}>
+            <FileUp aria-hidden size={16} />
+            {t('platformProducts.chooseFile')}
+          </Button>
+          <input
+            ref={picker}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            hidden
+            onChange={(event) => {
+              const picked = event.target.files?.[0]
+              event.target.value = ''
+              if (picked) void choose(picked)
+            }}
+          />
+          <span className="min-w-0 flex-1 truncate text-caption text-ink-body" title={file?.name}>
+            {file ? file.name : t('platformProducts.noFile')}
+          </span>
+        </div>
+        {/* Reserved line, so the dialog keeps its height while a file is read */}
+        <p aria-live="polite" className="mt-3 min-h-[42px] text-caption text-ink-body">
+          {preview && t('platformProducts.summary', { sheet: preview.sheet, found: preview.found, valid: preview.rows.length, invalid: preview.problems.length })}
+          {upload.isPending && <span className="block text-ink-meta">{t('platformProducts.progress', { done: sent, total: rows.length })}</span>}
+        </p>
+        <h3 className="mb-1 text-caption font-medium text-ink">{t('platformProducts.problemsTitle')}</h3>
+        <div className="h-48 overflow-auto">
+          {preview && preview.problems.length > 0 ? (
+            <DataTable<ProductFilePreview['problems'][number]>
+              rows={preview.problems}
+              rowKey="r"
+              minWidth={480}
+              fill={false}
+              columns={[
+                { key: 'row', title: t('platformProducts.row'), width: 72, className: 'tabular-nums', render: (_value, problem) => problem.r },
+                { key: 'code', title: t('products.code'), width: 150, ellipsis: true, render: (_value, problem) => <span title={problem.code ?? undefined}>{problem.code ?? '-'}</span> },
+                { key: 'reasons', title: t('platformProducts.reasons'), width: 258, render: (_value, problem) => problem.reasons.map((reason) => tDynamic(`products.problem.${reason}`, reason)).join(', ') },
+              ]}
+            />
+          ) : (
+            <p className="h-full rounded-md border border-band p-3 text-caption text-ink-meta">-</p>
+          )}
+        </div>
+        <FormError message={readError ?? failure} />
+      </DialogBody>
+      <DialogFooter>
         <Button variant="secondary" disabled={upload.isPending} onClick={onClose}>
           {t('common.cancel')}
         </Button>
         <Button disabled={rows.length === 0 || upload.isPending} onClick={() => upload.mutate()}>
           {t('platformProducts.submit', { count: rows.length })}
         </Button>
-      </div>
+      </DialogFooter>
     </>
   )
 }
@@ -371,72 +351,56 @@ export function PlatformProductsPage() {
         {products.data && found.length === 0 && <EmptyState>{all.length === 0 ? t('platformProducts.empty') : t('platformProducts.noMatch')}</EmptyState>}
         {products.data && found.length > 0 && (
           <>
-            <TableScroll>
-              <table className="data-table min-w-[920px] table-fixed">
-                <colgroup>
-                  <col />
-                  <col className="w-[210px]" />
-                  <col className="w-[96px]" />
-                  <col className="w-[150px]" />
-                  <col className="w-[110px]" />
-                  <col className="w-[112px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>{t('products.name')}</th>
-                    <th>{t('products.code')}</th>
-                    <th>{t('products.role')}</th>
-                    <th>{t('products.category')}</th>
-                    <th>{t('platformProducts.status')}</th>
-                    <th className="col-actions">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((product) => (
-                    <tr key={product.productCode}>
-                      <td className="truncate font-medium text-ink" title={product.productName}>
-                        {product.productName}
-                      </td>
-                      <td className="truncate tabular-nums" title={product.productCode}>
-                        {product.productCode}
-                      </td>
-                      <td>{product.productRole}</td>
-                      <td className="truncate" title={product.category ?? undefined}>
-                        {product.category ?? '-'}
-                      </td>
-                      <td>{product.active ? <Badge tone="success">{t('platformProducts.shown')}</Badge> : <Badge tone="muted">{t('platformProducts.hiddenStatus')}</Badge>}</td>
-                      <td className="col-actions">
-                        <span className="flex items-center gap-1 whitespace-nowrap">
-                          <Button variant="ghost" onClick={() => url.set({ edit: product.productCode }, { push: true })}>
-                            {t('platformProducts.edit')}
-                          </Button>
-                          <RowMenu
-                            label={t('common.more')}
-                            items={[
-                              product.active
-                                ? { label: t('platformProducts.hide'), danger: true, onSelect: () => setHiding(product) }
-                                : { label: t('platformProducts.show'), disabled: toggle.isPending, onSelect: () => toggle.mutate(product) },
-                            ]}
-                          />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <DataTable<Product>
+              rows={rows}
+              rowKey="productCode"
+              minWidth={920}
+              columns={[
+                { key: 'name', title: t('products.name'), width: 240, ellipsis: true, className: 'font-medium text-ink', render: (_value, product) => <span title={product.productName}>{product.productName}</span> },
+                { key: 'code', title: t('products.code'), width: 210, ellipsis: true, className: 'tabular-nums', render: (_value, product) => <span title={product.productCode}>{product.productCode}</span> },
+                { key: 'role', title: t('products.role'), width: 96, render: (_value, product) => product.productRole },
+                { key: 'category', title: t('products.category'), width: 150, ellipsis: true, render: (_value, product) => <span title={product.category ?? undefined}>{product.category ?? '-'}</span> },
+                {
+                  key: 'status',
+                  title: t('platformProducts.status'),
+                  width: 110,
+                  render: (_value, product) => (product.active ? <Badge tone="success">{t('platformProducts.shown')}</Badge> : <Badge tone="muted">{t('platformProducts.hiddenStatus')}</Badge>),
+                },
+                {
+                  key: 'actions',
+                  title: t('common.actions'),
+                  width: 112,
+                  fixed: 'right',
+                  render: (_value, product) => (
+                    <span className="flex items-center gap-1 whitespace-nowrap">
+                      <Button variant="ghost" onClick={() => url.set({ edit: product.productCode }, { push: true })}>
+                        {t('platformProducts.edit')}
+                      </Button>
+                      <RowMenu
+                        label={t('common.more')}
+                        items={[
+                          product.active
+                            ? { label: t('platformProducts.hide'), danger: true, onSelect: () => setHiding(product) }
+                            : { label: t('platformProducts.show'), disabled: toggle.isPending, onSelect: () => toggle.mutate(product) },
+                        ]}
+                      />
+                    </span>
+                  ),
+                },
+              ]}
+            />
             <Pagination page={url.page} pageSize={url.pageSize} total={found.length} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}
       </Card>
 
-      <Dialog wide title={t('platformProducts.add')} open={creating} onClose={() => url.set({ create: null })}>
+      <Dialog size="xl" title={t('platformProducts.add')} open={creating} onClose={() => url.set({ create: null })}>
         {creating && <ProductForm onClose={() => url.set({ create: null })} />}
       </Dialog>
-      <Dialog wide title={editing ? t('platformProducts.editTitle', { code: editing.productCode }) : ''} open={!!editing} onClose={() => url.set({ edit: null })}>
+      <Dialog size="xl" title={editing ? t('platformProducts.editTitle', { code: editing.productCode }) : ''} open={!!editing} onClose={() => url.set({ edit: null })}>
         {editing && <ProductForm key={editing.productCode} product={editing} onClose={() => url.set({ edit: null })} />}
       </Dialog>
-      <Dialog wide title={t('platformProducts.upload')} open={uploading} onClose={() => url.set({ upload: null })}>
+      <Dialog size="xl" title={t('platformProducts.upload')} open={uploading} onClose={() => url.set({ upload: null })}>
         {uploading && <ProductFileForm onClose={() => url.set({ upload: null })} />}
       </Dialog>
       <ConfirmDialog

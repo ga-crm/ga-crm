@@ -2,11 +2,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FileSpreadsheet, PencilLine } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { buttonClass } from '../components/buttonStyles'
-import { Alert, Button, Container, Field, Input, Notice, PageHeader, Select, Spinner } from '../components/ui'
+import { useNavigate } from 'react-router-dom'
+import { DataTable } from '../components/DataTable'
+import { Alert, Button, Container, Field, Input, Notice, PageHeader, Select, Spinner, LinkButton } from '../components/ui'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
+import type { LeadColumn } from '../lib/leadImport'
 import { autoMapColumns, detectHeaderRow, distinctAgentValues, headersAt, pickLeadSheet, rowsAfter, rowsToSend } from '../lib/leadImport'
 import { keys, queries } from '../lib/queries'
 import { readWorkbook } from '../lib/spreadsheet'
@@ -17,6 +18,9 @@ const TEMPLATE_URL = '/api/v1/imports/templates/LEADS.xlsx'
 const CHUNK_SIZE = 500 // Section 17.10
 const MAX_FILE_BYTES = 25 * 1024 * 1024
 const NOT_MAPPED = ''
+
+/** Decided 30/11/2026: sheets 01_ to 07_ are Success data, imported on their own screens, never as leads. */
+const isSuccessSheet = (sheet: { name: string }) => /^0[1-7]_/.test(sheet.name.trim())
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
@@ -64,9 +68,10 @@ export function LeadImportPage() {
     }
     try {
       const parsed = readWorkbook(await chosen.arrayBuffer())
-      const first = pickLeadSheet(parsed)
+      const picked = pickLeadSheet(parsed)
+      const first = picked && !isSuccessSheet(picked) ? picked : parsed.find((item) => !item.hidden && !isSuccessSheet(item))
       if (!first) {
-        setError(t('imports.unreadable'))
+        setError(t(picked ? 'leadImport.onlySuccessSheets' : 'imports.unreadable'))
         return
       }
       setFileName(chosen.name)
@@ -150,17 +155,17 @@ export function LeadImportPage() {
       <PageHeader title={t('leadImport.title')} subtitle={t('leadImport.hint')} />
       <Container className="space-y-6 pb-8">
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-lg bg-chrome p-5">
+          <section className="rounded-lg border border-band bg-canvas p-5">
             <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
             <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
               <li>{t('leadImport.step1')}</li>
               <li>{t('leadImport.step2')}</li>
               <li>{t('imports.step3')}</li>
             </ol>
-            <a href={TEMPLATE_URL} download className={buttonClass('secondary')}>
+            <LinkButton href={TEMPLATE_URL} download variant="secondary">
               <Download aria-hidden size={16} />
               {t('imports.downloadTemplate')}
-            </a>
+            </LinkButton>
             <label
               onDragOver={(event) => {
                 event.preventDefault()
@@ -176,13 +181,13 @@ export function LeadImportPage() {
               <input type="file" accept=".xlsx" className="sr-only" disabled={running || !setup.data} aria-label={t('imports.chooseFile')} onChange={(event) => void choose(event.target.files?.[0])} />
             </label>
           </section>
-          <section className="rounded-lg bg-chrome p-5">
+          <section className="rounded-lg border border-band bg-canvas p-5">
             <h2 className="text-subhead text-ink">{t('leadImport.optionManual')}</h2>
             <p className="mt-3 mb-4 text-caption text-ink-list">{t('leadImport.manualHint')}</p>
-            <Link to="/leads?create=1" className={buttonClass('secondary')}>
+            <LinkButton to="/leads?create=1" variant="secondary">
               <PencilLine aria-hidden size={16} />
               {t('leads.add')}
-            </Link>
+            </LinkButton>
           </section>
         </div>
 
@@ -195,23 +200,29 @@ export function LeadImportPage() {
             <section>
               <h2 className="mb-3 text-subhead text-ink">{t('leadImport.sheetSection')}</h2>
               <div className="grid gap-x-4 sm:grid-cols-3">
-                <Field label={t('leadImport.sheet')} htmlFor="lead-sheet">
+                <Field label={t('leadImport.sheet')} htmlFor="lead-sheet" hint={sheets.some((item) => !item.hidden && isSuccessSheet(item)) ? t('leadImport.successSheetHint') : undefined}>
                   <Select
                     id="lead-sheet"
                     value={sheetName}
                     disabled={running}
                     onChange={(event) => {
                       const next = sheets.find((item) => item.name === event.target.value)
-                      if (next) applySheet(next)
+                      if (next && !isSuccessSheet(next)) applySheet(next)
                     }}
                   >
                     {sheets
                       .filter((item) => !item.hidden)
-                      .map((item) => (
-                        <option key={item.name} value={item.name}>
-                          {item.name}
-                        </option>
-                      ))}
+                      .map((item) =>
+                        isSuccessSheet(item) ? (
+                          <option key={item.name} value={item.name} disabled>
+                            {t('leadImport.successSheet', { name: item.name })}
+                          </option>
+                        ) : (
+                          <option key={item.name} value={item.name}>
+                            {item.name}
+                          </option>
+                        ),
+                      )}
                   </Select>
                 </Field>
                 <Field label={t('leadImport.headerRow')} htmlFor="lead-header">
@@ -241,67 +252,71 @@ export function LeadImportPage() {
             <section>
               <h2 className="mb-1 text-subhead text-ink">{t('leadImport.columnSection')}</h2>
               <p className="mb-3 text-caption text-ink-meta">{t('leadImport.columnHint', { rows: dataRows.length })}</p>
-              <div className="overflow-x-auto">
-                <table className="data-table min-w-[720px] table-fixed">
-                  <colgroup>
-                    <col className="w-[260px]" />
-                    <col className="w-[260px]" />
-                    <col />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>{t('leadImport.field')}</th>
-                      <th>{t('leadImport.fileColumn')}</th>
-                      <th>{t('leadImport.sample')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {columns.map((column) => {
+              <DataTable<LeadColumn>
+                rows={columns}
+                rowKey="field"
+                minWidth={720}
+                fill={false}
+                columns={[
+                  {
+                    key: 'field',
+                    title: t('leadImport.field'),
+                    width: 260,
+                    ellipsis: true,
+                    render: (_value, column) => (
+                      <>
+                        {column.header}
+                        {column.required && (
+                          <span aria-hidden className="ml-0.5 text-alert">
+                            *
+                          </span>
+                        )}
+                      </>
+                    ),
+                  },
+                  {
+                    key: 'fileColumn',
+                    title: t('leadImport.fileColumn'),
+                    width: 260,
+                    render: (_value, column) => (
+                      <Select
+                        aria-label={column.header}
+                        value={mapping[column.field] ?? NOT_MAPPED}
+                        disabled={running}
+                        onChange={(event) =>
+                          setMapping((current) => {
+                            const next = { ...current }
+                            if (event.target.value === NOT_MAPPED) delete next[column.field]
+                            else next[column.field] = Number(event.target.value)
+                            return next
+                          })
+                        }
+                      >
+                        <option value={NOT_MAPPED}>{t('leadImport.notMapped')}</option>
+                        {headers.map((header, position) =>
+                          header ? (
+                            <option key={position} value={position}>
+                              {header}
+                            </option>
+                          ) : null,
+                        )}
+                      </Select>
+                    ),
+                  },
+                  {
+                    key: 'sample',
+                    title: t('leadImport.sample'),
+                    width: 240,
+                    ellipsis: true,
+                    className: 'text-ink-meta',
+                    render: (_value, column) => {
                       const index = mapping[column.field]
                       const sample = index === undefined ? undefined : dataRows.find((row) => row.cells[index] !== null && row.cells[index] !== undefined)?.cells[index]
-                      return (
-                        <tr key={column.field}>
-                          <td className="truncate">
-                            {column.header}
-                            {column.required && (
-                              <span aria-hidden className="ml-0.5 text-alert">
-                                *
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            <Select
-                              aria-label={column.header}
-                              value={index ?? NOT_MAPPED}
-                              disabled={running}
-                              onChange={(event) =>
-                                setMapping((current) => {
-                                  const next = { ...current }
-                                  if (event.target.value === NOT_MAPPED) delete next[column.field]
-                                  else next[column.field] = Number(event.target.value)
-                                  return next
-                                })
-                              }
-                            >
-                              <option value={NOT_MAPPED}>{t('leadImport.notMapped')}</option>
-                              {headers.map((header, position) =>
-                                header ? (
-                                  <option key={position} value={position}>
-                                    {header}
-                                  </option>
-                                ) : null,
-                              )}
-                            </Select>
-                          </td>
-                          <td title={sample === undefined ? undefined : String(sample)} className="truncate text-ink-meta">
-                            {sample === undefined ? '-' : String(sample)}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      return <span title={sample === undefined ? undefined : String(sample)}>{sample === undefined ? '-' : String(sample)}</span>
+                    },
+                  },
+                ]}
+              />
             </section>
 
             {agentValues.length > 0 && (

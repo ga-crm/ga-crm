@@ -21,6 +21,13 @@ export interface ImportProgress {
 export const IMPORT_KINDS = ['SUCCESS', 'LEADS'] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
+/**
+ * Decided 30/11/2026: the one kind of Success data an import takes, one per "Dữ liệu" screen.
+ * CLIENTS is 02-05, AGENTS is 01, ACTIVITIES is 07. Lead files have none.
+ */
+export const IMPORT_SCOPES = ['CLIENTS', 'AGENTS', 'ACTIVITIES'] as const;
+export type ImportScope = (typeof IMPORT_SCOPES)[number];
+
 export type SheetStatus = 'READY' | 'BLOCKED' | 'LATER' | 'IGNORED';
 
 /** One sheet of a file: its plan, then its counts. */
@@ -53,6 +60,8 @@ export class Import {
   @Column({ type: 'uuid' }) userId: string;
   @text() agentCode: string | null;
   @Column({ type: 'text' }) kind: ImportKind;
+  /** Decided 30/11/2026: null for lead files and for imports made before scopes existed. */
+  @Column({ type: 'text', nullable: true }) scope: ImportScope | null;
   @Column({ type: 'text' }) fileName: string;
   @Column({ type: 'date' }) snapshotDate: string;
   @Column({ type: 'text' }) status: ImportStatus;

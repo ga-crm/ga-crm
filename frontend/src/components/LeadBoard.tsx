@@ -9,7 +9,7 @@ import type { LeadBoard as Board, LeadStage } from '../lib/types'
 import { LEAD_STAGES } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 import { LeadPeek } from './LeadPeek'
-import { Alert, Badge, Button, Dialog, EmptyState, Field, FormError, Input, MODAL_FOOTER, RowMenu, Spinner, TabBar, Textarea } from './ui'
+import { Alert, Badge, Dialog, DialogForm, EmptyState, Field, Input, RowMenu, Spinner, TabBar, Textarea } from './ui'
 
 type Card = Board['columns'][number]['items'][number]
 
@@ -50,12 +50,16 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
   })
   const fieldError = move.isError ? errorField(move.error, MOVE_ERRORS) : undefined
   return (
-    <form
-      noValidate
+    <DialogForm
       onSubmit={(event) => {
         event.preventDefault()
         if (ready) move.mutate()
       }}
+      onCancel={onClose}
+      submitLabel={t('leads.moveSubmit')}
+      pending={move.isPending}
+      submitDisabled={!ready}
+      error={move.isError && !fieldError ? errorMessage(move.error) : undefined}
     >
       <p className="mb-3 text-caption text-ink-meta">{t('leads.moveHelp', { from: tDynamic(`stage.${lead.stage}`, lead.stage), to: tDynamic(`stage.${to}`, to) })}</p>
       {to === 'LOST' && (
@@ -76,16 +80,7 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
       <Field label={t('leads.moveNote')} htmlFor="move-note">
         <Textarea id="move-note" rows={2} maxLength={500} placeholder={t('placeholder.moveNote')} value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
-      <FormError message={move.isError && !fieldError ? errorMessage(move.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={!ready || move.isPending}>
-          {t('leads.moveSubmit')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 

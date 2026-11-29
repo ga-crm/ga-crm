@@ -14,7 +14,7 @@ import { CLIENT_TIERS, GENDERS, MARITAL_STATUSES, PREMIUM_FREQUENCIES, PRODUCT_R
 import type { ClientDetail, ClientPolicy, PolicyRole } from '../lib/types'
 import { optionalBirthDate, optionalDate, optionalText, requiredText } from '../lib/validation'
 import { ProductPicker } from './ProductPicker'
-import { Button, Field, FormError, IconButton, Input, MODAL_FOOTER, Select, WIDE_FORM_GRID } from './ui'
+import { Button, DialogForm, Field, IconButton, Input, Select, WIDE_FORM_GRID } from './ui'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 
 const money = z.string().trim().regex(/^\d*$/, t('validation.money'))
@@ -70,7 +70,6 @@ const clientSchema = z.object({
   gender: z.string(),
   maritalStatus: z.string(),
   loyaltyPoints: money,
-  usesDconnect: yesNoUnknown,
   ekycRegistered: yesNoUnknown,
   idUpdated: yesNoUnknown,
 })
@@ -126,7 +125,6 @@ const emptyClient = (): ClientValues => ({
   gender: '',
   maritalStatus: '',
   loyaltyPoints: '',
-  usesDconnect: '',
   ekycRegistered: '',
   idUpdated: '',
 })
@@ -184,7 +182,11 @@ function YesNoSelect({ id, label, register }: { id: string; label: string; regis
 }
 
 /** MAN-2: the client fields, in the order of section 16.6. */
-function ClientFields({ register, errors, prefix = 'client' }: { register: UseFormRegister<ClientValues>; errors: FieldErrors<ClientValues>; prefix?: string }) {
+/** A stored gender the form does not offer, such as free text from an old Success file. */
+const oddGender = (value: string | null | undefined): string | null => (value && !(GENDERS as readonly string[]).includes(value) ? value : null)
+
+function ClientFields({ register, errors, prefix = 'client', storedGender }: { register: UseFormRegister<ClientValues>; errors: FieldErrors<ClientValues>; prefix?: string; storedGender?: string | null }) {
+  const extraGender = oddGender(storedGender)
   const reg = register as unknown as UseFormRegister<Record<string, string>>
   return (
     <div className={WIDE_FORM_GRID}>
@@ -211,6 +213,8 @@ function ClientFields({ register, errors, prefix = 'client' }: { register: UseFo
           {GENDERS.map((value) => (
             <option key={value}>{value}</option>
           ))}
+          {/* Shown as stored, so the select does not pretend it is blank */}
+          {extraGender && <option value={extraGender}>{extraGender}</option>}
         </Select>
       </Field>
       <Field label={t('clients.marital')} htmlFor={`${prefix}-marital`}>
@@ -224,11 +228,6 @@ function ClientFields({ register, errors, prefix = 'client' }: { register: UseFo
       {SHOW_SUCCESS_FLAGS && (
         <Field label={t('clients.loyalty')} htmlFor={`${prefix}-loyalty`} error={errors.loyaltyPoints?.message}>
           <Input id={`${prefix}-loyalty`} inputMode="numeric" placeholder="0" aria-invalid={!!errors.loyaltyPoints} {...register('loyaltyPoints')} />
-        </Field>
-      )}
-      {SHOW_SUCCESS_FLAGS && (
-        <Field label={t('clients.dconnect')} htmlFor={`${prefix}-dconnect`}>
-          <YesNoSelect id={`${prefix}-dconnect`} label={t('clients.dconnect')} register={reg('usesDconnect')} />
         </Field>
       )}
       <Field label={t('clients.ekyc')} htmlFor={`${prefix}-ekyc`}>
@@ -465,7 +464,7 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
   const formError = save.isError && !(save.error instanceof ApiError && (save.error.issues?.length || CLIENT_ERRORS[save.error.code as keyof typeof CLIENT_ERRORS])) ? errorMessage(save.error) : undefined
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('clients.saveClient')} pending={save.isPending} error={formError}>
       <p className="mb-3 text-caption text-ink-meta">{t('clients.policyNoHint')}</p>
       <div className={WIDE_FORM_GRID}>
         <Field label={t('clients.policyNoLabel')} htmlFor="client-policy-no" required error={errors.policyNo?.message}>
@@ -495,22 +494,13 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
         )}
       </div>
       <ClientFields register={form.register as never} errors={errors as never} />
-      <FormError message={formError} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('clients.saveClient')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
 /**
- * Hidden for now at the project owner's request (26/11/2026): loyalty points, D-Connect and "ID card
- * updated" are not typed by hand. Success imports still fill them and the client page still shows
+ * Hidden for now at the project owner's request (26/11/2026): loyalty points and "ID card updated"
+ * are not typed by hand (D-Connect was dropped on 29/11/2026). Success imports still fill them and the client page still shows
  * them. Set to true to bring the fields back.
  */
 const SHOW_SUCCESS_FLAGS: boolean = false
@@ -529,7 +519,6 @@ function clientBody(values: ClientValues, editing: boolean) {
     // Hidden fields are left out, so an edit keeps what Success sent
     ...(SHOW_SUCCESS_FLAGS && {
       loyaltyPoints: clear(num(values.loyaltyPoints)),
-      usesDconnect: clear(bool(values.usesDconnect)),
       idUpdated: clear(bool(values.idUpdated)),
     }),
   }
@@ -550,13 +539,18 @@ export function EditClientForm({ detail, onClose }: { detail: ClientDetail; onCl
       gender: client.gender ?? '',
       maritalStatus: client.maritalStatus ?? '',
       loyaltyPoints: client.loyaltyPoints === null ? '' : String(client.loyaltyPoints),
-      usesDconnect: choice(client.usesDconnect),
       ekycRegistered: choice(client.ekycRegistered),
       idUpdated: choice(client.idUpdated),
     },
   })
   const save = useMutation({
-    mutationFn: (values: ClientValues) => api.patch(`/clients/${client.id}`, clientBody(values, true)),
+    mutationFn: (values: ClientValues) => {
+      const body: Partial<ReturnType<typeof clientBody>> = clientBody(values, true)
+      // The API takes only Nam or Nữ; an odd stored value left as it was is not sent, so it never blocks saving the rest
+      const stored = oddGender(client.gender)
+      if (stored && values.gender === stored) delete body.gender
+      return api.patch(`/clients/${client.id}`, body)
+    },
     onSuccess: async (_, values) => {
       await queryClient.invalidateQueries({ queryKey: keys.clients })
       toast.success(t('toast.clientUpdated', { name: values.name }))
@@ -565,19 +559,10 @@ export function EditClientForm({ detail, onClose }: { detail: ClientDetail; onCl
     onError: (error) => placeError(error, form.setError as never, { invalid_phone: 'phone' }),
   })
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !(save.error instanceof ApiError && save.error.code === 'invalid_phone') ? errorMessage(save.error) : undefined}>
       <p className="mb-3 text-caption text-ink-meta">{t('clients.editHint')}</p>
-      <ClientFields register={form.register} errors={form.formState.errors} prefix="edit-client" />
-      <FormError message={save.isError && !(save.error instanceof ApiError && save.error.code === 'invalid_phone') ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+      <ClientFields register={form.register} errors={form.formState.errors} prefix="edit-client" storedGender={client.gender} />
+    </DialogForm>
   )
 }
 
@@ -649,18 +634,15 @@ export function PolicyForm({ clientId, policy, onClose }: { clientId: string; po
   })
   const shownOnField = save.error instanceof ApiError && (save.error.issues?.length || ['policy_exists', 'invalid_policy_no'].includes(save.error.code))
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm
+      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      onCancel={onClose}
+      submitLabel={editing ? t('common.save') : t('clients.addPolicy')}
+      pending={save.isPending}
+      error={save.isError && !shownOnField ? errorMessage(save.error) : undefined}
+    >
       {editing && <p className="mb-3 text-caption text-ink-meta">{t('clients.policyEditHint')}</p>}
       <PolicyFields control={form.control as never} register={form.register as never} errors={form.formState.errors} name="" showNumber={!editing} editableLines={editableLines} kept={kept} addressKept={!!policy?.hasContactAddress} />
-      <FormError message={save.isError && !shownOnField ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {editing ? t('common.save') : t('clients.addPolicy')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }

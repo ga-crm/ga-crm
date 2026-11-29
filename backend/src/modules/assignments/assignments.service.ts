@@ -16,6 +16,8 @@ import { AuditAction, AuditService } from '../audit/audit.service.js';
 import { ClientEditorService } from '../clients/client-editor.service.js';
 import { LeadsService } from '../leads/leads.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { LeadSupportersService } from '../leads/lead-supporters.service.js';
+import { SUPPORT_KINDS } from './assignment-requests.js';
 import type { AssignmentKind } from './assignment-requests.js';
 
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
@@ -32,11 +34,12 @@ interface RequestRow {
   decidedBy: string | null;
   decidedAt: Date | null;
   note: string | null;
+  reason: string | null;
 }
 
 const COLUMNS = `id, kind, record_ids AS "recordIds", to_agent_code AS "toAgentCode",
   requested_by AS "requestedBy", created_at AS "createdAt", status,
-  decided_by AS "decidedBy", decided_at AS "decidedAt", note`;
+  decided_by AS "decidedBy", decided_at AS "decidedAt", note, reason`;
 
 /**
  * Decided 27/11/2026: the GA director approves or refuses the assignments others ask for (Admin, a
@@ -48,6 +51,7 @@ export class AssignmentsService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly leads: LeadsService,
+    private readonly supporters: LeadSupportersService,
     private readonly clients: ClientEditorService,
     private readonly agents: AgentsService,
     private readonly notifications: NotificationsService,
@@ -63,6 +67,14 @@ export class AssignmentsService {
     return actor.roles.includes(Role.GAD);
   }
 
+  /** Decided 29/11/2026: the director decides every request; Admin also answers requests for a supporter. */
+  private decides(actor: Actor, kind: AssignmentKind): boolean {
+    return (
+      this.isDirector(actor) ||
+      (kind === 'SUPPORT' && actor.roles.includes(Role.Admin))
+    );
+  }
+
   /** The director sees every request of the GA; anyone else their own. Newest first. */
   async list(actor: Actor, status?: string) {
     const scope = this.scopeOf(actor);
@@ -70,8 +82,13 @@ export class AssignmentsService {
     return this.tenantDb.run(scope, async (db) => {
       const params: unknown[] = [scope.tenantId];
       const where = ['tenant_id = $1'];
+      // Admin also sees every request for a supporter, which they answer
       if (!this.isDirector(actor))
-        where.push(`requested_by = $${params.push(actor.id)}`);
+        where.push(
+          actor.roles.includes(Role.Admin)
+            ? `(requested_by = $${params.push(actor.id)} OR kind = 'SUPPORT')`
+            : `requested_by = $${params.push(actor.id)}`,
+        );
       if (wanted) where.push(`status = $${params.push(wanted)}`);
       const rows = await rowsOf<RequestRow>(
         db,
@@ -86,7 +103,7 @@ export class AssignmentsService {
   /** What the page shows: who asked, the customers by name, to whom, and the answer. */
   private async views(scope: Scope, rows: RequestRow[], db: EntityManager) {
     const leadIds = rows.flatMap((row) =>
-      row.kind === 'LEAD' ? row.recordIds : [],
+      row.kind === 'CLIENT' ? [] : row.recordIds,
     );
     const clientIds = rows.flatMap((row) =>
       row.kind === 'CLIENT' ? row.recordIds : [],
@@ -148,6 +165,7 @@ export class AssignmentsService {
       createdAt: row.createdAt,
       decidedAt: row.decidedAt,
       note: row.note,
+      reason: row.reason,
       requestedBy: users.get(row.requestedBy) ?? null,
       decidedBy: row.decidedBy ? (users.get(row.decidedBy) ?? null) : null,
       to: agent(row.toAgentCode),
@@ -214,8 +232,11 @@ export class AssignmentsService {
             status,
             count: row.recordIds.length,
             kind: row.kind,
+            ...(SUPPORT_KINDS.includes(row.kind) && { leadId: row.recordIds[0] }),
           },
-          link: '/assignment-requests',
+          link: SUPPORT_KINDS.includes(row.kind)
+            ? `/leads/${row.recordIds[0]}?tab=support`
+            : '/assignment-requests',
         },
         db,
       );
@@ -225,12 +246,30 @@ export class AssignmentsService {
    * The director approves: the assignment is applied as theirs (history, audit and the new
    * assignee's notice as for any assignment). A customer that has gone since makes it fail whole.
    */
-  async approve(actor: Actor, id: string) {
-    if (!this.isDirector(actor)) throw forbidden();
+  async approve(actor: Actor, id: string, userId?: string) {
     const scope = this.scopeOf(actor);
     const row = await this.tenantDb.run(scope, (db) =>
       this.pending(scope, id, db),
     );
+    if (!this.decides(actor, row.kind)) throw forbidden();
+    // Decided 29/11/2026: a request for a supporter is answered by adding the one picked, which
+    // also closes the request (and any other waiting for the same lead)
+    if (row.kind === 'SUPPORT') {
+      if (!userId || !isId(userId))
+        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput, {
+          issues: [{ path: 'userId', message: 'required' }],
+        });
+      await this.supporters.add(actor, row.recordIds[0], userId);
+      return { assigned: 0 };
+    }
+    if (row.kind === 'LEAVE_SUPPORT') {
+      await this.tenantDb.run(scope, async (db) => {
+        const locked = await this.pending(scope, id, db);
+        await this.supporters.leaveApproved(actor, locked.recordIds[0], locked.requestedBy, db);
+        await this.decide(scope, actor, locked, 'APPROVED', null, db);
+      });
+      return { assigned: 0 };
+    }
     const result =
       row.kind === 'LEAD'
         ? await this.leads.assign(actor, row.recordIds, row.toAgentCode)
@@ -246,10 +285,10 @@ export class AssignmentsService {
   }
 
   async reject(actor: Actor, id: string, note?: string) {
-    if (!this.isDirector(actor)) throw forbidden();
     const scope = this.scopeOf(actor);
     await this.tenantDb.run(scope, async (db) => {
       const row = await this.pending(scope, id, db);
+      if (!this.decides(actor, row.kind)) throw forbidden();
       await this.decide(scope, actor, row, 'REJECTED', note?.trim() || null, db);
     });
   }

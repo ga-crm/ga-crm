@@ -312,6 +312,7 @@ export class LeadOptionsService {
         }
         if (dto.active !== undefined) option.active = dto.active;
         if (dto.sortOrder !== undefined) option.sortOrder = dto.sortOrder;
+        if (dto.icon !== undefined) option.icon = dto.icon;
         await this.repo(db).update(
           { id: option.id },
           {
@@ -321,6 +322,7 @@ export class LeadOptionsService {
             isFinal: option.isFinal,
             active: option.active,
             sortOrder: option.sortOrder,
+            icon: option.icon,
           },
         );
         await this.audit.record(
@@ -426,10 +428,11 @@ export class LeadOptionsService {
   }
 
   /**
-   * The source to store for a label typed or chosen by hand. A known source keeps its code, a hidden
-   * one is refused (OPT-8), and a new one joins the catalogue the way a file's new source does
-   * (IMP-25). OPT-13, decided 24/11/2026: whoever makes a lead may bring a new source, as long as
-   * it fits a catalogue label (OPT-3).
+   * The source to store for a label chosen by hand. A known source keeps its code (found by label
+   * or code, OPT-3); a hidden one is refused (OPT-8). Decided 29/11/2026, replacing OPT-13 of
+   * 24/11/2026: a lead form only picks from the list, and only the GA director adds sources (on
+   * "Nguồn gốc lead", PERM-3), so a label the GA does not have is refused too. Files and the
+   * public form still bring new sources (IMP-25, CMP-4).
    */
   async resolveSource(
     scope: Scope,
@@ -443,6 +446,7 @@ export class LeadOptionsService {
       [label],
       db,
       true,
+      false,
     );
     return code;
   }
@@ -457,6 +461,7 @@ export class LeadOptionsService {
     labels: readonly string[],
     db: EntityManager,
     refuseHidden = false,
+    addNew = true,
   ): Promise<string[]> {
     await this.list(scope, db);
     const known = await this.repo(db).findBy({
@@ -484,6 +489,8 @@ export class LeadOptionsService {
           );
         return existing.code;
       }
+      if (!addNew)
+        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.UnknownOption);
       // OPT-3: a value added by hand is a catalogue label; files keep whatever they carry (IMP-25)
       if (refuseHidden && label.length > SOURCE_LABEL_MAX)
         throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput, {
@@ -575,6 +582,7 @@ export class LeadOptionsService {
       isFinal: option.isFinal,
       active: option.active,
       sortOrder: option.sortOrder,
+      icon: option.icon,
     };
   }
 }

@@ -1,18 +1,19 @@
+import { VerifiedMark } from '../components/VerifiedMark'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { FileUp, Plus } from 'lucide-react'
+import { Cake, CalendarClock, CircleOff, FileUp, Hourglass, Plus, Wallet } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClientAssignDialog } from '../components/ClientAssignDialog'
 import { CreateClientForm } from '../components/ClientForms'
 import { hasPermission, hasRole } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { buttonClass } from '../components/buttonStyles'
+import { DataTable } from '../components/DataTable'
 import { TierBadge } from '../components/TierBadge'
-import { Alert, Badge, Button, Card, Container, Dialog, ClearFilters, EmptyState, FilterBand, FilterField, PageHeader, Pagination, SearchInput, Select, Spinner, TableScroll, TabBar, Checkbox } from '../components/ui'
+import { Alert, Badge, Button, Card, Container, Dialog, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Select, Spinner, TabBar, LinkButton } from '../components/ui'
 import { t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { canImport } from '../lib/nav'
-import { policyRolesLabel } from '../lib/clientLabels'
 import { showDate } from '../lib/leadLabels'
 import { queries } from '../lib/queries'
 import { CLIENT_TIERS, LIST_SIGNALS } from '../lib/types'
@@ -23,39 +24,61 @@ import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 
 /** CUS-14: name, the policies the client is on with their roles, tier and the phone the GA keeps. */
+/** The client, first in the row: their name, then the phone with a button that copies it. */
 function ClientCell({ client }: { client: ClientRow }) {
-  const policies = client.policies.map(policyRolesLabel)
   return (
     <>
-      <Link to={`/clients/${client.id}`} title={client.name} className="block truncate font-medium text-primary hover:underline">
-        {client.name}
-      </Link>
-      {policies.length > 0 && (
-        <span className="flex flex-wrap gap-x-3 text-ink-meta tabular-nums">
-          {policies.map((label) => (
-            <span key={label}>{label}</span>
-          ))}
-        </span>
-      )}
-      {client.phone && <span className="block text-ink-meta tabular-nums">{client.phone}</span>}
-      {(client.tier || client.manual) && (
-        <span className="mt-1 flex flex-wrap gap-1">
-          {client.tier && <TierBadge tier={client.tier} />}
-          {client.manual && <Badge tone="muted">{t('clients.badgeManual')}</Badge>}
-        </span>
-      )}
+      <span className="flex min-w-0 items-center gap-1">
+        <Link to={`/clients/${client.id}`} title={client.name} className="truncate font-medium text-primary hover:underline">
+          {client.name}
+        </Link>
+        {/* Decided 30/11/2026: the verified check of the client's page, on the list too */}
+        {client.verified && <VerifiedMark size={16} />}
+      </span>
+      <PhoneLine phone={client.phone} name={client.name} />
     </>
   )
+}
+
+/**
+ * Each contract the client is on, by its number. Decided 29/11/2026: no roles under it; the number
+ * opens the policy's details on the client page.
+ */
+function PoliciesCell({ client }: { client: ClientRow }) {
+  if (client.policies.length === 0) return <NotSet />
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1">
+      {client.policies.map((policy) => (
+        <Link
+          key={policy.policyNo}
+          to={`/clients/${client.id}?tab=policies&no=${encodeURIComponent(policy.policyNo)}`}
+          title={t('clients.openPolicy', { no: policy.policyNo })}
+          className="text-primary tabular-nums hover:underline"
+        >
+          {policy.policyNo}
+        </Link>
+      ))}
+    </span>
+  )
+}
+
+/** Decided 29/11/2026: each signal tag has its own icon. */
+const SIGNAL_ICONS: Partial<Record<(typeof LIST_SIGNALS)[number], LucideIcon>> = {
+  due: CalendarClock,
+  debt: Wallet,
+  maturity: Hourglass,
+  birthday: Cake,
+  lapsed: CircleOff,
 }
 
 /** SIG-1 + CUS-14: the signal labels of a row. */
 function SignalFlags({ client }: { client: ClientRow }) {
   const flags = LIST_SIGNALS.filter((signal) => client[signal])
-  if (flags.length === 0) return <span className="text-ink-meta">-</span>
+  if (flags.length === 0) return <NotSet tag>{t('common.noSignals')}</NotSet>
   return (
     <span className="flex flex-wrap gap-1">
       {flags.map((signal) => (
-        <Badge key={signal} tone={signal === 'debt' || signal === 'lapsed' ? 'warning' : signal === 'birthday' ? 'notable' : 'info'}>
+        <Badge key={signal} tone={signal === 'debt' || signal === 'lapsed' ? 'warning' : signal === 'birthday' ? 'notable' : 'info'} icon={SIGNAL_ICONS[signal]}>
           {tDynamic(`clients.flag.${signal}`, signal)}
         </Badge>
       ))}
@@ -112,7 +135,7 @@ export function ClientsPage() {
     })
   const filtered = !!(search.input || tier || agents)
   // CUS-14: "nothing in this list" differs from "the GA has no clients yet"
-  const emptyText = signal && !filtered ? t('clients.noSignalMatch') : agents || (me?.user.agentCode && !filtered) ? t('clients.emptyMine') : filtered ? t('clients.noMatch') : t('clients.empty')
+  const emptyText = signal && !filtered ? t('clients.noSignalMatch') : agents === 'MINE' || (!canPickAgents && me?.user.agentCode && !filtered) ? t('clients.emptyMine') : filtered ? t('clients.noMatch') : t('clients.empty')
 
   return (
     <>
@@ -122,10 +145,10 @@ export function ClientsPage() {
           <span className="flex flex-wrap gap-2">
             {/* Decided 27/11/2026: clients and their policies also come in from an Excel file */}
             {canImport(me!) && (
-              <Link to="/clients/import" className={buttonClass('secondary')}>
+              <LinkButton to="/clients/import" variant="secondary">
                 <FileUp size={16} aria-hidden />
                 {t('clients.import')}
-              </Link>
+              </LinkButton>
             )}
             {/* MAN-1: anyone with a client book may add a client */}
             <Button onClick={() => url.set({ create: 1 }, { push: true })}>
@@ -157,8 +180,9 @@ export function ClientsPage() {
         {canPickAgents && (
           <FilterField label={t('clients.ownedBy')} className="sm:w-64 sm:flex-none">
             <Select value={agents} onChange={(event) => url.set({ agents: event.target.value, page: null })}>
-              <option value="">{me?.user.agentCode ? t('clients.ownedByMe') : t('clients.ownedByAll')}</option>
-              {me?.user.agentCode && <option value="ALL">{t('clients.ownedByAll')}</option>}
+              {/* Decided 29/11/2026: the director and Admin start from every client */}
+              <option value="">{t('clients.ownedByAll')}</option>
+              {me?.user.agentCode && <option value="MINE">{t('clients.ownedByMe')}</option>}
               {pickerRows(tree.data?.items ?? [])
                 .filter((row) => row.agent.agentCode !== me?.user.agentCode)
                 .map((row) => (
@@ -188,60 +212,50 @@ export function ClientsPage() {
         {clients.data && items.length === 0 && <EmptyState>{emptyText}</EmptyState>}
         {clients.data && items.length > 0 && (
           <>
-            <TableScroll loading={clients.isPlaceholderData}>
-              <table className="data-table min-w-[1000px] table-fixed">
-                <colgroup>
-                  {canAssign && <col className="w-[44px]" />}
-                  <col />
-                  <col className="w-[120px]" />
-                  <col className="w-[90px]" />
-                  <col className="w-[120px]" />
-                  <col className="w-[170px]" />
-                  <col className="w-[180px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    {canAssign && (
-                      <th>
-                        <Checkbox aria-label={t('clients.selectPage')} checked={allOnPage} onChange={() => setPage(!allOnPage)} />
-                      </th>
-                    )}
-                    <th>{t('clients.client')}</th>
-                    <th>{t('clients.profile')}</th>
-                    <th className="text-right">{t('clients.activePolicies')}</th>
-                    <th>{t('clients.nextDue')}</th>
-                    <th>{t('clients.agents')}</th>
-                    <th>{t('clients.signalCol')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((client) => {
+            <DataTable<ClientRow>
+              rows={items}
+              rowKey="id"
+              loading={clients.isPlaceholderData}
+              minWidth={1544}
+              rowClassName={(client) => (selected.has(client.id) ? 'is-selected' : '')}
+              rowSelection={
+                canAssign
+                  ? {
+                      columnWidth: 44,
+                      preserveSelectedRowKeys: true,
+                      selectedRowKeys: [...selected],
+                      getCheckboxProps: (client) => ({ 'aria-label': t('clients.selectOne', { name: client.name }) }),
+                      onSelect: (client) => toggleOne(client.id),
+                      onSelectAll: () => setPage(!allOnPage),
+                    }
+                  : undefined
+              }
+              columns={[
+                { key: 'client', title: t('clients.client'), width: 260, fixed: 'left', render: (_value, client) => <ClientCell client={client} /> },
+                { key: 'policies', title: t('clients.policiesCol'), width: 260, render: (_value, client) => <PoliciesCell client={client} /> },
+                { key: 'tier', title: t('clients.tier'), width: 132, render: (_value, client) => (client.tier ? <TierBadge tier={client.tier} /> : <NotSet tag />) },
+                {
+                  key: 'origin',
+                  title: t('clients.originCol'),
+                  width: 140,
+                  render: (_value, client) => (client.manual ? <Badge tone="muted">{t('clients.badgeManual')}</Badge> : <Badge tone="info">{t('clients.badgeSuccess')}</Badge>),
+                },
+                { key: 'gender', title: t('clients.gender'), width: 96, className: 'text-ink-meta', render: (_value, client) => client.gender || <NotSet /> },
+                { key: 'activePolicies', title: t('clients.activePolicies'), width: 112, align: 'right', className: 'tabular-nums', render: (_value, client) => client.activePolicies },
+                { key: 'nextDue', title: t('clients.nextDue'), width: 156, className: 'whitespace-nowrap', render: (_value, client) => showDate(client.nextDue) ?? <NotSet /> },
+                {
+                  key: 'agents',
+                  title: t('clients.agents'),
+                  width: 170,
+                  ellipsis: true,
+                  render: (_value, client) => {
                     const names = client.agents.map((agent) => agent.name ?? agent.agentCode).join(', ')
-                    return (
-                      <tr key={client.id}>
-                        {canAssign && (
-                          <td>
-                            <Checkbox aria-label={t('clients.selectOne', { name: client.name })} checked={selected.has(client.id)} onChange={() => toggleOne(client.id)} />
-                          </td>
-                        )}
-                        <td>
-                          <ClientCell client={client} />
-                        </td>
-                        <td className="text-ink-meta">{client.gender || '-'}</td>
-                        <td className="text-right tabular-nums">{client.activePolicies}</td>
-                        <td className="whitespace-nowrap">{showDate(client.nextDue) ?? '-'}</td>
-                        <td title={names} className="truncate">
-                          {names || <span className="text-ink-meta">-</span>}
-                        </td>
-                        <td>
-                          <SignalFlags client={client} />
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </TableScroll>
+                    return <span title={names}>{names || <NotSet>{t('leads.unassigned')}</NotSet>}</span>
+                  },
+                },
+                { key: 'signal', title: t('clients.signalCol'), width: 180, render: (_value, client) => <SignalFlags client={client} /> },
+              ]}
+            />
             <Pagination page={clients.data.page} pageSize={clients.data.pageSize} total={clients.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}
@@ -276,7 +290,7 @@ export function ClientsPage() {
           setSelected(new Set())
         }}
       />
-      <Dialog wide title={t('clients.addTitle')} open={creating} onClose={() => url.set({ create: null })}>
+      <Dialog size="xl" title={t('clients.addTitle')} open={creating} onClose={() => url.set({ create: null })}>
         {creating && <CreateClientForm onClose={() => url.set({ create: null })} onCreated={(id) => navigate(`/clients/${id}`)} />}
       </Dialog>
     </>
