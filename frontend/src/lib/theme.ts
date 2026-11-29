@@ -15,7 +15,7 @@ export const ACCENT_PRESETS = [
 export const DEFAULT_APPEARANCE: Appearance = { theme: 'light', accent: '#0057d2' }
 
 const STORAGE_KEY = 'crm-appearance'
-const ACCENT_VARS = ['--color-primary', '--color-primary-deep', '--color-on-primary', '--color-hero']
+const ACCENT_VARS = ['--color-primary', '--color-primary-deep', '--color-on-primary', '--color-hero', '--color-band-blue']
 const HEX = /^#[0-9a-f]{6}$/i
 
 function channels(hex: string): number[] {
@@ -54,7 +54,6 @@ function ensureContrast(color: string, toward: string, backgrounds: string[], ra
 export interface ThemeSurfaces {
   canvas: string
   chrome: string
-  bandBlue: string
 }
 
 /**
@@ -64,11 +63,14 @@ export interface ThemeSurfaces {
 export function deriveAccent(accent: string, surfaces: ThemeSurfaces, ratio = 4.5) {
   const isDark = luminance(surfaces.canvas) < 0.2
   const toward = isDark ? '#ffffff' : '#000000'
-  const primary = ensureContrast(accent, toward, [surfaces.canvas, surfaces.chrome], ratio)
-  const deep = ensureContrast(mix(primary, toward, 0.2), toward, [surfaces.canvas, surfaces.chrome, surfaces.bandBlue], ratio)
+  // Decided 30/11/2026: the light band behind a chosen item (active tab, selected row, info toast)
+  // takes the accent's hue too, a faint tint of it over the canvas
+  const band = mix(surfaces.canvas, accent, isDark ? 0.16 : 0.08)
+  const primary = ensureContrast(accent, toward, [surfaces.canvas, surfaces.chrome, band], ratio)
+  const deep = ensureContrast(mix(primary, toward, 0.2), toward, [surfaces.canvas, surfaces.chrome, band], ratio)
   // The hero band always carries white text, so it darkens on every theme
   const hero = ensureContrast(accent, '#000000', ['#ffffff'], ratio)
-  return { primary, deep, onPrimary: isDark ? surfaces.canvas : '#ffffff', hero }
+  return { primary, deep, onPrimary: isDark ? surfaces.canvas : '#ffffff', hero, band }
 }
 
 export const resolveTheme = (theme: Appearance['theme']): Exclude<Appearance['theme'], 'system'> =>
@@ -84,15 +86,16 @@ export function applyAppearance(appearance: Appearance): void {
   if (appearance.accent.toLowerCase() !== DEFAULT_APPEARANCE.accent) {
     const styles = getComputedStyle(root)
     const read = (name: string) => styles.getPropertyValue(name).trim()
-    const { primary, deep, onPrimary, hero } = deriveAccent(
+    const { primary, deep, onPrimary, hero, band } = deriveAccent(
       appearance.accent,
-      { canvas: read('--color-canvas'), chrome: read('--color-chrome'), bandBlue: read('--color-band-blue') },
+      { canvas: read('--color-canvas'), chrome: read('--color-chrome') },
       theme === 'contrast' ? 7 : 4.5,
     )
     root.style.setProperty('--color-primary', primary)
     root.style.setProperty('--color-primary-deep', deep)
     root.style.setProperty('--color-on-primary', onPrimary)
     root.style.setProperty('--color-hero', hero)
+    root.style.setProperty('--color-band-blue', band)
   }
 
   try {

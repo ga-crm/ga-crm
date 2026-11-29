@@ -37,8 +37,13 @@ export function notificationText(item: NotificationItem): string {
       return t('notification.leadSupport', { name })
     // Decided 27/11/2026: assignments waiting for the GA director
     case 'ASSIGN_REQUESTED':
+      // Decided 29/11/2026: a supporter asking to leave a lead comes the same way
+      if (item.data.kind === 'LEAVE_SUPPORT') return t('notification.leaveRequested', { name })
+      if (item.data.kind === 'SUPPORT') return t('notification.supportRequested', { name })
       return t(item.data.kind === 'CLIENT' ? 'notification.assignRequestedClients' : 'notification.assignRequestedLeads', { count })
     case 'ASSIGN_DECIDED':
+      if (item.data.kind === 'LEAVE_SUPPORT') return t(item.data.status === 'APPROVED' ? 'notification.leaveApproved' : 'notification.leaveRejected', { name })
+      if (item.data.kind === 'SUPPORT') return t(item.data.status === 'APPROVED' ? 'notification.supportApproved' : 'notification.supportRejected', { name })
       return t(item.data.status === 'APPROVED' ? 'notification.assignApproved' : 'notification.assignRejected', { count })
     case 'CLIENT_ASSIGNED':
       return count === 1 ? t('notification.clientAssignedOne', { name }) : t('notification.clientAssignedMany', { count })

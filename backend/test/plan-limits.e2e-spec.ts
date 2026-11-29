@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -29,10 +29,15 @@ describe('Plan limits and the platform console (e2e)', () => {
       tenantId: tenantId,
       status: { $ne: 'ARCHIVED' },
     });
+  // Decided 29/11/2026: every account of a GA carries an agent code (ROLE-2)
+  let codes = 0;
   const invite = (email: string) =>
-    head
-      .post(`${API}/users/invite`)
-      .send({ email, name: 'Người Mới', roles: ['ADMIN'] });
+    head.post(`${API}/users/invite`).send({
+      email,
+      name: 'Người Mới',
+      roles: ['ADMIN'],
+      agentCode: `0019${String(++codes).padStart(4, '0')}`,
+    });
 
   beforeAll(async () => {
     app = await startApp();

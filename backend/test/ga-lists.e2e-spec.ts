@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { ownerDb } from './support/owner-db.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';

@@ -69,8 +69,6 @@ const CLIENT_FIELDS = [
   'gender',
   'maritalStatus',
   'loyaltyPoints',
-  'usesDconnect',
-  'dconnectLastLoginAt',
   'ekycRegistered',
   'ekycRegisteredAt',
   'idUpdated',
@@ -232,10 +230,7 @@ export class ClientEditorService {
             ErrorCode.InvalidPhone,
           );
         set.phone = phone;
-      } else if (
-        field === 'dconnectLastLoginAt' ||
-        field === 'ekycRegisteredAt'
-      ) {
+      } else if (field === 'ekycRegisteredAt') {
         set[field] = new Date(value as string);
       } else {
         set[field] = value;

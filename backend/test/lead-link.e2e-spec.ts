@@ -3,7 +3,7 @@ import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { clientIdOf } from './support/clients.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -61,6 +61,7 @@ describe('Lead - client link (e2e)', () => {
           fileName: 'success.xlsx',
           snapshotDate: TODAY,
           kind: 'SUCCESS',
+          scope: 'CLIENTS',
           sheets: [{ name: sheet, headers }],
         })
         .expect(201)
@@ -268,16 +269,15 @@ describe('Lead - client link (e2e)', () => {
       .expect(201);
   });
 
-  it('CUS-5 + PDP-4: Admin sees that a lead became a client, never which one', async () => {
-    for (const key of ['admin']) {
-      const agent = await as(key);
-      const { body } = await agent.get(`${API}/leads/${leadId}`).expect(200);
-      expect(body.link, key).toMatchObject({
-        clientId: null,
-        clientName: null,
-      });
-      expect(JSON.stringify(body), key).not.toContain(SAME_NAME);
-    }
+  it('CUS-5 as decided 27/11/2026: Admin sees which client a lead became, never their phone', async () => {
+    const admin = await as('admin');
+    const { body } = await admin.get(`${API}/leads/${leadId}`).expect(200);
+    expect(body.link).toMatchObject({
+      clientId: SAME_NAME,
+      clientName: 'Nguyễn Văn An',
+    });
+    // The phone stays with the agent and the director
+    expect(JSON.stringify(body)).not.toContain(LEAD_PHONE);
   });
 
   it('LEAD-34: the client page shows the lead it came from', async () => {

@@ -3,7 +3,7 @@ import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
 import { TurnstileVerifier } from '../src/modules/campaigns/turnstile.verifier.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';

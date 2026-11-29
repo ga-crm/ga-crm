@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { hasPermission, hasRole } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Button, Card, Container, ChipGroup, ClearFilters, ConfirmDialog, CopyLink, Dialog, EmptyState, Field, FilterBand, FilterField, FormError, Input, MODAL_FOOTER, PageHeader, Pagination, PresenceDot, RowMenu, SearchInput, Select, SortButton, Spinner, TableScroll } from '../components/ui'
+import { Alert, Badge, Button, Card, Container, ChipGroup, ClearFilters, ConfirmDialog, CopyLink, Dialog, EmptyState, Field, FilterBand, FilterField, Input, PageHeader, Pagination, PresenceDot, RowMenu, SearchInput, Select, Spinner, DialogForm } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import type { RowMenuItem } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, ApiError, errorField, errorMessage } from '../lib/api'
@@ -72,13 +73,19 @@ function useRoleOptions(held: readonly string[] = []) {
   }))
 }
 
-/** The tree rank an account added by hand takes, from its highest agent role (as the API does). */
+/**
+ * The tree rank an account added by hand takes, from its highest agent role (as the API does).
+ * Decided 29/11/2026: an Admin with an agent code sits right under the GA director as FC.
+ */
 const RANK_OF_ROLE: [string, AgentRank][] = [
   ['GAD', 'SUM'],
   ['BM', 'BM'],
   ['UM', 'UM'],
   ['FC', 'FC'],
+  ['ADMIN', 'FC'],
 ]
+/** Admin without an agent role: the API places them under the director, so nothing is picked. */
+const adminOnly = (roles: readonly string[]) => roles.includes('ADMIN') && !RANK_OF_ROLE.some(([role]) => role !== 'ADMIN' && roles.includes(role))
 
 /**
  * Decided 26/11/2026: an account with an agent role whose code is not on the tree joins it on save,
@@ -94,12 +101,15 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
   const roles = form.watch('roles') ?? []
   const code = (form.watch('agentCode') ?? '').trim()
   const rank = RANK_OF_ROLE.find(([role]) => roles.includes(role))?.[1]
-  const agents = tree.data?.items ?? []
+  const agents = useMemo(() => tree.data?.items ?? [], [tree.data])
   const onTree = code ? agents.find((agent) => agent.agentCode === code) : undefined
   const joins = canEditTree && !!rank && /^\d+$/.test(code) && !onTree
+  const underDirector = adminOnly(roles)
   // In tree order, so each choice still shows where it sits; then only those above the new rank
-  const above = (agent: { rank: AgentRank }) => !!rank && AGENT_RANKS.indexOf(agent.rank) < AGENT_RANKS.indexOf(rank)
-  const choices = pickerRows(agents).filter((row) => row.agent.agentCode !== code && (onTree || above(row.agent)))
+  const choices = useMemo(
+    () => (underDirector ? [] : pickerRows(agents).filter((row) => row.agent.agentCode !== code && (onTree || (!!rank && AGENT_RANKS.indexOf(row.agent.rank) < AGENT_RANKS.indexOf(rank))))),
+    [underDirector, agents, code, onTree, rank],
+  )
   const picked = form.watch('managerCode')
   // A role change can leave a manager who is no longer above the account
   useEffect(() => {
@@ -114,7 +124,7 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
   }, [joins, chosenByHand, picked, mine, choices, form])
   // Decided 27/11/2026: every agent hangs under someone above them; only when nobody is above yet
   // may the account start a branch
-  const needed = joins && choices.length > 0
+  const needed = joins && !underDirector && choices.length > 0
   useEffect(() => {
     if (form.getValues('managerNeeded') !== needed) form.setValue('managerNeeded', needed)
   }, [needed, form])
@@ -123,15 +133,17 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
     ? t('users.managerNoRight')
     : onTree
       ? t('users.managerOnTree', { name: onTree.name })
-      : joins
-        ? t('users.managerJoins', { rank: rank! })
-        : t('users.managerHint')
+      : joins && underDirector
+        ? t('users.managerAdmin')
+        : joins
+          ? t('users.managerJoins', { rank: rank! })
+          : t('users.managerHint')
   const { errors } = form.formState
   return (
     <Field label={t('users.manager')} htmlFor="user-manager" error={errors.managerCode?.message} hint={hint}>
       <Select
         id="user-manager"
-        disabled={!joins}
+        disabled={!joins || underDirector}
         aria-invalid={!!errors.managerCode}
         {...registered}
         onChange={(event) => {
@@ -141,7 +153,7 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
         value={onTree ? (onTree.managerCode ?? '') : picked}
       >
         <option value="" disabled={needed}>
-          {needed || !joins ? t('users.managerPick') : t('users.managerNone')}
+          {underDirector && joins ? t('users.managerDirector') : needed || !joins ? t('users.managerPick') : t('users.managerNone')}
         </option>
         {choices.map((row) => (
           <option key={row.agent.agentCode} value={row.agent.agentCode}>
@@ -192,18 +204,9 @@ function InviteDialog({ onClose, onInvited }: { onClose: () => void; onInvited: 
     },
   })
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => invite.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => invite.mutate(values))} onCancel={onClose} submitLabel={t('users.invite')} pending={invite.isPending} error={invite.isError && !errorField(invite.error, USER_FIELD_ERRORS) ? errorMessage(invite.error) : undefined}>
       <UserFormFields form={form} />
-      <FormError message={invite.isError && !errorField(invite.error, USER_FIELD_ERRORS) ? errorMessage(invite.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={invite.isPending}>
-          {t('users.invite')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -228,18 +231,9 @@ function EditDialog({ user, onClose }: { user: User; onClose: () => void }) {
     },
   })
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => update.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => update.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={update.isPending} error={update.isError && !errorField(update.error, USER_FIELD_ERRORS) ? errorMessage(update.error) : undefined}>
       <UserFormFields form={form} emailHint={t('users.emailHint')} />
-      <FormError message={update.isError && !errorField(update.error, USER_FIELD_ERRORS) ? errorMessage(update.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={update.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -262,7 +256,7 @@ function SetPasswordDialog({ user, onClose }: { user: User; onClose: () => void 
   })
   const { errors } = form.formState
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => change.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => change.mutate(values))} onCancel={onClose} submitLabel={t('users.setPassword')} pending={change.isPending} error={change.isError ? errorMessage(change.error) : undefined}>
       <p className="mb-3 text-caption text-ink-meta">{t('users.setPasswordHint')}</p>
       <Field label={t('users.newPassword')} htmlFor="admin-new-password" error={errors.password?.message}>
         <Input id="admin-new-password" placeholder={t('placeholder.newPassword')} type="password" autoComplete="new-password" aria-invalid={!!errors.password} {...form.register('password')} />
@@ -270,16 +264,7 @@ function SetPasswordDialog({ user, onClose }: { user: User; onClose: () => void 
       <Field label={t('users.confirmPassword')} htmlFor="admin-confirm-password" error={errors.confirm?.message}>
         <Input id="admin-confirm-password" placeholder={t('placeholder.confirmPassword')} type="password" autoComplete="new-password" aria-invalid={!!errors.confirm} {...form.register('confirm')} />
       </Field>
-      <FormError message={change.isError ? errorMessage(change.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={change.isPending}>
-          {t('users.setPassword')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -311,21 +296,12 @@ function ArchiveDialog({ user, onClose, onArchived }: { user: User; onClose: () 
   })
   const { errors } = form.formState
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => archive.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => archive.mutate(values))} onCancel={onClose} submitLabel={t('users.archive')} pending={archive.isPending} error={archive.isError ? errorMessage(archive.error) : undefined} danger>
       <p className="mb-3 text-link">{t('users.archiveHint')}</p>
       <Field label={t('users.archiveReason')} htmlFor="archive-reason" error={errors.reason?.message}>
         <Input id="archive-reason" placeholder={t('placeholder.archiveReason')} maxLength={200} {...form.register('reason')} />
       </Field>
-      <FormError message={archive.isError ? errorMessage(archive.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" variant="danger" disabled={archive.isPending}>
-          {t('users.archive')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -468,8 +444,9 @@ export function UsersPage() {
     <>
       <PageHeader title={t('users.title')} action={<Button onClick={() => url.set({ invite: 1 }, { push: true })}>{t('users.invite')}</Button>} />
       {/* Open question 12e: who left with leads or clients still in their name */}
+      {/* The notice may render nothing; the frame then hides, so it adds no gap */}
       {hasPermission(me, 'leads.manage') && (
-        <Container className="flex-none pb-3">
+        <Container className="flex-none pb-3 empty:hidden">
           <DepartedWorkNotice variant="users" />
         </Container>
       )}
@@ -507,7 +484,6 @@ export function UsersPage() {
         {users.data && users.data.items.length === 0 && <EmptyState>{t('users.empty')}</EmptyState>}
         {users.data && users.data.items.length > 0 && (
           <>
-            <TableScroll loading={users.isPlaceholderData}>
             {/* Section 21.2: stacked cards on phones, a table on larger screens */}
             <ul className="divide-y divide-band md:hidden">
               {users.data.items.map((user) => (
@@ -533,55 +509,50 @@ export function UsersPage() {
                 </li>
               ))}
             </ul>
-            <div className="hidden md:block">
-              <table className="data-table min-w-[960px] table-fixed">
-                <colgroup>
-                  <col />
-                  <col className="w-[230px]" />
-                  <col className="w-[110px]" />
-                  <col className="w-[140px]" />
-                  <col className="w-[172px]" />
-                  <col className="w-[160px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>{t('users.name')}</th>
-                    <th>{t('users.roles')}</th>
-                    <th>{t('users.agentCode')}</th>
-                    <th>{t('users.status')}</th>
-                    <th aria-sort={order === 'asc' ? 'ascending' : order === 'desc' ? 'descending' : 'none'}>
-                      <SortButton label={t('users.lastLogin')} direction={order || null} onToggle={() => url.set({ order: order === '' ? 'desc' : order === 'desc' ? 'asc' : null, page: null })} />
-                    </th>
-                    <th className="col-actions">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.data.items.map((user) => (
-                    <tr key={user.id}>
-                      <td>
-                        <p className="flex min-w-0 items-center gap-1.5 font-medium text-ink">
-                          <PresenceDot status={presenceOf(user.id).status} label={activity(user) ?? undefined} />
-                          <span title={user.name} className="truncate">
-                            {user.name}
-                          </span>
-                        </p>
-                        <p title={user.email} className="truncate text-ink-meta">{user.email}</p>
-                        {activity(user) && <p className="truncate text-xs text-ink-meta">{activity(user)}</p>}
-                      </td>
-                      <td>{roleBadges(user)}</td>
-                      <td title={user.agentName === null ? t('users.agentNotOnTree') : (user.agentName ?? undefined)} className="truncate">
-                        {user.agentCode ?? '-'}
-                        {user.agentName === null && <span className="ml-1 text-warning">{t('users.agentNotOnTreeMark')}</span>}
-                      </td>
-                      <td>{statusBadge(user.status)}</td>
-                      <td className="whitespace-nowrap text-ink-meta">{formatDateTime(user.lastLoginAt)}</td>
-                      <td className="col-actions">{actions(user)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </TableScroll>
+            {/* The table from 768 px; it stays a direct child of the card, which then drops its padding */}
+            <DataTable<User>
+              className="hidden md:flex"
+              rows={users.data.items}
+              rowKey="id"
+              loading={users.isPlaceholderData}
+              minWidth={960}
+              sort={{ key: 'lastLogin', order: order || null, onChange: (next) => url.set({ order: next, page: null }) }}
+              columns={[
+                {
+                  key: 'name',
+                  title: t('users.name'),
+                  width: 240,
+                  render: (_value, user) => (
+                    <>
+                      <p className="flex min-w-0 items-center gap-1.5 font-medium text-ink">
+                        <PresenceDot status={presenceOf(user.id).status} label={activity(user) ?? undefined} />
+                        <span title={user.name} className="truncate">
+                          {user.name}
+                        </span>
+                      </p>
+                      <p title={user.email} className="truncate text-ink-meta">{user.email}</p>
+                      {activity(user) && <p className="truncate text-xs text-ink-meta">{activity(user)}</p>}
+                    </>
+                  ),
+                },
+                { key: 'roles', title: t('users.roles'), width: 230, render: (_value, user) => roleBadges(user) },
+                {
+                  key: 'agentCode',
+                  title: t('users.agentCode'),
+                  width: 110,
+                  ellipsis: true,
+                  render: (_value, user) => (
+                    <span title={user.agentName === null ? t('users.agentNotOnTree') : (user.agentName ?? undefined)}>
+                      {user.agentCode ?? '-'}
+                      {user.agentName === null && <span className="ml-1 text-warning">{t('users.agentNotOnTreeMark')}</span>}
+                    </span>
+                  ),
+                },
+                { key: 'status', title: t('users.status'), width: 140, render: (_value, user) => statusBadge(user.status) },
+                { key: 'lastLogin', title: t('users.lastLogin'), width: 190, className: 'whitespace-nowrap text-ink-meta', render: (_value, user) => formatDateTime(user.lastLoginAt) },
+                { key: 'actions', title: t('common.actions'), width: 160, fixed: 'right', render: (_value, user) => actions(user) },
+              ]}
+            />
             <Pagination page={users.data.page} pageSize={users.data.pageSize} total={users.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}

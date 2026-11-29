@@ -16,7 +16,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:46`
 
 Nguồn: `requirement/03-quy-tac-chung.md:47`
 
-Đã trích dẫn trong: `backend/src/common/validators.ts`, `backend/src/modules/agents/infrastructure/agent.entity.ts`, `backend/src/modules/campaigns/public-form.service.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/presence/presence-bits.spec.ts`, `backend/src/modules/presence/presence-bits.ts`, `backend/src/modules/reports/report-rules.ts`, `backend/src/modules/work/work-rules.ts`, `backend/test/support/owner-db.ts`, `frontend/src/components/charts.tsx`, `frontend/src/i18n/index.ts`, `frontend/src/lib/calendarGrid.ts`, `frontend/src/lib/leadLabels.ts`, `frontend/src/lib/reportPeriods.ts`, `frontend/src/pages/AgentsPage.tsx`
+Đã trích dẫn trong: `backend/src/common/validators.ts`, `backend/src/modules/agents/infrastructure/agent.entity.ts`, `backend/src/modules/campaigns/public-form.service.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/presence/presence-bits.spec.ts`, `backend/src/modules/presence/presence-bits.ts`, `backend/src/modules/reports/report-rules.ts`, `backend/src/modules/work/work-rules.ts`, `backend/test/support/owner-db.ts`, `frontend/src/components/WelcomePanel.tsx`, `frontend/src/components/charts.tsx`, `frontend/src/i18n/index.ts`, `frontend/src/lib/calendarGrid.ts`, `frontend/src/lib/leadLabels.ts`, `frontend/src/lib/reportPeriods.ts`, `frontend/src/pages/AgentsPage.tsx`
 
 - **DATA-2** Ngày từ Success là `dd/mm/yyyy`; lưu ngày lịch dạng chuỗi `YYYY-MM-DD`; lưu thời điểm dạng `Date` UTC; hiển thị theo `Asia/Ho_Chi_Minh` (UTC+7). "Hôm nay", "tháng này", ngày trong báo cáo đều tính theo giờ Việt Nam; một tháng là khoảng nửa mở [ngày 1 00:00 +07:00, ngày 1 tháng sau 00:00 +07:00).
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:49`
 
 Nguồn: `requirement/03-quy-tac-chung.md:50`
 
-Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/agents/infrastructure/agent.entity.ts`, `frontend/src/lib/agentTree.ts`
+Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/agents/infrastructure/agent.entity.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/lib/agentTree.ts`
 
 - **DATA-5** So khớp tên tiếng Việt dùng dạng chuẩn hóa: bỏ dấu, `đ` → `d`, viết hoa, gộp khoảng trắng (`nameNorm`).
 

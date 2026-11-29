@@ -41,21 +41,25 @@ import { SUCCESS_SCOPES } from './templates.js';
 const XLSX =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-/** IMP-11, and since 27/11/2026 one template per "Dữ liệu" screen. */
+/** IMP-11, and since 30/11/2026 one template per "Dữ liệu" screen, holding only its sheets. */
 const TEMPLATE_FILES: Record<
   string,
   { kind: ImportKind; only?: readonly string[]; name: string } | undefined
 > = {
-  'SUCCESS.xlsx': { kind: 'SUCCESS', name: 'GA_CRM_Mau_Nhap_Du_Lieu.xlsx' },
   'CLIENTS.xlsx': {
     kind: 'SUCCESS',
-    only: SUCCESS_SCOPES.clients,
+    only: SUCCESS_SCOPES.CLIENTS,
     name: 'GA_CRM_Mau_Nhap_Khach_Hang.xlsx',
   },
   'AGENTS.xlsx': {
     kind: 'SUCCESS',
-    only: SUCCESS_SCOPES.agents,
+    only: SUCCESS_SCOPES.AGENTS,
     name: 'GA_CRM_Mau_Nhap_Dai_Ly.xlsx',
+  },
+  'ACTIVITIES.xlsx': {
+    kind: 'SUCCESS',
+    only: SUCCESS_SCOPES.ACTIVITIES,
+    name: 'GA_CRM_Mau_Nhap_Hoat_Dong.xlsx',
   },
   'LEADS.xlsx': { kind: 'LEADS', name: 'GA_CRM_Mau_Nhap_Lead.xlsx' },
 };
@@ -89,7 +93,7 @@ export class ImportsController {
   @ApiOperation({
     summary: 'Tải file mẫu (IMP-11)',
     description:
-      '`templates/CLIENTS.xlsx` (khách hàng, hợp đồng), `templates/AGENTS.xlsx` (đại lý, hoạt động), `templates/LEADS.xlsx`, hoặc `templates/SUCCESS.xlsx` (đủ sheet).',
+      '`templates/CLIENTS.xlsx` (khách hàng, hợp đồng: 02-05), `templates/AGENTS.xlsx` (cây đại lý: 01), `templates/ACTIVITIES.xlsx` (hoạt động: 07) hoặc `templates/LEADS.xlsx`.',
   })
   @ApiProduces(XLSX)
   async template(
@@ -132,7 +136,7 @@ export class ImportsController {
   @ApiOperation({
     summary: 'Bắt đầu lần nhập, trả về kế hoạch từng sheet',
     description:
-      'Hủy lần nhập chưa xác nhận trước đó của chính người dùng (IMP-2).',
+      'Hủy lần nhập chưa xác nhận trước đó của chính người dùng (IMP-2). SUCCESS cần `scope`: chỉ các sheet của scope đó được nhập, sheet khác báo `other_scope`. LEADS nhận đúng một sheet.',
   })
   create(@CurrentActor() actor: Actor, @Body() dto: CreateImportDto) {
     return this.imports.create(actor, dto);

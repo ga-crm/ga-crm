@@ -19,7 +19,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:14`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:18`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.ts`, `frontend/src/components/TierBadge.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1765814400000-drop-dconnect.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.ts`, `frontend/src/components/TierBadge.tsx`, `frontend/src/lib/types.ts`
 
 - **CUS-2** Trường khách hàng từ Success: mã, tên, hạng (Thân thiết, Bạc, Vàng, Kim Cương), số HĐ còn / mất hiệu lực, ngày sinh, giới tính, hôn nhân (Độc thân, Đã kết hôn, Ly hôn), điểm thưởng, dùng D-Connect + lần đăng nhập gần nhất, "Đã cập nhật Căn cước" (chỉ cờ Có / Chưa, không bao giờ lưu số), đăng ký eKYC + thời điểm, ngày-tháng sinh (`dd/mm`), nhóm tuổi (<18, 18-29, 30-39, 40-49, 50-59, 60+).
 
@@ -53,7 +53,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:25`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:34`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/clients/products.controller.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/client-records.e2e-spec.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`, `backend/test/policy-details.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/components/PolicyDetail.tsx`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/common/rbac.spec.ts`, `backend/src/common/rbac.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/clients/products.controller.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/client-records.e2e-spec.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`, `backend/test/policy-details.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/components/PolicyDetail.tsx`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductDetailPage.tsx`
 
 - **CUS-5** **Thấy**: khách hàng trong scope khi có liên kết bất kỳ ở bảng trên với một đại lý trong scope (FC: của mình; quản lý: tuyến; Chủ GA: tất cả). Marketing và Admin không thấy trang khách hàng (view che dữ liệu riêng, PDP-4).
 
@@ -77,7 +77,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:36`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:37`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `frontend/src/components/PolicyParts.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/components/PolicyParts.tsx`
 
 - **CUS-8** Chỉ hiện các hợp đồng của khách nằm trong scope người xem, kèm mọi đại lý và tỉ lệ chia của từng hợp đồng.
 
@@ -150,6 +150,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:123`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:130`
 
-Đã trích dẫn trong: `backend/src/modules/reports/reports.service.ts`
+Đã trích dẫn trong: `backend/src/modules/reports/reports.service.ts`, `backend/test/reports.e2e-spec.ts`
 
 - **CUS-16** Marketing có "Danh mục khách hàng (ẩn danh)": khách / hợp đồng / hồ sơ đã che (PDP-4) để phân tích danh mục (cơ cấu sản phẩm, phí, mất hiệu lực) và chọn phân khúc cho chiến dịch. Không truy ngược danh tính; xuất đã che và có audit.

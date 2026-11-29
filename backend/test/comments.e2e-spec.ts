@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -15,7 +15,7 @@ describe('Comments on clients and mentions (e2e)', () => {
   let head: Agent;
   let fc: Agent;
   let um: Agent;
-  let marketing: Agent;
+  let admin: Agent;
   let head2: Agent;
   let leadId: string;
   const ids: Record<string, string> = {};
@@ -42,7 +42,7 @@ describe('Comments on clients and mentions (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
-    [head, fc, um, marketing, head2] = await Promise.all([
+    [head, fc, um, admin, head2] = await Promise.all([
       as('head'),
       as('fc'),
       as('um'),
@@ -77,7 +77,7 @@ describe('Comments on clients and mentions (e2e)', () => {
   });
 
   it('CMT-5: Admin comments on a client (changed 27/11/2026); the owner hears about it', async () => {
-    await marketing
+    await admin
       .post(`${API}/clients/${CLIENT}/comments`)
       .send({ body: 'Em nhắc khách đóng phí tháng này nhé' })
       .expect(201);
@@ -117,15 +117,20 @@ describe('Comments on clients and mentions (e2e)', () => {
 
   it('CMT-5: the @ picker offers only people who see the record, never oneself', async () => {
     const onClient = (
-      await marketing.get(`${API}/clients/${CLIENT}/mentionable`).expect(200)
+      await admin.get(`${API}/clients/${CLIENT}/mentionable`).expect(200)
     ).body.items as { id: string; name: string }[];
     const clientIds = onClient.map((item) => item.id);
     expect(clientIds).toEqual(expect.arrayContaining([ids.head, ids.fc]));
     expect(clientIds).not.toContain(ids.admin);
     expect(clientIds).not.toContain(ids.um);
+    // Admin sees every client (decided 27/11/2026), so the director may mention them on one
+    const forHead = (
+      await head.get(`${API}/clients/${CLIENT}/mentionable`).expect(200)
+    ).body.items as { id: string }[];
+    expect(forHead.map((item) => item.id)).toContain(ids.admin);
 
     const searched = (
-      await marketing
+      await admin
         .get(`${API}/clients/${CLIENT}/mentionable`)
         .query({ q: 'tư vấn' })
         .expect(200)
@@ -160,7 +165,7 @@ describe('Comments on clients and mentions (e2e)', () => {
     expect(body.comments.at(-1).mentions).toEqual([ids.fc]);
     expect(body.userNames[ids.admin]).toBe('Quản trị viên 1');
 
-    await marketing
+    await admin
       .post(`${API}/clients/${CLIENT}/comments`)
       .send({ body: '@Chủ GA 1 xem giúp', mentions: [ids.head] })
       .expect(201);
@@ -175,7 +180,7 @@ describe('Comments on clients and mentions (e2e)', () => {
 
   it('CMT-5: mentioning someone who cannot see the record is refused', async () => {
     for (const mention of [ids.um, ids.head2]) {
-      const { body } = await marketing
+      const { body } = await admin
         .post(`${API}/clients/${CLIENT}/comments`)
         .send({ body: '@ai đó', mentions: [mention] })
         .expect(400);

@@ -32,7 +32,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:41`
 
 Nguồn: `requirement/03-quy-tac-chung.md:42`
 
-Đã trích dẫn trong: `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/imports.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/imports.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
 
 - **AUD-4** `meta` không chứa bí mật (khóa API, mật khẩu, token); với khóa chỉ lưu 4 ký tự cuối; số điện thoại lưu dạng đã che.
 

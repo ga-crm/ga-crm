@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PublicFormSettingsCard } from '../components/PublicFormSettings'
 import { CampaignForm } from '../components/CampaignForm'
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, Container, Dialog, EmptyState, FormError, MODAL_FOOTER, Panel, SearchInput, Select, Spinner, TableScroll } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import { Alert, Badge, Button, Checkbox, ConfirmDialog, Container, Dialog, DialogBody, DialogFooter, EmptyState, FormError, Panel, SearchInput, Select, Spinner } from '../components/ui'
 import { formatDateTime, formatVnd, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { ApiError, api, errorMessage } from '../lib/api'
@@ -20,7 +21,7 @@ import { NotFoundPage } from './ForbiddenPage'
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg bg-chrome px-4 py-3">
+    <div className="rounded-lg border border-band bg-canvas px-4 py-3">
       <p className="text-caption text-ink-meta">{label}</p>
       <p className="mt-1 text-subhead text-ink tabular-nums">{value}</p>
     </div>
@@ -84,41 +85,43 @@ function AddMembersDialog({ campaignId, open, onClose }: { campaignId: string; o
   }
   return (
     <Dialog title={t('campaigns.addMembersTitle')} open={open} onClose={close}>
-      <SearchInput label={t('campaigns.memberSearch')} placeholder={t('campaigns.memberSearch')} value={input} onValueChange={setInput} />
-      <ul aria-label={t('campaigns.memberSearch')} className="mt-3 h-64 overflow-y-auto rounded-md border border-band">
-        {leads.isPending && <Spinner />}
-        {leads.data && leads.data.items.length === 0 && <li className="px-3 py-2 text-caption text-ink-meta">{t('campaigns.noLeadsFound')}</li>}
-        {(leads.data?.items ?? []).map((lead) => (
-          <li key={lead.id}>
-            <label className="flex cursor-pointer items-center gap-2 border-b border-band px-3 py-2 text-caption hover:bg-chrome">
-              <Checkbox checked={chosen.has(lead.id)} onChange={() => toggle(lead.id)} />
-              <span className="min-w-0 flex-1 truncate text-ink-body">{lead.fullName}</span>
-              <span className="flex-none text-ink-meta tabular-nums">{lead.phone}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className="text-caption text-ink-body">{t('campaigns.selectedLeads', { count: chosen.size })}</span>
-        <div className="sm:w-48">
-          <Select aria-label={t('campaigns.memberStatus')} value={status} onChange={(event) => setStatus(event.target.value as MemberStatus)}>
-            {MEMBER_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {tDynamic(`memberStatus.${value}`, value)}
-              </option>
-            ))}
-          </Select>
+      <DialogBody>
+        <SearchInput label={t('campaigns.memberSearch')} placeholder={t('campaigns.memberSearch')} value={input} onValueChange={setInput} />
+        <ul aria-label={t('campaigns.memberSearch')} className="mt-3 h-64 overflow-y-auto rounded-md border border-band">
+          {leads.isPending && <Spinner />}
+          {leads.data && leads.data.items.length === 0 && <li className="px-3 py-2 text-caption text-ink-meta">{t('campaigns.noLeadsFound')}</li>}
+          {(leads.data?.items ?? []).map((lead) => (
+            <li key={lead.id}>
+              <label className="flex cursor-pointer items-center gap-2 border-b border-band px-3 py-2 text-caption hover:bg-chrome">
+                <Checkbox checked={chosen.has(lead.id)} onChange={() => toggle(lead.id)} />
+                <span className="min-w-0 flex-1 truncate text-ink-body">{lead.fullName}</span>
+                <span className="flex-none text-ink-meta tabular-nums">{lead.phone}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <span className="text-caption text-ink-body">{t('campaigns.selectedLeads', { count: chosen.size })}</span>
+          <div className="sm:w-48">
+            <Select aria-label={t('campaigns.memberStatus')} value={status} onChange={(event) => setStatus(event.target.value as MemberStatus)}>
+              {MEMBER_STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {tDynamic(`memberStatus.${value}`, value)}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
-      </div>
-      <FormError message={add.isError ? errorMessage(add.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="ghost" onClick={close}>
+        <FormError message={add.isError ? errorMessage(add.error) : undefined} />
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onClick={close}>
           {t('common.cancel')}
         </Button>
         <Button disabled={chosen.size === 0 || add.isPending} onClick={() => add.mutate()}>
           {t('campaigns.addMembers')}
         </Button>
-      </div>
+      </DialogFooter>
     </Dialog>
   )
 }
@@ -148,55 +151,48 @@ function Members({ detail, onAdd }: { detail: CampaignDetail; onAdd: () => void 
       {detail.members.length === 0 ? (
         <EmptyState>{t('campaigns.noMembers')}</EmptyState>
       ) : (
-        <TableScroll>
-          <table className="data-table min-w-[720px] table-fixed">
-            <colgroup>
-              <col />
-              <col className="w-[170px]" />
-              <col className="w-[190px]" />
-              <col className="w-[150px]" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>{t('campaigns.lead')}</th>
-                <th>{t('campaigns.stage')}</th>
-                <th>{t('campaigns.memberStatus')}</th>
-                <th>{t('campaigns.updatedAt')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.members.map((member) => (
-                <tr key={member.leadId}>
-                  <td>
-                    <Link to={`/leads/${member.leadId}`} className="block truncate font-medium text-primary hover:underline">
-                      {member.fullName}
-                    </Link>
-                  </td>
-                  <td className="truncate">{tDynamic(`stage.${member.stage}`, member.stage)}</td>
-                  <td>
-                    {member.canUpdate ? (
-                      <Select
-                        aria-label={`${t('campaigns.memberStatus')}: ${member.fullName}`}
-                        value={member.status}
-                        disabled={update.isPending}
-                        onChange={(event) => update.mutate({ leadId: member.leadId, name: member.fullName, status: event.target.value as MemberStatus })}
-                      >
-                        {MEMBER_STATUSES.map((value) => (
-                          <option key={value} value={value}>
-                            {tDynamic(`memberStatus.${value}`, value)}
-                          </option>
-                        ))}
-                      </Select>
-                    ) : (
-                      tDynamic(`memberStatus.${member.status}`, member.status)
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap text-ink-meta">{formatDateTime(member.updatedAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
+        <DataTable<CampaignDetail['members'][number]>
+          rows={detail.members}
+          rowKey="leadId"
+          minWidth={720}
+          fill={false}
+          columns={[
+            {
+              key: 'lead',
+              title: t('campaigns.lead'),
+              width: 240,
+              render: (_value, member) => (
+                <Link to={`/leads/${member.leadId}`} className="block truncate font-medium text-primary hover:underline">
+                  {member.fullName}
+                </Link>
+              ),
+            },
+            { key: 'stage', title: t('campaigns.stage'), width: 170, ellipsis: true, render: (_value, member) => tDynamic(`stage.${member.stage}`, member.stage) },
+            {
+              key: 'status',
+              title: t('campaigns.memberStatus'),
+              width: 190,
+              render: (_value, member) =>
+                member.canUpdate ? (
+                  <Select
+                    aria-label={`${t('campaigns.memberStatus')}: ${member.fullName}`}
+                    value={member.status}
+                    disabled={update.isPending}
+                    onChange={(event) => update.mutate({ leadId: member.leadId, name: member.fullName, status: event.target.value as MemberStatus })}
+                  >
+                    {MEMBER_STATUSES.map((value) => (
+                      <option key={value} value={value}>
+                        {tDynamic(`memberStatus.${value}`, value)}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  tDynamic(`memberStatus.${member.status}`, member.status)
+                ),
+            },
+            { key: 'updatedAt', title: t('campaigns.updatedAt'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, member) => formatDateTime(member.updatedAt) },
+          ]}
+        />
       )}
     </section>
   )
@@ -303,7 +299,7 @@ export function CampaignDetailPage() {
       {/* CMP-4: the public form, for whoever manages campaigns */}
       {detail.canManage && <PublicFormSettingsCard key={detail.publicForm?.updatedAt ?? 'new'} campaignId={info.id} campaignName={info.name} form={detail.publicForm} />}
 
-      <Dialog wide title={t('campaigns.editTitle', { name: info.name })} open={editing && detail.canManage} onClose={() => url.set({ edit: null })}>
+      <Dialog size="xl" title={t('campaigns.editTitle', { name: info.name })} open={editing && detail.canManage} onClose={() => url.set({ edit: null })}>
         {editing && detail.canManage && <CampaignForm campaign={info} onClose={() => url.set({ edit: null })} />}
       </Dialog>
       {info.type === 'SEMINAR' && detail.canManage && <AddMembersDialog campaignId={info.id} open={adding} onClose={() => url.set({ members: null })} />}

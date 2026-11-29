@@ -15,13 +15,14 @@ const TIERS: Record<string, { icon: LucideIcon; tone: string }> = {
 }
 
 /** A tier written another way (an older file) keeps a neutral badge rather than a wrong colour. */
-const OTHER = { icon: Award, tone: 'bg-chrome text-ink-meta' }
+const OTHER = { icon: Award, tone: 'bg-band text-ink-meta' }
 
 export function TierBadge({ tier, className }: { tier: string; className?: string }) {
   const { icon: Icon, tone } = TIERS[tier] ?? OTHER
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-caption font-medium whitespace-nowrap', tone, className)}>
-      <Icon aria-hidden size={14} className="flex-none" />
+    // Sample B (29/11/2026): a border of its own colour, like every other tag
+    <span className={cn('inline-flex items-center gap-1 rounded-sm border border-current/30 px-1.5 py-px text-caption font-medium whitespace-nowrap', tone, className)}>
+      <Icon aria-hidden size={13} className="flex-none" />
       {tier}
     </span>
   )

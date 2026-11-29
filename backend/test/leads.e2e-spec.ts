@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -99,7 +99,7 @@ describe('Leads (e2e)', () => {
       const valid = {
         fullName: 'A',
         phone: nextPhone(),
-        source: 'B',
+        source: 'Facebook',
         consent: false,
       };
       for (const patch of [
@@ -175,7 +175,7 @@ describe('Leads (e2e)', () => {
         .send({
           fullName: 'A',
           phone: nextPhone(),
-          source: 'B',
+          source: 'Facebook',
           consent: false,
           assignedAgentCode: UM,
         })
@@ -185,7 +185,7 @@ describe('Leads (e2e)', () => {
         .send({
           fullName: 'A',
           phone: nextPhone(),
-          source: 'B',
+          source: 'Facebook',
           consent: false,
           campaignId: randomUUID().toString(),
         })
@@ -207,7 +207,7 @@ describe('Leads (e2e)', () => {
         .send({
           fullName: 'A',
           phone: nextPhone(),
-          source: 'B',
+          source: 'Facebook',
           consent: false,
           assignedAgentCode: '999',
         })
@@ -218,7 +218,7 @@ describe('Leads (e2e)', () => {
         .send({
           fullName: 'A',
           phone: nextPhone(),
-          source: 'B',
+          source: 'Facebook',
           consent: false,
           campaignId: randomUUID().toString(),
         })
@@ -226,7 +226,7 @@ describe('Leads (e2e)', () => {
       expect(noCampaign.body.error).toBe('campaign_not_found');
     });
 
-    it('accounts with neither an agent code nor leads.manage cannot create leads', async () => {
+    it('decided 29/11/2026: every account sells, so Admin without leads.manage still makes a lead of their own', async () => {
       const { grants } = (await head.get(`${API}/permissions`).expect(200))
         .body;
       await head
@@ -240,17 +240,24 @@ describe('Leads (e2e)', () => {
           },
         })
         .expect(204);
-      const admin = await as('admin');
-      await admin
-        .post(`${API}/leads`)
-        .send({
-          fullName: 'A',
-          phone: nextPhone(),
-          source: 'B',
-          consent: false,
-        })
-        .expect(403);
-      await head.put(`${API}/permissions`).send({ grants }).expect(204);
+      try {
+        const admin = await as('admin');
+        const { body } = await admin
+          .post(`${API}/leads`)
+          .send({
+            fullName: 'Khách Tự Tìm',
+            phone: nextPhone(),
+            source: 'Facebook',
+          })
+          .expect(201);
+        // Their own agent code holds it, like any agent's self-sourced lead (LEAD-2)
+        expect(await rawLead(body.id)).toMatchObject({
+          assignedAgentCode: '00100011',
+          origin: 'FC_OWN',
+        });
+      } finally {
+        await head.put(`${API}/permissions`).send({ grants }).expect(204);
+      }
     });
 
     it('LEAD-1 + test 19: one lead per phone, and the id only for someone who may see it', async () => {
@@ -261,7 +268,7 @@ describe('Leads (e2e)', () => {
         .send({
           fullName: 'A',
           phone: `+84${phone.slice(1)}`,
-          source: 'B',
+          source: 'Facebook',
           consent: false,
         })
         .expect(409);
@@ -272,7 +279,7 @@ describe('Leads (e2e)', () => {
         (
           await other
             .post(`${API}/leads`)
-            .send({ fullName: 'A', phone, source: 'B', consent: false })
+            .send({ fullName: 'A', phone, source: 'Facebook', consent: false })
             .expect(409)
         ).body.leadId,
       ).toBe(id);
@@ -280,7 +287,12 @@ describe('Leads (e2e)', () => {
       const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
       const hidden = await fc
         .post(`${API}/leads`)
-        .send({ fullName: 'A', phone: peer.phone, source: 'B', consent: false })
+        .send({
+          fullName: 'A',
+          phone: peer.phone,
+          source: 'Facebook',
+          consent: false,
+        })
         .expect(409);
       expect(hidden.body).toEqual({ error: 'phone_exists' });
     });
@@ -309,7 +321,8 @@ describe('Leads (e2e)', () => {
     it('LEAD-6 (changed 27/11/2026): each sees their own leads; Admin sees all masked; the director sees all', async () => {
       const { id, phone } = await newLead(fc);
       const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
-      const masked = `${phone.slice(0, 4)}***${phone.slice(-3)}`;
+      // Decided 29/11/2026: a hidden phone shows no digit at all
+      const masked = '**********';
 
       // A line manager no longer sees the leads of their line
       await um.get(`${API}/leads/${id}`).expect(404);
@@ -464,18 +477,13 @@ describe('Leads (e2e)', () => {
       // Decided 26/11/2026: "Khu vực" is gone; the province and commune say where a lead is
       expect(lead).not.toHaveProperty('region');
       expect(history.map((item: { field: string }) => item.field)).toEqual(
-        expect.arrayContaining([
-          'fullName',
-          'email',
-          'dob',
-          'consent',
-        ]),
+        expect.arrayContaining(['fullName', 'email', 'dob', 'consent']),
       );
 
       await update(fc, id, { region: 'Miền Bắc' }).expect(400);
-      await update(fc, id, { source: 'Khác' }).expect(403);
+      await update(fc, id, { source: 'Zalo' }).expect(403);
       await update(fc, id, { campaignId: null }).expect(403);
-      await update(marketing, id, { source: 'Khác' }).expect(200);
+      await update(marketing, id, { source: 'Zalo' }).expect(200);
       expect(
         (
           await update(marketing, id, {
@@ -816,9 +824,7 @@ describe('Leads (e2e)', () => {
         'Một',
         'Hai',
       ]);
-      expect(userNames[comments[0].authorUserId]).toBe(
-        'Giám đốc GA 1',
-      );
+      expect(userNames[comments[0].authorUserId]).toBe('Giám đốc GA 1');
       await head
         .post(`${API}/leads/${id}/comments`)
         .send({ body: 'x'.repeat(2001) })
@@ -1170,7 +1176,7 @@ describe('Leads (e2e)', () => {
       const { id } = await newLead(marketing, {
         assignedAgentCode: UM,
         fullName: 'Lọc Thử',
-        source: 'Nguồn Lọc',
+        source: 'Hội thảo',
       });
       await update(marketing, id, {
         interest: 'LIFE',
@@ -1183,7 +1189,7 @@ describe('Leads (e2e)', () => {
       for (const query of [
         { interest: 'LIFE' },
         { care: 'CARING' },
-        { source: 'Nguồn Lọc' },
+        { source: 'Hội thảo' },
         { assignee: UM },
         { stage: 'CONTACTED' },
       ]) {
@@ -1208,7 +1214,7 @@ describe('Leads (e2e)', () => {
 
       const facets = (await marketing.get(`${API}/leads/facets`).expect(200))
         .body;
-      expect(facets.sources).toContain('Nguồn Lọc');
+      expect(facets.sources).toContain('Hội thảo');
       expect(facets.agents).toContainEqual({ code: UM, name: 'Trưởng nhóm 1' });
     });
 
@@ -1952,10 +1958,7 @@ describe('Leads (e2e)', () => {
   describe('handovers and selecting by filter', () => {
     // The director assigns outright (decided 27/11/2026)
     const assign = (agentCode: string | null, leadIds: string[]) =>
-      head
-        .post(`${API}/leads/assign`)
-        .send({ leadIds, agentCode })
-        .expect(201);
+      head.post(`${API}/leads/assign`).send({ leadIds, agentCode }).expect(201);
     const contact = (agent: Agent, id: string, type = 'CALL') =>
       agent
         .post(`${API}/leads/${id}/activities`)
@@ -2030,6 +2033,11 @@ describe('Leads (e2e)', () => {
 
     it('LEAD-24: "select all by filter" returns the ids the filter shows, in list order, up to 200', async () => {
       const source = 'Chọn Theo Lọc';
+      // Decided 29/11/2026: only the director adds a source
+      await head
+        .post(`${API}/lead-options`)
+        .send({ kind: 'source', label: source })
+        .expect(201);
       const created: string[] = [];
       for (let i = 0; i < 3; i++)
         created.push((await newLead(marketing, { source })).id);

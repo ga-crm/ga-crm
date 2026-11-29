@@ -17,7 +17,7 @@ import { CARE_RECORD_KINDS, REFERRAL_RELATIONS, REFERRAL_RESULTS } from '../lib/
 import type { CareRecord, CareRecordKind, ClientDetail, ClientReferral } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 import { optionalText, requiredDate, requiredText } from '../lib/validation'
-import { Badge, Button, ConfirmDialog, Dialog, Field, FormError, Input, MODAL_FOOTER, Panel, RowMenu, Select, Textarea } from './ui'
+import { Badge, Button, ConfirmDialog, Dialog, DialogForm, Field, Input, Panel, RowMenu, Select, Textarea } from './ui'
 
 const money = z.string().trim().regex(/^\d*$/, t('validation.money'))
 const amount = (value: string) => (value === '' ? null : Number(value))
@@ -82,7 +82,13 @@ function CareRecordForm({ detail, block, record, onClose }: { detail: ClientDeta
     },
   })
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm
+      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      onCancel={onClose}
+      submitLabel={t('care.save')}
+      pending={save.isPending}
+      error={save.isError && !errorField(save.error, CARE_ERRORS) ? errorMessage(save.error) : undefined}
+    >
       <div className="grid gap-x-4 sm:grid-cols-2">
         <Field label={t('care.field.kind')} htmlFor="care-kind" required>
           <Select id="care-kind" disabled={block.kinds.length === 1} {...form.register('kind')}>
@@ -122,16 +128,7 @@ function CareRecordForm({ detail, block, record, onClose }: { detail: ClientDeta
           </Field>
         </div>
       </div>
-      <FormError message={save.isError && !errorField(save.error, CARE_ERRORS) ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('care.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -171,7 +168,13 @@ function ReferralForm({ detail, referral, onClose }: { detail: ClientDetail; ref
     },
   })
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm
+      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      onCancel={onClose}
+      submitLabel={t('care.save')}
+      pending={save.isPending}
+      error={save.isError ? errorMessage(save.error) : undefined}
+    >
       <div className="grid gap-x-4 sm:grid-cols-2">
         <Field label={t('referral.person')} htmlFor="referral-person" required error={errors.personName?.message}>
           <Input id="referral-person" maxLength={200} placeholder={t('placeholder.name')} aria-invalid={!!errors.personName} {...form.register('personName')} />
@@ -204,16 +207,7 @@ function ReferralForm({ detail, referral, onClose }: { detail: ClientDetail; ref
           <Input id="referral-note" maxLength={1000} {...form.register('note')} />
         </Field>
       </div>
-      <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('care.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 

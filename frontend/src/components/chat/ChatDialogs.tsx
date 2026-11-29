@@ -10,7 +10,7 @@ import { keys, queries } from '../../lib/queries'
 import { toast } from '../../lib/toast'
 import { useDebounced } from '../../lib/useListSearch'
 import type { ChatConversation, ChatPerson } from '../../lib/types'
-import { Badge, Button, ConfirmDialog, Dialog, Field, FormError, Input, MODAL_FOOTER, PickList, PresenceDot, RowMenu } from '../ui'
+import { Badge, Button, ConfirmDialog, Dialog, DialogBody, DialogFooter, DialogForm, Field, FormError, Input, PickList, PresenceDot, RowMenu } from '../ui'
 import { MemberPicker } from './MemberPicker'
 
 const titleSchema = z.object({ title: z.string().trim().min(1, t('validation.required')).max(100) })
@@ -32,23 +32,25 @@ export function NewChatDialog({ open, onClose, onOpened }: { open: boolean; onCl
   })
   return (
     <Dialog title={t('chat.newChat')} open={open} onClose={onClose}>
-      <PickList
-        label={t('chat.searchPeople')}
-        placeholder={t('chat.searchPeople')}
-        search={search}
-        onSearchChange={setSearch}
-        loading={people.isPending}
-        empty={t('chat.noPeople')}
-        options={(people.data?.items ?? []).map((person) => ({ value: person.id, label: person.name, meta: person.agentCode ?? person.email }))}
-        value={null}
-        onChange={(userId) => start.mutate(userId)}
-      />
-      <FormError message={start.isError ? errorMessage(start.error) : undefined} />
-      <div className={MODAL_FOOTER}>
+      <DialogBody>
+        <PickList
+          label={t('chat.searchPeople')}
+          placeholder={t('chat.searchPeople')}
+          search={search}
+          onSearchChange={setSearch}
+          loading={people.isPending}
+          empty={t('chat.noPeople')}
+          options={(people.data?.items ?? []).map((person) => ({ value: person.id, label: person.name, meta: person.agentCode ?? person.email }))}
+          value={null}
+          onChange={(userId) => start.mutate(userId)}
+        />
+        <FormError message={start.isError ? errorMessage(start.error) : undefined} />
+      </DialogBody>
+      <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {t('common.cancel')}
         </Button>
-      </div>
+      </DialogFooter>
     </Dialog>
   )
 }
@@ -70,29 +72,23 @@ export function CreateGroupDialog({ open, onClose, onCreated }: { open: boolean;
     },
   })
   return (
-    <Dialog title={t('chat.newGroup')} open={open} onClose={onClose} wide>
-      <form
-        noValidate
+    <Dialog title={t('chat.newGroup')} open={open} onClose={onClose} size="xl">
+      <DialogForm
         onSubmit={form.handleSubmit(({ title }) => {
           setNoMembers(people.length === 0)
           if (people.length > 0) create.mutate(title)
         })}
+        onCancel={onClose}
+        submitLabel={t('chat.createGroup')}
+        pending={create.isPending}
+        error={noMembers && people.length === 0 ? t('chat.pickSomeone') : create.isError ? errorMessage(create.error) : undefined}
       >
         <Field label={t('chat.groupName')} htmlFor="group-title" required error={form.formState.errors.title?.message}>
           <Input id="group-title" placeholder={t('placeholder.groupName')} aria-invalid={!!form.formState.errors.title} {...form.register('title')} />
         </Field>
         <p className="mb-1 text-caption font-medium text-ink">{t('chat.groupMembers')}</p>
         <MemberPicker value={people} onChange={setPeople} />
-        <FormError message={noMembers && people.length === 0 ? t('chat.pickSomeone') : create.isError ? errorMessage(create.error) : undefined} />
-        <div className={MODAL_FOOTER}>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" disabled={create.isPending}>
-            {t('chat.createGroup')}
-          </Button>
-        </div>
-      </form>
+      </DialogForm>
     </Dialog>
   )
 }
@@ -110,20 +106,11 @@ export function RenameGroupDialog({ conversation, onClose }: { conversation: Cha
   })
   return (
     <Dialog title={t('chat.rename')} open={!!conversation} onClose={onClose}>
-      <form noValidate onSubmit={form.handleSubmit(({ title }) => rename.mutate(title))}>
+      <DialogForm onSubmit={form.handleSubmit(({ title }) => rename.mutate(title))} onCancel={onClose} submitLabel={t('common.save')} pending={rename.isPending} error={rename.isError ? errorMessage(rename.error) : undefined}>
         <Field label={t('chat.groupName')} htmlFor="rename-title" required error={form.formState.errors.title?.message}>
           <Input id="rename-title" placeholder={t('placeholder.groupName')} aria-invalid={!!form.formState.errors.title} {...form.register('title')} />
         </Field>
-        <FormError message={rename.isError ? errorMessage(rename.error) : undefined} />
-        <div className={MODAL_FOOTER}>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" disabled={rename.isPending}>
-            {t('common.save')}
-          </Button>
-        </div>
-      </form>
+      </DialogForm>
     </Dialog>
   )
 }
@@ -168,56 +155,60 @@ export function MembersDialog({ conversation, meId, open, onClose }: { conversat
     <Dialog title={t('chat.members')} open={open && !!conversation} onClose={onClose}>
       {adding ? (
         <>
-          <MemberPicker value={adding} onChange={(next) => setAdding((list) => (typeof next === 'function' ? next(list ?? []) : next))} exclude={conversation?.members.map((member) => member.id)} />
-          <FormError message={add.isError ? errorMessage(add.error) : undefined} />
-          <div className={MODAL_FOOTER}>
+          <DialogBody>
+            <MemberPicker value={adding} onChange={(next) => setAdding((list) => (typeof next === 'function' ? next(list ?? []) : next))} exclude={conversation?.members.map((member) => member.id)} />
+            <FormError message={add.isError ? errorMessage(add.error) : undefined} />
+          </DialogBody>
+          <DialogFooter>
             <Button variant="secondary" onClick={() => setAdding(null)}>
               {t('common.cancel')}
             </Button>
             <Button disabled={adding.length === 0 || add.isPending} onClick={() => add.mutate(adding)}>
               {t('chat.addPeople')}
             </Button>
-          </div>
+          </DialogFooter>
         </>
       ) : (
         <>
-          <ul className="max-h-96 divide-y divide-band overflow-y-auto">
-            {conversation?.members.map((member) => {
-              const items = [
-                ...(myRole === 'OWNER' && member.id !== meId
-                  ? [member.role === 'ADMIN'
-                      ? { label: t('chat.unmakeAdmin'), onSelect: () => setRole.mutate({ userId: member.id, role: 'MEMBER' }) }
-                      : member.role === 'MEMBER'
-                        ? { label: t('chat.makeAdmin'), onSelect: () => setRole.mutate({ userId: member.id, role: 'ADMIN' }) }
-                        : null].filter((item) => item !== null)
-                  : []),
-                ...(canManage && member.id !== meId && ROLE_RANK[myRole] > ROLE_RANK[member.role]
-                  ? [{ label: t('chat.removeMember'), danger: true, onSelect: () => setRemoving({ id: member.id, name: member.name }) }]
-                  : []),
-              ]
-              return (
-                <li key={member.id} className="flex min-h-12 items-center gap-2 py-1">
-                  <PresenceDot status={presenceOf(member.id).status} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-caption text-ink">
-                      {member.name}
-                      {member.id === meId && ` ${t('chat.you')}`}
+          <DialogBody>
+            <ul className="max-h-96 divide-y divide-band overflow-y-auto">
+              {conversation?.members.map((member) => {
+                const items = [
+                  ...(myRole === 'OWNER' && member.id !== meId
+                    ? [member.role === 'ADMIN'
+                        ? { label: t('chat.unmakeAdmin'), onSelect: () => setRole.mutate({ userId: member.id, role: 'MEMBER' }) }
+                        : member.role === 'MEMBER'
+                          ? { label: t('chat.makeAdmin'), onSelect: () => setRole.mutate({ userId: member.id, role: 'ADMIN' }) }
+                          : null].filter((item) => item !== null)
+                    : []),
+                  ...(canManage && member.id !== meId && ROLE_RANK[myRole] > ROLE_RANK[member.role]
+                    ? [{ label: t('chat.removeMember'), danger: true, onSelect: () => setRemoving({ id: member.id, name: member.name }) }]
+                    : []),
+                ]
+                return (
+                  <li key={member.id} className="flex min-h-12 items-center gap-2 py-1">
+                    <PresenceDot status={presenceOf(member.id).status} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-caption text-ink">
+                        {member.name}
+                        {member.id === meId && ` ${t('chat.you')}`}
+                      </span>
+                      {/* K5: since when online, or how long ago they were active */}
+                      {member.id !== meId && <span className="block truncate text-xs text-ink-meta">{presenceText(presenceOf(member.id), now)}</span>}
                     </span>
-                    {/* K5: since when online, or how long ago they were active */}
-                    {member.id !== meId && <span className="block truncate text-xs text-ink-meta">{presenceText(presenceOf(member.id), now)}</span>}
-                  </span>
-                  {member.role !== 'MEMBER' && <Badge tone="muted">{t(member.role === 'OWNER' ? 'chat.role.OWNER' : 'chat.role.ADMIN')}</Badge>}
-                  {items.length > 0 ? <RowMenu label={t('chat.memberMenu', { name: member.name })} items={items} /> : <span className="size-8 flex-none" />}
-                </li>
-              )
-            })}
-          </ul>
-          <div className={MODAL_FOOTER}>
+                    {member.role !== 'MEMBER' && <Badge tone="muted">{t(member.role === 'OWNER' ? 'chat.role.OWNER' : 'chat.role.ADMIN')}</Badge>}
+                    {items.length > 0 ? <RowMenu label={t('chat.memberMenu', { name: member.name })} items={items} /> : <span className="size-8 flex-none" />}
+                  </li>
+                )
+              })}
+            </ul>
+          </DialogBody>
+          <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {t('common.close')}
             </Button>
             {canManage && <Button onClick={() => setAdding([])}>{t('chat.addPeople')}</Button>}
-          </div>
+          </DialogFooter>
         </>
       )}
       <ConfirmDialog

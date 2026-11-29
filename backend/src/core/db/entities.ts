@@ -7,7 +7,6 @@ import {
   LeadHistory,
   LeadSupporter,
   LeadOption,
-  SavedFilter,
   Task,
 } from '../../modules/leads/infrastructure/lead.entities.js';
 import {
@@ -69,7 +68,6 @@ export const ENTITIES = [
   Interaction,
   Comment,
   Task,
-  SavedFilter,
   Notification,
   NoticeKey,
   Client,

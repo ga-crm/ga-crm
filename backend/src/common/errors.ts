@@ -75,6 +75,8 @@ export const ErrorCode = {
   /** Decided 27/11/2026: an agent joining the tree needs a direct manager above them. */
   ManagerRequired: 'manager_required',
   AgentExists: 'agent_exists',
+  /** An agent's end date (Ngày chấm dứt hoạt động) is before their start date. */
+  EndBeforeStart: 'end_before_start',
   ImportNotOpen: 'import_not_open',
   ImportNotValidated: 'import_not_validated',
   SheetNotReady: 'sheet_not_ready',
@@ -115,8 +117,6 @@ export const ErrorCode = {
   /** NOTE-8 */
   NoteNotEditable: 'note_not_editable',
   /** LEAD-38 */
-  FilterExists: 'filter_exists',
-  FilterLimit: 'filter_limit',
   /** CMP-4 */
   FormUnavailable: 'form_unavailable',
   CaptchaFailed: 'captcha_failed',

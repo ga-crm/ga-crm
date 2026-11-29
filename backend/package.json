@@ -12,9 +12,7 @@
     "typecheck": "tsc --noEmit --incremental false",
     "test": "vitest run",
     "test:int": "vitest run --config ./vitest.config.int.ts",
-    "db:migrate": "tsc -p tsconfig.build.json --outDir dist-tools --incremental false && node dist-tools/core/db/migrate.js",
-    "seed": "tsc -p tsconfig.build.json --outDir dist-tools --incremental false && node dist-tools/core/db/migrate.js && node dist-tools/seed/seed.js",
-    "seed:reset": "tsc -p tsconfig.build.json --outDir dist-tools --incremental false && node dist-tools/seed/reset.js && node dist-tools/seed/seed.js"
+    "db:migrate": "tsc -p tsconfig.build.json --outDir dist-tools --incremental false && node dist-tools/core/db/migrate.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1160.0",

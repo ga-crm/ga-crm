@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Alert, Button, Card, PageHeader, Spinner, TableScroll, Checkbox } from '../components/ui'
+import { Alert, Button, Card, PageHeader, Spinner, Checkbox } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
@@ -50,43 +51,24 @@ export function PermissionsPage() {
         {matrix.isPending && <Spinner />}
         {matrix.isError && <Alert className="m-4">{errorMessage(matrix.error)}</Alert>}
         {matrix.data && grants && (
-          <TableScroll>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col" className="col-first">
-                  {t('permissions.column')}
-                </th>
-                {CONFIGURABLE_ROLES.map((role) => (
-                  <th key={role} scope="col" className="min-w-24 text-center">
-                    {tDynamic(`role.${role}`, role)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {matrix.data.catalog.map((permission) => {
-                const label = tDynamic(`permission.${permission}`, permission)
-                return (
-                  <tr key={permission}>
-                    <th scope="row" className="col-first font-normal">
-                      {label}
-                    </th>
-                    {CONFIGURABLE_ROLES.map((role) => (
-                      <td key={role} className="text-center">
-                        <Checkbox
-                          aria-label={`${tDynamic(`role.${role}`, role)}: ${label}`}
-                          checked={grants[role].includes(permission)}
-                          onChange={() => toggle(role, permission)}
-                        />
-                      </td>
-                    ))}
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          </TableScroll>
+          <DataTable<{ permission: string; label: string }>
+            rows={matrix.data.catalog.map((permission) => ({ permission, label: tDynamic(`permission.${permission}`, permission) }))}
+            rowKey="permission"
+            minWidth={760}
+            columns={[
+              // The permission names its row (a row header, as before)
+              { key: 'permission', title: t('permissions.column'), width: 280, fixed: 'left', rowScope: 'row', className: 'font-normal', render: (_value, { label }) => label },
+              ...CONFIGURABLE_ROLES.map((role) => ({
+                key: role,
+                title: tDynamic(`role.${role}`, role),
+                width: 120,
+                align: 'center' as const,
+                render: (_value: unknown, { permission, label }: { permission: string; label: string }) => (
+                  <Checkbox aria-label={`${tDynamic(`role.${role}`, role)}: ${label}`} checked={grants[role].includes(permission)} onChange={() => toggle(role, permission)} />
+                ),
+              })),
+            ]}
+          />
         )}
       </Card>
     </>

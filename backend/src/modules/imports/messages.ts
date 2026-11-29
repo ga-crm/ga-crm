@@ -38,6 +38,11 @@ const MESSAGES: Record<string, string> = {
     '"{v}" sai định dạng. Định dạng đúng: "RANK: mã-Họ tên", ví dụ "FC: 9000001-Nguyễn Thị A". RANK là SUM, BM, UM, SA hoặc FC.',
   self_manager: 'Đại lý không thể là quản lý của chính mình.',
   invalid_date: 'Ngày "{v}" không hợp lệ. Định dạng đúng: dd/mm/yyyy.',
+  invalid_birth_date:
+    'Ngày sinh "{v}" không hợp lệ: không được sau hôm nay hoặc trước năm 1900.',
+  invalid_age: 'Tuổi "{v}" không hợp lệ. Chỉ nhận số nguyên từ 0 đến 120.',
+  end_before_start:
+    'Ngày chấm dứt hoạt động "{v}" phải từ ngày bắt đầu hoạt động trở đi.',
   invalid_list: 'Giá trị "{v}" không có trong danh mục (xem sheet 12_Lookups).',
   duplicate_key:
     'Trùng khóa với một dòng phía trên trong cùng sheet. Chỉ dòng đầu tiên được nhập.',

@@ -5,7 +5,7 @@ import { startApp, stopApp } from './support/app.js';
 import { clientIdOf } from './support/clients.js';
 import { connection } from './support/collections.js';
 import { ownerDb } from './support/owner-db.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -93,6 +93,13 @@ describe('Clients from Success files (e2e)', () => {
           fileName: 'success.xlsx',
           snapshotDate: '2026-11-10',
           kind: 'SUCCESS',
+          // Decided 30/11/2026: one scope per screen
+          scope:
+            sheets[0]?.name === '01_Agents'
+              ? 'AGENTS'
+              : sheets[0]?.name === '07_Activities'
+                ? 'ACTIVITIES'
+                : 'CLIENTS',
           sheets: sheets.map(({ name, headers }) => ({ name, headers })),
         })
         .expect(201)
@@ -167,46 +174,59 @@ describe('Clients from Success files (e2e)', () => {
     await stopApp(app);
   });
 
-  it('test 28: every sheet of the template as downloaded imports with no errors', async () => {
+  it('test 28: every sheet of the templates as downloaded imports with no errors', async () => {
     const head2 = await as('head', 2);
-    const res = await head2
-      .get(`${API}/imports/templates/SUCCESS.xlsx`)
-      .buffer(true)
-      .parse((response, callback) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('end', () => callback(null, Buffer.concat(chunks)));
-      })
-      .expect(200);
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(res.body as never);
-    const sheets: SheetInput[] = workbook.worksheets
-      .filter((sheet) => /^0[1-57]_/.test(sheet.name))
-      .map((sheet) => {
-        const headers = (sheet.getRow(1).values as string[]).slice(1);
-        const rows: Cell[][] = [];
-        sheet.eachRow((row, number) => {
-          if (number === 1) return;
-          rows.push(
-            headers.map(
-              (_, index) => (row.getCell(index + 1).value as Cell) ?? '',
-            ),
-          );
+    /** Decided 30/11/2026: one template per "Dữ liệu" screen, imported on that screen. */
+    const template = async (file: string) => {
+      const res = await head2
+        .get(`${API}/imports/templates/${file}`)
+        .buffer(true)
+        .parse((response, callback) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => chunks.push(chunk));
+          response.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(res.body as never);
+      return workbook.worksheets
+        .filter((sheet) => /^0[1-57]_/.test(sheet.name))
+        .map((sheet): SheetInput => {
+          const headers = (sheet.getRow(1).values as string[]).slice(1);
+          const rows: Cell[][] = [];
+          sheet.eachRow((row, number) => {
+            if (number === 1) return;
+            rows.push(
+              headers.map(
+                (_, index) => (row.getCell(index + 1).value as Cell) ?? '',
+              ),
+            );
+          });
+          return { name: sheet.name, headers, rows };
         });
-        return { name: sheet.name, headers, rows };
-      });
-    expect(sheets.map((sheet) => sheet.name)).toEqual([
-      '01_Agents',
-      '02_Clients',
-      '03_Policies',
-      '04_Policy_Products',
-      '05_Applications',
-      '07_Activities',
+    };
+    const agents = await template('AGENTS.xlsx');
+    const clients = await template('CLIENTS.xlsx');
+    const activities = await template('ACTIVITIES.xlsx');
+    expect(
+      [agents, clients, activities].map((sheets) =>
+        sheets.map((sheet) => sheet.name),
+      ),
+    ).toEqual([
+      ['01_Agents'],
+      ['02_Clients', '03_Policies', '04_Policy_Products', '05_Applications'],
+      ['07_Activities'],
     ]);
 
-    const { preview, sheetOf } = await importFile(head2, sheets);
-    expect(preview.errorsTotal).toBe(0);
-    expect(preview.warningsTotal).toBe(0);
+    // The agents first: the policies and activities name them
+    const results = [];
+    for (const sheets of [agents, clients, activities]) {
+      const result = await importFile(head2, sheets);
+      expect(result.preview.errorsTotal).toBe(0);
+      expect(result.preview.warningsTotal).toBe(0);
+      results.push(result);
+    }
+    const [, { sheetOf }, fromActivities] = results;
     expect(sheetOf('02_Clients')).toMatchObject({ found: 1, inserted: 1 });
     expect(sheetOf('03_Policies')).toMatchObject({ found: 1, inserted: 1 });
     expect(sheetOf('04_Policy_Products')).toMatchObject({
@@ -214,7 +234,10 @@ describe('Clients from Success files (e2e)', () => {
       inserted: 2,
     });
     expect(sheetOf('05_Applications')).toMatchObject({ found: 1, inserted: 1 });
-    expect(sheetOf('07_Activities')).toMatchObject({ found: 1, inserted: 1 });
+    expect(fromActivities.sheetOf('07_Activities')).toMatchObject({
+      found: 1,
+      inserted: 1,
+    });
 
     const { body } = await open(head2, '0000000001');
     expect(JSON.stringify(body)).not.toMatch(/clientCode|successCode/);
@@ -223,11 +246,12 @@ describe('Clients from Success files (e2e)', () => {
       name: 'Nguyễn Văn Khách',
       tier: 'Vàng',
       dob: '1985-05-12',
-      usesDconnect: true,
       idUpdated: true,
       birthDayMonth: '12/05',
       manual: false,
     });
+    // Decided 29/11/2026: nothing about D-Connect, DLVN's own app
+    expect(JSON.stringify(body)).not.toMatch(/dconnect/i);
     expect(body.policies).toHaveLength(1);
     expect(body.policies[0]).toMatchObject({
       policyNo: '000000001',
@@ -302,8 +326,9 @@ describe('Clients from Success files (e2e)', () => {
       '0100000002',
       '1000000001',
     ]);
-    // The director has an agent code (27/11/2026): their own list is theirs, "all" is the GA
-    expect(await codesOf(await list(head))).toEqual([]);
+    // Decided 29/11/2026: the director starts from every client of the GA; MINE is their own book
+    expect(await codesOf(await list(head))).toEqual(['0100000002', '1000000001']);
+    expect(await codesOf(await list(head, { agents: 'MINE' }))).toEqual([]);
     expect(await codesOf(await list(head, { agents: 'ALL' }))).toEqual([
       '0100000002',
       '1000000001',
@@ -317,6 +342,8 @@ describe('Clients from Success files (e2e)', () => {
       nextDue: '2099-06-01',
       agents: [{ agentCode: FC, name: 'Tư vấn viên 1' }],
     });
+    // Decided 30/11/2026: the verified check reaches the list (its rule: hasBasicFacts)
+    expect(typeof row.verified).toBe('boolean');
   });
 
   it("CUS-4 + CUS-7: a manager's client sheet lets them see clients without making the clients theirs", async () => {

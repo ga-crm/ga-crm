@@ -3,7 +3,7 @@ import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
 import { LeadRemovalService } from '../src/modules/leads/lead-removal.service.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -268,11 +268,11 @@ describe('Deleting and merging leads (e2e)', () => {
     // PDP-3: Admin sees the merged number masked, as on the phone field (27/11/2026)
     const um = await as('admin');
     const forUm = (await um.get(`${API}/leads/${keep}`).expect(200)).body;
-    expect(forUm.lead.phone).toBe('0936***005');
+    expect(forUm.lead.phone).toBe('**********');
     expect(
       forUm.history.find((item: { field: string }) => item.field === 'merge')
         ?.oldValue,
-    ).toBe('0936***006');
+    ).toBe('**********');
     // Only the kept lead's own automatic task stays open
     expect(
       (await tasksOf(keep)).filter((task) => task.status === 'OPEN'),

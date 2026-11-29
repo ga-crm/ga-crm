@@ -16,7 +16,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:49`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:50`
 
-Đã trích dẫn trong: `backend/src/modules/clients/programs.service.ts`, `backend/src/seed/demo-data.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/programs.service.ts`, `backend/test/manual-clients.e2e-spec.ts`, `backend/test/support/demo-data.ts`
 
 - **PRG-2** Mọi GA bắt đầu với 3 chương trình: An Tâm Song Hành (`AN_TAM_SONG_HANH`, Chính), BH Chăm Sóc Sức Khoẻ (`BH_CHAM_SOC_SUC_KHOE`, Bổ trợ), BH Tai Nạn Cao Cấp (`BH_TAI_NAN_CAO_CAP`, Bổ trợ).
 

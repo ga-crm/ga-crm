@@ -5,6 +5,7 @@ import {
   parseAgentRef,
   parseAgentRow,
   parseDate,
+  parseLeadRow,
 } from './cells.js';
 import {
   AGENTS_SHEET,
@@ -269,9 +270,67 @@ describe('parseAgentRow', () => {
     expect(codes(row({ startDate: 45000 }))).toEqual(['invalid_date']);
   });
 
+  it('DATA-2: a birth date in the future or before 1900 is refused, as in the agent form', () => {
+    expect(row({ dob: '01/01/1900' }).data?.dob).toBe('1900-01-01');
+    expect(codes(row({ dob: '31/12/1899' }))).toEqual(['invalid_birth_date']);
+    expect(codes(row({ dob: '01/01/2999' }))).toEqual(['invalid_birth_date']);
+    // Not a birth date, so any real day will do
+    expect(codes(row({ endDate: '01/01/2999' }))).toEqual([]);
+  });
+
+  it('an agent cannot stop before they start, as the agent form and API check it', () => {
+    expect(row({ endDate: '01/02/2024' }).data?.endDate).toBe('2024-02-01');
+    const early = row({ endDate: '31/01/2024' });
+    expect(early.data).toBeNull();
+    expect(early.issues).toEqual([
+      {
+        column: 'Ngày chấm dứt hoạt động',
+        code: 'end_before_start',
+        value: '31/01/2024',
+      },
+    ]);
+  });
+
   it('DATA-4: keeps a phone it cannot normalise, because section 19.2 types the column as text', () => {
     expect(row({ phone: '0900.000.001' }).data?.phone).toBe('0900000001');
     expect(row({ phone: '84900000001' }).data?.phone).toBe('0900000001');
     expect(row({ phone: 'nội bộ 12' }).data?.phone).toBe('nội bộ 12');
+  });
+});
+
+describe('parseLeadRow: TUỔI', () => {
+  const parse = (age: string | number) =>
+    parseLeadRow(
+      LEADS_SHEET,
+      ['phone', 'fullName', 'source', 'age'],
+      ['0912345678', 'A', 'B', age],
+    );
+
+  it('13_Leads: an age is 0 to 120 years; anything larger is a row error, not a failed write', () => {
+    expect(parse(0).data?.age).toBe(0);
+    expect(parse('120').data?.age).toBe(120);
+    for (const age of [121, '99999999999']) {
+      const result = parse(age);
+      expect(result.data).toBeNull();
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          column: 'TUỔI',
+          code: 'invalid_age',
+          severity: 'error',
+        }),
+      ]);
+    }
+    expect(parse(-1).issues[0].code).toBe('invalid_number');
+  });
+});
+
+describe('decided 30/11/2026: 01_Agents cells keep the agent form limits', () => {
+  it('refuses a name over 200 characters inside the agent reference', () => {
+    expect(codes(row({ agent: `FC: 00100099-${'A'.repeat(201)}` }))).toContain('too_long');
+    expect(codes(row({ agent: `FC: 00100099-${'A'.repeat(200)}` }))).not.toContain('too_long');
+  });
+
+  it('refuses a phone over 30 characters', () => {
+    expect(codes(row({ phone: '0'.repeat(31) }))).toContain('too_long');
   });
 });

@@ -8,7 +8,7 @@ import { ownerDb } from './support/owner-db.js';
 import { TenantDb } from '../src/core/tenancy/tenant-db.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import { RealtimeService } from '../src/modules/realtime/realtime.service.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';

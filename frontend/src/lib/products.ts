@@ -23,6 +23,3 @@ export function entryAgeLabel(product: Pick<ProductView, 'minEntryAge' | 'maxEnt
   if (max !== null) return t('products.ageTo', { max })
   return null
 }
-
-/** The secondary line under a product name: its role and benefit group. */
-export const productMeta = (product: Pick<ProductView, 'productRole' | 'category'>) => [product.productRole, product.category ?? t('products.noCategory')].join(' · ')

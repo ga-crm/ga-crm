@@ -34,6 +34,7 @@ import {
   RecordChange,
 } from '../clients/infrastructure/client.entities.js';
 import { LeadLinkService } from '../clients/lead-link.service.js';
+import { maskPhone, PHONE_HIDDEN } from '../leads/lead-rules.js';
 import { LeadOptionsService } from '../leads/lead-options.service.js';
 import { LeadsService } from '../leads/leads.service.js';
 import { RealtimeEvent } from '../realtime/realtime.events.js';
@@ -102,6 +103,7 @@ import {
   LEADS_SHEET,
   POLICIES_SHEET,
   PRODUCTS_SHEET,
+  SUCCESS_SCOPES,
 } from './templates.js';
 import type { SheetTemplate } from './templates.js';
 import { buildErrorReport, buildTemplate } from './workbook.js';
@@ -164,9 +166,22 @@ const failedKey = (sheet: string, key: string) => `${sheet}\u0000${key}`;
 const CHANGE_SHEETS: Record<string, string> = {
   client: CLIENTS_SHEET.name,
   policy: POLICIES_SHEET.name,
-  policy_product: POLICIES_SHEET.name,
+  policy_product: PRODUCTS_SHEET.name,
   application: APPLICATIONS_SHEET.name,
 };
+
+/**
+ * IMP-21 + open question I: the `failedKey` of the write a field change belongs to. A policy line
+ * is keyed `policyNo/productCode/insured`, but it is written with its policy, whose batch holds
+ * it under the policy number.
+ */
+const changeFailedKey = (change: { entity: string; entityKey: string }) =>
+  failedKey(
+    CHANGE_SHEETS[change.entity],
+    change.entity === 'policy_product'
+      ? change.entityKey.split('/')[0]
+      : change.entityKey,
+  );
 
 const emptyCounts = {
   found: 0,
@@ -316,6 +331,11 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
     const tenantId = scope.tenantId;
     const importId = newId();
     const sheetErrors: NewError[] = [];
+    // Decided 30/11/2026: a Success import takes the sheets of its one scope and no others
+    const importScope = dto.kind === 'SUCCESS' ? (dto.scope ?? null) : null;
+    const wanted: readonly string[] = importScope
+      ? SUCCESS_SCOPES[importScope]
+      : [];
 
     const planSheet = (
       headers: string[],
@@ -382,6 +402,14 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
       if (template === 'LATER') return { ...base, status: 'LATER' as const };
       if (template === 'IGNORED')
         return { ...base, status: 'IGNORED' as const };
+      // Another screen imports this sheet: it is reported, and never planned or written
+      if (!wanted.includes(template.name))
+        return {
+          ...base,
+          name: template.name,
+          status: 'IGNORED' as const,
+          reason: 'other_scope',
+        };
       return planSheet(headers, template, template.name);
     });
 
@@ -394,6 +422,7 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
         userId: actor.id,
         agentCode: actor.agentCode ?? null,
         kind: dto.kind,
+        scope: importScope,
         fileName: dto.fileName,
         snapshotDate: dto.snapshotDate,
         status: ImportStatus.Parsing,
@@ -402,7 +431,12 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
       });
       await insertRows(db, ImportError, sheetErrors);
     });
-    return { id: importId, status: ImportStatus.Parsing, sheets };
+    return {
+      id: importId,
+      status: ImportStatus.Parsing,
+      scope: importScope,
+      sheets,
+    };
   }
 
   private async cancelOpen(
@@ -593,9 +627,17 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
     db: EntityManager,
   ): Promise<Planned> {
     const scope = this.scopeOf(actor);
+    // Decided 30/11/2026: only the sheets of the import's scope (none recorded on older imports)
+    const allowed =
+      current.kind === 'SUCCESS' && current.scope
+        ? new Set(SUCCESS_SCOPES[current.scope])
+        : null;
     const ready = new Set(
       current.sheets
-        .filter((sheet) => sheet.status === 'READY')
+        .filter(
+          (sheet) =>
+            sheet.status === 'READY' && (!allowed || allowed.has(sheet.name)),
+        )
         .map((sheet) => sheet.name),
     );
     const rowsOfSheet = async (sheet: string) =>
@@ -816,103 +858,144 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
         )
       ).map((row) => row.success_code),
     );
-    // A person added by hand takes the code the file gives their role on their own policy
-    const adoptions = new Map<string, string>();
-    const adopted = new Set<string>();
-    for (const row of policies) {
-      const policy = existingPolicies.find(
-        (item) => item.policyNo === row.data.policyNo,
-      );
-      if (!policy) continue;
-      for (const [role, code] of [
-        ['PO', row.data.holderClientCode],
-        ['LI', row.data.insuredClientCode],
-      ] as const) {
-        if (!code || known.has(code) || adoptions.has(code)) continue;
-        const person = policy.clients.find(
-          (link) =>
-            link.role === role && link.source === 'POLICY' && !link.endedAt,
-        );
-        if (
-          !person ||
-          adopted.has(person.clientId) ||
-          refId(codeOf.get(person.clientId) ?? '') !== person.clientId
-        )
-          continue;
-        adoptions.set(code, person.clientId);
-        adopted.add(person.clientId);
-        codeOf.set(person.clientId, code);
-      }
-    }
-    const coded = (id: string | null | undefined) =>
-      id ? (codeOf.get(id) ?? storedRef(id)) : undefined;
+    const knownAgents = new Set([
+      ...(await this.agentCodes(scope, db)),
+      ...fileAgents,
+    ]);
+    const uploader = await this.successUploader(actor, db);
+    const now = new Date();
 
-    const existingClients = await db
-      .getRepository(Client)
-      .createQueryBuilder('c')
-      .where(
-        'c.tenantId = :tenantId AND (c.successCode = ANY(:codes) OR c.id = ANY(CAST(:ids AS uuid[])))',
-        {
-          tenantId: scope.tenantId,
-          codes: clientCodes,
-          ids: [...adoptions.values()],
-        },
-      )
-      .getMany();
-    const plan = planSuccess({
-      clients,
-      policies,
-      products,
-      applications,
-      existingClients: new Map(
-        existingClients.map((item) => {
-          const { successCode, ...rest } = withoutNulls(item) as Client;
-          const clientCode = successCode ?? codeOf.get(item.id)!;
-          return [clientCode, { ...rest, clientCode } as ExistingClient];
-        }),
-      ),
-      existingPolicies: new Map(
-        existingPolicies.map((item) => {
-          const {
-            holderClientId,
-            insuredClientId,
-            clientIds: _ids,
-            ...rest
-          } = withoutNulls(item) as Policy;
-          return [
-            item.policyNo,
-            {
-              ...rest,
-              holderClientCode: coded(holderClientId),
-              insuredClientCode: coded(insuredClientId),
-              clients: item.clients.map(({ clientId, ...link }) => ({
-                ...link,
-                clientCode: coded(clientId)!,
-              })),
-              products: item.products.map(({ insuredClientId: id, ...line }) => ({
-                ...line,
-                insuredCode: coded(id) ?? '',
-              })),
-            } as unknown as ExistingPolicy,
-          ];
-        }),
-      ),
-      existingApplications: new Map(
-        existingApplications.map((item) => {
-          const { clientId, ...rest } = withoutNulls(item) as Application;
-          return [
-            item.applicationNo,
-            { ...rest, clientCode: coded(clientId) } as unknown as ExistingApplication,
-          ];
-        }),
-      ),
-      knownAgents: new Set([
-        ...(await this.agentCodes(scope, db)),
-        ...fileAgents,
-      ]),
-      uploader: await this.successUploader(actor, db),
-      now: new Date(),
-    });
+    /** Decided 25/11/2026 (MAN-8): who among the people added by hand takes which file code. */
+    const adoptionsFrom = (rows: Iterable<ParsedPolicyRow>) => {
+      const adoptions = new Map<string, string>();
+      const adopted = new Set<string>();
+      for (const row of rows) {
+        const policy = existingPolicies.find(
+          (item) => item.policyNo === row.policyNo,
+        );
+        if (!policy) continue;
+        for (const [role, code] of [
+          ['PO', row.holderClientCode],
+          ['LI', row.insuredClientCode],
+        ] as const) {
+          if (!code || known.has(code) || adoptions.has(code)) continue;
+          const person = policy.clients.find(
+            (link) =>
+              link.role === role && link.source === 'POLICY' && !link.endedAt,
+          );
+          if (
+            !person ||
+            adopted.has(person.clientId) ||
+            refId(codeOf.get(person.clientId) ?? '') !== person.clientId
+          )
+            continue;
+          adoptions.set(code, person.clientId);
+          adopted.add(person.clientId);
+        }
+      }
+      return adoptions;
+    };
+
+    /** The pure plan, with the people of `adoptions` already named by their new code. */
+    const planWith = async (adoptions: ReadonlyMap<string, string>) => {
+      const codes = new Map(codeOf);
+      for (const [code, clientId] of adoptions) codes.set(clientId, code);
+      const coded = (id: string | null | undefined) =>
+        id ? (codes.get(id) ?? storedRef(id)) : undefined;
+      const existingClients = await db
+        .getRepository(Client)
+        .createQueryBuilder('c')
+        .where(
+          'c.tenantId = :tenantId AND (c.successCode = ANY(:codes) OR c.id = ANY(CAST(:ids AS uuid[])))',
+          {
+            tenantId: scope.tenantId,
+            codes: clientCodes,
+            ids: [...adoptions.values()],
+          },
+        )
+        .getMany();
+      return planSuccess({
+        clients,
+        policies,
+        products,
+        applications,
+        existingClients: new Map(
+          existingClients.map((item) => {
+            const { successCode, ...rest } = withoutNulls(item) as Client;
+            const clientCode = successCode ?? codes.get(item.id)!;
+            return [clientCode, { ...rest, clientCode } as ExistingClient];
+          }),
+        ),
+        existingPolicies: new Map(
+          existingPolicies.map((item) => {
+            const {
+              holderClientId,
+              insuredClientId,
+              clientIds: _ids,
+              ...rest
+            } = withoutNulls(item) as Policy;
+            return [
+              item.policyNo,
+              {
+                ...rest,
+                holderClientCode: coded(holderClientId),
+                insuredClientCode: coded(insuredClientId),
+                clients: item.clients.map(({ clientId, ...link }) => ({
+                  ...link,
+                  clientCode: coded(clientId)!,
+                })),
+                products: item.products.map(
+                  ({ insuredClientId: id, ...line }) => ({
+                    ...line,
+                    insuredCode: coded(id) ?? '',
+                  }),
+                ),
+              } as unknown as ExistingPolicy,
+            ];
+          }),
+        ),
+        existingApplications: new Map(
+          existingApplications.map((item) => {
+            const { clientId, ...rest } = withoutNulls(item) as Application;
+            return [
+              item.applicationNo,
+              {
+                ...rest,
+                clientCode: coded(clientId),
+              } as unknown as ExistingApplication,
+            ];
+          }),
+        ),
+        knownAgents,
+        uploader,
+        now,
+      });
+    };
+
+    let plan = await planWith(new Map());
+    let adoptions = new Map<string, string>();
+    // No row could adopt anyone: the plan above is the plan
+    if (adoptionsFrom(policies.map((row) => row.data)).size > 0) {
+      // Section 12.2 + IMP-18: only a row the plan accepts speaks for its policy, and of those
+      // only the first. A row refused (out_of_scope, agent_not_found, split_total...) never
+      // gives anyone a code, so an uploader cannot take over another agent's client.
+      const refused = new Set(
+        (plan.sheets[SUCCESS_SHEETS.policies]?.issues ?? [])
+          .filter((issue) => issue.severity === 'error')
+          .map((issue) => issue.row),
+      );
+      const accepted = new Set(plan.policies.map((item) => item.state.policyNo));
+      const firstRows = new Map<string, ParsedPolicyRow>();
+      for (const row of policies)
+        if (
+          accepted.has(row.data.policyNo) &&
+          !refused.has(row.rowNo) &&
+          !firstRows.has(row.data.policyNo)
+        )
+          firstRows.set(row.data.policyNo, row.data);
+      adoptions = adoptionsFrom(firstRows.values());
+      if (adoptions.size > 0) plan = await planWith(adoptions);
+    }
     return {
       ...plan,
       adoptions: [...adoptions].map(([clientCode, clientId]) => ({
@@ -1220,9 +1303,7 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
           // names are, as holderName and insuredName).
           const written = plan.changes.filter(
             (item) =>
-              !write.failed.has(
-                failedKey(CHANGE_SHEETS[item.entity], item.entityKey),
-              ) &&
+              !write.failed.has(changeFailedKey(item)) &&
               item.field !== 'holderClientCode' &&
               item.field !== 'insuredClientCode',
           );
@@ -1527,6 +1608,7 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
         meta: {
           fileName: current.fileName,
           kind: current.kind,
+          scope: current.scope,
           ...totals,
           sheets: sheets
             .filter((sheet) => sheet.status === 'READY')
@@ -1704,6 +1786,7 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
     return {
       id: item.id,
       kind: item.kind,
+      scope: item.scope,
       fileName: item.fileName,
       snapshotDate: item.snapshotDate,
       status: item.status,
@@ -1787,10 +1870,39 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * CLAUDE.md rule 3 (decided 27/11/2026): a lead file's rows are keyed by the customer's phone, and
+   * an error can quote a phone it refused. Whoever reads another person's import with
+   * `imports.view_all` (Admin) gets them masked; the uploader and the GA director see them.
+   */
+  private problemView(actor: Actor, found: Import) {
+    const sees =
+      found.userId === actor.id || actor.roles.includes(Role.GAD);
+    // The messages that quote a customer's phone: a lead's, or the customer of an activity (an
+    // agent's own phone on 01_Agents is not one)
+    const quotesPhone = (item: ImportError) =>
+      found.kind === 'LEADS'
+        ? item.code === 'invalid_phone' || item.code === 'padded_key'
+        : item.code === 'invalid_phone' && item.sheet !== AGENTS_SHEET.name;
+    return (item: ImportError) => {
+      if (sees) return { recordKey: item.recordKey, messageVi: item.messageVi };
+      return {
+        recordKey:
+          found.kind === 'LEADS' && item.recordKey
+            ? maskPhone(item.recordKey)
+            : item.recordKey,
+        messageVi: quotesPhone(item)
+          ? importMessage(item.code, { v: PHONE_HIDDEN })
+          : item.messageVi,
+      };
+    };
+  }
+
   async listErrors(actor: Actor, id: string, query: ListImportErrorsQueryDto) {
     const scope = this.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const found = await this.readable(actor, id, db);
+      const view = this.problemView(actor, found);
       const [items, total] = await db.getRepository(ImportError).findAndCount({
         where: {
           tenantId: scope.tenantId,
@@ -1809,8 +1921,7 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
           row: item.row,
           column: item.column,
           code: item.code,
-          recordKey: item.recordKey,
-          messageVi: item.messageVi,
+          ...view(item),
           severity: item.severity,
         })),
         page: query.page,
@@ -1824,21 +1935,25 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
     const scope = this.scopeOf(actor);
     const items = await this.tenantDb.run(scope, async (db) => {
       const found = await this.readable(actor, id, db);
-      return db.getRepository(ImportError).find({
-        where: { tenantId: scope.tenantId, importId: found.id },
-        order: { sheet: 'ASC', row: 'ASC', id: 'ASC' },
+      const view = this.problemView(actor, found);
+      return (
+        await db.getRepository(ImportError).find({
+          where: { tenantId: scope.tenantId, importId: found.id },
+          order: { sheet: 'ASC', row: 'ASC', id: 'ASC' },
+        })
+      ).map((item) => {
+        const { recordKey, messageVi } = view(item);
+        return {
+          sheet: item.sheet,
+          row: item.row,
+          column: item.column ?? undefined,
+          recordKey: recordKey ?? undefined,
+          severity: item.severity,
+          messageVi,
+        };
       });
     });
-    return buildErrorReport(
-      items.map((item) => ({
-        sheet: item.sheet,
-        row: item.row,
-        column: item.column ?? undefined,
-        recordKey: item.recordKey ?? undefined,
-        severity: item.severity,
-        messageVi: item.messageVi,
-      })),
-    );
+    return buildErrorReport(items);
   }
 
   template(

@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
 import { connection } from './support/collections.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -165,17 +165,60 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
       (await tree(head)).find((agent) => agent.agentCode === '00100096'),
     ).toMatchObject({ name: 'Đại Lý Có Sẵn', rank: 'FC', managerCode: UM });
 
-    // A staff role takes no place on the tree, whatever code it carries
+    // Decided 29/11/2026: Admin sells too, so their code joins the tree as FC under the director
     const staff = await invite(head, {
       email: 'nhan.vien@test.local',
       name: 'Nhân Viên Văn Phòng',
       roles: ['ADMIN'],
       agentCode: '00100093',
     }).expect(201);
-    expect(staff.body.addedToTree).toBe(false);
+    expect(staff.body.addedToTree).toBe(true);
     expect(
-      (await tree(head)).some((agent) => agent.agentCode === '00100093'),
-    ).toBe(false);
+      (await tree(head)).find((agent) => agent.agentCode === '00100093'),
+    ).toMatchObject({ rank: 'FC', managerCode: '00100001' });
+  });
+
+  it('the API refuses an end date before the start date, as the agent form does', async () => {
+    const early = await head
+      .post(`${API}/agents`)
+      .send({
+        agentCode: '00100085',
+        name: 'Đại Lý Ngày Sai',
+        rank: 'FC',
+        status: 'Đang hoạt động',
+        startDate: '2026-01-01',
+        endDate: '2025-12-31',
+        managerCode: UM,
+      })
+      .expect(400);
+    expect(early.body.error).toBe('end_before_start');
+
+    await head
+      .post(`${API}/agents`)
+      .send({
+        agentCode: '00100085',
+        name: 'Đại Lý Ngày Sai',
+        rank: 'FC',
+        status: 'Đang hoạt động',
+        startDate: '2026-01-01',
+        managerCode: UM,
+      })
+      .expect(201);
+    // An update is checked against the date the agent keeps
+    const edited = await head
+      .patch(`${API}/agents/00100085`)
+      .send({ endDate: '2025-06-01' })
+      .expect(400);
+    expect(edited.body.error).toBe('end_before_start');
+    await head
+      .patch(`${API}/agents/00100085`)
+      .send({ startDate: '2025-01-01', endDate: '2025-06-01' })
+      .expect(200);
+    const later = await head
+      .patch(`${API}/agents/00100085`)
+      .send({ startDate: '2025-07-01' })
+      .expect(400);
+    expect(later.body.error).toBe('end_before_start');
   });
 
   it('editing an account onto an agent role with a new code adds it then', async () => {
@@ -184,6 +227,8 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
         email: 'sau.nay@test.local',
         name: 'Trưởng Nhóm Sau Này',
         roles: ['ADMIN'],
+        // Every account carries a code since 29/11/2026; this one changes to a new code below
+        agentCode: '00100089',
       }).expect(201)
     ).body.user.id as string;
 
@@ -191,7 +236,10 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
       .patch(`${API}/users/${id}`)
       .send({ roles: ['UM'], agentCode: '00100094', managerCode: BM })
       .expect(200);
-    expect(saved.body).toMatchObject({ agentCode: '00100094', addedToTree: true });
+    expect(saved.body).toMatchObject({
+      agentCode: '00100094',
+      addedToTree: true,
+    });
     expect(
       (await tree(head)).find((agent) => agent.agentCode === '00100094'),
     ).toMatchObject({ rank: 'UM', managerCode: BM });
@@ -214,20 +262,20 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
         email: `cap.thap.${managerCode}@test.local`,
         name: 'Trưởng Nhóm Sai Cấp',
         roles: ['UM'],
-        agentCode: '00100097',
+        agentCode: '00100087',
         managerCode,
       }).expect(400);
       expect(refused.body.error).toBe('manager_rank_too_low');
     }
     expect(
-      (await tree(head)).some((agent) => agent.agentCode === '00100097'),
+      (await tree(head)).some((agent) => agent.agentCode === '00100087'),
     ).toBe(false);
     // A BM is above a UM
     await invite(head, {
       email: 'cap.dung@test.local',
       name: 'Trưởng Nhóm Đúng Cấp',
       roles: ['UM'],
-      agentCode: '00100097',
+      agentCode: '00100087',
       managerCode: BM,
     }).expect(201);
   });
@@ -262,5 +310,113 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(
       (await tree(head2)).some((agent) => agent.agentCode === '00100091'),
     ).toBe(false);
+  });
+
+  it('a GA created by the Platform Admin has its director at the top of the tree (decided 29/11/2026)', async () => {
+    const admin = request.agent(app.getHttpServer());
+    await admin
+      .post(`${API}/auth/sign-in/email`)
+      .send({
+        email: process.env.PLATFORM_ADMIN_EMAIL,
+        password: process.env.PLATFORM_ADMIN_PASSWORD,
+      })
+      .expect(200);
+    const { body } = await admin
+      .post(`${API}/platform/tenants`)
+      .send({
+        gaCode: 'GA-TREE',
+        name: 'GA có cây',
+        head: {
+          email: 'giamdoc@ga-tree.test.local',
+          name: 'Giám Đốc Cây',
+          agentCode: '00900001',
+        },
+      })
+      .expect(201);
+    const director = request.agent(app.getHttpServer());
+    await director
+      .post(`${API}/invites/accept`)
+      .send({ token: body.inviteUrl.split('/invite/')[1], password: PASSWORD })
+      .expect(201);
+
+    expect(await tree(director)).toEqual([
+      expect.objectContaining({
+        agentCode: '00900001',
+        rank: 'SUM',
+        managerCode: null,
+        depth: 0,
+      }),
+    ]);
+    // The first staff member already has someone above them
+    const fc = {
+      email: 'fc@ga-tree.test.local',
+      name: 'Tư Vấn Cây',
+      roles: ['FC'],
+      agentCode: '00900002',
+    };
+    expect((await invite(director, fc).expect(400)).body.error).toBe(
+      'manager_required',
+    );
+    await invite(director, { ...fc, managerCode: '00900001' }).expect(201);
+    expect(
+      (await tree(director)).find((agent) => agent.agentCode === '00900002'),
+    ).toMatchObject({ ancestors: ['00900001'], depth: 1 });
+  });
+
+  it('decided 29/11/2026: an Admin with an agent code sits under the director as FC and sells', async () => {
+    const DIRECTOR = '00100001';
+    const ADMIN_CODE = '00100095';
+    const [account] = (
+      await head
+        .get(`${API}/users`)
+        .query({ q: demoEmail(1, 'admin') })
+        .expect(200)
+    ).body.items as { id: string }[];
+    // The manager sent with it is ignored: an Admin always goes under the director
+    const saved = await head
+      .patch(`${API}/users/${account.id}`)
+      .send({ agentCode: ADMIN_CODE, managerCode: UM })
+      .expect(200);
+    expect(saved.body.addedToTree).toBe(true);
+    expect(
+      (await tree(head)).find((agent) => agent.agentCode === ADMIN_CODE),
+    ).toMatchObject({
+      rank: 'FC',
+      managerCode: DIRECTOR,
+      ancestors: [DIRECTOR],
+      depth: 1,
+    });
+
+    // Admin adds a client of their own
+    const admin = await as('admin');
+    const { body } = await admin
+      .post(`${API}/clients`)
+      .send({ policyNo: '500000095', role: 'PO', name: 'Khách Của Quản Trị' })
+      .expect(201);
+    const stored = await connection
+      .collection('clients')
+      .findOne({ _id: body.id });
+    expect(stored?.ownerAgentCodes).toEqual([ADMIN_CODE]);
+
+    // The director gives Admin a lead, at once
+    const lead = (
+      await head
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Lead Cho Quản Trị',
+          phone: '0912000095',
+          source: 'Facebook',
+        })
+        .expect(201)
+    ).body.id as string;
+    await head
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [lead], agentCode: ADMIN_CODE })
+      .expect(201);
+    const seen = (await admin.get(`${API}/leads/${lead}`).expect(200)).body
+      .lead as { assignedAgentCode: string; phone: string };
+    expect(seen.assignedAgentCode).toBe(ADMIN_CODE);
+    // Their own customer: Admin sees the phone (decided 27/11/2026)
+    expect(seen.phone).toBe('0912000095');
   });
 });

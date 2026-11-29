@@ -38,20 +38,20 @@ A transaction is one connection: never run queries of one `TenantDb.run` in para
 
 Tests do not prove the UI works, so for any visible change look at it in the built-in browser at 1280 px and 375 px (`resize_window`), and reset the viewport afterwards.
 
-- Use the throwaway pair `api-check` (port 4201, database `ga_crm_check`) and `web-api-check` (port 5174, `http://127.0.0.1:5174`), so the user's session and dev data stay untouched (`localhost` cookies are shared across ports). Create or refresh its data first; this drops only `ga_crm_check`:
+- Use the throwaway pair `api-check` (port 4201, database `ga_crm_check`) and `web-api-check` (port 5174, `http://127.0.0.1:5174`), so the user's session and dev data stay untouched (`localhost` cookies are shared across ports). There is no seed command, so create it empty and fill what the check needs through the app or the API:
 
   ```bash
-  cd /Users/ray/Desktop/GA-CRM && PG_DB=ga_crm_check npm run seed:reset
+  docker exec ga-crm-postgres psql -U crm_owner -d postgres -c 'CREATE DATABASE ga_crm_check' && PG_DB=ga_crm_check npm run db:migrate
   ```
 
   `api-check` writes chat files to its own bucket `ga-crm-check`, never `ga-crm`. Afterwards stop both previews and drop it: `docker exec ga-crm-postgres psql -U crm_owner -d postgres -c 'DROP DATABASE ga_crm_check WITH (FORCE)'`.
 - Never run two `backend` watchers at once on the same build output; stop one preview before starting another API.
 - With `DEV_ACCOUNT_SWITCHER=true` in `.env` (restart the API after changing it), the header and the sign-in page offer "Đổi tài khoản": pick any account of any GA, no password. Use it to move between roles instead of signing in again; tests force it off unless a suite sets it.
-- Accounts: after `npm run seed`, every demo account signs in with `Demo@2026`: `platform@gacrm.local`, and `<role>@gaN.gacrm.local` (`head`, the one GA director with agent code `00N00001`, then `admin`, `bm`, `um`, `fc`, `fc2`, `fc3`, `fc4`, `um2`). N is one of five regional GAs: 1 `GA-HN` Hà Nội, 2 `GA-HCM` Hồ Chí Minh, 3 `GA-MT` Miền Trung, 4 `GA-MN` Miền Nam, 5 `GA-MB` Miền Bắc (`DEMO_TENANTS` in `backend/src/seed/demo-data.ts`). Tests compare GA 1 with GA 2 (TEN-7).
+- Accounts: demo data lives only in the Docker database (the seed code was removed on 29/11/2026). The dev database has the GA `GA-TEST`: its director `giamdoc@gatest.gacrm.local` (agent code `00900001`) and `<role>@gatest.gacrm.local` (`admin`, `bm`, `um`, `fc`, `fc2`, `fc3`, `fc4`, `um2`), all with password `Demo@2026`, plus `platform@gacrm.local`. Integration tests build their own GAs from `test/support/demo-data.ts` (`<role>@gaN.gacrm.local`, GA 1 against GA 2 for TEN-7).
 - The user also tries the app and may have changed dev data; demo accounts can be disabled or have extra roles. Check before assuming a bug, and do not revert their changes.
 - After a layout change, measure rather than eyeball: `document.documentElement.scrollHeight - innerHeight` must be 0 from 768 px up, and a modal's `getBoundingClientRect().height` must match before and after submitting an empty form.
 - After a UI change on a list, reload it with filters and a dialog open, and confirm the state returns.
-- Sign-in is limited to 60 per minute per IP. Wrong passwords count 5 per minute per account and 50 per 15 minutes per IP, and 10 in a row from one IP lock that account and IP for 15-60 minutes. Read `Retry-After`; `npm run seed` clears `login_attempts`. Switch accounts with an in-page `fetch` to save attempts.
+- Sign-in is limited to 60 per minute per IP. Wrong passwords count 5 per minute per account and 50 per 15 minutes per IP, and 10 in a row from one IP lock that account and IP for 15-60 minutes. Read `Retry-After`; in dev, delete the rows of `login_attempts` to clear it. Switch accounts with an in-page `fetch` to save attempts.
 - Buttons that call outside services (AI key test, AI model list after a key is saved) send data to real providers: test those paths through the API with fakes, not by clicking.
 - The session cookie is shared across ports on `localhost`, so signing in on Swagger replaces the app's session.
 - In Swagger, set the request body with `form_input`; select-all and typing merges into the old text and produces a 400 `invalid_input` without `issues`.
@@ -60,4 +60,4 @@ Tests do not prove the UI works, so for any visible change look at it in the bui
 
 ## Reset dev data
 
-`npm run seed:reset` drops the dev database `ga_crm`, recreates it from the migrations and seeds it; the roles stay. Everything the user entered is lost, so run it only when they say yes, and stop the preview servers first. Never use `docker compose down -v`: it deletes the Postgres and MinIO volumes, that is every piece of dev data and every uploaded file. Clean up after any test that changes dev data, and report what was left behind.
+There is no seed command: the demo data in the dev database `ga_crm` is all there is, so never drop or empty it without the user's yes. Never use `docker compose down -v`: it deletes the Postgres and MinIO volumes, that is every piece of dev data and every uploaded file. Clean up after any test that changes dev data, and report what was left behind.

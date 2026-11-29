@@ -7,7 +7,7 @@ import { ownerDb } from './support/owner-db.js';
 import { ObjectStorage } from '../src/core/storage/object-storage.js';
 import { ChatNoticesService } from '../src/modules/chat/chat-notices.service.js';
 import { PresenceService } from '../src/modules/presence/presence.service.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';

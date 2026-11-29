@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch, Controller } from 'react-hook-form'
 import type { UseFormReturn } from 'react-hook-form'
 import { z } from 'zod'
-import { Alert, Badge, Button, Card, ConfirmDialog, Container, Dialog, Field, FormError, Input, MODAL_FOOTER, PageHeader, Select, Spinner, Checkbox } from '../components/ui'
+import { Alert, Badge, Button, Card, ConfirmDialog, Container, Dialog, DialogForm, Field, FormError, Input, PageHeader, Select, Spinner, Checkbox } from '../components/ui'
 import { formatDateTime, t } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { api, errorMessage } from '../lib/api'
@@ -58,27 +58,22 @@ function KeyForm({ provider, onClose }: { provider: Provider; onClose: () => voi
   })
   const tooShort = apiKey.trim().length > 0 && apiKey.trim().length < 8
   return (
-    <form
-      noValidate
+    <DialogForm
       onSubmit={(event) => {
         event.preventDefault()
         if (apiKey.trim().length >= 8) save.mutate()
       }}
+      onCancel={onClose}
+      submitLabel={t('ai.saveKey')}
+      pending={save.isPending}
+      submitDisabled={apiKey.trim().length < 8}
+      error={save.isError ? errorMessage(save.error) : undefined}
     >
       <p className="mb-3 text-caption text-ink-meta">{t('ai.keyHelp')}</p>
       <Field label={t('ai.apiKey')} htmlFor="ai-key" required error={tooShort ? t('ai.keyTooShort') : undefined}>
         <Input id="ai-key" type="password" autoComplete="off" maxLength={500} placeholder={t('placeholder.apiKey')} value={apiKey} aria-invalid={tooShort} onChange={(event) => setApiKey(event.target.value)} />
       </Field>
-      <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={apiKey.trim().length < 8 || save.isPending}>
-          {t('ai.saveKey')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 

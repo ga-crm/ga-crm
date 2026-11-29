@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { MessageList } from '../components/chat/MessageList'
-import { Alert, Button, Card, Dialog, EmptyState, FilterBand, Notice, PageHeader, Pagination, SearchInput, Spinner, TableScroll } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import { Alert, Button, Card, Dialog, DialogBody, DialogFooter, EmptyState, FilterBand, Notice, PageHeader, Pagination, SearchInput, Spinner } from '../components/ui'
 import { formatDateTime, t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { queries } from '../lib/queries'
@@ -13,23 +14,25 @@ import { useUrlState } from '../lib/useUrlState'
 function ReviewDialog({ item, onClose }: { item: ChatReviewItem | null; onClose: () => void }) {
   const read = useQuery({ ...queries.chatReviewMessages(item?.id ?? ''), enabled: !!item })
   return (
-    <Dialog title={item ? (item.title ?? item.memberNames.join(', ')) : ''} open={!!item} onClose={onClose} wide>
-      <Notice>{t('chatReview.audited')}</Notice>
-      <div className="mt-3 h-[min(60dvh,32rem)] overflow-y-auto rounded-md border border-band p-3">
-        {read.isPending && <Spinner />}
-        {read.isError && <Alert>{errorMessage(read.error)}</Alert>}
-        {read.data && (
-          <>
-            {read.data.hasMore && <p className="mb-2 text-center text-caption text-ink-meta">{t('chatReview.latestOnly')}</p>}
-            <MessageList messages={read.data.items} members={read.data.conversation.members} meId={null} group />
-          </>
-        )}
-      </div>
-      <div className="mt-4 flex justify-end">
+    <Dialog title={item ? (item.title ?? item.memberNames.join(', ')) : ''} open={!!item} onClose={onClose} size="xl">
+      <DialogBody>
+        <Notice>{t('chatReview.audited')}</Notice>
+        <div className="mt-3 h-[min(60dvh,32rem)] overflow-y-auto rounded-md border border-band p-3">
+          {read.isPending && <Spinner />}
+          {read.isError && <Alert>{errorMessage(read.error)}</Alert>}
+          {read.data && (
+            <>
+              {read.data.hasMore && <p className="mb-2 text-center text-caption text-ink-meta">{t('chatReview.latestOnly')}</p>}
+              <MessageList messages={read.data.items} members={read.data.conversation.members} meId={null} group />
+            </>
+          )}
+        </div>
+      </DialogBody>
+      <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {t('common.close')}
         </Button>
-      </div>
+      </DialogFooter>
     </Dialog>
   )
 }
@@ -54,47 +57,42 @@ export function ChatReviewPage() {
         {list.data && list.data.items.length === 0 && <EmptyState>{search.committed ? t('chatReview.noMatch') : t('chatReview.empty')}</EmptyState>}
         {list.data && list.data.items.length > 0 && (
           <>
-            <TableScroll loading={list.isPlaceholderData}>
-              <table className="data-table min-w-[640px] table-fixed">
-                <colgroup>
-                  <col />
-                  <col className="w-28" />
-                  <col className="w-40" />
-                  <col className="w-24" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('chatReview.conversation')}</th>
-                    <th scope="col">{t('chatReview.messages')}</th>
-                    <th scope="col">{t('chatReview.last')}</th>
-                    <th scope="col" className="col-actions">
-                      <span className="sr-only">{t('common.actions')}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.data.items.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <p className="truncate font-medium text-ink" title={item.title ?? undefined}>
-                          {item.kind === 'GROUP' ? item.title : t('chatReview.direct')}
-                        </p>
-                        <p className="truncate text-ink-meta" title={item.memberNames.join(', ')}>
-                          {item.memberNames.join(', ')}
-                        </p>
-                      </td>
-                      <td className="tabular-nums">{item.messages}</td>
-                      <td className="whitespace-nowrap text-ink-meta">{formatDateTime(item.lastMessageAt)}</td>
-                      <td className="col-actions">
-                        <Button variant="ghost" onClick={() => setViewing(item)}>
-                          {t('chatReview.read')}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <DataTable<ChatReviewItem>
+              rows={list.data.items}
+              rowKey="id"
+              loading={list.isPlaceholderData}
+              minWidth={640}
+              columns={[
+                {
+                  key: 'conversation',
+                  title: t('chatReview.conversation'),
+                  width: 280,
+                  render: (_value, item) => (
+                    <>
+                      <p className="truncate font-medium text-ink" title={item.title ?? undefined}>
+                        {item.kind === 'GROUP' ? item.title : t('chatReview.direct')}
+                      </p>
+                      <p className="truncate text-ink-meta" title={item.memberNames.join(', ')}>
+                        {item.memberNames.join(', ')}
+                      </p>
+                    </>
+                  ),
+                },
+                { key: 'messages', title: t('chatReview.messages'), width: 112, className: 'tabular-nums', render: (_value, item) => item.messages },
+                { key: 'last', title: t('chatReview.last'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, item) => formatDateTime(item.lastMessageAt) },
+                {
+                  key: 'actions',
+                  title: <span className="sr-only">{t('common.actions')}</span>,
+                  width: 96,
+                  fixed: 'right',
+                  render: (_value, item) => (
+                    <Button variant="ghost" onClick={() => setViewing(item)}>
+                      {t('chatReview.read')}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
             <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={(page) => url.set({ page }, { push: true })} onPageSize={(pageSize) => url.set({ pageSize, page: null })} />
           </>
         )}

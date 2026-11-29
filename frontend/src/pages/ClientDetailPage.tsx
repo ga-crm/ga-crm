@@ -1,16 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
+import { cn } from '@/lib/utils'
 import { Link, useParams } from 'react-router-dom'
 import { ClientLeadSource, CommentsCard, CoverageCard, NotesCard, SignalsCard } from '../components/ClientCare'
 import { ClientCareRecords } from '../components/ClientCareRecords'
+import { DataTable } from '../components/DataTable'
 import { FamilyTab } from '../components/ClientFamily'
 import { ClientHistory } from '../components/ClientHistory'
 import { ClientProgrammes } from '../components/ClientProgrammes'
 import { EditClientForm, PolicyForm } from '../components/ClientForms'
 import { PolicyDetail } from '../components/PolicyDetail'
 import { TierBadge } from '../components/TierBadge'
+import { VerifiedMark } from '../components/VerifiedMark'
 import { Fact, PolicyBadges } from '../components/PolicyParts'
+import { FACT_GRID } from '../lib/factGrid'
 import { money, policySumAssured, yesNo } from '../lib/clientLabels'
 import { Alert, Button, ConfirmDialog, Container, Dialog, EmptyState, Notice, Panel, RowMenu, Spinner, TabBar } from '../components/ui'
 import { formatDateTime, formatVnd, t } from '../i18n'
@@ -23,17 +28,21 @@ import { useUrlState } from '../lib/useUrlState'
 import type { ClientDetail, ClientPolicy } from '../lib/types'
 import { NotFoundPage } from './ForbiddenPage'
 
+/** The facts "Thông tin cơ bản" counts as complete, with how each is named in the tooltip. */
+/** Decided 29/11/2026: every basic fact is filled (hasBasicFacts in the API), so the name gets a check. */
+const hasBasicFacts = (client: ClientDetail['client']) =>
+  !!client.phone && !!(client.dob || client.birthDayMonth) && !!client.gender && !!client.maritalStatus && !!client.tier && client.agents.length > 0
+
 /**
  * CUS-15, reshaped 26/11/2026: "Thông tin cơ bản", the client in short. What Success adds (its
- * policy counts, D-Connect, eKYC, the ID-card flag, loyalty points) shows only when there is a value.
+ * policy counts, eKYC, the ID-card flag, loyalty points) shows only when there is a value.
  */
 function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => void }) {
   const { client } = detail
   const active = detail.policies.filter((policy) => policy.active).length
-  const dconnect = [yesNo(client.usesDconnect), client.dconnectLastLoginAt && t('clients.lastLogin', { at: formatDateTime(client.dconnectLastLoginAt) })].filter(Boolean).join(' · ')
   const ekyc = [yesNo(client.ekycRegistered), client.ekycRegisteredAt && formatDateTime(client.ekycRegisteredAt)].filter(Boolean).join(' · ')
   return (
-    <section className="rounded-lg bg-chrome p-5">
+    <section className="rounded-lg border border-band bg-canvas p-5">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-subhead text-ink">{t('clients.info')}</h2>
         {detail.canEdit && (
@@ -43,7 +52,7 @@ function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => vo
         )}
       </div>
       {client.manual && <p className="mb-2 text-caption text-ink-meta">{t('clients.manualNote')}</p>}
-      <dl className="grid gap-x-8 md:grid-cols-2 xl:grid-cols-3">
+      <dl className={FACT_GRID.three}>
         <Fact narrow label={t('clients.phone')} value={client.phone ? `${client.phone} · ${t('clients.phoneKept')}` : null} />
         <Fact narrow label={t('clients.tier')}>{client.tier ? <TierBadge tier={client.tier} /> : '-'}</Fact>
         <Fact narrow label={t('clients.dobAndBand')} value={showDate(client.dob) ?? client.birthDayMonth} />
@@ -54,7 +63,6 @@ function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => vo
         {(client.activePolicies !== null || client.lapsedPolicies !== null) && (
           <Fact narrow label={t('clients.successPolicies')} value={t('clients.successPoliciesValue', { active: client.activePolicies ?? 0, lapsed: client.lapsedPolicies ?? 0 })} />
         )}
-        {dconnect && <Fact narrow label={t('clients.dconnect')} value={dconnect} />}
         {ekyc && <Fact narrow label={t('clients.ekyc')} value={ekyc} />}
         {/* PDP-1: only whether it was updated; the number is never stored */}
         {client.idUpdated !== null && <Fact narrow label={t('clients.idUpdated')} value={yesNo(client.idUpdated)} />}
@@ -65,18 +73,35 @@ function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => vo
 }
 
 /** CUS-15: one policy, in short; the policy page has every field (decided 25/11/2026). */
-function PolicyCard({ policy, onOpen, onEdit, onDelete }: { policy: ClientPolicy; onOpen: () => void; onEdit?: () => void; onDelete?: () => void }) {
+function PolicyCard({ policy, defaultOpen, onOpen, onEdit, onDelete }: { policy: ClientPolicy; /** Decided 29/11/2026: the details fold away, open when the client has one policy. */ defaultOpen: boolean; onOpen: () => void; onEdit?: () => void; onDelete?: () => void }) {
+  const [open, setOpen] = useState(defaultOpen)
   return (
-    <Panel as="article" className="p-5">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="text-subhead tabular-nums">
-          <button type="button" className="cursor-pointer text-primary hover:underline" onClick={onOpen}>
-            {t('clients.policyNo', { no: policy.policyNo })}
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+    <Panel as="article" className="p-0 sm:p-0">
+      <header className="flex items-start gap-2 px-4 py-3 sm:px-5">
+        <span className="flex min-w-0 flex-1 items-start gap-2">
+        <CollapsibleTrigger asChild>
+          <button type="button" aria-label={t(open ? 'clients.policyHide' : 'clients.policyShow', { no: policy.policyNo })} className="-ml-1 flex size-8 flex-none cursor-pointer items-center justify-center rounded-md text-ink-meta transition-colors hover:bg-chrome hover:text-ink">
+            <ChevronDown aria-hidden size={18} className={cn('transition-transform duration-200 ease-out motion-reduce:transition-none', !open && '-rotate-90')} />
           </button>
-        </h3>
-        <PolicyBadges policy={policy} />
+        </CollapsibleTrigger>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-h-8 flex-wrap items-center gap-2">
+            <h3 className="text-subhead tabular-nums">
+              <button type="button" className="cursor-pointer text-primary hover:underline" onClick={onOpen}>
+                {t('clients.policyNo', { no: policy.policyNo })}
+              </button>
+            </h3>
+            <PolicyBadges policy={policy} />
+          </span>
+          {/* Folded, the line under the number still says what is due */}
+          {!open && policy.premiumDueDate && (
+            <span className="mt-0.5 block text-caption text-ink-meta tabular-nums">{t('clients.policyDueShort', { date: showDate(policy.premiumDueDate) ?? '' })}</span>
+          )}
+        </span>
+        </span>
         {(onEdit || onDelete) && (
-          <span className="ml-auto flex items-center gap-1">
+          <span className="flex flex-none items-center gap-1">
             {onEdit && (
               <Button variant="ghost" onClick={onEdit}>
                 {t('clients.editPolicy')}
@@ -87,7 +112,8 @@ function PolicyCard({ policy, onOpen, onEdit, onDelete }: { policy: ClientPolicy
           </span>
         )}
       </header>
-      <dl className="grid gap-x-6 xl:grid-cols-2">
+      <CollapsibleContent className="border-t border-band px-4 pt-2 pb-4 sm:px-5">
+      <dl className={FACT_GRID.twoWide}>
         <Fact narrow label={t('clients.holder')} value={policy.holderName} />
         <Fact narrow label={t('clients.insured')} value={policy.insuredName} />
         <Fact narrow label={t('clients.sumAssuredPolicy')} value={money(policySumAssured(policy))} />
@@ -101,7 +127,9 @@ function PolicyCard({ policy, onOpen, onEdit, onDelete }: { policy: ClientPolicy
         {t('clients.viewPolicy')}
         <ArrowRight size={14} aria-hidden />
       </button>
+      </CollapsibleContent>
     </Panel>
+    </Collapsible>
   )
 }
 
@@ -111,47 +139,27 @@ function Applications({ detail }: { detail: ClientDetail }) {
   return (
     <section>
       <h2 className="mb-2 text-subhead text-ink">{t('clients.applications', { count: detail.applications.length })}</h2>
-      <div className="overflow-x-auto">
-        <table className="data-table min-w-[1000px] table-fixed">
-          <colgroup>
-            <col className="w-[130px]" />
-            <col />
-            <col className="w-[220px]" />
-            <col className="w-[120px]" />
-            <col className="w-[120px]" />
-            <col className="w-[200px]" />
-            <col className="w-[140px]" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>{t('clients.applicationNo')}</th>
-              <th>{t('clients.agent')}</th>
-              <th>{t('clients.applicationProduct')}</th>
-              <th>{t('clients.created')}</th>
-              <th>{t('clients.issued')}</th>
-              <th>{t('clients.applicationStatus')}</th>
-              <th className="text-right">{t('clients.ape')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.applications.map((application) => (
-              <tr key={application.applicationNo}>
-                <td className="tabular-nums">{application.applicationNo}</td>
-                <td className="truncate">{`${application.agentName ?? application.agentCode} (${application.agentCode})`}</td>
-                <td className="truncate" title={application.productName ?? application.productCode ?? undefined}>
-                  {application.productName ?? application.productCode ?? '-'}
-                </td>
-                <td>{showDate(application.createdDate)}</td>
-                <td>{showDate(application.issuedDate) ?? '-'}</td>
-                <td className="truncate" title={application.status}>
-                  {application.status}
-                </td>
-                <td className="text-right tabular-nums">{formatVnd(application.apeVnd)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable<ClientDetail['applications'][number]>
+        rows={detail.applications}
+        rowKey="applicationNo"
+        minWidth={1000}
+        fill={false}
+        columns={[
+          { key: 'applicationNo', title: t('clients.applicationNo'), width: 130, className: 'tabular-nums', render: (_value, application) => application.applicationNo },
+          { key: 'agent', title: t('clients.agent'), width: 240, ellipsis: { showTitle: false }, render: (_value, application) => `${application.agentName ?? application.agentCode} (${application.agentCode})` },
+          {
+            key: 'product',
+            title: t('clients.applicationProduct'),
+            width: 220,
+            ellipsis: true,
+            render: (_value, application) => <span title={application.productName ?? application.productCode ?? undefined}>{application.productName ?? application.productCode ?? '-'}</span>,
+          },
+          { key: 'created', title: t('clients.created'), width: 120, render: (_value, application) => showDate(application.createdDate) },
+          { key: 'issued', title: t('clients.issued'), width: 120, render: (_value, application) => showDate(application.issuedDate) ?? '-' },
+          { key: 'status', title: t('clients.applicationStatus'), width: 200, ellipsis: true, render: (_value, application) => <span title={application.status}>{application.status}</span> },
+          { key: 'ape', title: t('clients.ape'), width: 140, align: 'right', className: 'tabular-nums', render: (_value, application) => formatVnd(application.apeVnd) },
+        ]}
+      />
     </section>
   )
 }
@@ -198,13 +206,14 @@ export function ClientDetailPage() {
         <ArrowLeft size={14} aria-hidden />
         {t('clients.back')}
       </Link>
-      <header className="mt-2 mb-4">
+      {/* Decided 29/11/2026: the tier on the name's line, and a check when the basic facts are all there */}
+      <header className="mt-2 mb-4 flex flex-wrap items-center gap-2">
         <h1 className="text-page-title text-ink">{detail.client.name}</h1>
-        {detail.client.tier && <TierBadge tier={detail.client.tier} className="mt-1" />}
+        {hasBasicFacts(detail.client) && <VerifiedMark />}
+        {detail.client.tier && <TierBadge tier={detail.client.tier} />}
       </header>
       {/* Section 16: "Lead nguồn" only when the client came from a lead (LEAD-34) */}
       <TabBar
-        className="mb-2"
         label={detail.client.name}
         value={tab}
         onValueChange={(key) => url.set({ tab: key === 'main' ? null : key, no: null })}
@@ -262,6 +271,7 @@ export function ClientDetailPage() {
                   <PolicyCard
                     key={policy.policyNo}
                     policy={policy}
+                    defaultOpen={detail.policies.length === 1}
                     onOpen={() => url.set({ no: policy.policyNo }, { push: true })}
                     onEdit={editPolicy(policy)}
                     onDelete={policy.canDelete ? () => setDeleting(policy) : undefined}
@@ -285,10 +295,10 @@ export function ClientDetailPage() {
           <CoverageCard detail={detail} />
         </div>
       )}
-      <Dialog wide title={t('clients.editTitle', { name: detail.client.name })} open={editing && detail.canEdit} onClose={() => url.set({ edit: null })}>
+      <Dialog size="xl" title={t('clients.editTitle', { name: detail.client.name })} open={editing && detail.canEdit} onClose={() => url.set({ edit: null })}>
         {editing && detail.canEdit && <EditClientForm detail={detail} onClose={() => url.set({ edit: null })} />}
       </Dialog>
-      <Dialog wide title={editedPolicy ? t('clients.editPolicyTitle', { no: editedPolicy.policyNo }) : t('clients.addPolicyTitle')} open={policyOpen} onClose={() => url.set({ policy: null })}>
+      <Dialog size="xl" title={editedPolicy ? t('clients.editPolicyTitle', { no: editedPolicy.policyNo }) : t('clients.addPolicyTitle')} open={policyOpen} onClose={() => url.set({ policy: null })}>
         {policyOpen && <PolicyForm key={policyKey} clientId={detail.client.id} policy={editedPolicy} onClose={() => url.set({ policy: null })} />}
       </Dialog>
       <ConfirmDialog

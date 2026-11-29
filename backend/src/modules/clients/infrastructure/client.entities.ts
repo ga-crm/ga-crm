@@ -90,8 +90,6 @@ export class Client {
   @text() gender: string | null;
   @text() maritalStatus: string | null;
   @int() loyaltyPoints: number | null;
-  @flag() usesDconnect: boolean | null;
-  @time() dconnectLastLoginAt: Date | null;
   /** PDP-1 */
   @flag() idUpdated: boolean | null;
   @flag() ekycRegistered: boolean | null;

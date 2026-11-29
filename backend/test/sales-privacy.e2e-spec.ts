@@ -1,15 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
 const FC = '00100004';
 const LEAD_PHONE = '0912000444';
-const LEAD_MASKED = '0912***444';
+const LEAD_MASKED = '**********';
 const CLIENT_PHONE = '0912000555';
-const CLIENT_MASKED = '0912***555';
+const CLIENT_MASKED = '**********';
 type Agent = ReturnType<typeof request.agent>;
 
 /**

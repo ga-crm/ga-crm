@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileUp, Plus, Trash2 } from 'lucide-react'
+import { AlarmClock, Columns3, FileUp, Table2, Handshake, MessageSquareText, Plus, Trash2, UserPlus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,18 +8,17 @@ import { z } from 'zod'
 import { hasPermission } from '../auth/access'
 import { canAssignLeads } from '../lib/nav'
 import { useContactDeadlineHours, useMe } from '../auth/useMe'
-import { buttonClass } from '../components/buttonStyles'
 import { LeadBoard } from '../components/LeadBoard'
 import { LeadAssignDialog } from '../components/LeadAssignDialog'
 import { OptionPicker } from '../components/OptionPicker'
 import { PlaceFields } from '../components/PlaceFields'
 import { ProvincePicker, WardPicker } from '../components/PlacePicker'
 import { ProductPicker } from '../components/ProductPicker'
-import { SavedFilters } from '../components/SavedFilters'
-import { Alert, Badge, Button, Card, Checkbox, ClearFilters, Container, Dialog, EmptyState, Field, FilterBand, FilterField, FormError, Input, MODAL_FOOTER, PageHeader, Pagination, SearchInput, Segmented, Select, SortButton, Spinner, TabBar, TableScroll, Textarea, WIDE_FORM_GRID } from '../components/ui'
+import { DataTable } from '../components/DataTable'
+import { Alert, Badge, Button, Card, Container, Dialog, EmptyState, Field, FilterBand, FilterField, FilterTags, Input, MoreFilters, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Segmented, Select, Spinner, TabBar, Textarea, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
-import { careTone, interestTone, showDate } from '../lib/leadLabels'
+import { careIcon, careTone, interestIcon, interestTone, showDate } from '../lib/leadLabels'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { useLeadOptions } from '../lib/leadOptions'
@@ -30,13 +29,16 @@ import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { optionalBirthDate, optionalEmail, optionalText, phoneField, requiredText } from '../lib/validation'
+import { OptionLabel } from '../components/OptionIcon'
 
-type TabKey = 'mine' | 'isNew' | 'newComment' | 'overdue' | 'all' | 'unassigned' | 'released'
+type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'all' | 'unassigned' | 'released'
 
 /** LEAD-36 */
 const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count: keyof LeadCounts; managerOnly?: boolean; query: Record<string, string> }[] = [
   { key: 'all', label: 'leads.tabAll', count: 'all', managerOnly: true, query: {} },
   { key: 'mine', label: 'leads.tabMine', count: 'mine', query: { mine: '1' } },
+  // Decided 29/11/2026: the leads someone supports are not theirs, but they need to find them
+  { key: 'supporting', label: 'leads.tabSupporting', count: 'supporting', query: { supporting: '1' } },
   { key: 'isNew', label: 'leads.tabNew', count: 'isNew', query: { isNew: '1' } },
   { key: 'newComment', label: 'leads.tabComment', count: 'newComment', query: { newComment: '1' } },
   { key: 'overdue', label: 'leads.tabOverdue', count: 'overdue', query: { overdue: '1' } },
@@ -54,7 +56,6 @@ const schema = z.object({
   // OPT-3: a typed value may become a catalogue label
   source: requiredText(60),
   // LEAD-3, changed 26/11/2026: may stay blank and be answered later
-  consent: z.enum(['', 'yes', 'no']),
   email: optionalEmail,
   // Decided 26/11/2026: the province and commune after 1/7/2025, and the street address
   provinceCode: z.string(),
@@ -81,13 +82,12 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
     resolver: zodResolver(schema),
     // Errors appear when leaving a field, then update while it is being corrected
     mode: 'onTouched',
-    defaultValues: { fullName: '', phone: '', source: '', consent: '', email: '', provinceCode: '', wardCode: '', addressLine: '', gender: '', dob: '', note: '', campaignId: '', assignedAgentCode: '', productCode: '' },
+    defaultValues: { fullName: '', phone: '', source: '', email: '', provinceCode: '', wardCode: '', addressLine: '', gender: '', dob: '', note: '', campaignId: '', assignedAgentCode: '', productCode: '' },
   })
   const create = useMutation({
-    mutationFn: ({ consent, email, provinceCode, wardCode, addressLine, gender, dob, note, campaignId, assignedAgentCode, productCode, ...required }: FormValues) =>
+    mutationFn: ({ email, provinceCode, wardCode, addressLine, gender, dob, note, campaignId, assignedAgentCode, productCode, ...required }: FormValues) =>
       api.post<{ id: string }>('/leads', {
         ...required,
-        ...(consent && { consent: consent === 'yes' }),
         email: email || undefined,
         provinceCode: provinceCode || undefined,
         wardCode: wardCode || undefined,
@@ -113,7 +113,7 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
   const { errors } = form.formState
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => create.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={create.isPending} error={create.isError && !errorField(create.error, FIELD_ERRORS) ? errorMessage(create.error) : undefined}>
       {!manages && <p className="mb-3 text-caption text-ink-meta">{t('leads.ownHint')}</p>}
       <div className={WIDE_FORM_GRID}>
         <Field label={t('leads.fullName')} htmlFor="lead-name" required error={errors.fullName?.message}>
@@ -122,22 +122,15 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
         <Field label={t('leads.phone')} htmlFor="lead-phone" required error={errors.phone?.message}>
           <Input id="lead-phone" placeholder={t('agents.phonePlaceholder')} inputMode="tel" aria-invalid={!!errors.phone} {...form.register('phone')} />
         </Field>
-        <Field label={t('leads.source')} htmlFor="lead-source" required error={errors.source?.message} hint={t('leads.sourceHint')}>
+        <Field label={t('leads.source')} htmlFor="lead-source" required error={errors.source?.message}>
           {/* OPT-13 (24/11/2026): pick one of the GA's shown sources or type a new one, which joins the list */}
           <Controller
             control={form.control}
             name="source"
             render={({ field, fieldState }) => (
-              <OptionPicker ref={field.ref} kind="source" joins id="lead-source" label={t('leads.source')} maxLength={60} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={fieldState.invalid} />
+              <OptionPicker ref={field.ref} kind="source" pickOnly id="lead-source" label={t('leads.source')} maxLength={60} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={fieldState.invalid} />
             )}
           />
-        </Field>
-        <Field label={t('leads.consent')} htmlFor="lead-consent" error={errors.consent?.message}>
-          <Select id="lead-consent" aria-invalid={!!errors.consent} {...form.register('consent')}>
-            <option value="">{t('leads.consentLater')}</option>
-            <option value="yes">{t('leads.consentYes')}</option>
-            <option value="no">{t('leads.consentNo')}</option>
-          </Select>
         </Field>
         <Field label={t('leads.email')} htmlFor="lead-email" error={errors.email?.message}>
           <Input id="lead-email" type="email" placeholder={t('placeholder.email')} aria-invalid={!!errors.email} {...form.register('email')} />
@@ -186,37 +179,34 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
       <Field label={t('leads.initialNote')} htmlFor="lead-note" error={errors.note?.message}>
         <Textarea id="lead-note" rows={2} placeholder={t('leads.notePlaceholder')} {...form.register('note')} />
       </Field>
-      <FormError message={create.isError && !errorField(create.error, FIELD_ERRORS) ? errorMessage(create.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={create.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
+/** The customer, first in the row: their name, then the phone with a button that copies it. */
 function CustomerCell({ lead }: { lead: LeadRow }) {
   return (
     <>
       <Link to={`/leads/${lead.id}`} title={lead.fullName} className="block truncate font-medium text-primary hover:underline">
         {lead.fullName}
       </Link>
-      <span className="block text-ink-meta tabular-nums">{lead.phone}</span>
-      {(lead.isNew || lead.newComment || lead.origin === 'FC_OWN' || lead.overdue || lead.supporting) && (
-        <span className="mt-1 flex flex-wrap gap-1">
-          {/* Decided 26/11/2026: seen only as a supporter, so the phone above is masked */}
-          {lead.supporting && <Badge tone="notable">{t('leads.badgeSupporting')}</Badge>}
-          {lead.overdue && <Badge tone="danger">{t('leads.badgeOverdue')}</Badge>}
-          {lead.isNew && <Badge tone="info">{t('leads.badgeNew')}</Badge>}
-          {lead.newComment && <Badge tone="notable">{t('leads.badgeComment')}</Badge>}
-          {lead.origin === 'FC_OWN' && <Badge tone="muted">{t('leads.badgeOwn')}</Badge>}
-        </span>
-      )}
+      <PhoneLine phone={lead.phone} name={lead.fullName} />
     </>
+  )
+}
+
+/** What needs attention on a lead, in its own column. */
+function SignalsCell({ lead }: { lead: LeadRow }) {
+  if (!(lead.isNew || lead.newComment || lead.origin === 'FC_OWN' || lead.overdue || lead.supporting)) return <NotSet tag>{t('common.noSignals')}</NotSet>
+  return (
+    <span className="flex flex-wrap gap-1">
+      {/* Decided 26/11/2026: seen only as a supporter, so the phone is masked */}
+      {lead.supporting && <Badge tone="notable" icon={Handshake}>{t('leads.badgeSupporting')}</Badge>}
+      {lead.overdue && <Badge tone="danger" icon={AlarmClock}>{t('leads.badgeOverdue')}</Badge>}
+      {lead.isNew && <Badge tone="info" icon={UserPlus}>{t('leads.badgeNew')}</Badge>}
+      {lead.newComment && <Badge tone="notable" icon={MessageSquareText}>{t('leads.badgeComment')}</Badge>}
+      {lead.origin === 'FC_OWN' && <Badge tone="muted" icon={UserRound}>{t('leads.badgeOwn')}</Badge>}
+    </span>
   )
 }
 
@@ -316,7 +306,33 @@ export function LeadsPage() {
   const canSelectMore = allOnPage && total > items.length && selected.size < Math.min(total, MAX_ASSIGN)
 
   const filtered = !!(search.input || interest || care || stage || source || campaignId || product || province || assignee || from || to)
-  const clearFilters = () => url.set({ q: null, interest: null, care: null, stage: null, source: null, campaign: null, product: null, province: null, ward: null, assignee: null, from: null, to: null, page: null })
+  // Decided 29/11/2026: what sits behind "Bộ lọc"; the search and the care status stay in view
+  const moreFilters = [interest, stage, source, campaignId, product, province, ward, tab.key !== 'unassigned' && tab.key !== 'mine' ? assignee : '', from, to].filter(Boolean).length
+  const clearMoreFilters = () => url.set({ interest: null, stage: null, source: null, campaign: null, product: null, province: null, ward: null, assignee: null, from: null, to: null, page: null })
+  const clearFilters = () => {
+    search.onChange('')
+    url.set({ q: null, interest: null, care: null, stage: null, source: null, campaign: null, product: null, province: null, ward: null, assignee: null, from: null, to: null, page: null })
+  }
+  // Decided 30/11/2026: every filter in use, by name and value, removable one by one
+  const products = useQuery({ ...queries.products(), enabled: !!product })
+  const provinces = useQuery({ ...queries.provinces(), enabled: !!province })
+  const wards = useQuery({ ...queries.wards(province), enabled: !!ward })
+  const drop = (patch: Record<string, null>) => () => url.set({ ...patch, page: null })
+  const agentName = (code: string) => (code === 'NONE' ? t('leads.unassigned') : code === 'DEPARTED' ? t('departed.filter') : (facets.data?.agents.find((agent) => agent.code === code)?.name ?? code))
+  const tags = [
+    search.committed && { key: 'q', label: t('leads.searchTag'), value: search.committed, onRemove: () => search.onChange('') },
+    care && { key: 'care', label: t('leads.care'), value: care === 'NONE' ? t('leads.noCare') : catalogue.label('care_status', care), onRemove: drop({ care: null }) },
+    interest && { key: 'interest', label: t('leads.interest'), value: interest === 'NONE' ? t('leads.noInterest') : catalogue.label('interest', interest), onRemove: drop({ interest: null }) },
+    stage && { key: 'stage', label: t('leads.stage'), value: tDynamic(`stage.${stage}`, stage), onRemove: drop({ stage: null }) },
+    source && { key: 'source', label: t('leads.source'), value: catalogue.label('source', source), onRemove: drop({ source: null }) },
+    campaignId && { key: 'campaign', label: t('leads.campaign'), value: facets.data?.campaigns.find((campaign) => campaign.id === campaignId)?.name ?? '…', onRemove: drop({ campaign: null }) },
+    product && { key: 'product', label: t('leads.productInterest'), value: products.data?.items.find((item) => item.productCode === product)?.productName ?? product, onRemove: drop({ product: null }) },
+    province && { key: 'province', label: t('leads.province'), value: provinces.data?.items.find((place) => place.code === province)?.name ?? '…', onRemove: drop({ province: null, ward: null }) },
+    ward && { key: 'ward', label: t('leads.ward'), value: wards.data?.items.find((place) => place.code === ward)?.name ?? '…', onRemove: drop({ ward: null }) },
+    assignee && tab.key !== 'unassigned' && tab.key !== 'mine' && { key: 'assignee', label: t('leads.assignee'), value: agentName(assignee), onRemove: drop({ assignee: null }) },
+    from && { key: 'from', label: t('leads.from'), value: showDate(from) ?? from, onRemove: drop({ from: null }) },
+    to && { key: 'to', label: t('leads.to'), value: showDate(to) ?? to, onRemove: drop({ to: null }) },
+  ].filter((item) => !!item)
 
   return (
     <>
@@ -325,16 +341,16 @@ export function LeadsPage() {
         action={
           <span className="flex flex-wrap gap-2">
             {manages && (
-              <Link to="/leads/deleted" className={buttonClass('ghost')}>
+              <LinkButton to="/leads/deleted" variant="dashed">
                 <Trash2 aria-hidden size={16} />
                 {t('leads.deletedLink')}
-              </Link>
+              </LinkButton>
             )}
             {canImport && (
-              <Link to="/leads/import" className={buttonClass('secondary')}>
+              <LinkButton to="/leads/import" variant="secondary">
                 <FileUp aria-hidden size={16} />
                 {t('leads.import')}
-              </Link>
+              </LinkButton>
             )}
             <Button onClick={() => url.set({ create: 1 }, { push: true })}>
               <Plus aria-hidden size={16} />
@@ -362,28 +378,19 @@ export function LeadsPage() {
           }))}
         />
       </Container>
+      {/* The notice may render nothing; the frame then hides, so it adds no gap */}
       {manages && assignee !== 'DEPARTED' && (
-        <Container className="flex-none pb-2">
+        <Container className="flex-none pb-3 empty:hidden">
           <DepartedWorkNotice variant="leads" onShowLeads={() => url.set({ assignee: 'DEPARTED', page: null }, { push: true })} />
         </Container>
       )}
 
-      <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <FilterField label={t('common.search')} className="sm:w-64 sm:flex-none">
+      <FilterBand className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <FilterField label={t('common.search')} className="sm:max-w-sm sm:min-w-56 sm:flex-1">
           <SearchInput label={t('common.search')} placeholder={t(manages ? 'leads.searchManager' : 'leads.searchAgent')} value={search.input} onValueChange={search.onChange} />
         </FilterField>
-        <FilterField label={t('leads.interest')} className="sm:w-44 sm:flex-none">
-          <Select value={interest} onChange={(event) => url.set({ interest: event.target.value, page: null })}>
-            <option value="">{t('leads.allInterests')}</option>
-            <option value="NONE">{t('leads.noInterest')}</option>
-            {catalogue.all('interest').map((option) => (
-              <option key={option.id} value={option.code}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label={t('leads.care')} className="sm:w-44 sm:flex-none">
+        <FilterField label={t('leads.care')} className="sm:w-48 sm:flex-none">
           <Select value={care} onChange={(event) => url.set({ care: event.target.value, page: null })}>
             <option value="">{t('leads.allCare')}</option>
             <option value="NONE">{t('leads.noCare')}</option>
@@ -394,78 +401,107 @@ export function LeadsPage() {
             ))}
           </Select>
         </FilterField>
-        <FilterField label={t('leads.stage')} className="sm:w-44 sm:flex-none">
-          <Select value={stage} onChange={(event) => url.set({ stage: event.target.value, page: null })}>
-            <option value="">{t('leads.allStages')}</option>
-            {LEAD_STAGES.map((value) => (
-              <option key={value} value={value}>
-                {tDynamic(`stage.${value}`, value)}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label={t('leads.source')} className="sm:w-40 sm:flex-none">
-          <Select value={source} onChange={(event) => url.set({ source: event.target.value, page: null })}>
-            <option value="">{t('leads.allSources')}</option>
-            {catalogue.all('source').map((option) => (
-              <option key={option.id} value={option.code}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label={t('leads.campaign')} className="sm:w-44 sm:flex-none">
-          <Select value={campaignId} onChange={(event) => url.set({ campaign: event.target.value, page: null })}>
-            <option value="">{t('leads.allCampaigns')}</option>
-            {facets.data?.campaigns.map((campaign) => (
-              <option key={campaign.id} value={campaign.id}>
-                {campaign.name}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label={t('leads.productInterest')} className="sm:w-56 sm:flex-none">
-          <ProductPicker label={t('leads.productInterest')} placeholder={t('leads.allProducts')} emptyLabel={t('leads.allProducts')} value={product} onChange={(code) => url.set({ product: code, page: null })} />
-        </FilterField>
-        <FilterField label={t('leads.province')} className="sm:w-48 sm:flex-none">
-          <ProvincePicker label={t('leads.province')} placeholder={t('leads.allProvinces')} emptyLabel={t('leads.allProvinces')} value={province} onChange={(code) => url.set({ province: code, ward: null, page: null })} />
-        </FilterField>
-        <FilterField label={t('leads.ward')} className="sm:w-48 sm:flex-none">
-          <WardPicker label={t('leads.ward')} provinceCode={province} placeholder={t('leads.allWards')} emptyLabel={t('leads.allWards')} value={ward} onChange={(code) => url.set({ ward: code, page: null })} />
-        </FilterField>
-        {tab.key !== 'unassigned' && tab.key !== 'mine' && (
-          <FilterField label={t('leads.assignee')} className="sm:w-48 sm:flex-none">
-            <Select value={assignee} onChange={(event) => url.set({ assignee: event.target.value, page: null })}>
-              <option value="">{t('leads.allAssignees')}</option>
-              {manages && <option value="NONE">{t('leads.unassigned')}</option>}
-              {manages && <option value="DEPARTED">{t('departed.filter')}</option>}
-              {facets.data?.agents.map((agent) => (
-                <option key={agent.code} value={agent.code}>
-                  {agent.name}
+        <MoreFilters count={moreFilters} onClear={clearMoreFilters}>
+          <FilterField label={t('leads.interest')} showLabel>
+            <Select value={interest} onChange={(event) => url.set({ interest: event.target.value, page: null })}>
+              <option value="">{t('leads.allInterests')}</option>
+              <option value="NONE">{t('leads.noInterest')}</option>
+              {catalogue.all('interest').map((option) => (
+                <option key={option.id} value={option.code}>
+                  {option.label}
                 </option>
               ))}
             </Select>
           </FilterField>
-        )}
-        <FilterField label={t('leads.from')} className="sm:w-40 sm:flex-none">
-          <Input type="date" title={t('leads.from')} value={from} onChange={(event) => url.set({ from: event.target.value, page: null })} />
-        </FilterField>
-        <FilterField label={t('leads.to')} className="sm:w-40 sm:flex-none">
-          <Input type="date" title={t('leads.to')} value={to} onChange={(event) => url.set({ to: event.target.value, page: null })} />
-        </FilterField>
-        <ClearFilters active={filtered} onClear={clearFilters} />
+          <FilterField label={t('leads.stage')} showLabel>
+            <Select value={stage} onChange={(event) => url.set({ stage: event.target.value, page: null })}>
+              <option value="">{t('leads.allStages')}</option>
+              {LEAD_STAGES.map((value) => (
+                <option key={value} value={value}>
+                  {tDynamic(`stage.${value}`, value)}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label={t('leads.source')} showLabel>
+            <Select value={source} onChange={(event) => url.set({ source: event.target.value, page: null })}>
+              <option value="">{t('leads.allSources')}</option>
+              {catalogue.all('source').map((option) => (
+                <option key={option.id} value={option.code}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label={t('leads.campaign')} showLabel>
+            <Select value={campaignId} onChange={(event) => url.set({ campaign: event.target.value, page: null })}>
+              <option value="">{t('leads.allCampaigns')}</option>
+              {facets.data?.campaigns.map((campaign) => (
+                <option key={campaign.id} value={campaign.id}>
+                  {campaign.name}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label={t('leads.productInterest')} showLabel>
+            <ProductPicker label={t('leads.productInterest')} placeholder={t('leads.allProducts')} emptyLabel={t('leads.allProducts')} value={product} onChange={(code) => url.set({ product: code, page: null })} />
+          </FilterField>
+          <FilterField label={t('leads.province')} showLabel>
+            <ProvincePicker label={t('leads.province')} placeholder={t('leads.allProvinces')} emptyLabel={t('leads.allProvinces')} value={province} onChange={(code) => url.set({ province: code, ward: null, page: null })} />
+          </FilterField>
+          <FilterField label={t('leads.ward')} showLabel>
+            <WardPicker label={t('leads.ward')} provinceCode={province} placeholder={t('leads.allWards')} emptyLabel={t('leads.allWards')} value={ward} onChange={(code) => url.set({ ward: code, page: null })} />
+          </FilterField>
+          {tab.key !== 'unassigned' && tab.key !== 'mine' && (
+            <FilterField label={t('leads.assignee')} showLabel>
+              <Select value={assignee} onChange={(event) => url.set({ assignee: event.target.value, page: null })}>
+                <option value="">{t('leads.allAssignees')}</option>
+                {manages && <option value="NONE">{t('leads.unassigned')}</option>}
+                {manages && <option value="DEPARTED">{t('departed.filter')}</option>}
+                {facets.data?.agents.map((agent) => (
+                  <option key={agent.code} value={agent.code}>
+                    {agent.name}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          )}
+          <FilterField label={t('leads.from')} showLabel>
+            <Input type="date" title={t('leads.from')} value={from} onChange={(event) => url.set({ from: event.target.value, page: null })} />
+          </FilterField>
+          <FilterField label={t('leads.to')} showLabel>
+            <Input type="date" title={t('leads.to')} value={to} onChange={(event) => url.set({ to: event.target.value, page: null })} />
+          </FilterField>
+        </MoreFilters>
         <span className="flex items-center gap-1 sm:ml-auto">
-          <SavedFilters />
           <Segmented
             label={t('leads.view')}
             value={board ? 'board' : 'table'}
             onValueChange={(key) => url.set({ view: key === 'board' ? 'board' : null, page: null, col: null })}
             options={[
-              { value: 'table', label: t('leads.viewTable') },
-              { value: 'board', label: t('leads.viewBoard') },
+              {
+                value: 'table',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <Table2 aria-hidden size={16} />
+                    {t('leads.viewTable')}
+                  </span>
+                ),
+              },
+              {
+                value: 'board',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <Columns3 aria-hidden size={16} />
+                    {t('leads.viewBoard')}
+                  </span>
+                ),
+              },
             ]}
           />
         </span>
+        </div>
+        <FilterTags items={tags} onClearAll={clearFilters} />
       </FilterBand>
 
       {board ? (
@@ -479,65 +515,63 @@ export function LeadsPage() {
         {leads.data && items.length === 0 && <EmptyState>{filtered ? t('leads.noMatch') : t('leads.empty')}</EmptyState>}
         {leads.data && items.length > 0 && (
           <>
-            <TableScroll loading={leads.isPlaceholderData}>
-              <table className="data-table min-w-[1180px] table-fixed">
-                <colgroup>
-                  {assigns && <col className="w-[44px]" />}
-                  <col className="w-[120px]" />
-                  <col />
-                  <col className="w-[130px]" />
-                  <col className="w-[150px]" />
-                  <col className="w-[150px]" />
-                  <col className="w-[130px]" />
-                  <col className="w-[150px]" />
-                  <col className="w-[150px]" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    {assigns && (
-                      <th>
-                        <Checkbox aria-label={t('leads.selectPage')} checked={allOnPage} onChange={togglePage} />
-                      </th>
-                    )}
-                    <th aria-sort={order === 'asc' ? 'ascending' : order === 'desc' ? 'descending' : 'none'}>
-                      <SortButton label={t('leads.leadDate')} direction={order || null} onToggle={() => url.set({ order: order === '' ? 'desc' : order === 'desc' ? 'asc' : null, page: null })} />
-                    </th>
-                    <th>{t('leads.customer')}</th>
-                    <th>{t('leads.source')}</th>
-                    <th>{t('leads.assignee')}</th>
-                    <th>{t('leads.interest')}</th>
-                    <th>{t('leads.care')}</th>
-                    <th>{t('leads.lastContact')}</th>
-                    <th>{t('leads.nextAction')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((lead) => (
-                    <tr key={lead.id}>
-                      {assigns && (
-                        <td>
-                          <Checkbox aria-label={t('leads.selectOne', { name: lead.fullName })} disabled={lead.supporting} checked={selected.has(lead.id)} onChange={() => toggleOne(lead.id)} />
-                        </td>
-                      )}
-                      <td className="whitespace-nowrap text-ink-meta">{showDate(lead.leadDate)}</td>
-                      <td>
-                        <CustomerCell lead={lead} />
-                      </td>
-                      <td title={lead.campaignName ? `${lead.source} · ${lead.campaignName}` : lead.source} className="truncate">
-                        {lead.source}
-                      </td>
-                      <td title={lead.agentName ?? undefined} className="truncate">
-                        {lead.assignedAgentCode ? (lead.agentName ?? lead.assignedAgentCode) : <span className="text-ink-meta">{t('leads.unassigned')}</span>}
-                      </td>
-                      <td>{lead.interest ? <Badge tone={interestTone(lead.interest)}>{catalogue.label('interest', lead.interest)}</Badge> : <span className="text-ink-meta">-</span>}</td>
-                      <td>{lead.careStatus ? <Badge tone={careTone(lead.careStatus)}>{catalogue.label('care_status', lead.careStatus)}</Badge> : <span className="text-ink-meta">-</span>}</td>
-                      <td className="whitespace-nowrap text-ink-meta">{lead.lastContactAt ? formatDateTime(lead.lastContactAt) : '-'}</td>
-                      <td className="whitespace-nowrap text-ink-meta">{lead.nextActionAt ? formatDateTime(lead.nextActionAt) : '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <DataTable<LeadRow>
+              rows={items}
+              rowKey="id"
+              loading={leads.isPlaceholderData}
+              minWidth={1540}
+              sort={{ key: 'leadDate', order: order || null, onChange: (next) => url.set({ order: next, page: null }) }}
+              rowSelection={
+                assigns
+                  ? {
+                      columnWidth: 44,
+                      preserveSelectedRowKeys: true,
+                      selectedRowKeys: [...selected],
+                      // A lead one only supports is not theirs to assign
+                      getCheckboxProps: (lead) => ({ disabled: lead.supporting, 'aria-label': t('leads.selectOne', { name: lead.fullName }) }),
+                      onSelect: (lead) => toggleOne(lead.id),
+                      onSelectAll: () => togglePage(),
+                    }
+                  : undefined
+              }
+              columns={[
+                { key: 'customer', title: t('leads.customer'), width: 240, fixed: 'left', render: (_value, lead) => <CustomerCell lead={lead} /> },
+                { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
+                { key: 'leadDate', title: t('leads.leadDate'), width: 172, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
+                {
+                  key: 'source',
+                  title: t('leads.source'),
+                  width: 130,
+                  render: (_value, lead) => (
+                    <span title={lead.campaignName ? `${lead.source} · ${lead.campaignName}` : lead.source}>
+                      <OptionLabel label={lead.source} icon={catalogue.icon('source', lead.source)} />
+                    </span>
+                  ),
+                },
+                {
+                  key: 'assignee',
+                  title: t('leads.assignee'),
+                  width: 150,
+                  ellipsis: true,
+                  render: (_value, lead) =>
+                    lead.assignedAgentCode ? <span title={lead.agentName ?? undefined}>{lead.agentName ?? lead.assignedAgentCode}</span> : <span className="text-ink-meta">{t('leads.unassigned')}</span>,
+                },
+                {
+                  key: 'interest',
+                  title: t('leads.interest'),
+                  width: 176,
+                  render: (_value, lead) => (lead.interest ? <Badge tone={interestTone(lead.interest)} icon={interestIcon(lead.interest)}>{catalogue.label('interest', lead.interest)}</Badge> : <NotSet tag />),
+                },
+                {
+                  key: 'care',
+                  title: t('leads.careColumn'),
+                  width: 162,
+                  render: (_value, lead) => (lead.careStatus ? <Badge tone={careTone(lead.careStatus)} icon={careIcon(lead.careStatus)}>{catalogue.label('care_status', lead.careStatus)}</Badge> : <NotSet tag />),
+                },
+                { key: 'lastContact', title: t('leads.lastContact'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
+                { key: 'nextAction', title: t('leads.nextAction'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.nextActionAt ? formatDateTime(lead.nextActionAt) : <NotSet tag />) },
+              ]}
+            />
             <Pagination page={leads.data.page} pageSize={leads.data.pageSize} total={leads.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}
@@ -565,7 +599,7 @@ export function LeadsPage() {
         </div>
       )}
 
-      <Dialog wide title={t('leads.addTitle')} open={creating} onClose={() => url.set({ create: null })}>
+      <Dialog size="xl" title={t('leads.addTitle')} open={creating} onClose={() => url.set({ create: null })}>
         {creating && <CreateLeadForm manages={manages} onClose={() => url.set({ create: null })} onCreated={(id) => navigate(`/leads/${id}`)} />}
       </Dialog>
       <LeadAssignDialog

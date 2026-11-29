@@ -22,11 +22,14 @@ describe('breadcrumb', () => {
     expect(trail('/reports')).toEqual([['nav.reports', null]])
   })
 
-  it('a screen opened from another goes under it: Dữ liệu › Lịch sử nhập › Nhập dữ liệu', () => {
-    expect(trail('/imports/new')).toEqual([
+  it('decided 30/11/2026: each import screen is its own row of "Dữ liệu", not under the history', () => {
+    expect(trail('/activities/import')).toEqual([
       ['nav.groupData', null],
-      ['nav.imports', '/imports'],
-      ['nav.importNew', null],
+      ['nav.activityImport', null],
+    ])
+    expect(trail('/agents/import')).toEqual([
+      ['nav.groupData', null],
+      ['nav.agentImport', null],
     ])
   })
 

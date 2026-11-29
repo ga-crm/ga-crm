@@ -6,7 +6,8 @@ import { hasPermission, hasRole } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { ChartPanel, DayColumns, DayLines, HorizontalBars, Sparkline } from '../components/charts'
 import { TodayPanel } from '../components/TodayPanel'
-import { Alert, Badge, Container, FilterBand, FilterField, Notice, Panel, Segmented, Spinner } from '../components/ui'
+import { WelcomePanel } from '../components/WelcomePanel'
+import { CONTAINER, Alert, Badge, Container, FilterBand, FilterField, Notice, Panel, Segmented, Spinner } from '../components/ui'
 import { formatVnd, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { CHART_SORTS, DASHBOARD_DAYS, DEFAULT_DAYS, foldRows, shortDay, sortRows, trendOf } from '../lib/dashboard'
@@ -272,7 +273,8 @@ function GaDashboard({ me }: { me: Me }) {
         )}
       </FilterBand>
 
-      <Container className="flex-none space-y-4 py-6">
+      {/* Decided 30/11/2026: 12 px between every block of a page */}
+      <Container className="flex-none space-y-3 pb-3">
         {dashboard.isPending && leads && <Spinner />}
         {dashboard.isError && <Alert>{errorMessage(dashboard.error)}</Alert>}
         {(!leads || dashboard.data?.available === false) && <Notice>{t('dashboard.noAccess')}</Notice>}
@@ -293,7 +295,7 @@ function GaDashboard({ me }: { me: Me }) {
           />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           {data && (
             <>
               <ChartPanel id="chart-trend" title={t('dashboard.trendTitle')} note={t('dashboard.trendNote')} className="lg:col-span-2">
@@ -327,7 +329,7 @@ function PlatformDashboard() {
   const rows: ChartRow[] = (tenants.data?.items ?? []).map((item) => ({ key: item.id, label: `${item.name} (${item.gaCode})`, values: [item.users] }))
   const shown = sortRows(rows, sort === 'name' ? { kind: 'label' } : { kind: 'value', index: 0 })
   return (
-    <Container className="flex-none py-6">
+    <Container className="flex-none pb-3">
       {tenants.isPending && <Spinner />}
       {tenants.isError && <Alert>{errorMessage(tenants.error)}</Alert>}
       {tenants.data && (
@@ -366,13 +368,15 @@ export function HomePage() {
 
   return (
     <>
+      {/* Decided 30/11/2026: a greeting for the day first, the dashboard below it */}
+      <WelcomePanel me={me} />
       {me.tenant ? <GaDashboard me={me} /> : hasRole(me, 'PLATFORM_ADMIN') && <PlatformDashboard />}
 
       {/* TASK-5: inside a GA, the home page is also "Hôm nay" */}
       {me.tenant && <TodayPanel />}
 
-      <section className="flex-none bg-chrome">
-        <Container className="py-8">
+      <section className={`${CONTAINER} flex-none pb-6`}>
+        <div className="rounded-lg border border-band bg-canvas p-5 md:p-6">
           <h2 className="mb-4 text-subhead text-ink">{t('dashboard.details')}</h2>
           <dl className="grid gap-x-12 md:grid-cols-2">
             <Fact label={t('users.email')}>{me.user.email}</Fact>
@@ -412,7 +416,7 @@ export function HomePage() {
           ) : (
             <Notice>{t('home.noPermissions')}</Notice>
           )}
-        </Container>
+        </div>
       </section>
 
     </>

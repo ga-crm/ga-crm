@@ -1,5 +1,6 @@
 import {
   DEFAULT_GRANTS,
+  hasClientBook,
   Permission,
   resolvePermissions,
   resolveReach,
@@ -50,5 +51,22 @@ describe('rbac', () => {
       expect(grants).not.toContain(Permission.AuditView);
       expect(grants).not.toContain(Permission.AiManage);
     }
+  });
+
+  it('CUS-5 as decided 27/11/2026: every role sells, Admin included, whatever its tree reach', () => {
+    expect(hasClientBook({ roles: [Role.GAD] })).toBe(true);
+    expect(hasClientBook({ roles: [Role.Admin] })).toBe(true);
+    expect(resolveReach([Role.Admin])).toBe('NONE');
+    expect(hasClientBook({ roles: [Role.FC], agentCode: '00100005' })).toBe(
+      true,
+    );
+    expect(hasClientBook({ roles: [Role.FC] })).toBe(false);
+  });
+
+  it('decided 29/11/2026: Admin uses the AI assistant by default, like the other agents', () => {
+    for (const role of [Role.Admin, Role.BM, Role.UM, Role.FC] as const)
+      expect(DEFAULT_GRANTS[role]).toContain(Permission.AiUse);
+    // Setting the assistant up stays with the director
+    expect(DEFAULT_GRANTS[Role.Admin]).not.toContain(Permission.AiManage);
   });
 });

@@ -25,11 +25,11 @@ import { useNavGroups } from '../lib/useNavGroups'
 import { Logo, TOOLTIP_CLASS } from './ui'
 
 /**
- * The app's rows on shadcn/ui SidebarMenuButton: 44 px touch rows on phones and 36 px from 1024 px
- * (design system), blue only on the current row, and a 40 px square when collapsed to icons.
+ * The app's rows on shadcn/ui SidebarMenuButton: 44 px on every screen with 14 px inside (roomier
+ * since 29/11/2026), blue only on the current row, and a 40 px square when collapsed to icons.
  */
 const ROW =
-  'h-11 gap-3 pl-[11px] text-caption text-ink-nav hover:bg-band hover:text-ink lg:h-9 [&>svg]:size-[18px] ' +
+  'h-11 gap-3 px-3.5 text-caption text-ink-nav hover:bg-band hover:text-ink [&>svg]:size-[18px] ' +
   'data-[active=true]:bg-band-blue data-[active=true]:text-primary-deep data-[active=true]:hover:bg-band-blue ' +
   'group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-[11px]!'
 
@@ -73,12 +73,12 @@ export function AppSidebar({ me }: { me: Me }) {
       </SidebarMenuButton>
     </SidebarMenuItem>
   )
-  const menu = (list: NavItem[]) => <SidebarMenu className="gap-0.5">{list.map(row)}</SidebarMenu>
+  const menu = (list: NavItem[]) => <SidebarMenu className="gap-1">{list.map(row)}</SidebarMenu>
 
   return (
-    // Bands separate the chrome from the content (design system), so no border on the edge
-    // z-20 keeps the edge button above sticky table cells in the content
-    <Sidebar collapsible="icon" className="z-20 group-data-[side=left]:border-r-0">
+    // Decided 29/11/2026 (Ant Design layout): a white sider with a rule on its edge, beside the
+    // grey content. z-20 keeps the edge button above sticky table cells in the content
+    <Sidebar collapsible="icon" className="z-20 group-data-[side=left]:border-r group-data-[side=left]:border-band">
       <SidebarHeader className="h-15 flex-none flex-row items-center justify-between overflow-hidden px-3 py-0 group-data-[collapsible=icon]:px-3">
         <Logo compact={collapsed} />
         {isMobile && (
@@ -99,14 +99,14 @@ export function AppSidebar({ me }: { me: Me }) {
         <nav aria-label={t('nav.main')}>
           {groups.map((group) =>
             !group ? (
-              <SidebarGroup key="main" className="py-1">
+              <SidebarGroup key="main" className="py-2">
                 {menu(items.filter((item) => !item.group && !item.bottom))}
               </SidebarGroup>
             ) : (
               // Collapsed to icons there is nowhere to show a group name, so every row stays reachable
               <Collapsible key={group} open={collapsed || isOpen(group)} onOpenChange={() => toggle(group)} asChild>
-                <SidebarGroup className="group/collapsible py-1">
-                  <SidebarGroupLabel asChild className="cursor-pointer pr-2 pl-[11px] text-ink-meta hover:text-ink">
+                <SidebarGroup className="group/collapsible py-2">
+                  <SidebarGroupLabel asChild className="cursor-pointer pr-3.5 pl-3.5 text-ink-meta hover:text-ink">
                     <CollapsibleTrigger disabled={collapsed}>
                       {t(group)}
                       <ChevronDown

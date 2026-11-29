@@ -7,7 +7,7 @@ import { showDate } from '../lib/leadLabels'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { LeadDetail, LinkSuggestion } from '../lib/types'
-import { Badge, Button, Container, Dialog, EmptyState, Field, FormError, Input, MODAL_FOOTER, Notice, Panel, SearchInput, Select, Spinner } from './ui'
+import { Badge, Button, Container, Dialog, DialogForm, EmptyState, Field, FormError, Input, Notice, Panel, SearchInput, Select, Spinner } from './ui'
 
 function useRefresh() {
   const queryClient = useQueryClient()
@@ -80,26 +80,22 @@ function UnlinkDialog({ detail, open, onClose }: { detail: LeadDetail; open: boo
   })
   return (
     <Dialog title={name ? t('link.unlinkTitle', { name }) : t('link.unlinkTitleHidden')} open={open} onClose={onClose}>
-      <form
-        noValidate
+      <DialogForm
         onSubmit={(event) => {
           event.preventDefault()
           if (reason.trim()) unlink.mutate()
         }}
+        onCancel={onClose}
+        submitLabel={t('link.unlink')}
+        danger
+        pending={unlink.isPending}
+        submitDisabled={!reason.trim()}
+        error={unlink.isError ? errorMessage(unlink.error) : undefined}
       >
         <Field label={t('link.reason')} htmlFor="unlink-reason" required>
           <Input id="unlink-reason" maxLength={500} placeholder={t('placeholder.unlinkReason')} value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>
-        <FormError message={unlink.isError ? errorMessage(unlink.error) : undefined} />
-        <div className={MODAL_FOOTER}>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="danger" disabled={!reason.trim() || unlink.isPending}>
-            {t('link.unlink')}
-          </Button>
-        </div>
-      </form>
+      </DialogForm>
     </Dialog>
   )
 }
@@ -121,7 +117,7 @@ export function LeadLinkTab({ detail }: { detail: LeadDetail }) {
     <Container className="pb-8">
       <p className="mb-4 max-w-3xl text-caption text-ink-meta">{t('link.help')}</p>
       {detail.link ? (
-        <section className="max-w-3xl rounded-lg bg-chrome p-5">
+        <section className="max-w-3xl rounded-lg border border-band bg-canvas p-5">
           <p className="text-caption text-ink-meta">{t('link.linkedTo')}</p>
           {detail.link.clientId ? (
             <p className="mt-1">

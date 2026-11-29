@@ -26,7 +26,6 @@ const TABLES: Record<string, string> = {
   campaignMembers: 'campaign_members',
   formHits: 'form_hits',
   leadOptions: 'lead_options',
-  savedFilters: 'saved_filters',
   notifications: 'notifications',
   noticeKeys: 'notice_keys',
   clients: 'clients',

@@ -1,11 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import { SendHorizontal } from 'lucide-react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useMe } from '../auth/useMe'
+import { initials } from '../lib/initials'
 import { formatDateTime, t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { activeMention, insertMention, keptMentions, splitMentions } from '../lib/mentions'
 import { queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { MentionCandidate, ThreadComment } from '../lib/types'
+import { cn } from '@/lib/utils'
 import { Button, FormError, Textarea } from './ui'
 
 /** The comment text, with the people it mentions picked out. */
@@ -27,6 +31,32 @@ function CommentBody({ comment, userNames }: { comment: ThreadComment; userNames
 }
 
 /**
+ * Decided 29/11/2026: a long comment shows three lines and a "Xem thêm" to open the rest. The link
+ * appears only when the text is cut.
+ */
+function ClampedComment({ comment, userNames }: { comment: ThreadComment; userNames: Record<string, string> }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const [cut, setCut] = useState(false)
+  useLayoutEffect(() => {
+    const element = box.current
+    if (element && !open) setCut(element.scrollHeight > element.clientHeight + 1)
+  }, [comment.body, open])
+  return (
+    <div className="mt-1">
+      <div ref={box} className={cn('break-words', !open && 'line-clamp-3')}>
+        <CommentBody comment={comment} userNames={userNames} />
+      </div>
+      {(cut || open) && (
+        <button type="button" className="mt-0.5 cursor-pointer text-caption text-primary hover:underline" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          {t(open ? 'comments.showLess' : 'comments.showMore')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
  * CMT-1 + CMT-5: a thread of comments, oldest first, and a box to add one. Typing "@" offers the
  * people who see the lead or client (`path` is `/leads/{id}` or `/clients/{id}`).
  */
@@ -36,35 +66,45 @@ export function CommentThread({
   path,
   sentDetail,
   onSaved,
+  mentions = true,
+  feed = false,
 }: {
   comments: ThreadComment[]
   userNames: Record<string, string>
   path: string
   sentDetail: string
   onSaved: () => Promise<unknown>
+  /** Decided 29/11/2026: a lead's comments name nobody; they stay between whoever looks after it. */
+  mentions?: boolean
+  /** Decided 29/11/2026: a framed feed, the box on top and the comments below, newest first. */
+  feed?: boolean
 }) {
   const [body, setBody] = useState('')
   const [picked, setPicked] = useState<MentionCandidate[]>([])
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
   const [active, setActive] = useState(0)
   const box = useRef<HTMLTextAreaElement>(null)
+  const { data: me } = useMe()
   const listId = useId()
-  const candidates = useQuery({ ...queries.mentionable(path, mention?.query ?? ''), enabled: mention !== null })
+  const candidates = useQuery({ ...queries.mentionable(path, mention?.query ?? ''), enabled: mentions && mention !== null })
   const options = mention ? (candidates.data?.items ?? []) : []
   const open = mention !== null && options.length > 0
 
   const add = useMutation({
-    mutationFn: () => api.post(`${path}/comments`, { body: body.trim(), mentions: keptMentions(body, picked) }),
+    mutationFn: () => api.post(`${path}/comments`, { body: body.trim(), mentions: mentions ? keptMentions(body, picked) : [] }),
     onSuccess: async () => {
       await onSaved()
       toast.success(t('toast.commentSent'), sentDetail)
       setBody('')
+      // The box grew with the text: back to one line
+      if (box.current) box.current.style.height = ''
       setPicked([])
       setMention(null)
     },
   })
 
   const track = (text: string, caret: number) => {
+    if (!mentions) return
     setMention(activeMention(text, caret))
     setActive(0)
   }
@@ -80,6 +120,77 @@ export function CommentThread({
     })
   }
 
+  const send = () => {
+    if (body.trim() && !add.isPending) add.mutate()
+  }
+  if (feed) {
+    // Newest first, under the box that writes one, like the lead's notes
+    const newest = [...comments].reverse()
+    return (
+      <>
+        <div className="border-b border-band bg-chrome p-3">
+          <div className="flex items-end gap-2">
+            {me && (
+              <span aria-hidden className="mb-1.5 hidden size-8 flex-none items-center justify-center rounded-full bg-primary text-[11px] font-medium text-on-primary sm:flex">
+                {initials(me.user.name)}
+              </span>
+            )}
+            <textarea
+              ref={box}
+              data-own-focus
+              aria-label={t('comments.box')}
+              rows={1}
+              maxLength={2000}
+              placeholder={t(mentions ? 'comments.placeholder' : 'comments.placeholderPlain')}
+              value={body}
+              onChange={(event) => {
+                setBody(event.target.value)
+                // One line that grows with what is typed, up to about six lines
+                const element = event.target
+                element.style.height = 'auto'
+                element.style.height = `${Math.min(element.scrollHeight, 160)}px`
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault()
+                  send()
+                }
+              }}
+              className="block min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-ink/15 bg-canvas px-3 py-2.5 text-link text-ink-body outline-none transition-colors duration-200 ease-out placeholder:text-ink/25 hover:not-focus:border-primary/70 focus:border-primary motion-reduce:transition-none md:min-h-10 md:py-2 md:text-caption"
+            />
+            <Button className="flex-none" aria-label={t('leads.addComment')} disabled={!body.trim() || add.isPending} onClick={send}>
+              <SendHorizontal aria-hidden size={16} />
+              <span className="hidden sm:inline">{t('comments.send')}</span>
+            </Button>
+          </div>
+          {add.isError && <FormError message={errorMessage(add.error)} />}
+        </div>
+        {newest.length === 0 ? (
+          <p className="px-4 py-6 text-center text-caption text-ink-meta sm:px-5">{t('comments.empty')}</p>
+        ) : (
+          <ol className="max-h-[32rem] divide-y divide-band overflow-y-auto">
+            {newest.map((comment) => {
+              const author = userNames[comment.authorUserId] ?? '-'
+              return (
+                <li key={comment.id} className="flex gap-3 px-4 py-3 sm:px-5">
+                  <span aria-hidden className="mt-0.5 flex size-7 flex-none items-center justify-center rounded-full bg-chrome text-[11px] font-medium text-ink-meta">
+                    {initials(author)}
+                  </span>
+                  <div className="min-w-0 flex-1 text-caption">
+                    <p className="flex flex-wrap items-center gap-x-2">
+                      <span className="font-medium text-ink">{author}</span>
+                      <span className="text-ink-meta tabular-nums">{formatDateTime(comment.createdAt)}</span>
+                    </p>
+                    <ClampedComment comment={comment} userNames={userNames} />
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </>
+    )
+  }
   return (
     <>
       {comments.length === 0 ? (
@@ -99,15 +210,17 @@ export function CommentThread({
       <div className="relative mt-3">
         <Textarea
           ref={box}
-          role="combobox"
           aria-label={t('comments.box')}
-          aria-autocomplete="list"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-activedescendant={open ? `${listId}-${active}` : undefined}
+          {...(mentions && {
+            role: 'combobox',
+            'aria-autocomplete': 'list' as const,
+            'aria-expanded': open,
+            'aria-controls': listId,
+            'aria-activedescendant': open ? `${listId}-${active}` : undefined,
+          })}
           rows={2}
           maxLength={2000}
-          placeholder={t('comments.placeholder')}
+          placeholder={t(mentions ? 'comments.placeholder' : 'comments.placeholderPlain')}
           value={body}
           onChange={(event) => {
             setBody(event.target.value)
@@ -151,7 +264,7 @@ export function CommentThread({
           </ul>
         )}
       </div>
-      <p className="mt-1 text-caption text-ink-meta">{t('comments.mentionHint')}</p>
+      {mentions && <p className="mt-1 text-caption text-ink-meta">{t('comments.mentionHint')}</p>}
       <FormError message={add.isError ? errorMessage(add.error) : undefined} />
       <Button variant="secondary" className="mt-1" disabled={!body.trim() || add.isPending} onClick={() => add.mutate()}>
         {t('leads.addComment')}

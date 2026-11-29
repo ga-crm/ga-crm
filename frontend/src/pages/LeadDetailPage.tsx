@@ -1,11 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
+import { AlarmClock, ArrowLeft, CalendarClock, ChevronDown, Flag, Pencil, Plus, UserPlus, UserRound } from 'lucide-react'
+import { Children, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import { CommentThread } from '../components/CommentThread'
+import { DataTable } from '../components/DataTable'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
+import { cn } from '@/lib/utils'
 import { LeadAssignDialog } from '../components/LeadAssignDialog'
 import { DeleteLeadForm, MergeLeadForm } from '../components/LeadRemoval'
 import { LeadLinkTab } from '../components/LeadClientLink'
@@ -16,11 +20,11 @@ import { PlaceFields } from '../components/PlaceFields'
 import { ProductPicker } from '../components/ProductPicker'
 import { hasPermission, hasRole } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Button, ConfirmDialog, Container, Dialog, EmptyState, RowMenu, Field, FormError, Input, MODAL_FOOTER, Notice, Select, Spinner, WIDE_FORM_GRID, TabBar, Textarea, Checkbox } from '../components/ui'
+import { Alert, Badge, Button, ConfirmDialog, Container, Dialog, EmptyState, RowMenu, TruncatedText, Field, FormError, Input, Notice, NotSet, Select, Spinner, WIDE_FORM_GRID, TabBar, Textarea, Checkbox, DialogForm } from '../components/ui'
 import { formatDate, formatDateTime, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { api, ApiError, errorField, errorMessage } from '../lib/api'
-import { careTone, fromLocalInput, historyValue, interestTone, showDate, toLocalInput } from '../lib/leadLabels'
+import { careIcon, careTone, fromLocalInput, historyValue, interestIcon, interestTone, showDate, toLocalInput } from '../lib/leadLabels'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { useLeadOptions } from '../lib/leadOptions'
@@ -30,18 +34,55 @@ import type { LeadDetail, LeadTask } from '../lib/types'
 import { useSelectedTabInView } from '../lib/useSelectedTabInView'
 import { useUrlState } from '../lib/useUrlState'
 import { optionalBirthDate, optionalEmail, optionalText, phoneField, requiredText } from '../lib/validation'
+import { OptionLabel } from '../components/OptionIcon'
 
 function useRefresh(id: string) {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: keys.leads }).then(() => queries.lead(id))
 }
 
-function Fact({ label, value }: { label: string; value?: string | number | null }) {
+const FACT_ROW = 'grid grid-cols-[8.5rem_1fr] gap-3 border-b border-band px-4 py-2.5 text-caption last:border-b-0 sm:grid-cols-[10rem_1fr] sm:px-5'
+
+function Fact({ label, value }: { label: string; value?: ReactNode }) {
   return (
-    <div className="grid grid-cols-[9rem_1fr] gap-2 border-b border-band py-2 text-caption">
+    <div className={FACT_ROW}>
       <dt className="text-ink-meta">{label}</dt>
-      <dd className="min-w-0 break-words whitespace-pre-line text-ink-body">{value ?? '-'}</dd>
+      <dd className="min-w-0 break-words whitespace-pre-line text-ink-body">{value === null || value === undefined || value === '' ? <NotSet /> : value}</dd>
     </div>
+  )
+}
+
+/**
+ * One group of facts under a band with its name, which folds the group away (decided 29/11/2026).
+ * Every group starts open; a group with nothing in it is left out.
+ */
+function FactGroup({ title, children }: { title: string; children: ReactNode }) {
+  if (Children.toArray(children).length === 0) return null
+  return (
+    <Collapsible defaultOpen className="group/facts border-b border-band last:border-b-0">
+      <h3>
+        <CollapsibleTrigger className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 bg-chrome px-4 py-2.5 text-left text-link font-medium text-ink transition-colors duration-200 ease-out hover:text-primary group-data-[state=open]/facts:border-b group-data-[state=open]/facts:border-band motion-reduce:transition-none sm:px-5">
+          {title}
+          <ChevronDown aria-hidden size={18} className="flex-none text-ink-meta transition-transform duration-200 ease-out group-data-[state=closed]/facts:-rotate-90 motion-reduce:transition-none" />
+        </CollapsibleTrigger>
+      </h3>
+      <CollapsibleContent asChild>
+        <dl>{children}</dl>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** A section of the lead page: its title (and action) above, the content in a frame below. */
+function DetailPanel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section>
+      <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
+        <h2 className="text-subhead text-ink">{title}</h2>
+        {action}
+      </div>
+      <div className="overflow-hidden rounded-lg border border-band bg-canvas">{children}</div>
+    </section>
   )
 }
 
@@ -54,7 +95,6 @@ const editSchema = z.object({
   wardCode: z.string(),
   addressLine: optionalText(300),
   email: optionalEmail,
-  consent: z.enum(['yes', 'no']),
   // OPT-3: a typed value may become a catalogue label; an older, longer one is only sent back unchanged
   source: requiredText(200),
   campaignId: z.string(),
@@ -82,7 +122,6 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
       wardCode: lead.wardCode ?? '',
       addressLine: lead.addressLine ?? '',
       email: lead.email ?? '',
-      consent: lead.consentMarketing ? 'yes' : 'no',
       // The field shows the GA's label; the API finds the source by label or code
       source: catalogue.label('source', lead.source),
       campaignId: lead.campaignId ?? '',
@@ -92,10 +131,9 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
   const { errors, dirtyFields } = form.formState
   const sourceChanged = !!dirtyFields.source
   const save = useMutation({
-    mutationFn: ({ consent, dob, provinceCode, wardCode, addressLine, email, source, campaignId, productCode, ...rest }: EditValues) =>
+    mutationFn: ({ dob, provinceCode, wardCode, addressLine, email, source, campaignId, productCode, ...rest }: EditValues) =>
       api.patch(`/leads/${lead.id}`, {
         ...rest,
-        consent: consent === 'yes',
         dob: dob || null,
         // Sent only when changed, so an older typed province stays until a province is chosen
         ...((dirtyFields.provinceCode || dirtyFields.wardCode) && { provinceCode: provinceCode || null, wardCode: wardCode || null }),
@@ -118,7 +156,7 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
     },
   })
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !errorField(save.error, EDIT_ERRORS) ? errorMessage(save.error) : undefined}>
       <div className={WIDE_FORM_GRID}>
         <Field label={t('leads.fullName')} htmlFor="edit-name" required error={errors.fullName?.message}>
           <Input id="edit-name" placeholder={t('placeholder.name')} aria-invalid={!!errors.fullName} {...form.register('fullName')} />
@@ -152,20 +190,14 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
             )}
           />
         </Field>
-        <Field label={t('leads.consent')} htmlFor="edit-consent">
-          <Select id="edit-consent" {...form.register('consent')}>
-            <option value="yes">{t('leads.consentYes')}</option>
-            <option value="no">{t('leads.consentNo')}</option>
-          </Select>
-        </Field>
         {canManage && (
           <>
-            <Field label={t('leads.source')} htmlFor="edit-source" required error={errors.source?.message} hint={t('leads.sourceHint')}>
+            <Field label={t('leads.source')} htmlFor="edit-source" required error={errors.source?.message}>
               <Controller
                 control={form.control}
                 name="source"
                 render={({ field, fieldState }) => (
-                  <OptionPicker ref={field.ref} kind="source" joins id="edit-source" label={t('leads.source')} maxLength={60} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={(next) => field.onChange(next)} onBlur={field.onBlur} invalid={fieldState.invalid} />
+                  <OptionPicker ref={field.ref} kind="source" pickOnly id="edit-source" label={t('leads.source')} maxLength={60} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={(next) => field.onChange(next)} onBlur={field.onBlur} invalid={fieldState.invalid} />
                 )}
               />
             </Field>
@@ -182,16 +214,7 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
           </>
         )}
       </div>
-      <FormError message={save.isError && !errorField(save.error, EDIT_ERRORS) ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -261,9 +284,8 @@ function StatusForm({ detail }: { detail: LeadDetail }) {
   const stageOptions = LEAD_WORK_STAGES.includes(lead.stage) ? LEAD_WORK_STAGES : [lead.stage, ...LEAD_WORK_STAGES]
 
   return (
-    <section className="rounded-lg bg-chrome p-5">
-      <h2 className="mb-3 text-subhead text-ink">{t('leads.updateStatus')}</h2>
-      <div className="grid gap-x-4 sm:grid-cols-2">
+    <DetailPanel title={t('leads.updateStatus')}>
+      <div className="grid gap-x-4 px-4 pt-4 sm:grid-cols-2 sm:px-5">
         <Field label={t('leads.interest')} htmlFor="status-interest">
           <Select id="status-interest" value={values.interest} disabled={interestLocked} onChange={(event) => set({ interest: event.target.value })}>
             <option value="" disabled>
@@ -318,23 +340,32 @@ function StatusForm({ detail }: { detail: LeadDetail }) {
           </>
         )}
       </div>
-      {interestLocked && <p className="mb-2 text-caption text-ink-meta">{t('errors.interest_locked')}</p>}
-      <FormError message={save.isError && !shownOnField ? errorMessage(save.error) : undefined} />
-      <Button disabled={changedKeys.length === 0 || save.isPending} onClick={() => save.mutate()}>
-        {t('common.save')}
-      </Button>
-    </section>
+      <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+        {interestLocked && <p className="mb-2 text-caption text-ink-meta">{t('errors.interest_locked')}</p>}
+        <FormError message={save.isError && !shownOnField ? errorMessage(save.error) : undefined} />
+        <Button disabled={changedKeys.length === 0 || save.isPending} onClick={() => save.mutate()}>
+          {t('common.save')}
+        </Button>
+      </div>
+    </DetailPanel>
   )
 }
 
 /** CMT-1, CMT-4, CMT-5: under "Thông tin", anyone who sees the lead comments and may @mention. */
-function Comments({ detail }: { detail: LeadDetail }) {
+/**
+ * CMT-1 in a tab of its own. Decided 29/11/2026: the lead belongs to the agent it is given to, so a
+ * comment names nobody else (no @); it reaches the people who already see the lead.
+ */
+function CommentsTab({ detail }: { detail: LeadDetail }) {
   const refresh = useRefresh(detail.lead.id)
   return (
-    <section className="mt-6">
-      <h2 className="text-subhead text-ink">{t('leads.comments')}</h2>
-      <CommentThread comments={detail.comments} userNames={detail.userNames} path={`/leads/${detail.lead.id}`} sentDetail={t('toast.commentSentDetail')} onSaved={refresh} />
-    </section>
+    <Container className="pb-8">
+      <div>
+        <DetailPanel title={`${t('leads.comments')} (${detail.comments.length})`}>
+          <CommentThread comments={detail.comments} userNames={detail.userNames} path={`/leads/${detail.lead.id}`} sentDetail={t('toast.commentSentDetail')} onSaved={refresh} mentions={false} feed />
+        </DetailPanel>
+      </div>
+    </Container>
   )
 }
 
@@ -352,12 +383,16 @@ function EditNoteForm({ detail, item, onClose }: { detail: LeadDetail; item: Lea
     },
   })
   return (
-    <form
-      noValidate
+    <DialogForm
       onSubmit={(event) => {
         event.preventDefault()
         if (body.trim()) save.mutate()
       }}
+      onCancel={onClose}
+      submitLabel={t('common.save')}
+      pending={save.isPending}
+      submitDisabled={!body.trim()}
+      error={save.isError ? errorMessage(save.error) : undefined}
     >
       <p className="mb-3 text-caption text-ink-meta">{t('leads.editNoteHelp')}</p>
       {item.type !== 'NOTE' && (
@@ -368,16 +403,7 @@ function EditNoteForm({ detail, item, onClose }: { detail: LeadDetail; item: Lea
       <Field label={t('leads.noteText')} htmlFor="edit-note" required>
         <Textarea id="edit-note" rows={4} maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)} />
       </Field>
-      <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={!body.trim() || save.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -397,51 +423,71 @@ function Timeline({ detail }: { detail: LeadDetail }) {
       setRemoving(null)
     },
   })
+  // Decided 29/11/2026: the assignee's own notebook, newest first under the box that writes one
+  const notes = [...detail.interactions].reverse()
+  if (!detail.seesNotes) return null
   return (
-    <section className="mt-6">
-      <h2 className="text-subhead text-ink">{t('leads.notes')}</h2>
-      {detail.interactions.length === 0 && <p className="mt-2 text-caption text-ink-meta">{t('leads.noNotes')}</p>}
-      <ol className="mt-2 space-y-2">
-        {detail.interactions.map((item) => (
-          <li key={item.id} className="border-b border-band pb-2 text-caption">
-            <p className="flex flex-wrap items-center gap-2 text-ink-meta">
-              {item.type !== 'NOTE' && <Badge tone="info">{tDynamic(`interaction.${item.type}`, item.type)}</Badge>}
-              {item.initial && <Badge tone="muted">{t('leads.initialNote')}</Badge>}
-              <span>
-                {formatDateTime(item.occurredAt)} · {item.createdBy ? t('leads.by', { name: detail.userNames[item.createdBy] ?? '-' }) : t('leads.byForm')}
-                {item.editedAt && ` · ${t('leads.edited')}`}
-              </span>
-              {mine(item) && (
-                <span className="ml-auto">
-                  <RowMenu
-                    label={t('common.more')}
-                    items={[
-                      { label: t('leads.editNote'), onSelect: () => url.set({ note: item.id }, { push: true }) },
-                      ...(item.type === 'NOTE' ? [{ label: t('leads.deleteNote'), danger: true, onSelect: () => setRemoving(item) }] : []),
-                    ]}
-                  />
-                </span>
-              )}
-            </p>
-            {item.outcome && <p className="mt-1 font-medium text-ink-body">{item.outcome}</p>}
-            <p className="mt-1 whitespace-pre-wrap text-ink-body">{item.note}</p>
-          </li>
-        ))}
-      </ol>
-      {/* Decided 26/11/2026: a supporter writes notes too, but does not record contacts */}
-      {detail.canContribute ? <NoteComposer path={`/leads/${detail.lead.id}`} notesOnly={!detail.canWork} onSaved={refresh} /> : <p className="mt-3 text-caption text-ink-meta">{t('leads.notesReadOnly')}</p>}
+    <div className="mt-6">
+    <DetailPanel title={`${t('leads.notes')} (${detail.interactions.length})`}>
+      {detail.canNote ? (
+        <div className="border-b border-band bg-chrome p-3">
+          <NoteComposer className="mt-0" path={`/leads/${detail.lead.id}`} onSaved={refresh} />
+        </div>
+      ) : (
+        <p className="border-b border-band bg-chrome px-4 py-2.5 text-caption text-ink-meta sm:px-5">{t('leads.notesReadOnly')}</p>
+      )}
+      {notes.length === 0 ? (
+        <p className="px-4 py-6 text-center text-caption text-ink-meta sm:px-5">{t('leads.noNotes')}</p>
+      ) : (
+        <ol className="max-h-[32rem] divide-y divide-band overflow-y-auto">
+          {notes.map((item) => {
+            // Notes are the assignee's: the writer is named only when it is someone else (a form, the first note)
+            const author = item.createdBy ? (detail.userNames[item.createdBy] ?? '-') : t('leads.byForm')
+            const assignee = detail.assignee?.name
+            return (
+              <li key={item.id} className="px-4 py-3 sm:px-5">
+                <div className="flex items-start gap-2">
+                  <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-meta">
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <CalendarClock aria-hidden size={14} className="flex-none" />
+                      {formatDateTime(item.occurredAt)}
+                    </span>
+                    {item.type !== 'NOTE' && <Badge tone="info">{tDynamic(`interaction.${item.type}`, item.type)}</Badge>}
+                    {item.initial && <Badge tone="muted">{t('leads.initialNote')}</Badge>}
+                    {author !== assignee && <span>{t('leads.by', { name: author })}</span>}
+                    {item.editedAt && <span>· {t('leads.edited')}</span>}
+                  </p>
+                  {mine(item) && (
+                    <RowMenu
+                      label={t('common.more')}
+                      items={[
+                        { label: t('leads.editNote'), onSelect: () => url.set({ note: item.id }, { push: true }) },
+                        ...(item.type === 'NOTE' ? [{ label: t('leads.deleteNote'), danger: true, onSelect: () => setRemoving(item) }] : []),
+                      ]}
+                    />
+                  )}
+                </div>
+                {item.outcome && <p className="mt-1 text-caption font-medium text-ink">{item.outcome}</p>}
+                <p className="mt-1 text-caption break-words whitespace-pre-wrap text-ink-body">{item.note}</p>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </DetailPanel>
       <Dialog title={t('leads.editNoteTitle')} open={!!editing} onClose={() => url.set({ note: null })}>
         {editing && <EditNoteForm key={editing.id} detail={detail} item={editing} onClose={() => url.set({ note: null })} />}
       </Dialog>
       <ConfirmDialog message={removing ? t('leads.deleteNoteConfirm') : null} danger pending={remove.isPending} error={remove.isError ? errorMessage(remove.error) : undefined} onConfirm={() => removing && remove.mutate(removing)} onClose={() => setRemoving(null)} />
-    </section>
+    </div>
   )
 }
 
-function InfoTab({ detail, onEdit }: { detail: LeadDetail; onEdit: () => void }) {
+function InfoTab({ detail }: { detail: LeadDetail }) {
   const { lead, canWork, campaign } = detail
+  const catalogue = useLeadOptions()
   return (
-    <Container className="grid gap-8 pb-8 lg:grid-cols-2">
+    <Container className="grid gap-8 pb-8 lg:grid-cols-2 [&>*]:min-w-0">
       {/* Decided 27/11/2026: a lead back in the pool says when, from whom and why */}
       {lead.releasedAt && !lead.assignedAgentCode && (
         <div className="lg:col-span-2">
@@ -455,39 +501,37 @@ function InfoTab({ detail, onEdit }: { detail: LeadDetail; onEdit: () => void })
         </div>
       )}
       <div>
-        <div className="flex items-center justify-between">
-          <h2 className="text-subhead text-ink">{t('leads.info')}</h2>
-          {canWork && (
-            <Button variant="ghost" onClick={onEdit}>
-              {t('leads.edit')}
-            </Button>
-          )}
-        </div>
-        <dl className="mt-2">
-          <Fact label={t('leads.phone')} value={lead.phone} />
-          <Fact label={t('leads.email')} value={lead.email} />
-          <Fact label={t('leads.dob')} value={showDate(lead.dob)} />
-          <Fact label={t('agents.gender')} value={lead.gender} />
-          {/* Decided 26/11/2026: the place by its current names; an older typed province shows as written */}
-          <Fact label={t('leads.address')} value={[lead.addressLine, lead.wardName, lead.provinceName].filter(Boolean).join(', ') || null} />
-          {!lead.provinceCode && lead.province && <Fact label={t('leads.provinceOld')} value={lead.province} />}
-          <Fact label={t('leads.source')} value={lead.source} />
-          <Fact label={t('leads.phoneSource')} value={lead.phoneSource} />
-          <Fact label={t('leads.campaign')} value={campaign?.name} />
-          <Fact label={t('leads.leadDate')} value={showDate(lead.leadDate)} />
-          <Fact label={t('leads.consent')} value={t(lead.consentMarketing ? 'leads.consentYes' : 'leads.consentNo')} />
-          <Fact label={t('leads.firstContact')} value={lead.firstContactAt ? formatDateTime(lead.firstContactAt) : null} />
-          <Fact label={t('leads.lastContact')} value={lead.lastContactAt ? formatDateTime(lead.lastContactAt) : null} />
+        <DetailPanel title={t('leads.info')}>
+          <FactGroup title={t('leads.infoContact')}>
+            <Fact label={t('leads.phone')} value={lead.phone} />
+            <Fact label={t('leads.email')} value={lead.email} />
+            <Fact label={t('leads.dob')} value={showDate(lead.dob)} />
+            <Fact label={t('agents.gender')} value={lead.gender} />
+            {/* Decided 26/11/2026: the place by its current names; an older typed province shows as written */}
+            <Fact label={t('leads.address')} value={[lead.addressLine, lead.wardName, lead.provinceName].filter(Boolean).join(', ') || null} />
+            {!lead.provinceCode && lead.province && <Fact label={t('leads.provinceOld')} value={lead.province} />}
+          </FactGroup>
+          <FactGroup title={t('leads.infoOrigin')}>
+            <Fact label={t('leads.source')} value={<OptionLabel label={lead.source} icon={catalogue.icon('source', lead.source)} />} />
+            <Fact label={t('leads.phoneSource')} value={lead.phoneSource} />
+            <Fact label={t('leads.campaign')} value={campaign?.name} />
+            <Fact label={t('leads.leadDate')} value={showDate(lead.leadDate)} />
+          </FactGroup>
+          <FactGroup title={t('leads.infoContacts')}>
+            <Fact label={t('leads.firstContact')} value={lead.firstContactAt ? formatDateTime(lead.firstContactAt) : null} />
+            <Fact label={t('leads.lastContact')} value={lead.lastContactAt ? formatDateTime(lead.lastContactAt) : null} />
+          </FactGroup>
+          <FactGroup title={t('leads.infoMore')}>
           {/* TENANT-5: the catalogue product, next to what was written freely (an import, the public form) */}
           {lead.productCode && (
-            <div className="grid grid-cols-[9rem_1fr] gap-2 border-b border-band py-2 text-caption">
-              <dt className="text-ink-meta">{t('leads.productInterest')}</dt>
-              <dd className="min-w-0 break-words">
+            <Fact
+              label={t('leads.productInterest')}
+              value={
                 <Link to={`/products/${encodeURIComponent(lead.productCode)}`} className="text-primary hover:underline">
                   {lead.productName ?? lead.productCode}
                 </Link>
-              </dd>
-            </div>
+              }
+            />
           )}
           {lead.productInterest && <Fact label={lead.productCode ? t('leads.productNote') : t('leads.product')} value={lead.productInterest} />}
           {lead.extraInfo && <Fact label={t('leads.extraInfo')} value={lead.extraInfo} />}
@@ -501,8 +545,8 @@ function InfoTab({ detail, onEdit }: { detail: LeadDetail; onEdit: () => void })
           {lead.applicationNo && <Fact label={t('leads.applicationNo')} value={lead.applicationNo} />}
           {lead.policyNo && <Fact label={t('leads.policyNo')} value={lead.policyNo} />}
           {lead.lostReason && <Fact label={t('leads.lostReason')} value={lead.lostReason} />}
-        </dl>
-        <Comments detail={detail} />
+          </FactGroup>
+        </DetailPanel>
       </div>
       <div>
         {canWork ? (
@@ -539,23 +583,14 @@ function TaskForm({ leadId, task, onClose }: { leadId: string; task?: LeadTask; 
   })
   const { errors } = form.formState
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError ? errorMessage(save.error) : undefined}>
       <Field label={t('leads.taskTitle')} htmlFor="task-title" required error={errors.title?.message}>
         <Input id="task-title" placeholder={t('leads.taskPlaceholder')} aria-invalid={!!errors.title} {...form.register('title')} />
       </Field>
       <Field label={t('leads.taskDue')} htmlFor="task-due" required error={errors.dueAt?.message}>
         <Input id="task-due" type="datetime-local" aria-invalid={!!errors.dueAt} {...form.register('dueAt')} />
       </Field>
-      <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 
@@ -574,38 +609,60 @@ function TasksTab({ detail }: { detail: LeadDetail }) {
     onError: (error) => toast.error(t('toast.taskToggleFailed'), errorMessage(error)),
   })
   const [now] = useState(() => Date.now())
+  // Decided 29/11/2026: what is still to do, apart from what is done or cancelled
+  const open = tasks.filter((task) => task.status === 'OPEN')
+  const closed = tasks.filter((task) => task.status !== 'OPEN')
+  const row = (task: LeadTask) => {
+    const done = task.status !== 'OPEN'
+    const overdue = !done && new Date(task.dueAt).getTime() < now
+    return (
+      <li key={task.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <Checkbox aria-label={task.title} checked={task.status === 'DONE'} disabled={!canWork || toggle.isPending || task.status === 'CANCELLED'} onChange={() => toggle.mutate(task)} />
+        {/* Decided 29/11/2026: the due date on the title's line, in a column of its own */}
+        <span className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 sm:flex-row sm:items-center">
+          <span className="min-w-0 flex-1">
+            <TruncatedText text={task.title} className={cn('text-caption', done ? 'text-ink-meta line-through' : 'font-medium text-ink')} />
+            {task.doneAt && <span className="block text-caption text-ink-meta">{t('leads.taskDone', { name: detail.userNames[task.doneBy ?? ''] ?? '-' })}</span>}
+          </span>
+          <span className={cn('inline-flex flex-none items-center gap-1.5 text-caption whitespace-nowrap tabular-nums sm:w-36', overdue ? 'text-alert' : 'text-ink-meta')}>
+            <CalendarClock aria-hidden size={14} className="flex-none" />
+            {formatDateTime(task.dueAt)}
+          </span>
+        </span>
+        <span className="hidden flex-none flex-wrap justify-end gap-1 sm:flex">
+          {overdue && <Badge tone="danger" icon={AlarmClock}>{t('leads.taskOverdue')}</Badge>}
+          {task.status === 'CANCELLED' && <Badge tone="muted">{t('tasks.status.CANCELLED')}</Badge>}
+          <Badge tone="muted">{tDynamic(`taskSource.${task.source}`, task.source)}</Badge>
+        </span>
+        {overdue && <span className="sm:hidden"><Badge tone="danger">{t('leads.taskOverdue')}</Badge></span>}
+        {canWork && !done && (
+          <Button variant="ghost" aria-label={t('leads.editTaskNamed', { title: task.title })} onClick={() => setEditing(task)}>
+            <Pencil aria-hidden size={16} />
+          </Button>
+        )}
+      </li>
+    )
+  }
   return (
-    <Container className="pb-8">
-      {canWork && (
-        <Button className="mb-3" onClick={() => setEditing('new')}>
-          {t('leads.addTask')}
-        </Button>
-      )}
-      {tasks.length === 0 && <EmptyState>{t('leads.noTasks')}</EmptyState>}
-      <ul className="divide-y divide-band">
-        {tasks.map((task) => {
-          const overdue = task.status === 'OPEN' && new Date(task.dueAt).getTime() < now
-          return (
-            <li key={task.id} className="flex items-center gap-3 py-2.5 text-caption">
-              <Checkbox aria-label={task.title} checked={task.status === 'DONE'} disabled={!canWork || toggle.isPending} onChange={() => toggle.mutate(task)} />
-              <span className="min-w-0 flex-1">
-                <span className={`block ${task.status === 'DONE' ? 'text-ink-meta line-through' : 'text-ink'}`}>{task.title}</span>
-                <span className={`block ${overdue ? 'font-medium text-alert' : 'text-ink-meta'}`}>
-                  {formatDateTime(task.dueAt)}
-                  {overdue && ` · ${t('leads.taskOverdue')}`}
-                  {task.doneAt && ` · ${t('leads.taskDone', { name: detail.userNames[task.doneBy ?? ''] ?? '-' })}`}
-                </span>
-              </span>
-              <Badge tone="muted">{tDynamic(`taskSource.${task.source}`, task.source)}</Badge>
-              {canWork && task.status === 'OPEN' && (
-                <Button variant="ghost" onClick={() => setEditing(task)}>
-                  {t('leads.edit')}
-                </Button>
-              )}
-            </li>
+    <Container className="grid gap-6 pb-8 [&>*]:min-w-0">
+      <DetailPanel
+        title={t('leads.tasksOpen', { count: open.length })}
+        action={
+          canWork && (
+            <Button variant="secondary" onClick={() => setEditing('new')}>
+              <Plus aria-hidden size={16} />
+              {t('leads.addTask')}
+            </Button>
           )
-        })}
-      </ul>
+        }
+      >
+        {open.length === 0 ? <p className="px-4 py-6 text-center text-caption text-ink-meta sm:px-5">{t('leads.noTasks')}</p> : <ul className="divide-y divide-band">{open.map(row)}</ul>}
+      </DetailPanel>
+      {closed.length > 0 && (
+        <DetailPanel title={t('leads.tasksClosed', { count: closed.length })}>
+          <ul className="divide-y divide-band">{closed.map(row)}</ul>
+        </DetailPanel>
+      )}
       <Dialog title={editing === 'new' ? t('leads.addTask') : t('leads.editTask')} open={editing !== null} onClose={() => setEditing(null)}>
         {editing !== null && <TaskForm leadId={lead.id} task={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       </Dialog>
@@ -613,53 +670,63 @@ function TasksTab({ detail }: { detail: LeadDetail }) {
   )
 }
 
+/** Handed over without a single contact: a sign the lead was left alone (LEAD-28). */
+const handoverAbandoned = (row: LeadDetail['handovers'][number]) => row.to !== null && row.contacts === 0
+const handoverTone = (row: LeadDetail['handovers'][number]) => (handoverAbandoned(row) ? 'text-alert' : '')
+
 /** LEAD-28 "Lịch sử phụ trách": who held the lead and what they did with it. */
 function Handovers({ detail }: { detail: LeadDetail }) {
   if (detail.handovers.length === 0) return null
   return (
     <section className="mb-6">
       <h2 className="mb-2 text-subhead text-ink">{t('leads.handovers')}</h2>
-      <div className="overflow-x-auto">
-        <table className="data-table min-w-[720px] table-fixed">
-          <colgroup>
-            <col />
-            <col className="w-[130px]" />
-            <col className="w-[150px]" />
-            <col className="w-[140px]" />
-            <col className="w-[130px]" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>{t('leads.handoverAgent')}</th>
-              <th>{t('leads.handoverFrom')}</th>
-              <th>{t('leads.handoverTo')}</th>
-              <th className="text-right">{t('leads.handoverDays')}</th>
-              <th className="text-right">{t('leads.handoverContacts')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.handovers.map((row) => {
-              // Handed over without a single contact: a sign the lead was left alone
-              const abandoned = row.to !== null && row.contacts === 0
-              // The colour sits on the cells, because the table styles colour cells directly
-              const tone = abandoned ? 'text-alert' : ''
-              return (
-                <tr key={`${row.agentCode}-${row.from}`} data-abandoned={abandoned || undefined}>
-                  <td className={`truncate ${tone}`} title={row.name ?? row.agentCode}>
-                    {row.name ? `${row.name} (${row.agentCode})` : row.agentCode}
-                  </td>
-                  <td className={`whitespace-nowrap ${tone}`}>{formatDate(row.from)}</td>
-                  <td className={`whitespace-nowrap ${tone}`}>{row.to ? formatDate(row.to) : t('leads.handoverCurrent')}</td>
-                  <td className={`text-right tabular-nums ${tone}`}>{t('leads.handoverDaysValue', { count: row.days })}</td>
-                  <td className={`text-right tabular-nums ${tone}`} title={abandoned ? t('leads.handoverNoContact') : undefined}>
-                    {row.contacts}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable<LeadDetail['handovers'][number]>
+        rows={detail.handovers}
+        rowKey={(row) => `${row.agentCode}-${row.from}`}
+        minWidth={720}
+        fill={false}
+        columns={[
+          {
+            key: 'agent',
+            title: t('leads.handoverAgent'),
+            width: 240,
+            ellipsis: true,
+            render: (_value, row) => (
+              <span className={handoverTone(row)} title={row.name ?? row.agentCode}>
+                {row.name ? `${row.name} (${row.agentCode})` : row.agentCode}
+              </span>
+            ),
+          },
+          { key: 'from', title: t('leads.handoverFrom'), width: 130, className: 'whitespace-nowrap', render: (_value, row) => <span className={handoverTone(row)}>{formatDate(row.from)}</span> },
+          {
+            key: 'to',
+            title: t('leads.handoverTo'),
+            width: 150,
+            className: 'whitespace-nowrap',
+            render: (_value, row) => <span className={handoverTone(row)}>{row.to ? formatDate(row.to) : t('leads.handoverCurrent')}</span>,
+          },
+          {
+            key: 'days',
+            title: t('leads.handoverDays'),
+            width: 140,
+            align: 'right',
+            className: 'tabular-nums',
+            render: (_value, row) => <span className={handoverTone(row)}>{t('leads.handoverDaysValue', { count: row.days })}</span>,
+          },
+          {
+            key: 'contacts',
+            title: t('leads.handoverContacts'),
+            width: 130,
+            align: 'right',
+            className: 'tabular-nums',
+            render: (_value, row) => (
+              <span className={handoverTone(row)} title={handoverAbandoned(row) ? t('leads.handoverNoContact') : undefined}>
+                {row.contacts}
+              </span>
+            ),
+          },
+        ]}
+      />
     </section>
   )
 }
@@ -684,53 +751,52 @@ function HistoryTab({ detail }: { detail: LeadDetail }) {
       {detail.history.length > 0 && (
       <section>
       <h2 className="mb-2 text-subhead text-ink">{t('leads.changes')}</h2>
-      <div className="overflow-x-auto">
-        <table className="data-table min-w-[820px] table-fixed">
-          <colgroup>
-            <col className="w-[152px]" />
-            <col className="w-[160px]" />
-            <col />
-            <col />
-            <col className="w-[180px]" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>{t('leads.at')}</th>
-              <th>{t('leads.field')}</th>
-              <th>{t('leads.oldValue')}</th>
-              <th>{t('leads.newValue')}</th>
-              <th>{t('leads.changedBy')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.history.map((row) => (
-              <tr key={row.id}>
-                <td className="whitespace-nowrap text-ink-meta">{formatDateTime(row.changedAt)}</td>
-                <td>{tDynamic(`historyField.${row.field}`, row.field)}</td>
-                <td className="truncate">{value(row.field, row.oldValue)}</td>
-                <td className="truncate" title={row.note ?? undefined}>
-                  {value(row.field, row.newValue)}
-                  {row.note && <span className="block truncate text-ink-meta">{row.note}</span>}
-                </td>
-                <td className="truncate">
-                  {row.changedBy ? (detail.userNames[row.changedBy] ?? '-') : t('leads.bySystem')}
-                  {row.imported && <span className="ml-1 text-ink-meta">{t('leads.viaImport')}</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable<LeadDetail['history'][number]>
+        rows={detail.history}
+        rowKey="id"
+        minWidth={820}
+        fill={false}
+        columns={[
+          { key: 'at', title: t('leads.at'), width: 152, className: 'whitespace-nowrap text-ink-meta', render: (_value, row) => formatDateTime(row.changedAt) },
+          { key: 'field', title: t('leads.field'), width: 160, render: (_value, row) => tDynamic(`historyField.${row.field}`, row.field) },
+          { key: 'oldValue', title: t('leads.oldValue'), width: 220, ellipsis: { showTitle: false }, render: (_value, row) => value(row.field, row.oldValue) },
+          {
+            key: 'newValue',
+            title: t('leads.newValue'),
+            width: 220,
+            ellipsis: true,
+            render: (_value, row) => (
+              <span title={row.note ?? undefined}>
+                {value(row.field, row.newValue)}
+                {row.note && <span className="block truncate text-ink-meta">{row.note}</span>}
+              </span>
+            ),
+          },
+          {
+            key: 'changedBy',
+            title: t('leads.changedBy'),
+            width: 180,
+            ellipsis: true,
+            render: (_value, row) => (
+              <>
+                {row.changedBy ? (detail.userNames[row.changedBy] ?? '-') : t('leads.bySystem')}
+                {row.imported && <span className="ml-1 text-ink-meta">{t('leads.viaImport')}</span>}
+              </>
+            ),
+          },
+        ]}
+      />
       </section>
       )}
     </Container>
   )
 }
 
-const TABS: { key: 'info' | 'tasks' | 'support' | 'history' | 'link'; label: MessageKey }[] = [
+const TABS: { key: 'info' | 'tasks' | 'comments' | 'support' | 'history' | 'link'; label: MessageKey }[] = [
   { key: 'info', label: 'leads.tabInfo' },
   { key: 'tasks', label: 'leads.tabTasks' },
   // Decided 26/11/2026: who helps with the lead, without seeing its phone
+  { key: 'comments', label: 'leads.tabComments' },
   { key: 'support', label: 'leads.tabSupport' },
   { key: 'history', label: 'leads.tabHistory' },
   // LEAD-32
@@ -743,7 +809,7 @@ export function LeadDetailPage() {
   const lead = useQuery(queries.lead(id))
   const catalogue = useLeadOptions()
   const [assigning, setAssigning] = useState(false)
-  const tab = url.oneOf('tab', ['tasks', 'support', 'history', 'link']) || 'info'
+  const tab = url.oneOf('tab', ['tasks', 'comments', 'support', 'history', 'link']) || 'info'
   useSelectedTabInView(tab, !!lead.data)
   const editing = url.get('edit') === '1'
   const dialog = url.oneOf('dialog', ['delete', 'merge'])
@@ -773,23 +839,31 @@ export function LeadDetailPage() {
           <div className="min-w-0">
             <h1 className="flex flex-wrap items-center gap-2 text-page-title text-ink">
               {info.fullName}
-              <Badge tone="muted">{tDynamic(`stage.${info.stage}`, info.stage)}</Badge>
-              {info.careStatus && <Badge tone={careTone(info.careStatus)}>{catalogue.label('care_status', info.careStatus)}</Badge>}
-              {info.interest && <Badge tone={interestTone(info.interest)}>{catalogue.label('interest', info.interest)}</Badge>}
-              {info.origin === 'FC_OWN' && <Badge tone="muted">{t('leads.badgeOwn')}</Badge>}
-              {info.isNew && <Badge tone="info">{t('leads.badgeNew')}</Badge>}
-              {info.overdue && <Badge tone="danger">{t('leads.badgeOverdue')}</Badge>}
+              <Badge tone="muted" icon={Flag}>{tDynamic(`stage.${info.stage}`, info.stage)}</Badge>
+              {info.careStatus && <Badge tone={careTone(info.careStatus)} icon={careIcon(info.careStatus)}>{catalogue.label('care_status', info.careStatus)}</Badge>}
+              {info.interest && <Badge tone={interestTone(info.interest)} icon={interestIcon(info.interest)}>{catalogue.label('interest', info.interest)}</Badge>}
+              {info.origin === 'FC_OWN' && <Badge tone="muted" icon={UserRound}>{t('leads.badgeOwn')}</Badge>}
+              {info.isNew && <Badge tone="info" icon={UserPlus}>{t('leads.badgeNew')}</Badge>}
+              {info.overdue && <Badge tone="danger" icon={AlarmClock}>{t('leads.badgeOverdue')}</Badge>}
             </h1>
             <p className="mt-1 text-caption text-ink-meta">
               <span className="tabular-nums">{info.phone}</span> · {assignee ? `${assignee.name ?? assignee.agentCode} (${assignee.agentCode})` : t('leads.unassigned')} · {info.source}
               {campaign && ` · ${campaign.name}`}
             </p>
           </div>
-          {data.canAssign && (
-            <span className="flex items-center gap-1">
-              <Button variant="secondary" onClick={() => setAssigning(true)}>
-                {t('leads.assign')}
-              </Button>
+          {(data.canWork || data.canAssign) && (
+            <span className="flex items-center gap-2">
+              {/* Decided 29/11/2026: editing the lead sits with the page's other actions, by its name */}
+              {data.canWork && (
+                <Button variant="secondary" onClick={() => url.set({ edit: 1 }, { push: true })}>
+                  {t('leads.editLead')}
+                </Button>
+              )}
+              {data.canAssign && (
+                <Button variant="secondary" onClick={() => setAssigning(true)}>
+                  {t('leads.assign')}
+                </Button>
+              )}
               {/* LEAD-40, LEAD-41: for whoever manages leads */}
               {data.canManage && (
                 <RowMenu
@@ -807,24 +881,24 @@ export function LeadDetailPage() {
 
       <Container className="flex-none">
         <TabBar
-          className="mb-2"
           label={info.fullName}
           value={tab}
           onValueChange={(key) => url.set({ tab: key === 'info' ? null : key })}
           items={TABS.map((item) => ({
             value: item.key,
-            label: item.key === 'support' ? t('leads.tabSupport', { count: data.supporters.length }) : `${t(item.label)}${item.key === 'tasks' ? ` (${data.tasks.filter((task) => task.status === 'OPEN').length})` : ''}`,
+            label: item.key === 'support' ? t('leads.tabSupport', { count: data.supporters.length }) : item.key === 'comments' ? t('leads.tabComments', { count: data.comments.length }) : `${t(item.label)}${item.key === 'tasks' ? ` (${data.tasks.filter((task) => task.status === 'OPEN').length})` : ''}`,
           }))}
         />
       </Container>
 
-      {tab === 'info' && <InfoTab detail={data} onEdit={() => url.set({ edit: 1 }, { push: true })} />}
+      {tab === 'info' && <InfoTab detail={data} />}
       {tab === 'tasks' && <TasksTab detail={data} />}
+      {tab === 'comments' && <CommentsTab detail={data} />}
       {tab === 'support' && <SupportTab detail={data} />}
       {tab === 'history' && <HistoryTab detail={data} />}
       {tab === 'link' && <LeadLinkTab detail={data} />}
 
-      <Dialog wide title={t('leads.editTitle')} open={editing && data.canWork} onClose={() => url.set({ edit: null })}>
+      <Dialog size="xl" title={t('leads.editTitle')} open={editing && data.canWork} onClose={() => url.set({ edit: null })}>
         {editing && data.canWork && <EditLeadForm detail={data} onClose={() => url.set({ edit: null })} />}
       </Dialog>
       <Dialog title={t('leads.deleteTitle', { name: info.fullName })} open={dialog === 'delete' && data.canManage} onClose={() => url.set({ dialog: null })}>

@@ -7,7 +7,7 @@ import { ownerDb } from './support/owner-db.js';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 import { TenantDb } from '../src/core/tenancy/tenant-db.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -27,6 +27,9 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
     return agent;
   };
   const inviteToken = (url: string) => url.split('/invite/')[1];
+  // Decided 29/11/2026: every account of a GA carries an agent code (ROLE-2), so each invite gets one
+  let codes = 0;
+  const freshCode = () => `0019${String(++codes).padStart(4, '0')}`;
 
   beforeAll(async () => {
     app = await startApp();
@@ -316,6 +319,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
           email: demoEmail(1, 'fc').toUpperCase(),
           name: 'E',
           roles: ['ADMIN'],
+          agentCode: freshCode(),
         })
         .expect(409);
       expect(res.body.error).toBe('email_taken');
@@ -344,7 +348,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const head = await signIn(demoEmail(2, 'head'));
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email: 'to.disable@test.local', name: 'T', roles: ['ADMIN'] })
+        .send({ email: 'to.disable@test.local', name: 'T', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const accepted = request.agent(app.getHttpServer());
       await accepted
@@ -370,7 +374,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const head = await signIn(demoEmail(1, 'head'));
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email: 'pending@test.local', name: 'P', roles: ['ADMIN'] })
+        .send({ email: 'pending@test.local', name: 'P', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const id = invited.body.user.id;
 
@@ -410,7 +414,14 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const manager = body.agentCode ? { managerCode: `00${ga}00001` } : {};
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email, name: 'Vòng đời', roles: ['ADMIN'], ...manager, ...body })
+        .send({
+          email,
+          name: 'Vòng đời',
+          roles: ['ADMIN'],
+          agentCode: freshCode(),
+          ...manager,
+          ...body,
+        })
         .expect(201);
       const device = request.agent(app.getHttpServer());
       await device
@@ -695,7 +706,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const head = await signIn(demoEmail(1, 'head'));
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email: 'new.user@test.local', name: 'N', roles: ['ADMIN'] })
+        .send({ email: 'new.user@test.local', name: 'N', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const first = inviteToken(invited.body.inviteUrl);
 
@@ -748,7 +759,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const head = await signIn(demoEmail(1, 'head'));
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email: 'late@test.local', name: 'L', roles: ['ADMIN'] })
+        .send({ email: 'late@test.local', name: 'L', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       await connection
         .collection('invitations')
@@ -815,7 +826,11 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const dto = {
         gaCode: 'ga-new-1',
         name: 'GA mới',
-        head: { email: 'head.new@test.local', name: 'Chủ mới' },
+        head: {
+          email: 'head.new@test.local',
+          name: 'Chủ mới',
+          agentCode: '00900001',
+        },
       };
       const { body } = await admin
         .post(`${API}/platform/tenants`)
@@ -907,7 +922,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const head = await signIn(demoEmail(1, 'head'));
       const { body } = await head
         .post(`${API}/users/invite`)
-        .send({ email, name: 'Settings', roles: ['ADMIN'] })
+        .send({ email, name: 'Settings', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const agent = request.agent(app.getHttpServer());
       await agent
@@ -1010,7 +1025,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const head = await signIn(demoEmail(1, 'head'));
       const { body } = await head
         .post(`${API}/users/invite`)
-        .send({ email, name: 'Managed', roles: ['ADMIN'] })
+        .send({ email, name: 'Managed', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const device = request.agent(app.getHttpServer());
       await device
@@ -1082,6 +1097,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
           email: 'managed.pending@test.local',
           name: 'P',
           roles: ['ADMIN'],
+          agentCode: freshCode(),
         })
         .expect(201);
       const pending = await head
@@ -1300,7 +1316,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const email = 'kept.link@test.local';
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email, name: 'Kept', roles: ['ADMIN'] })
+        .send({ email, name: 'Kept', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const id = invited.body.user.id as string;
       const kept = inviteToken(invited.body.inviteUrl);
@@ -1460,7 +1476,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const email = 'weak.password@test.local';
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email, name: 'Weak', roles: ['ADMIN'] })
+        .send({ email, name: 'Weak', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const token = inviteToken(invited.body.inviteUrl);
 
@@ -1709,7 +1725,7 @@ describe('Auth, RBAC and tenancy (e2e)', () => {
       const email = 'audited.user@test.local';
       const invited = await head
         .post(`${API}/users/invite`)
-        .send({ email, name: 'Audited User', roles: ['ADMIN'] })
+        .send({ email, name: 'Audited User', roles: ['ADMIN'], agentCode: freshCode() })
         .expect(201);
       const list = async (query: Record<string, string>) =>
         (await head.get(`${API}/audit`).query(query).expect(200)).body.items;

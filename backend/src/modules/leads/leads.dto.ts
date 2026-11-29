@@ -9,7 +9,6 @@ import {
   IsEmail,
   IsIn,
   IsUUID,
-  IsObject,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -145,6 +144,11 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(['1'])
   mine?: '1';
+
+  @ApiPropertyOptional({ enum: ['1'], description: 'Chỉ lead tôi đang hỗ trợ' })
+  @IsOptional()
+  @IsIn(['1'])
+  supporting?: '1';
 
   @ApiPropertyOptional({
     enum: ['asc', 'desc'],
@@ -490,25 +494,6 @@ export class EditNoteDto {
   outcome?: string | null;
 }
 
-/** LEAD-38: a named filter of the lead list, as the screen's URL holds it. */
-export class SaveFilterDto {
-  @ApiProperty({ example: 'Lead Facebook quá hạn' })
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(60)
-  name: string;
-
-  @ApiProperty({
-    type: Object,
-    example: { source: 'FACEBOOK', tab: 'overdue' },
-    description:
-      'Tham số bộ lọc trên URL của màn hình (tối đa 20, mỗi giá trị ≤ 200 ký tự)',
-  })
-  @IsObject()
-  query: Record<string, string>;
-}
-
 /** LEAD-40 + PDP-6: SOFT can be undone for 30 days; PDP erases personal fields for good. */
 export const DELETE_MODES = ['SOFT', 'PDP'] as const;
 
@@ -542,6 +527,16 @@ export class AddSupporterDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   userId: string;
+}
+
+/** Decided 29/11/2026: what the person working the lead needs help with. */
+export class SupportRequestDto {
+  @ApiPropertyOptional({ example: 'Khách hỏi sâu về sản phẩm đầu tư, cần người đi gặp cùng' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }
 
 export class MentionQueryDto {

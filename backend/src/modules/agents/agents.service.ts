@@ -35,17 +35,43 @@ const OPTIONAL_FIELDS = [
 
 const STOPPED = AGENT_STATUSES[1];
 
-/** The tree rank of an account added by hand, from its highest agent role (ROLE-2). */
+/**
+ * The tree rank of an account added by hand, from its highest agent role (ROLE-2). Decided
+ * 29/11/2026: Admin sells too; with an agent code they sit right under the GA director as FC.
+ */
 const RANK_OF_ROLE: readonly (readonly [Role, AgentRank])[] = [
   [Role.GAD, 'SUM'],
   [Role.BM, 'BM'],
   [Role.UM, 'UM'],
   [Role.FC, 'FC'],
+  [Role.Admin, 'FC'],
 ];
+
+/** An account whose place on the tree comes from Admin alone, not from an agent role. */
+function adminOnly(roles: readonly string[]): boolean {
+  return (
+    roles.includes(Role.Admin) &&
+    !RANK_OF_ROLE.some(
+      ([role]) => role !== Role.Admin && roles.includes(role),
+    )
+  );
+}
 
 /** DATA-4: stored as `0xxxxxxxxx` when it is a Vietnamese number; other text is kept as written. */
 export function normalizePhone(value: string): string {
   return parsePhone(value) ?? value;
+}
+
+/**
+ * The agent form's rule, checked here too because the UI is not the gate (CLAUDE.md rule 9): an
+ * agent cannot stop before they start. A missing date is not checked.
+ */
+export function assertDatesInOrder(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+): void {
+  if (startDate && endDate && endDate < startDate)
+    throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.EndBeforeStart);
 }
 
 @Injectable()
@@ -210,6 +236,7 @@ export class AgentsService {
   }
 
   async create(actor: Actor, dto: CreateAgentDto) {
+    assertDatesInOrder(dto.startDate, dto.endDate);
     const scope = this.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const agents = db.getRepository(Agent);
@@ -272,7 +299,9 @@ export class AgentsService {
    * A code already on the tree is left as it is: the tree stays the place to move an agent, and a
    * later 01_Agents import updates the agent like any other.
    * Returns whether the agent was added. Without `agents.edit_tree` nothing is added and the
-   * user list keeps warning about the code (USER-7).
+   * user list keeps warning about the code (USER-7). The Platform Admin creating a GA (TENANT-2)
+   * puts its director at the top of the tree (decided 29/11/2026). An Admin goes right under the
+   * director whoever the form named, or at the top while the director has no place on the tree.
    */
   async addForUser(
     scope: Scope,
@@ -287,7 +316,11 @@ export class AgentsService {
   ): Promise<boolean> {
     const rank = RANK_OF_ROLE.find(([role]) => user.roles.includes(role))?.[1];
     if (!rank || !user.agentCode) return false;
-    if (!actor.permissions.includes(Permission.AgentsEditTree)) return false;
+    if (
+      !actor.permissions.includes(Permission.AgentsEditTree) &&
+      !actor.roles.includes(Role.PlatformAdmin)
+    )
+      return false;
     const agents = db.getRepository(Agent);
     if (
       await agents.existsBy({
@@ -296,9 +329,13 @@ export class AgentsService {
       })
     )
       return false;
-    const managerCode = user.managerCode || null;
+    const admin = adminOnly(user.roles);
+    const managerCode = admin
+      ? await this.directorCode(scope, db)
+      : user.managerCode || null;
     // Decided 27/11/2026: every agent hangs under someone above them, unless nobody is yet
     if (
+      !admin &&
       !managerCode &&
       AGENT_RANKS.indexOf(rank) > 0 &&
       (await agents
@@ -354,10 +391,34 @@ export class AgentsService {
     return true;
   }
 
+  /** The agent code of the GA director, when they are on the tree. */
+  private async directorCode(
+    scope: Scope,
+    db: EntityManager,
+  ): Promise<string | null> {
+    const [row] = (await db.query(
+      `SELECT a.agent_code AS "agentCode"
+         FROM agents a
+         JOIN users u ON u.tenant_id = a.tenant_id AND u.agent_code = a.agent_code
+        WHERE a.tenant_id = $1 AND 'GAD' = ANY (u.roles) AND u.status <> 'ARCHIVED'
+        ORDER BY u.created_at
+        LIMIT 1`,
+      [scope.tenantId],
+    )) as { agentCode: string }[];
+    return row?.agentCode ?? null;
+  }
+
   async update(actor: Actor, code: string, dto: UpdateAgentDto) {
     const scope = this.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const agent = await this.requireAgent(scope, code, db);
+      // The dates the agent will have once saved: a field the request leaves out keeps its value
+      // Only when the request touches a date, so an older record with inverted dates stays editable
+      if (dto.startDate !== undefined || dto.endDate !== undefined)
+        assertDatesInOrder(
+          dto.startDate ?? agent.startDate,
+          dto.endDate === undefined ? agent.endDate : dto.endDate || null,
+        );
       const patch: Partial<Agent> = {};
       for (const field of ['name', 'rank', 'status', 'startDate'] as const) {
         const value = dto[field];
@@ -586,27 +647,5 @@ export class AgentsService {
       outer,
     )) as { id: string }[];
     return new Set(rows.map((row) => row.id));
-  }
-
-  /** Section 27.2 fixture. Leaves a GA that already has a tree alone. */
-  async seedDemo(
-    scope: Scope,
-    rows: Pick<
-      Agent,
-      'agentCode' | 'name' | 'rank' | 'status' | 'managerCode' | 'startDate'
-    >[],
-  ): Promise<void> {
-    await this.tenantDb.run(scope, async (db) => {
-      const agents = db.getRepository(Agent);
-      if (await agents.existsBy({ tenantId: scope.tenantId })) return;
-      await agents.insert(
-        rows.map((row) => ({
-          ...row,
-          tenantId: scope.tenantId,
-          nameNorm: normalizeName(row.name),
-        })),
-      );
-      await this.rebuildTree(scope, db);
-    });
   }
 }

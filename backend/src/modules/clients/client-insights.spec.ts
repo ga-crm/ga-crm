@@ -217,21 +217,20 @@ describe('signals (section 10.11)', () => {
     });
   });
 
-  it('not active beats the Success lapsed count; birthday this month; D-Connect not used', () => {
+  it('not active beats the Success lapsed count; birthday this month', () => {
     const lapsed = signals({
       client: {
         id: ME,
         lapsedPolicies: 2,
         birthMonth: 11,
         birthDayMonth: '25/11',
-        usesDconnect: false,
       },
       policies: [],
       coverage: [],
       family: [],
       today: TODAY,
     });
-    expect(codes(lapsed)).toEqual(['LAPSED', 'BIRTHDAY', 'NO_DCONNECT']);
+    expect(codes(lapsed)).toEqual(['LAPSED', 'BIRTHDAY']);
     const notActive = signals({
       client: { id: ME, lapsedPolicies: 2 },
       policies: [policy({ status: 'Mất hiệu lực' })],

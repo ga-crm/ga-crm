@@ -8,7 +8,7 @@ import {
   PERMISSIONS_VERSION,
   TenantsService,
 } from '../src/modules/tenants/tenants.service.js';
-import { demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -295,7 +295,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
       });
       expect(audit?.meta).toMatchObject({
         agentCode: FC,
-        phone: '0912***678',
+        phone: '**********',
         policyNo: '500000001',
         role: 'PO',
       });
@@ -534,7 +534,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
         .find({ entity: 'client', entityKey: ids.holder })
         .toArray();
       expect(changes.find((item) => item.field === 'phone')).toMatchObject({
-        oldValue: '0912***678',
+        oldValue: '**********',
       });
       expect(changes.every((item) => item.importId === undefined)).toBe(true);
       await fc
@@ -815,6 +815,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
             fileName: 'success.xlsx',
             snapshotDate: '2026-11-10',
             kind: 'SUCCESS',
+            scope: 'CLIENTS',
             sheets: sheets.map(({ name, headers }) => ({ name, headers })),
           })
           .expect(201)
@@ -906,6 +907,13 @@ describe('Clients and policies entered by hand (e2e)', () => {
       insuredClientId: ids.mother,
     });
     expect(policy?.clients).toHaveLength(4);
+    // Decided 29/11/2026: once Success has written them, neither is labelled "Nhập tay" any more
+    const shown = (await head.get(`${API}/clients/${ids.holder}`).expect(200)).body as {
+      client: { manual: boolean };
+      policies: { policyNo: string; manual: boolean }[];
+    };
+    expect(shown.client.manual).toBe(false);
+    expect(shown.policies.find((item) => item.policyNo === '500000001')?.manual).toBe(false);
     // The file's blank insured code matched the hand-entered line of the main insured; its term stayed
     expect((await policyOf('500000020'))?.products).toEqual([
       expect.objectContaining({

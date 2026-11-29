@@ -115,7 +115,7 @@
   --color-input: var(--color-hairline);
   --color-ring: var(--color-primary);
   /* shadcn/ui Sidebar: the chrome band, the app's row hover and active colours */
-  --color-sidebar: var(--color-chrome);
+  --color-sidebar: var(--color-canvas);
   --color-sidebar-foreground: var(--color-ink-nav);
   --color-sidebar-primary: var(--color-primary);
   --color-sidebar-primary-foreground: var(--color-on-primary);
@@ -378,7 +378,8 @@ body {
   color: var(--color-ink-body);
 }
 
-:focus-visible {
+/* A control marked data-own-focus draws its own focus look (a field's blue edge and halo) */
+:focus-visible:not([data-own-focus]) {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -430,14 +431,159 @@ body {
   display: none;
 }
 
-/* The header row stays in place, so the vertical scrollbar starts below it (42 px, see .data-table). */
-@media (width >= 48rem) {
-  .table-scroll {
-    scrollbar-gutter: stable;
+/*
+ * Decided 30/11/2026: every button is Ant Design's Button (Button and LinkButton in ui.tsx), 36 px
+ * high from 768 px and 44 px on phones, so a finger always finds it. A button that shows a filter
+ * is on (`is-active`) wears the accent.
+ */
+@media (width < 48rem) {
+  .ant-btn:not(.ant-btn-icon-only) {
+    min-height: 44px;
   }
 
-  .table-scroll::-webkit-scrollbar-track:vertical {
-    margin-top: 42px;
+  .ant-btn.ant-btn-icon-only {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.ant-btn.is-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+/*
+ * Decided 30/11/2026: tables are Ant Design's Table (components/DataTable.tsx). The wrapper is the
+ * frame; antd draws the rules between cells, so its own outer border goes. A list's table fills its
+ * card from 768 px up and only the rows scroll under the fixed header (antd's scroll.y, its inline
+ * height replaced by the flex layout). On phones the page scrolls, so the rows do not.
+ */
+.data-grid {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 7%, transparent);
+  border-radius: var(--radius-md);
+  transition: opacity 150ms ease-out;
+}
+
+.data-grid.is-loading {
+  opacity: 0.6;
+  transition-delay: 150ms;
+}
+
+.data-grid .ant-table-wrapper .ant-table-container {
+  border-inline-start: 0 !important;
+  border-top: 0 !important;
+}
+
+.data-grid .ant-table-wrapper tr > .ant-table-cell:last-child {
+  border-inline-end: 0 !important;
+}
+
+.data-grid .ant-table-wrapper .ant-table-thead > tr > th {
+  /* antd puts a column's className on its title too; titles keep the heading colour */
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+/* No shadows (design rules): a fixed column is set off by its rule alone, not antd's scroll shadow */
+.data-grid .ant-table-wrapper .ant-table-container::before,
+.data-grid .ant-table-wrapper .ant-table-container::after,
+.data-grid .ant-table-wrapper .ant-table-cell-fix::after {
+  box-shadow: none !important;
+}
+
+/* A row the page marks as chosen (rowClassName 'is-selected'), in antd's selected-row blue */
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.is-selected > td {
+  background: color-mix(in srgb, var(--color-primary) 7%, var(--color-canvas));
+}
+
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.is-selected:hover > td {
+  background: color-mix(in srgb, var(--color-primary) 11%, var(--color-canvas));
+}
+
+/* A row the page marks as switched off (rowClassName 'is-muted'): its text greys */
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.is-muted > td {
+  color: var(--color-ink-meta);
+}
+
+/* A totals row closes the table in the header's grey and stays at the bottom (antd's fixed summary) */
+.data-grid .ant-table-wrapper .ant-table-summary > table > tfoot > tr > td,
+.data-grid .ant-table-wrapper .ant-table-summary > tr > td {
+  background: color-mix(in srgb, var(--color-ink) 3%, var(--color-canvas));
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.data-grid .ant-table-body,
+.data-grid .ant-table-content {
+  overscroll-behavior: contain;
+  /* antd sets scrollbar-color, which makes Chrome ignore the styled bar below */
+  scrollbar-color: auto;
+}
+
+/* The horizontal bar runs only under the columns that scroll: fixed columns stay put (DataTable measures them) */
+.data-grid .ant-table-body::-webkit-scrollbar-track:horizontal,
+.data-grid .ant-table-content::-webkit-scrollbar-track:horizontal {
+  margin-left: max(var(--fix-start, 0px), 4px);
+  margin-right: max(var(--fix-end, 0px), 4px);
+}
+
+.data-grid .ant-table-body::-webkit-scrollbar,
+.data-grid .ant-table-content::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.data-grid .ant-table-body::-webkit-scrollbar-thumb,
+.data-grid .ant-table-content::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
+  background-color: color-mix(in srgb, var(--color-ink-meta) 30%, transparent);
+}
+
+.data-grid:hover .ant-table-body::-webkit-scrollbar-thumb,
+.data-grid:hover .ant-table-content::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--color-ink-meta) 50%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-grid {
+    transition: none;
+  }
+}
+
+@media (width >= 48rem) {
+  .data-grid.is-fill {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .data-grid.is-fill > .ant-table-wrapper,
+  .data-grid.is-fill .ant-table-wrapper > .ant-spin,
+  .data-grid.is-fill .ant-spin-nested-loading,
+  .data-grid.is-fill .ant-spin-container,
+  .data-grid.is-fill .ant-table,
+  .data-grid.is-fill .ant-table-container {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .data-grid.is-fill .ant-table-body {
+    flex: 1 1 0;
+    max-height: none !important;
+  }
+}
+
+@media (width < 48rem) {
+  .data-grid .ant-table-body {
+    max-height: none !important;
+    overflow-y: visible !important;
   }
 }
 
@@ -781,72 +927,40 @@ dialog::backdrop {
     }
   }
 
-  /* Rows are separated by rules rather than by card edges. Separate borders keep rules on sticky cells. */
-  .data-table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    text-align: left;
-    font-size: var(--text-caption);
-    line-height: var(--text-caption--line-height);
-    font-variant-numeric: tabular-nums;
+  /*
+   * A list's pager joins its table's frame below the rows (decided 29/11/2026), in the header's grey.
+   * Inside a page's list card the card is the frame, so the table runs to its edges (no second
+   * frame) and the pager closes the card; whatever else the card holds keeps some room.
+   */
+  .table-pager {
+    padding: 12px 0 8px;
   }
 
-  .data-table thead th {
-    position: sticky;
-    /* Reaches 1 px past the scroll edge: at fractional zoom, rows otherwise show through a seam there */
-    top: -1px;
-    z-index: 2;
-    padding: 11px 16px 10px;
-    border-bottom: 1px solid var(--color-hairline);
-    background: var(--color-canvas);
-    color: var(--color-ink);
-    font-weight: 500;
-    white-space: nowrap;
+  .data-grid:has(+ .table-pager) {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
   }
 
-  .data-table tbody td,
-  .data-table tbody th {
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--color-band);
-    color: var(--color-ink-list);
+  .data-grid + .table-pager {
+    padding: 6px 16px;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 7%, transparent);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    background: color-mix(in srgb, var(--color-ink) 3%, var(--color-canvas));
   }
 
-  .data-table tbody tr:hover td,
-  .data-table tbody tr:hover th {
-    background: var(--color-chrome);
+  .list-card > .data-grid {
+    border: 0;
+    border-radius: 0;
   }
 
-  /* Row names stay readable when a wide table scrolls sideways. */
-  .data-table .col-first {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--color-canvas);
+  .list-card > .data-grid + .table-pager {
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--color-ink) 7%, transparent);
+    border-radius: 0;
   }
 
-  .data-table thead .col-first {
-    z-index: 3;
-  }
-
-  .data-table tbody tr:hover .col-first {
-    background: var(--color-chrome);
-  }
-
-  /* Row actions stay reachable when a wide table scrolls sideways. */
-  .data-table .col-actions {
-    position: sticky;
-    right: 0;
-    z-index: 1;
-    background: var(--color-canvas);
-    white-space: nowrap;
-  }
-
-  .data-table thead .col-actions {
-    z-index: 3;
-  }
-
-  .data-table tbody tr:hover .col-actions {
-    background: var(--color-chrome);
+  .list-card:has(> .data-grid) > :not(.data-grid, .table-pager) {
+    margin: 12px 16px 0;
   }
 }

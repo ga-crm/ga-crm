@@ -164,7 +164,7 @@ Mỗi module sở hữu các bảng của mình. Module khác chỉ đọc hoặ
 |---|---|
 | Identity & Platform | `tenants`, `tenant_settings`, `plans`, `users`, `user_roles`, `sessions`, `login_attempts`, `invitations`, `mfa_factors` |
 | Organization & Access | `agents` (cây, `path ltree`), `agent_closure` (nếu không dùng ltree), `role_permissions` |
-| Sales | `leads`, `lead_stage_history`, `lead_assignments`, `campaigns`, `public_forms`, `saved_filters` |
+| Sales | `leads`, `lead_stage_history`, `lead_assignments`, `campaigns`, `public_forms` |
 | Customers | `clients`, `policies`, `policy_parties`, `families`, `programs`, `client_signals` |
 | Engagement | `activities` (ghi chú, cuộc gọi, gặp), `comments`, `mentions`, `tasks` |
 | Communication | `notifications`, `notification_prefs`, `deliveries` (email, push) |

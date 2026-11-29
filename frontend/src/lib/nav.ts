@@ -1,4 +1,4 @@
-import { Activity, BarChart3, ClipboardCheck, MessageCircle, MessagesSquare, Bell, BellRing, Bot, Building2, CalendarDays, ListTodo, ContactRound, Megaphone, IdCard, ListChecks, Package, Settings2, FileInput, FileUp, History, House, KeyRound, Network, Palette, ScrollText, Settings, ShieldCheck, Users } from 'lucide-react'
+import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, Palette, ScrollText, Settings, Settings2, ShieldCheck, Signpost, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { hasPermission, hasRole } from '../auth/access'
 import type { MessageKey } from '../i18n'
@@ -55,6 +55,8 @@ export const canSeeAssignments = (me: Me) =>
   !!me.tenant && (hasRole(me, 'GAD') || hasPermission(me, 'leads.manage') || hasPermission(me, 'leads.assign_line') || hasPermission(me, 'clients.assign'))
 /** TENANT-5: the shared product catalogue is read by everyone in a GA and kept by the Platform Admin. */
 export const canManageProducts = (me: Me) => hasRole(me, 'PLATFORM_ADMIN')
+/** Decided 30/11/2026: a GA director keeps the shared catalogue too, from the Products page. */
+export const canEditProducts = (me: Me) => hasRole(me, 'PLATFORM_ADMIN') || (!!me.tenant && hasRole(me, 'GAD'))
 
 /**
  * PERM-4: hides entries the user cannot open. The API still checks every permission.
@@ -65,13 +67,14 @@ export const NAV_ITEMS: NavItem[] = [
   // Overview: what is happening, and the numbers behind it
   { to: '/', label: 'nav.home', icon: House, visible: () => true, chunk: pages.home },
   { to: '/reports', label: 'nav.reports', icon: BarChart3, visible: canSeeReports, chunk: pages.reports },
+  { to: '/assignment-requests', label: 'nav.assignments', icon: ClipboardCheck, visible: canSeeAssignments, chunk: pages.assignmentRequests },
   // The person's own day
   { to: '/tasks', label: 'nav.tasks', icon: ListTodo, group: 'nav.groupWork', visible: inTenant, chunk: pages.tasks },
   { to: '/calendar', label: 'nav.calendar', icon: CalendarDays, group: 'nav.groupWork', visible: inTenant, chunk: pages.calendar },
   // The sales cycle: the lead, the campaign it came from, the client it becomes
   { to: '/leads', label: 'nav.leads', icon: ContactRound, group: 'nav.groupSales', visible: canUseLeads, chunk: pages.leads },
-  { to: '/campaigns', label: 'nav.campaigns', icon: Megaphone, group: 'nav.groupSales', visible: canUseLeads, chunk: pages.campaigns },
   { to: '/clients', label: 'nav.clients', icon: IdCard, group: 'nav.groupSales', visible: canUseClients, chunk: pages.clients },
+  { to: '/campaigns', label: 'nav.campaigns', icon: Megaphone, group: 'nav.groupSales', visible: canUseLeads, chunk: pages.campaigns },
   { to: '/products', label: 'nav.products', icon: Package, group: 'nav.groupSales', visible: inTenant, chunk: pages.products, prefetch: queries.products },
   // Talking to colleagues, and what the system tells you
   { to: '/chat', label: 'nav.chat', icon: MessageCircle, group: 'nav.groupComms', visible: inTenant, chunk: pages.chat, prefetch: queries.chatConversations },
@@ -80,19 +83,18 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/agents', label: 'nav.agents', icon: Network, group: 'nav.groupTeam', visible: inTenant, chunk: pages.agents, prefetch: () => queries.agentTree() },
   { to: '/users', label: 'nav.users', icon: Users, group: 'nav.groupTeam', visible: (me) => hasPermission(me, 'users.manage'), chunk: pages.users, prefetch: () => queries.users(FIRST_PAGE_WITH_FILTERS.users) },
   { to: '/users/activity', label: 'nav.userActivity', icon: Activity, group: 'nav.groupTeam', visible: (me) => !!me.tenant && hasPermission(me, 'users.manage'), chunk: pages.userActivity, prefetch: queries.activeUsers },
-  { to: '/assignment-requests', label: 'nav.assignments', icon: ClipboardCheck, group: 'nav.groupTeam', visible: canSeeAssignments, chunk: pages.assignmentRequests },
   { to: '/permissions', label: 'nav.permissions', icon: ShieldCheck, group: 'nav.groupTeam', visible: (me) => hasRole(me, 'GAD'), chunk: pages.permissions, prefetch: () => queries.permissions() },
-  // Files coming in, one row per kind of data (decided 27/11/2026). The full Success file
-  // ("Nhập dữ liệu") opens from the import history: not a row
+  // Files coming in, one row per kind of data, and no two rows import the same data (decided 30/11/2026)
   { to: '/leads/import', label: 'nav.leadImport', icon: FileInput, group: 'nav.groupData', visible: canImportLeads, chunk: pages.leadImport },
   { to: '/clients/import', label: 'nav.clientImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientImport },
   { to: '/agents/import', label: 'nav.agentImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.agentImport },
-  { to: '/imports/new', label: 'nav.importNew', icon: FileUp, group: 'nav.groupData', visible: canImport, chunk: pages.importNew, parent: '/imports' },
+  { to: '/activities/import', label: 'nav.activityImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.activityImport },
   { to: '/imports', label: 'nav.imports', icon: History, group: 'nav.groupData', visible: canReadImports, chunk: pages.imports, prefetch: () => queries.imports(FIRST_PAGE_WITH_FILTERS.imports) },
   // Looking back at what was done
   { to: '/audit', label: 'nav.audit', icon: ScrollText, group: 'nav.groupOversight', visible: (me) => hasPermission(me, 'audit.view'), chunk: pages.audit },
   { to: '/chat/review', label: 'nav.chatReview', icon: MessagesSquare, group: 'nav.groupOversight', visible: (me) => hasRole(me, 'GAD'), chunk: pages.chatReview },
   // How the GA is set up
+  { to: '/lead-sources', label: 'nav.leadSources', icon: Signpost, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.leadSources, prefetch: () => queries.leadOptions() },
   { to: '/catalog', label: 'nav.catalog', icon: ListChecks, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.catalog, prefetch: () => queries.leadOptions() },
   { to: '/ai', label: 'nav.ai', icon: Bot, group: 'nav.groupSetup', visible: (me) => !!me.tenant && hasPermission(me, 'ai.manage'), chunk: pages.aiAdmin, prefetch: () => queries.aiSettings() },
   { to: '/ga-settings', label: 'nav.settingsGa', icon: Settings2, group: 'nav.groupSetup', visible: (me) => hasRole(me, 'GAD'), chunk: pages.gaSettings, prefetch: () => queries.gaSettings() },
@@ -123,7 +125,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
 /** The settings screen the path is on, for the breadcrumb under "Cài đặt". */
 const activeSettingsItem = (pathname: string) => SETTINGS_ITEMS.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
 
-/** The most specific entry wins, so /imports/new is not also "history", yet /imports/123 is. */
+/** The most specific entry wins, so /leads/import is not also "Leads", yet /imports/123 is "history". */
 export function activeNavItem(me: Me, pathname: string): NavItem | undefined {
   return NAV_ITEMS.filter((item) => item.visible(me))
     .filter(({ to }) => (to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)))
@@ -157,6 +159,7 @@ const CHILD_SCREENS: { under: string; match: RegExp; label: MessageKey }[] = [
   { under: '/leads', match: /^\/leads\/[^/]+$/, label: 'breadcrumb.leadDetail' },
   { under: '/campaigns', match: /^\/campaigns\/[^/]+$/, label: 'breadcrumb.campaignDetail' },
   { under: '/clients', match: /^\/clients\/[^/]+$/, label: 'breadcrumb.clientDetail' },
+  { under: '/products', match: /^\/products\/manage$/, label: 'breadcrumb.productManage' },
   { under: '/products', match: /^\/products\/[^/]+$/, label: 'breadcrumb.productDetail' },
   { under: '/imports', match: /^\/imports\/[^/]+$/, label: 'breadcrumb.importDetail' },
 ]

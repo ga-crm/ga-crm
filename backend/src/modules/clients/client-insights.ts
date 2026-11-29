@@ -187,7 +187,6 @@ export const SIGNAL_CODES = [
   'BIRTHDAY',
   'GAP',
   'FAMILY_UNCOVERED',
-  'NO_DCONNECT',
 ] as const;
 export type SignalCode = (typeof SIGNAL_CODES)[number];
 
@@ -222,7 +221,6 @@ export function signals(input: {
     birthDayMonth?: string | null;
     dob?: string | null;
     lapsedPolicies?: number | null;
-    usesDconnect?: boolean | null;
   };
   policies: readonly InsightPolicy[];
   coverage: readonly CoverageRow[];
@@ -315,8 +313,6 @@ export function signals(input: {
     if (!covered)
       result.push({ code: 'FAMILY_UNCOVERED', values: { name: member.name } });
   }
-  if (client.usesDconnect === false)
-    result.push({ code: 'NO_DCONNECT', values: {} });
   return result;
 }
 

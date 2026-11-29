@@ -8,12 +8,8 @@ import { setSessionUser } from '../lib/queryClient'
 import { toast } from '../lib/toast'
 import type { Me } from '../lib/types'
 import { SidePanel } from './SidePanel'
+import { initials } from '../lib/initials'
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter((word) => /\p{L}/u.test(word))
-  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words
-  return letters.map((word) => word[0].toUpperCase()).join('') || '?'
-}
 
 /**
  * The avatar in the global bar opens a panel on the right (shadcn/ui Drawer): who is signed in,

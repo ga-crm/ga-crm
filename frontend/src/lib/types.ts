@@ -1,7 +1,8 @@
 // Highest first (decided 26-27/11/2026): Marketing was dropped (Admin does its work) and the GA head
 // became the GA director (GAD), whose agent code is optional
 export const TENANT_ROLES = ['GAD', 'ADMIN', 'BM', 'UM', 'FC'] as const
-export const AGENT_ROLES: readonly string[] = ['FC', 'UM', 'BM']
+/** ROLE-2 as widened 29/11/2026: every role of a GA carries an agent code, its business code. */
+export const AGENT_ROLES: readonly string[] = ['GAD', 'ADMIN', 'BM', 'UM', 'FC']
 export const CONFIGURABLE_ROLES = ['ADMIN', 'BM', 'UM', 'FC'] as const
 
 export type Role = (typeof TENANT_ROLES)[number] | 'PLATFORM_ADMIN'
@@ -50,6 +51,8 @@ export interface LeadOption {
   active: boolean
   sortOrder: number
   builtIn: boolean
+  /** Decided 29/11/2026: one of OPTION_ICONS (lib/optionIcons.tsx), or none. */
+  icon: string | null
 }
 export const LEAD_STAGES = ['NEW', 'CONTACTED', 'APPOINTMENT', 'MET', 'PROPOSAL', 'SUBMITTED', 'ISSUED', 'LOST'] as const
 export type LeadStage = (typeof LEAD_STAGES)[number]
@@ -90,6 +93,8 @@ export interface LeadRow {
 export interface LeadCounts {
   all: number
   mine: number
+  /** Decided 29/11/2026: leads the viewer supports. */
+  supporting: number
   unassigned: number
   overdue: number
   isNew: number
@@ -173,8 +178,18 @@ export interface LeadDetail {
   supporters: LeadSupporter[]
   supporting: boolean
   canSupport: boolean
+  /** Decided 29/11/2026: the viewer's request to stop supporting this lead, waiting for the GA director. */
+  leaveRequestId: string | null
+  /** Decided 29/11/2026: whoever works the lead asks for a supporter instead of adding one. */
+  canRequestSupport: boolean
+  /** The request for a supporter on this lead still waiting, and whether the viewer sent it. */
+  supportRequest: { id: string; mine: boolean } | null
   /** Notes and tasks: whoever works the lead, and its supporters. */
   canContribute: boolean
+  /** Decided 29/11/2026: only the assignee writes notes and records contacts. */
+  canNote: boolean
+  /** The assignee, the GA director and Admin read the notes; the API sends none to others. */
+  seesNotes: boolean
   canWork: boolean
   canManage: boolean
   /** LEAD-21, or a line manager for a lead of their line (open question 4). */
@@ -210,9 +225,13 @@ export interface ImportSheet {
   managersCreated: number
 }
 
+/** Decided 30/11/2026: the one kind of Success data an import takes; null for lead files and older imports. */
+export type ImportScope = 'CLIENTS' | 'AGENTS' | 'ACTIVITIES'
+
 export interface ImportPlan {
   id: string
   status: string
+  scope: ImportScope | null
   sheets: ImportSheet[]
 }
 
@@ -355,6 +374,8 @@ export type ClientRow = {
   nextDue: string | null
   agents: { agentCode: string; name: string | null }[]
   manual: boolean
+  /** Decided 30/11/2026: every basic fact is filled (the check by the name). */
+  verified: boolean
 } & Record<ListSignal, boolean>
 
 /** SIG-1: the signal tabs of the client list. */
@@ -399,7 +420,7 @@ export interface CoverageRow {
 
 /** Section 10.11 */
 export interface ClientSignal {
-  code: 'PREMIUM_DUE' | 'UNPAID' | 'APL' | 'MATURITY' | 'NOT_ACTIVE' | 'LAPSED' | 'BIRTHDAY' | 'GAP' | 'FAMILY_UNCOVERED' | 'NO_DCONNECT'
+  code: 'PREMIUM_DUE' | 'UNPAID' | 'APL' | 'MATURITY' | 'NOT_ACTIVE' | 'LAPSED' | 'BIRTHDAY' | 'GAP' | 'FAMILY_UNCOVERED'
   values: Record<string, string | number>
 }
 
@@ -533,8 +554,6 @@ export interface ClientDetail {
     gender: string | null
     maritalStatus: string | null
     loyaltyPoints: number | null
-    usesDconnect: boolean | null
-    dconnectLastLoginAt: string | null
     idUpdated: boolean | null
     ekycRegistered: boolean | null
     ekycRegisteredAt: string | null
@@ -922,13 +941,6 @@ export interface LeadBoard {
   columns: { stage: LeadStage; total: number; items: (LeadRow & { canWork: boolean })[] }[]
 }
 
-/** LEAD-38 */
-export interface SavedFilter {
-  id: string
-  name: string
-  query: Record<string, string>
-}
-
 /** GET /dev/accounts: an account the switcher for testing can sign in as. */
 export interface DevAccount {
   id: string
@@ -1104,7 +1116,12 @@ export type AssignmentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
 
 export interface AssignmentRequest {
   id: string
-  kind: 'LEAD' | 'CLIENT'
+  /**
+   * Decided 29/11/2026: LEAVE_SUPPORT, the sender asks to stop supporting the one lead in `records`;
+   * SUPPORT, the sender asks for someone to support it (`reason` says what for).
+   */
+  kind: 'LEAD' | 'CLIENT' | 'LEAVE_SUPPORT' | 'SUPPORT'
+  reason: string | null
   status: AssignmentStatus
   createdAt: string
   decidedAt: string | null

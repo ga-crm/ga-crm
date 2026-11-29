@@ -9,7 +9,7 @@ import { ownerDb } from './support/owner-db.js';
 import { ActivityService } from '../src/modules/presence/activity.service.js';
 import { presenceKeys, vietnamDay } from '../src/modules/presence/presence-bits.js';
 import { PresenceService } from '../src/modules/presence/presence.service.js';
-import { DEMO_TENANTS, demoEmail, seedDemoData } from '../src/seed/demo-data.js';
+import { DEMO_TENANTS, demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';

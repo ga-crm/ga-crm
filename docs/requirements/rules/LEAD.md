@@ -16,7 +16,7 @@ Nguồn: `requirement/08-lead-pipeline.md:4`
 
 Nguồn: `requirement/08-lead-pipeline.md:5`
 
-Đã trích dẫn trong: `backend/src/migrations/1764172800000-single-lead-source.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`, `backend/test/seed.e2e-spec.ts`, `frontend/src/lib/nav.ts`
+Đã trích dẫn trong: `backend/src/migrations/1764172800000-single-lead-source.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/lib/nav.ts`
 
 - **LEAD-2** Nguồn gốc (`origin`):
   - `GA`: người quản lý lead (`leads.manage`) tạo trên CRM; có thể chưa phân công hoặc phân công ngay.
@@ -77,7 +77,7 @@ Nguồn: `requirement/08-lead-pipeline.md:18`
 
 Nguồn: `requirement/08-lead-pipeline.md:19`
 
-Đã trích dẫn trong: `backend/src/migrations/1764172800000-single-lead-source.ts`, `backend/src/modules/access/departed.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-line-assign.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`, `backend/test/lead-release.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1764172800000-single-lead-source.ts`, `backend/src/modules/access/departed.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/lead-line-assign.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`, `backend/test/lead-release.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
 
 - **LEAD-9** Khóa lead tự khai thác: lead FC_OWN không được giao cho người khác (bằng tay hay bằng file) khi người tạo còn làm việc cho GA (AGT-7) → `409 own_lead_locked` (dòng file bị từ chối cùng mã). Khi người tạo nghỉ (đại lý ngưng hoạt động / có ngày chấm dứt, hoặc tài khoản bị khóa / lưu trữ), người quản lý lead được phân công lại.
 
@@ -284,7 +284,7 @@ Nguồn: `requirement/08-lead-pipeline.md:77`
 
 Nguồn: `requirement/08-lead-pipeline.md:82`
 
-Đã trích dẫn trong: `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/clients/lead-link.spec.ts`, `backend/src/modules/clients/lead-link.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/test/lead-link.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/clients/lead-link.spec.ts`, `backend/src/modules/clients/lead-link.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`
 
 - **LEAD-33** Tự động chuyển giai đoạn: sau khi một lần nhập Success hoàn tất, với mỗi lead đã liên kết: có hồ sơ YCBH → `SUBMITTED` (đặt care `WON` nếu trống); hồ sơ "Đã phát hành hợp đồng" hoặc có hợp đồng đã phát hành → `ISSUED`. Lịch sử mang importId. Không bao giờ lùi giai đoạn.
 
@@ -326,7 +326,7 @@ Nguồn: `requirement/08-lead-pipeline.md:90`
 
 Nguồn: `requirement/08-lead-pipeline.md:91`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/leads/saved-filters.service.ts`, `backend/test/lead-board.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/components/SavedFilters.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1765728000000-drop-saved-filters.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`
 
 - **LEAD-38** Sắp xếp mặc định: quá hạn trước, rồi hẹn tiếp gần nhất, rồi giao mới nhất. **NEW**: lưu bộ lọc theo người dùng.
 
@@ -342,7 +342,7 @@ Nguồn: `requirement/08-lead-pipeline.md:94`
 
 Nguồn: `requirement/08-lead-pipeline.md:97`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/campaigns/campaigns.service.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/lead-removal.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/lead-removal.e2e-spec.ts`, `frontend/src/components/LeadRemoval.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/DeletedLeadsPage.tsx`, `frontend/src/pages/LeadDetailPage.tsx`, `frontend/src/router.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/campaigns/campaigns.service.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/lead-removal.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/lead-removal.e2e-spec.ts`, `frontend/src/components/LeadRemoval.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/DeletedLeadsPage.tsx`, `frontend/src/pages/LeadDetailPage.tsx`, `frontend/src/router.tsx`
 
 - **LEAD-40** Người quản lý lead xóa lead tạo nhầm (xóa mềm, khôi phục trong 30 ngày, có audit) **NEW**. Xóa theo PDP theo PDP-6.
 

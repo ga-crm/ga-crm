@@ -11,7 +11,7 @@ import { toast } from '../lib/toast'
 import { useTaskRefresh } from '../lib/useTaskRefresh'
 import type { TaskItem } from '../lib/types'
 import { requiredText } from '../lib/validation'
-import { Badge, Button, Dialog, EmptyState, Field, FormError, Input, MODAL_FOOTER, RowMenu, Checkbox } from './ui'
+import { Badge, Button, Dialog, DialogForm, EmptyState, Field, Input, RowMenu, Checkbox } from './ui'
 
 const schema = z.object({
   title: requiredText(200),
@@ -45,7 +45,7 @@ export function TaskForm({ task, clientId, signal, defaults, onClose }: { task?:
   })
   const { errors } = form.formState
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('tasks.save')} pending={save.isPending} error={save.isError ? errorMessage(save.error) : undefined}>
       {!task && !clientId && <p className="mb-3 text-caption text-ink-meta">{t('tasks.personalHint')}</p>}
       <Field label={t('tasks.taskTitle')} htmlFor="task-title" required error={errors.title?.message}>
         <Input id="task-title" maxLength={200} placeholder={t('placeholder.taskTitle')} aria-invalid={!!errors.title} {...form.register('title')} />
@@ -53,16 +53,7 @@ export function TaskForm({ task, clientId, signal, defaults, onClose }: { task?:
       <Field label={t('tasks.dueAt')} htmlFor="task-due" required error={errors.dueAt?.message}>
         <Input id="task-due" type="datetime-local" aria-invalid={!!errors.dueAt} {...form.register('dueAt')} />
       </Field>
-      <FormError message={save.isError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('tasks.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }
 

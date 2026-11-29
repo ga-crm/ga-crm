@@ -104,7 +104,7 @@ Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:20`
 
 Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:21`
 
-Đã trích dẫn trong: `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/users/infrastructure/user.entity.ts`, `backend/src/modules/users/users.controller.ts`, `backend/src/modules/users/users.service.ts`, `backend/src/seed/showcase.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/users/infrastructure/user.entity.ts`, `backend/src/modules/users/users.controller.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`
 
 - **USER-13** Lưu trữ giải phóng mã đại lý cho người dùng mới (mã đại lý là duy nhất giữa người dùng chưa lưu trữ). Bản ghi nghiệp vụ gắn theo mã đại lý (lead, hợp đồng) thuộc về đại lý trong cây, không theo tài khoản, nên không bị ảnh hưởng. Lead tự khai thác của người đã lưu trữ hết khóa (LEAD-9) và được phân công lại.
 

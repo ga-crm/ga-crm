@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ListPlus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { hasRole } from "../auth/access";
 import { useMe } from "../auth/useMe";
@@ -11,13 +11,13 @@ import {
   ConfirmDialog,
   Container,
   EmptyState,
+  FilterBand,
   Input,
   Notice,
   PageHeader,
   Spinner,
-  TableScroll,
+  Switch,
   TabBar,
-  Checkbox,
 } from "../components/ui";
 import { t } from "../i18n";
 import { api, errorMessage } from "../lib/api";
@@ -26,10 +26,13 @@ import { toast } from "../lib/toast";
 import { useUrlState } from "../lib/useUrlState";
 import { LEAD_OPTION_KINDS } from "../lib/types";
 import { BulkOptionsDialog } from "../components/BulkOptionsDialog";
+import { DataTable } from "../components/DataTable";
+import type { DataColumns } from "../components/DataTable";
+import { IconPicker } from "../components/OptionIcon";
 import type { LeadOption, LeadOptionKind } from "../lib/types";
 
 type Patch = Partial<
-  Pick<LeadOption, "label" | "isOpportunity" | "isFinal" | "active">
+  Pick<LeadOption, "label" | "isOpportunity" | "isFinal" | "active" | "icon">
 >;
 
 /** The toast that says what a change did (UI rules: name the thing, never a bare "saved"). */
@@ -43,6 +46,8 @@ function announce(option: LeadOption, patch: Patch) {
     );
   else if (patch.active === true)
     toast.success(t("toast.optionShown", { label: option.label }));
+  else if (patch.icon !== undefined)
+    toast.success(t(patch.icon ? "toast.optionIconSet" : "toast.optionIconRemoved", { label: option.label }));
   else toast.success(t("toast.optionFlagged", { label: option.label }));
 }
 
@@ -79,13 +84,17 @@ function LabelInput({
   );
 }
 
-/** Section 16.8: Danh mục. GAD edits (PERM-3); Admin sees it read-only. */
-export function CatalogPage() {
+/**
+ * Section 16.8: Danh mục. GAD edits (PERM-3); Admin sees it read-only. Decided 29/11/2026: lead
+ * sources have their own screen in the sidebar ("Nguồn gốc lead", `only="source"`), where the
+ * director adds them; everyone else picks them from the list in lead forms.
+ */
+export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
   const { data: me } = useMe();
   const queryClient = useQueryClient();
   const url = useUrlState();
   // Section 4.3: lead lists are for GAD (edit) and Admin (read). Products are the platform's (TENANT-5)
-  const tabs = LEAD_OPTION_KINDS;
+  const tabs = only ? [only] : LEAD_OPTION_KINDS.filter((item) => item !== "source");
   const tab = url.oneOf("kind", tabs) || tabs[0];
   const kind = tab as LeadOptionKind;
   const canEdit = hasRole(me, "GAD");
@@ -163,11 +172,128 @@ export function CatalogPage() {
 
   const interest = kind === "interest";
   const busy = update.isPending || reorder.isPending;
+  const shown = rows.filter((option) => option.active).length;
+  /** A flag of the value, switched on or off at once (OPT-3). */
+  const flag = (option: LeadOption, field: "active" | "isOpportunity" | "isFinal", label: string) => (
+    <Switch
+      aria-label={`${label}: ${option.label}`}
+      checked={option[field]}
+      disabled={!canEdit || busy}
+      onChange={(checked) => update.mutate({ option, patch: { [field]: checked } })}
+    />
+  );
+
+  const columns: DataColumns<LeadOption> = [
+    {
+      key: "position",
+      title: "#",
+      width: 56,
+      align: "center",
+      className: "tabular-nums text-ink-meta",
+      render: (_value, _option, index) => index + 1,
+    },
+    {
+      key: "label",
+      title: t("catalog.label"),
+      width: 380,
+      // Decided 30/11/2026: the icon sits in front of the name it goes with
+      render: (_value, option) => (
+        <div className="flex items-center gap-2">
+          <IconPicker
+            value={option.icon}
+            label={option.label}
+            disabled={!canEdit || busy}
+            onPick={(icon) => update.mutate({ option, patch: { icon } })}
+          />
+          <div className="min-w-0 flex-1">
+            <LabelInput
+              key={option.label}
+              option={option}
+              disabled={!canEdit}
+              onSave={(label) => update.mutate({ option, patch: { label } })}
+            />
+          </div>
+          {option.builtIn && <Badge tone="muted">{t("catalog.builtIn")}</Badge>}
+        </div>
+      ),
+    },
+    {
+      key: "active",
+      title: t("catalog.active"),
+      width: 190,
+      render: (_value, option) => (
+        <span className="flex items-center gap-2">
+          {flag(option, "active", t("catalog.active"))}
+          <span className={option.active ? "text-ink-body" : "text-ink-meta"}>{t(option.active ? "catalog.shown" : "catalog.hidden")}</span>
+        </span>
+      ),
+    },
+    ...(interest
+      ? ([
+          { key: "opportunity", title: t("catalog.opportunity"), width: 150, align: "center", render: (_value, option) => flag(option, "isOpportunity", t("catalog.opportunity")) },
+          { key: "final", title: t("catalog.final"), width: 170, align: "center", render: (_value, option) => flag(option, "isFinal", t("catalog.final")) },
+        ] satisfies DataColumns<LeadOption>)
+      : []),
+    {
+      key: "order",
+      title: t("catalog.order"),
+      width: 110,
+      align: "center",
+      render: (_value, option, index) => (
+        <span className="flex justify-center gap-1">
+          <Button
+            variant="ghost"
+            aria-label={t("catalog.moveUp", { label: option.label })}
+            title={t("catalog.moveUp", { label: option.label })}
+            disabled={!canEdit || busy || index === 0}
+            onClick={() => move(index, -1)}
+          >
+            <ArrowUp size={16} aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            aria-label={t("catalog.moveDown", { label: option.label })}
+            title={t("catalog.moveDown", { label: option.label })}
+            disabled={!canEdit || busy || index === rows.length - 1}
+            onClick={() => move(index, 1)}
+          >
+            <ArrowDown size={16} aria-hidden />
+          </Button>
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      title: t("common.actions"),
+      width: 100,
+      align: "center",
+      fixed: "right",
+      render: (_value, option) =>
+        // OPT-5: only values the GA added can go; the API also refuses values in use
+        canEdit && !option.builtIn ? (
+          <Button variant="ghost" aria-label={t("catalog.deleteOne", { label: option.label })} title={t("catalog.deleteOne", { label: option.label })} onClick={() => setDeleting(option)}>
+            <Trash2 size={16} aria-hidden />
+          </Button>
+        ) : null,
+    },
+  ];
 
   return (
     <>
-      <PageHeader title={t("catalog.title")} subtitle={t("catalog.subtitle")} />
-      <Container className="flex-none">
+      <PageHeader
+        title={t(only ? "leadSources.title" : "catalog.title")}
+        subtitle={t(only ? "leadSources.subtitle" : "catalog.subtitle")}
+        action={
+          // Open question D: a whole list at once
+          canEdit && (
+            <Button variant="secondary" onClick={() => url.set({ bulk: "1" }, { push: true })}>
+              <ListPlus size={16} aria-hidden />
+              {t("catalog.addMany")}
+            </Button>
+          )
+        }
+      />
+      <Container className={only ? "hidden" : "flex-none"}>
         <TabBar
           label={t("catalog.title")}
           value={tab}
@@ -179,228 +305,77 @@ export function CatalogPage() {
           items={tabs.map((item) => ({ value: item, label: t(`catalog.kind.${item}`) }))}
         />
       </Container>
-      <>
-          <Container className="flex-none">
-            <p className="pb-3 text-caption text-ink-meta">
-              {t(`catalog.help.${kind}`)}
-            </p>
-            {!canEdit && (
-              <div className="pb-3">
-                <Notice>{t("catalog.readOnly")}</Notice>
-              </div>
-            )}
-            {canEdit && (
-              <form
-                className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-start"
-                noValidate
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (newLabel.trim()) add.mutate(newLabel.trim());
-                }}
-              >
-                <div className="sm:w-80">
-                  <Input
-                    aria-label={t("catalog.newLabel")}
-                    placeholder={t("catalog.newLabel")}
-                    value={newLabel}
-                    maxLength={60}
-                    onChange={(event) => {
-                      setNewLabel(event.target.value);
-                      if (add.isError) add.reset();
-                    }}
-                    aria-invalid={add.isError}
-                  />
-                  <p
-                    role={add.isError ? "alert" : undefined}
-                    className="mt-0.5 min-h-[21px] text-caption text-alert"
-                  >
-                    {add.isError ? errorMessage(add.error) : ""}
-                  </p>
-                </div>
-                <Button
-                  type="submit"
-                  disabled={add.isPending || !newLabel.trim()}
-                >
-                  {t("catalog.add")}
-                </Button>
-                {/* Open question D: a whole list at once */}
-                <Button
-                  variant="secondary"
-                  onClick={() => url.set({ bulk: "1" }, { push: true })}
-                >
-                  {t("catalog.addMany")}
-                </Button>
-              </form>
-            )}
-          </Container>
-
-          <Card>
-            {catalogue.isPending && <Spinner />}
-            {catalogue.isError && (
-              <Alert className="m-4">{errorMessage(catalogue.error)}</Alert>
-            )}
-            {catalogue.data && rows.length === 0 && (
-              <EmptyState>{t(kind === "source" ? "catalog.empty" : "catalog.emptyList")}</EmptyState>
-            )}
-            {rows.length > 0 && (
-              <TableScroll>
-                <table className="data-table min-w-[720px] table-fixed">
-                  <colgroup>
-                    <col />
-                    <col className="w-[150px]" />
-                    {interest && <col className="w-[140px]" />}
-                    {interest && <col className="w-[150px]" />}
-                    <col className="w-[110px]" />
-                    <col className="w-[90px]" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>{t("catalog.label")}</th>
-                      <th className="text-center">{t("catalog.active")}</th>
-                      {interest && (
-                        <th className="text-center">
-                          {t("catalog.opportunity")}
-                        </th>
-                      )}
-                      {interest && (
-                        <th className="text-center">{t("catalog.final")}</th>
-                      )}
-                      <th className="text-center">{t("catalog.order")}</th>
-                      <th className="col-actions">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((option, index) => (
-                      <tr key={option.id}>
-                        <td>
-                          <div className="flex items-center gap-2">
-                            <div className="min-w-0 flex-1">
-                              <LabelInput
-                                key={option.label}
-                                option={option}
-                                disabled={!canEdit}
-                                onSave={(label) =>
-                                  update.mutate({ option, patch: { label } })
-                                }
-                              />
-                            </div>
-                            {option.builtIn && (
-                              <Badge tone="muted">{t("catalog.builtIn")}</Badge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="text-center">
-                          <Checkbox
-                            aria-label={`${t("catalog.active")}: ${option.label}`}
-                            checked={option.active}
-                            disabled={!canEdit || busy}
-                            onChange={(checked) =>
-                              update.mutate({
-                                option,
-                                patch: { active: checked },
-                              })
-                            }
-                          />
-                        </td>
-                        {interest && (
-                          <td className="text-center">
-                            <Checkbox
-                              aria-label={`${t("catalog.opportunity")}: ${option.label}`}
-                              checked={option.isOpportunity}
-                              disabled={!canEdit || busy}
-                              onChange={(checked) =>
-                                update.mutate({
-                                  option,
-                                  patch: {
-                                    isOpportunity: checked,
-                                  },
-                                })
-                              }
-                            />
-                          </td>
-                        )}
-                        {interest && (
-                          <td className="text-center">
-                            <Checkbox
-                              aria-label={`${t("catalog.final")}: ${option.label}`}
-                              checked={option.isFinal}
-                              disabled={!canEdit || busy}
-                              onChange={(checked) =>
-                                update.mutate({
-                                  option,
-                                  patch: { isFinal: checked },
-                                })
-                              }
-                            />
-                          </td>
-                        )}
-                        <td>
-                          <span className="flex justify-center gap-1">
-                            <Button
-                              variant="ghost"
-                              aria-label={t("catalog.moveUp", {
-                                label: option.label,
-                              })}
-                              title={t("catalog.moveUp", {
-                                label: option.label,
-                              })}
-                              disabled={!canEdit || busy || index === 0}
-                              onClick={() => move(index, -1)}
-                            >
-                              <ArrowUp size={16} aria-hidden />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              aria-label={t("catalog.moveDown", {
-                                label: option.label,
-                              })}
-                              title={t("catalog.moveDown", {
-                                label: option.label,
-                              })}
-                              disabled={
-                                !canEdit || busy || index === rows.length - 1
-                              }
-                              onClick={() => move(index, 1)}
-                            >
-                              <ArrowDown size={16} aria-hidden />
-                            </Button>
-                          </span>
-                        </td>
-                        <td className="col-actions">
-                          {/* OPT-5: only values the GA added can go; the API also refuses values in use */}
-                          {canEdit && !option.builtIn && (
-                            <Button
-                              variant="ghost"
-                              onClick={() => setDeleting(option)}
-                            >
-                              {t("catalog.delete")}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableScroll>
-            )}
-          </Card>
-
-          <ConfirmDialog
-            message={
-              deleting
-                ? t("catalog.confirmDelete", { label: deleting.label })
-                : null
-            }
-            danger
-            pending={remove.isPending}
-            error={remove.isError ? errorMessage(remove.error) : undefined}
-            onConfirm={() => deleting && remove.mutate(deleting)}
-            onClose={() => {
-              setDeleting(null);
-              remove.reset();
+      {/* Decided 30/11/2026: adding sits in the band above the list, the count on its right */}
+      <FilterBand className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {canEdit ? (
+          <form
+            className="flex flex-col gap-2 sm:flex-row sm:items-center"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (newLabel.trim()) add.mutate(newLabel.trim());
             }}
+          >
+            <Input
+              className="sm:w-80"
+              aria-label={t(only ? "catalog.newSource" : "catalog.newLabel")}
+              placeholder={t(only ? "catalog.newSource" : "catalog.newLabel")}
+              value={newLabel}
+              maxLength={60}
+              onChange={(event) => {
+                setNewLabel(event.target.value);
+                if (add.isError) add.reset();
+              }}
+              aria-invalid={add.isError}
+            />
+            <Button type="submit" disabled={add.isPending || !newLabel.trim()}>
+              <Plus size={16} aria-hidden />
+              {t("catalog.add")}
+            </Button>
+            {/* On the same line, so the band keeps its height when the API refuses a value */}
+            <p role={add.isError ? "alert" : undefined} className="text-caption text-alert">
+              {add.isError ? errorMessage(add.error) : ""}
+            </p>
+          </form>
+        ) : (
+          <Notice>{t("catalog.readOnly")}</Notice>
+        )}
+        {catalogue.data && (
+          <p className="text-caption whitespace-nowrap text-ink-meta tabular-nums sm:ml-auto">{t("catalog.count", { count: rows.length, shown })}</p>
+        )}
+      </FilterBand>
+      {!only && (
+        <Container className="flex-none pb-3">
+          <p className="text-caption text-ink-meta">{t(`catalog.help.${kind}`)}</p>
+        </Container>
+      )}
+
+      <Card>
+        {catalogue.isPending && <Spinner />}
+        {catalogue.isError && <Alert className="m-4">{errorMessage(catalogue.error)}</Alert>}
+        {catalogue.data && rows.length === 0 && <EmptyState>{t(kind === "source" ? "catalog.empty" : "catalog.emptyList")}</EmptyState>}
+        {rows.length > 0 && (
+          <DataTable<LeadOption>
+            rows={rows}
+            rowKey="id"
+            minWidth={columns.reduce((sum, column) => sum + Number(column.width ?? 0), 0)}
+            rowClassName={(option) => (option.active ? "" : "is-muted")}
+            columns={columns}
           />
-        </>
+        )}
+      </Card>
+
+      <ConfirmDialog
+        message={deleting ? t("catalog.confirmDelete", { label: deleting.label }) : null}
+        danger
+        pending={remove.isPending}
+        error={remove.isError ? errorMessage(remove.error) : undefined}
+        onConfirm={() => deleting && remove.mutate(deleting)}
+        onClose={() => {
+          setDeleting(null);
+          remove.reset();
+        }}
+      />
       {canEdit && (
         <BulkOptionsDialog
           kind={kind}
@@ -411,4 +386,9 @@ export function CatalogPage() {
       )}
     </>
   );
+}
+
+/** Decided 29/11/2026: the lead sources on their own screen, where only the GA director adds them. */
+export function LeadSourcesPage() {
+  return <CatalogPage only="source" />;
 }

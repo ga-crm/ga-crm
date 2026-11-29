@@ -57,13 +57,13 @@ export class ListClientsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     example: '00100004,00100005',
     description:
-      'Mã đại lý cách nhau bởi dấu phẩy (tối đa 200), hoặc ALL. Lọc theo khách hàng đại lý **sở hữu**.',
+      'Mã đại lý cách nhau bởi dấu phẩy (tối đa 200), ALL hoặc MINE (khách của tôi). Lọc theo khách hàng đại lý **sở hữu**. Để trống: Giám đốc GA và Quản trị viên thấy tất cả, người khác thấy khách của mình.',
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @Matches(/^(ALL|\d{1,20}(,\d{1,20}){0,199})$/)
+  @Matches(/^(ALL|MINE|\d{1,20}(,\d{1,20}){0,199})$/)
   agents?: string;
 
   /** SIG-1 */
@@ -331,16 +331,6 @@ export class ClientFieldsDto {
   @IsInt()
   @Min(0)
   loyaltyPoints?: number | null;
-
-  @ApiPropertyOptional({ nullable: true, description: 'null = không rõ' })
-  @ValidateIf(given)
-  @IsBoolean()
-  usesDconnect?: boolean | null;
-
-  @ApiPropertyOptional({ nullable: true, example: '2026-11-01T08:30:00+07:00' })
-  @ValidateIf(given)
-  @IsISO8601({ strict: true })
-  dconnectLastLoginAt?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @ValidateIf(given)

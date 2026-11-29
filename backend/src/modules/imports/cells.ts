@@ -18,6 +18,8 @@ import type { SheetTemplate, TemplateColumn } from './templates.js';
 export type Cell = string | number | null;
 
 const MAX_TEXT = 500; // Section 19.1
+/** The agent form's limit for a name (agents DTO). */
+const AGENT_NAME_MAX = 200;
 
 export const normalizeHeader = (value: string): string =>
   value.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -141,6 +143,43 @@ export function parseDate(value: string): string | null {
   return `${year}-${pad(month)}-${pad(day)}`;
 }
 
+const EARLIEST_BIRTH_DATE = '1900-01-01';
+
+/** Today in Vietnam, `YYYY-MM-DD`. */
+const todayInVietnam = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+    new Date(),
+  );
+
+/** The fields of 01_Agents and 02_Clients that hold a birth date. */
+export const BIRTH_DATE_FIELDS: ReadonlySet<string> = new Set(['dob']);
+
+/**
+ * DATA-2, as the manual forms check it (IsBirthDate in common/validators.ts): a birth date is not
+ * before 1900 and not later than today. `date` is `YYYY-MM-DD`.
+ */
+export function isPlausibleBirthDate(date: string): boolean {
+  return date >= EARLIEST_BIRTH_DATE && date <= todayInVietnam();
+}
+
+/**
+ * Reads a date cell. Returns the date, or the row-issue code: `invalid_date` for a day not on the
+ * calendar, `invalid_birth_date` for a birth date in the future or before 1900.
+ */
+export function readDateCell(
+  field: string,
+  text: string,
+): { date: string } | { code: 'invalid_date' | 'invalid_birth_date' } {
+  const date = parseDate(text);
+  if (!date) return { code: 'invalid_date' };
+  if (BIRTH_DATE_FIELDS.has(field) && !isPlausibleBirthDate(date))
+    return { code: 'invalid_birth_date' };
+  return { date };
+}
+
+/** 13_Leads TUỔI: a person's age in years, 0 to 120. */
+export const MAX_AGE = 120;
+
 /** IMP-7 */
 function matchList(value: string, list: readonly string[]): string | undefined {
   const wanted = normalizeHeader(value);
@@ -199,13 +238,17 @@ export function parseAgentRow(
       values[column.field] = null;
       continue;
     }
-    if (text.length > MAX_TEXT) {
+    // Decided 30/11/2026: the same limits as the agent form (templates.ts maxLength)
+    if (text.length > (column.maxLength ?? MAX_TEXT)) {
       issues.push({ column: column.header, code: 'too_long' });
       continue;
     }
     if (column.type === 'agentRef') {
       const parsed = parseAgentRef(text);
-      if (!parsed) {
+      // The name inside "RANK: code-Name" keeps the agent form's 200 characters
+      if (parsed && parsed.name.length > AGENT_NAME_MAX) {
+        issues.push({ column: column.header, code: 'too_long' });
+      } else if (!parsed) {
         issues.push({
           column: column.header,
           code: 'invalid_agent_ref',
@@ -217,14 +260,10 @@ export function parseAgentRow(
         manager = parsed;
       }
     } else if (column.type === 'date') {
-      const parsed = parseDate(text);
-      if (!parsed)
-        issues.push({
-          column: column.header,
-          code: 'invalid_date',
-          value: text,
-        });
-      else values[column.field] = parsed;
+      const parsed = readDateCell(column.field, text);
+      if ('code' in parsed)
+        issues.push({ column: column.header, code: parsed.code, value: text });
+      else values[column.field] = parsed.date;
     } else if (column.type === 'list') {
       const parsed = matchList(text, column.list ?? []);
       if (!parsed)
@@ -244,6 +283,16 @@ export function parseAgentRow(
   const resolvedManager = manager as AgentRef | null;
   if (resolvedAgent && resolvedManager?.code === resolvedAgent.code) {
     issues.push({ column: 'Quản lý', code: 'self_manager' });
+  }
+  // As the agent form and API check it: an agent cannot stop before they start
+  if (values.endDate && values.startDate && values.endDate < values.startDate) {
+    issues.push({
+      column:
+        template.columns.find((column) => column.field === 'endDate')?.header ??
+        'endDate',
+      code: 'end_before_start',
+      value: raw.get('endDate'),
+    });
   }
   const key = resolvedAgent?.code ?? raw.get('agent') ?? '';
   if (issues.length > 0 || !resolvedAgent) return { data: null, key, issues };
@@ -342,14 +391,17 @@ export function parseLeadRow(
         break;
       }
       case 'date': {
-        const parsed = parseDate(text);
-        if (parsed) values[column.field] = parsed;
-        else fail(column, 'invalid_date', text);
+        const parsed = readDateCell(column.field, text);
+        if ('code' in parsed) fail(column, parsed.code, text);
+        else values[column.field] = parsed.date;
         break;
       }
       case 'int': {
         const parsed = parseWholeNumber(cell);
         if (parsed === null) fail(column, 'invalid_number', text);
+        // TUỔI: a person's age, which also keeps a huge number away from the int column
+        else if (column.field === 'age' && parsed > MAX_AGE)
+          fail(column, 'invalid_age', text);
         else values[column.field] = parsed;
         break;
       }

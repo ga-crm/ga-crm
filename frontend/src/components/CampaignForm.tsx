@@ -10,7 +10,7 @@ import { toast } from '../lib/toast'
 import { CAMPAIGN_STATUSES, CAMPAIGN_TYPES } from '../lib/types'
 import type { Campaign } from '../lib/types'
 import { optionalDate, optionalText, requiredText } from '../lib/validation'
-import { Button, Field, FormError, Input, MODAL_FOOTER, Select, WIDE_FORM_GRID, Textarea } from './ui'
+import { DialogForm, Field, Input, Select, WIDE_FORM_GRID, Textarea } from './ui'
 
 const schema = z
   .object({
@@ -88,7 +88,13 @@ export function CampaignForm({ campaign, onClose, onSaved }: { campaign?: Campai
   const fieldError = save.isError && errorField(save.error, ERRORS)
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <DialogForm
+      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      onCancel={onClose}
+      submitLabel={t('campaigns.save')}
+      pending={save.isPending}
+      error={save.isError && !fieldError ? errorMessage(save.error) : undefined}
+    >
       <div className={WIDE_FORM_GRID}>
         <Field label={t('campaigns.name')} htmlFor="campaign-name" required error={errors.name?.message}>
           <Input id="campaign-name" maxLength={200} placeholder={t('placeholder.campaignName')} aria-invalid={!!errors.name} {...form.register('name')} />
@@ -146,15 +152,6 @@ export function CampaignForm({ campaign, onClose, onSaved }: { campaign?: Campai
       <Field label={t('campaigns.notes')} htmlFor="campaign-notes" error={errors.notes?.message}>
         <Textarea id="campaign-notes" rows={2} maxLength={2000} placeholder={t('placeholder.campaignNotes')} {...form.register('notes')} />
       </Field>
-      <FormError message={save.isError && !fieldError ? errorMessage(save.error) : undefined} />
-      <div className={MODAL_FOOTER}>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t('campaigns.save')}
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   )
 }

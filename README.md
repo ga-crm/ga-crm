@@ -102,12 +102,12 @@ npm run db:up
 
 Nếu `.env` được tạo trước ngày 12/11/2026 thì nó chưa có các dòng `PG_*`, `DATABASE_*` và `API_PORT`: chép phần PostgreSQL ở cuối `.env.example` sang `.env` và thay các giá trị `__GENERATE__` bằng chuỗi ngẫu nhiên.
 
-### Bước 4: Tạo dữ liệu demo
+### Bước 4: Tạo bảng
 
-Lệnh này tạo bảng (chạy migration) rồi thêm dữ liệu demo. Khi xong, nó in ra số dữ liệu đã tạo và danh sách tài khoản.
+Lệnh này tạo và cập nhật bảng (chạy migration). Repo không có lệnh tạo dữ liệu demo (bỏ từ 29/11/2026): dữ liệu demo chỉ nằm trong database Docker của máy dev. Database mới thì chỉ có tài khoản Quản trị nền tảng; đăng nhập bằng tài khoản đó để tạo GA và mời người dùng.
 
 ```bash
-npm run seed
+npm run db:migrate
 ```
 
 ### Bước 5: Chạy API và frontend
@@ -130,51 +130,35 @@ npm run dev:web
 
 Mở http://localhost:5173 rồi đăng nhập bằng một tài khoản bên dưới.
 
-**Mật khẩu của mọi tài khoản demo: `Demo@2026`**
+Database dev hiện có GA **`GA-TEST`** (GA Thử nghiệm). **Mật khẩu của các tài khoản này: `Demo@2026`**
 
-| Vai trò           | Email                                 | Nên thử gì                                                      |
-| ----------------- | ------------------------------------- | --------------------------------------------------------------- |
-| Chủ GA            | `head@ga1.gacrm.local`                | Có mọi quyền: lead, cây đại lý, người dùng, phân quyền, nhật ký |
-| Quản trị viên     | `admin@ga1.gacrm.local`               | Người dùng, cây đại lý, lần nhập đang chờ xác nhận              |
-| Marketing         | `marketing@ga1.gacrm.local`           | Toàn bộ lead, phân công hàng loạt, nhập lead từ Excel           |
-| Giám đốc GA       | `gad@ga1.gacrm.local`                 | Lead và cây đại lý của toàn tuyến                               |
-| Trưởng ban        | `bm@ga1.gacrm.local`                  | Lead của tuyến dưới, số điện thoại bị che                       |
-| Trưởng nhóm       | `um@ga1.gacrm.local`                  | Xem lead cấp dưới, để lại góp ý                                 |
-| Tư vấn viên       | `fc@ga1.gacrm.local`                  | Lead của mình, ghi chú, việc cần làm, có góp ý mới              |
-| Tư vấn viên khác  | `fc2@`, `fc3@`, `fc4@ga1.gacrm.local` | Mỗi người chỉ thấy lead của mình                                |
-| Trưởng nhóm khác  | `um2@ga1.gacrm.local`                 | Nhánh khác của cây đại lý                                       |
-| Quản trị nền tảng | `platform@gacrm.local`                | Quản lý các GA                                                  |
+| Vai trò           | Email                                          | Nên thử gì                                                       |
+| ----------------- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| Giám đốc GA       | `giamdoc@gatest.gacrm.local`                   | Mọi quyền, thấy mọi khách và số điện thoại, duyệt phân công      |
+| Quản trị viên     | `admin@gatest.gacrm.local`                     | Thấy mọi khách nhưng số điện thoại bị che; có khách riêng        |
+| Trưởng ban        | `bm@gatest.gacrm.local`                        | Khách của mình; báo cáo cả tuyến                                 |
+| Trưởng nhóm       | `um@gatest.gacrm.local`, `um2@gatest.gacrm.local` | Khách của mình; báo cáo cả tuyến                              |
+| Tư vấn viên       | `fc@`, `fc2@`, `fc3@`, `fc4@gatest.gacrm.local` | Lead và khách của mình, ghi chú, việc cần làm                   |
+| Quản trị nền tảng | `platform@gacrm.local`                         | Quản lý các GA (mật khẩu ở `PLATFORM_ADMIN_PASSWORD` trong `.env`) |
 
-Có 5 Tổng đại lý demo theo khu vực, mỗi GA có đủ các tài khoản này, chỉ khác số sau `@ga`: `@ga1` Hà Nội (`GA-HN`), `@ga2` Hồ Chí Minh (`GA-HCM`), `@ga3` Miền Trung (`GA-MT`), `@ga4` Miền Nam (`GA-MN`), `@ga5` Miền Bắc (`GA-MB`). Các GA tách biệt hoàn toàn về dữ liệu.
+**Xác thực hai lớp:** Giám đốc GA, Quản trị viên và Quản trị nền tảng bắt buộc dùng MFA, trừ khi Quản trị nền tảng tắt ép buộc ở Nền tảng > Cài đặt nền tảng (database dev đang tắt), hoặc `.env` có `MFA_ENFORCE=false`.
 
-**Xác thực hai lớp:** Chủ GA, Quản trị viên và Quản trị nền tảng bắt buộc dùng MFA. Lần đầu đăng nhập, các tài khoản này được đưa tới trang "Bật xác thực hai lớp": quét mã QR bằng ứng dụng xác thực trên điện thoại (Google Authenticator, Microsoft Authenticator...) rồi nhập mã 6 số. Nếu chỉ demo trên máy và không muốn bước này, thêm dòng `MFA_ENFORCE=false` vào file `.env` rồi chạy lại API. Quản trị nền tảng có thể bỏ ép buộc cho mọi GA ở Nền tảng > Cài đặt nền tảng; người đã bật vẫn phải nhập mã.
+**Chuyển nhanh tài khoản khi thử:** thêm dòng `DEV_ACCOUNT_SWITCHER=true` vào `.env` rồi chạy lại API. Trang đăng nhập có nút "Đăng nhập nhanh bằng tài khoản thử" và thanh trên cùng có nút "Đổi tài khoản": chọn bất kỳ tài khoản nào để vào ngay, không cần mật khẩu hay MFA. Chỉ dùng trên máy: API từ chối khởi động nếu bật cờ này khi `NODE_ENV=production`, và bản build production không có nút này.
 
-**Chuyển nhanh tài khoản khi thử:** thêm dòng `DEV_ACCOUNT_SWITCHER=true` vào `.env` rồi chạy lại API. Trang đăng nhập có nút "Đăng nhập nhanh bằng tài khoản thử" và thanh trên cùng có nút "Đổi tài khoản": chọn bất kỳ tài khoản nào của mọi GA để vào ngay, không cần mật khẩu hay MFA. Chỉ dùng trên máy: API từ chối khởi động nếu bật cờ này khi `NODE_ENV=production`, và bản build production không có nút này.
-
-Tài khoản `fc.nghi@ga1.gacrm.local` đã bị khóa, `fc.danghi@ga1.gacrm.local` đã lưu trữ (người đã nghỉ; mã đại lý của họ đã chuyển cho người mới) và `fc.moi@ga1.gacrm.local` đang chờ kích hoạt, nên ba tài khoản này không đăng nhập được. Chúng có sẵn trong màn hình Người dùng; người đã lưu trữ chỉ hiện khi lọc "Đã lưu trữ".
+Tài khoản `fc.nghi@gatest.gacrm.local` đã bị khóa, `fc.danghi@gatest.gacrm.local` đã lưu trữ (người đã nghỉ; mã đại lý của họ đã chuyển cho người mới) và `fc.moi@gatest.gacrm.local` đang chờ kích hoạt.
 
 ## Dữ liệu demo có gì
 
-Mỗi GA có sẵn:
+GA-TEST trong database dev có sẵn (dữ liệu chỉ nằm trong database, không có trong code):
 
-| Dữ liệu                                    | Số lượng                                                                                                   | Xem ở đâu                 |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Người dùng                                 | 13, gồm đủ vai trò, một đang chờ kích hoạt, một bị khóa                                                    | Quản trị > Người dùng     |
-| Đại lý                                     | 10, có một người đã ngưng hoạt động                                                                        | Đại lý > Cây đại lý       |
-| Lead                                       | 44, đủ mọi giai đoạn và trạng thái, gồm lead mới, quá hạn, đã chốt, chốt xịt, chưa phân công, tự khai thác | Lead > Danh sách lead     |
-| Ghi chú, lượt liên hệ, góp ý, việc cần làm | Trên các lead                                                                                              | Mở một lead               |
-| Chiến dịch                                 | 3                                                                                                          | Bộ lọc của danh sách lead |
-| Lần nhập file                              | Một đã xong kèm dòng lỗi, một đang chờ xác nhận                                                            | Đại lý > Lịch sử nhập     |
-| Nhật ký kiểm toán                          | Theo các thao tác trên                                                                                     | Quản trị > Nhật ký        |
-
-## Kịch bản demo gợi ý
-
-1. **Phân công lead.** Đăng nhập `marketing@ga1.gacrm.local`, mở tab **Chưa phân công**, tick vài lead rồi bấm **Phân công**.
-2. **Tư vấn viên xử lý lead.** Đăng nhập `fc@ga1.gacrm.local`, mở tab **Mới được giao**, vào một lead, ghi một lượt gọi điện rồi đổi trạng thái. Thử chọn **Đã chốt** mà không nhập số hồ sơ để xem hệ thống báo lỗi.
-3. **Quản lý góp ý.** Đăng nhập `um@ga1.gacrm.local`, mở lead của tư vấn viên. Số điện thoại bị che, không sửa được trạng thái nhưng gửi được góp ý.
-4. **Nhập lead từ Excel.** Đăng nhập `marketing@ga1.gacrm.local`, vào **Lead > Nhập lead từ Excel**, bấm **Tải file mẫu**, tải chính file đó lên, kiểm tra cột được ghép tự động, xem trước rồi xác nhận. Tải lại cùng file lần nữa để thấy dữ liệu được giữ nguyên.
-5. **Nhập cây đại lý.** Đăng nhập `admin@ga1.gacrm.local`, vào **Đại lý > Lịch sử nhập** và mở lần nhập đang chờ xác nhận để xem cách hệ thống báo lỗi từng dòng.
-6. **Phân quyền.** Đăng nhập `head@ga1.gacrm.local`, vào **Quản trị > Phân quyền**, đổi quyền của một vai trò rồi đăng nhập bằng vai trò đó để thấy thay đổi.
+| Dữ liệu                                         | Số lượng                                                                                  | Xem ở đâu                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------- |
+| Người dùng                                      | 12, đủ vai trò, một đang chờ kích hoạt, một bị khóa, một đã nghỉ                          | Đội ngũ > Người dùng            |
+| Đại lý                                          | 11 trên cây, Quản trị viên hạng FC ngay dưới Giám đốc                                     | Đội ngũ > Cây đại lý            |
+| Lead                                            | 44, đủ giai đoạn và trạng thái; 5 nguồn gốc                                               | Kinh doanh > Danh sách lead     |
+| Khách hàng                                      | 60 người trên 45 hợp đồng: hạng, đến hạn phí, nợ phí, mất hiệu lực, sinh nhật  | Kinh doanh > Danh sách khách hàng |
+| Người thân, chăm sóc, khách giới thiệu          | 20 người thân, 79 lần chăm sóc (thăm hỏi, quà, khám sức khỏe, bồi thường, hội thảo), 10 khách giới thiệu | Mở một khách hàng |
+| Ghi chú, lượt liên hệ, việc cần làm, chiến dịch | Trên các lead; 3 chiến dịch                                                               | Mở một lead                     |
 
 ## Quy trình đưa code lên
 
@@ -189,8 +173,6 @@ Không commit lên nhánh `staging` và không merge `staging` vào `main`: `sta
 
 | Lệnh                 | Việc thực hiện                                                                                       |
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
-| `npm run seed`       | Chạy migration, thêm dữ liệu demo nếu chưa có và đặt lại mật khẩu các tài khoản demo. Chạy lại nhiều lần vẫn an toàn |
-| `npm run seed:reset` | **Xóa toàn bộ database local** rồi tạo lại bảng và dữ liệu demo từ đầu                                 |
 | `npm run db:down`    | Dừng PostgreSQL, dữ liệu vẫn được giữ                                                                  |
 | `npm run db:migrate` | Chạy migration PostgreSQL                                                                              |
 | `npm run db:logs`    | Xem log PostgreSQL                                                                                     |
@@ -199,12 +181,6 @@ Không commit lên nhánh `staging` và không merge `staging` vào `main`: `sta
 | `npm run check`      | Kiểm tra nhanh trước khi push: kiểu, lint, unit test của cả hai phần (hook pre-push chạy lệnh này)        |
 | `npm run staging:sync -- --dry-run` | Xem trước những gì sẽ đổi trên nhánh `staging`. Đưa code lên staging và deploy: GitHub Actions > "Promote to staging"; hướng dẫn ở `deploy/README.md` |
 
-Muốn demo lại từ đầu thì chạy lệnh dưới. Dữ liệu bạn đã nhập sẽ mất.
-
-```bash
-npm run seed:reset
-```
-
 ## Khi gặp lỗi
 
 | Hiện tượng                                 | Cách xử lý                                                                                                  |
@@ -212,9 +188,9 @@ npm run seed:reset
 | `Missing .env` hoặc thiếu biến môi trường  | Chạy `npm run setup`                                                                                        |
 | `Cannot connect to the Docker daemon`      | Mở Docker Desktop, chờ chạy xong rồi chạy lại `npm run db:up`                                               |
 | Cổng `4200` hoặc `5173` đã được dùng       | Tắt chương trình đang dùng cổng đó                                                                          |
-| Đăng nhập báo sai mật khẩu                 | Chạy `npm run seed` để đặt lại mật khẩu và gỡ khóa đăng nhập                                                |
+| Đăng nhập báo sai mật khẩu                 | Dùng "Quên mật khẩu", hoặc nhờ Giám đốc GA / Quản trị viên "Đặt mật khẩu" ở màn hình Người dùng          |
 | Giao diện báo lỗi kết nối                  | Kiểm tra terminal API còn chạy; API sẵn sàng khi http://localhost:4200/api/v1/health trả về kết quả         |
-| Báo "Quá nhiều yêu cầu" khi đăng nhập      | Do nhập sai nhiều lần. Chờ theo thời gian báo, hoặc chạy `npm run seed` để gỡ khóa                          |
+| Báo "Quá nhiều yêu cầu" khi đăng nhập      | Do nhập sai nhiều lần. Chờ theo thời gian báo                                                               |
 | API báo `Cannot find module dist/main`     | Dừng `npm run dev:api` rồi chạy lại                                                                         |
 | Bị đưa tới trang "Bật xác thực hai lớp"    | Cài MFA bằng ứng dụng xác thực, hoặc thêm `MFA_ENFORCE=false` vào `.env` khi chỉ demo trên máy               |
 | Mất điện thoại có ứng dụng xác thực        | Nhập một mã dự phòng, hoặc nhờ Chủ GA / Quản trị viên "Đặt lại xác thực hai lớp" ở màn hình Người dùng       |
@@ -268,7 +244,6 @@ backend/src/
     tenants/        GA, cài đặt GA, ma trận phân quyền
     users/          Người dùng, lời mời
     work/           Việc cần làm, Hôm nay, lịch, nhắc việc chạy nền
-  seed/             Dữ liệu demo, seed:reset
 infra/postgres/init/ Tạo role crm_app, crm_platform lần đầu bật PostgreSQL
 frontend/src/
   auth/             Người dùng hiện tại, chặn route theo quyền
