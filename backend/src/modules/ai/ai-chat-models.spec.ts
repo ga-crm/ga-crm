@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { concat } from '@langchain/core/utils/stream';
 import type { AIMessageChunk } from '@langchain/core/messages';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createChatModel } from './ai-chat-models.js';
+import { claudeTakesEffort, createChatModel } from './ai-chat-models.js';
 import { AiProviderClient, failureOf } from './ai-provider.client.js';
 import { addUsage, NO_USAGE, StreamUsage, usageOf } from './ai-usage.js';
 
@@ -41,7 +41,10 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 };
 
-const chunk = (delta: Record<string, unknown>, finish: string | null = null) => ({
+const chunk = (
+  delta: Record<string, unknown>,
+  finish: string | null = null,
+) => ({
   id: 'c1',
   object: 'chat.completion.chunk',
   created: 1,
@@ -77,6 +80,59 @@ const GEMINI_USAGE = {
   totalTokenCount: 5042,
 };
 
+/** Anthropic: cache reads and writes reported apart from `input_tokens`. */
+const ANTHROPIC_USAGE = {
+  input_tokens: 200,
+  cache_read_input_tokens: 1000,
+  cache_creation_input_tokens: 50,
+  output_tokens: 35,
+};
+
+/** Anthropic streams named events; usage starts on message_start and ends on message_delta. */
+const anthropicStream = (res: ServerResponse, model: unknown) => {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  const send = (event: Record<string, unknown>) =>
+    res.write(
+      `event: ${String(event.type)}\ndata: ${JSON.stringify(event)}\n\n`,
+    );
+  send({
+    type: 'message_start',
+    message: {
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      model,
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: { ...ANTHROPIC_USAGE, output_tokens: 1 },
+    },
+  });
+  send({
+    type: 'content_block_start',
+    index: 0,
+    content_block: { type: 'text', text: '' },
+  });
+  send({
+    type: 'content_block_delta',
+    index: 0,
+    delta: { type: 'text_delta', text: 'Xin ' },
+  });
+  send({
+    type: 'content_block_delta',
+    index: 0,
+    delta: { type: 'text_delta', text: 'chào' },
+  });
+  send({ type: 'content_block_stop', index: 0 });
+  send({
+    type: 'message_delta',
+    delta: { stop_reason: 'end_turn', stop_sequence: null },
+    usage: { output_tokens: ANTHROPIC_USAGE.output_tokens },
+  });
+  send({ type: 'message_stop' });
+  res.end();
+};
+
 function handle(req: IncomingMessage, res: ServerResponse, raw: string) {
   const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
   const path = req.url ?? '';
@@ -84,9 +140,33 @@ function handle(req: IncomingMessage, res: ServerResponse, raw: string) {
   if (failWith) return json(res, failWith.status, failWith.body);
 
   if (path === '/qwen/models') return json(res, 404, { error: 'not found' });
+  if (path.startsWith('/anthropic/v1/models'))
+    return json(res, 200, {
+      data: [
+        { id: 'claude-haiku-5-5', type: 'model' },
+        { id: 'claude-opus-5-5', type: 'model' },
+      ],
+      has_more: false,
+    });
+  if (path === '/anthropic/v1/messages') {
+    if (body?.stream) return anthropicStream(res, body.model);
+    return json(res, 200, {
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      model: body?.model,
+      content: [{ type: 'text', text: 'Xin chào' }],
+      stop_reason: 'end_turn',
+      stop_sequence: null,
+      usage: ANTHROPIC_USAGE,
+    });
+  }
   if (path === '/gemini/models')
     return json(res, 200, {
-      data: [{ id: 'models/gemini-3.5-flash-lite' }, { id: 'models/text-embedding-004' }],
+      data: [
+        { id: 'models/gemini-3.5-flash-lite' },
+        { id: 'models/text-embedding-004' },
+      ],
     });
 
   if (path.endsWith('/chat/completions')) {
@@ -122,7 +202,10 @@ function handle(req: IncomingMessage, res: ServerResponse, raw: string) {
     ]);
   }
 
-  if (path.includes(':generateContent') || path.includes(':streamGenerateContent')) {
+  if (
+    path.includes(':generateContent') ||
+    path.includes(':streamGenerateContent')
+  ) {
     const answer = {
       candidates: [
         {
@@ -251,7 +334,9 @@ describe('AI-14: provider integrations', () => {
     const answer = await model.invoke('Chào bạn');
     expect(answer.content).toBe('Xin chào');
     const call = seen.at(-1);
-    expect(call?.path).toContain('/models/gemini-3.5-flash-lite:generateContent');
+    expect(call?.path).toContain(
+      '/models/gemini-3.5-flash-lite:generateContent',
+    );
     // The key travels in a header, never in the URL
     expect(call?.path).not.toContain('AIza-key');
     const config = lastBody().generationConfig as Record<string, unknown>;
@@ -269,6 +354,75 @@ describe('AI-14: provider integrations', () => {
     expect(seen.at(-1)?.path).toContain(':streamGenerateContent');
     expect(flowing.usage?.cacheRead).toBe(4096);
     expect(flowing.usage?.output).toBe(42);
+  });
+});
+
+describe('AI-14: Anthropic Claude (added 01/12/2026)', () => {
+  it('ChatAnthropic: FAST lowers effort, sends no sampling parameters; cache counted once', async () => {
+    const model = createChatModel({
+      provider: 'anthropic',
+      apiKey: 'sk-ant-test',
+      model: 'claude-haiku-5-5',
+      tier: 'FAST',
+      maxTokens: 400,
+      baseUrl: `${base}/anthropic/v1`,
+    });
+    const { answer, usage } = await streamed('anthropic', model);
+    expect(answer.text).toBe('Xin chào');
+    const call = seen.at(-1);
+    expect(call?.path).toBe('/anthropic/v1/messages');
+    // The SDK sends the key as a bearer token, with the API version that rejects sampling
+    expect(call?.headers.authorization).toBe('Bearer sk-ant-test');
+    expect(call?.headers['anthropic-version']).toBe('2026-10-21');
+    const request = lastBody();
+    expect(request.model).toBe('claude-haiku-5-5');
+    expect(request.max_tokens).toBe(400);
+    expect(request.output_config).toEqual({ effort: 'low' });
+    expect(request).not.toHaveProperty('temperature');
+    expect(request).not.toHaveProperty('top_p');
+    expect(request).not.toHaveProperty('thinking');
+    expect(usage).toEqual({
+      input: 1250,
+      cacheRead: 1000,
+      cacheWrite: 50,
+      output: 35,
+      reasoning: 0,
+    });
+    // Not streamed: the same counts
+    expect(usageOf('anthropic', await model.invoke('Chào'))).toEqual(usage);
+  });
+
+  it('BALANCED and DEEP leave effort and thinking to the model', async () => {
+    const model = createChatModel({
+      provider: 'anthropic',
+      apiKey: 'k',
+      model: 'claude-opus-5-5',
+      tier: 'DEEP',
+      baseUrl: `${base}/anthropic/v1`,
+    });
+    await model.invoke('Chào');
+    expect(lastBody()).not.toHaveProperty('output_config');
+    expect(lastBody()).not.toHaveProperty('thinking');
+  });
+
+  it('effort goes only to models that take it', () => {
+    for (const model of [
+      'claude-haiku-5-5',
+      'claude-sonnet-5-5',
+      'claude-opus-5-5',
+      'claude-fable-5-2',
+      'claude-sonnet-4-6',
+      'claude-opus-4-5',
+    ])
+      expect(claudeTakesEffort(model), model).toBe(true);
+    for (const model of [
+      'claude-haiku-4-5',
+      'claude-sonnet-4-5',
+      'claude-opus-4-1-20250805',
+      'claude-sonnet-4-20250514',
+      'claude-3-7-sonnet-latest',
+    ])
+      expect(claudeTakesEffort(model), model).toBe(false);
   });
 });
 
@@ -291,7 +445,13 @@ describe('AI-38: usage', () => {
   });
 
   it('tool rounds add up', () => {
-    const round = { input: 10, cacheRead: 4, cacheWrite: 1, output: 3, reasoning: 1 };
+    const round = {
+      input: 10,
+      cacheRead: 4,
+      cacheWrite: 1,
+      output: 3,
+      reasoning: 1,
+    };
     expect(addUsage(addUsage(NO_USAGE, round), round)).toEqual({
       input: 20,
       cacheRead: 8,
@@ -315,7 +475,10 @@ describe('AI-16, AI-17: the settings client', () => {
   });
 
   it('reads provider errors as the codes of file 20', async () => {
-    failWith = { status: 401, body: '{"error":{"message":"Incorrect API key"}}' };
+    failWith = {
+      status: 401,
+      body: '{"error":{"message":"Incorrect API key"}}',
+    };
     await expect(
       client.ping('deepseek', 'bad', 'deepseek-flash', `${base}/deepseek`),
     ).rejects.toMatchObject({ code: 'ai_key_invalid' });
@@ -339,8 +502,27 @@ describe('AI-16, AI-17: the settings client', () => {
     ).rejects.toMatchObject({ code: 'ai_rate_limited' });
   });
 
+  it('Anthropic: out of credit reads as a key problem, overloaded as busy', async () => {
+    failWith = {
+      status: 400,
+      body: '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}',
+    };
+    await expect(
+      client.ping('anthropic', 'k', 'claude-haiku-5-5', `${base}/anthropic/v1`),
+    ).rejects.toMatchObject({ code: 'ai_key_invalid' });
+    failWith = {
+      status: 529,
+      body: '{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}',
+    };
+    await expect(
+      client.ping('anthropic', 'k', 'claude-haiku-5-5', `${base}/anthropic/v1`),
+    ).rejects.toMatchObject({ code: 'ai_rate_limited' });
+  });
+
   it('a dropped connection reads as a provider error', () => {
-    expect(failureOf(new Error('socket hang up')).code).toBe('ai_provider_error');
+    expect(failureOf(new Error('socket hang up')).code).toBe(
+      'ai_provider_error',
+    );
   });
 
   it('lists live chat models, or the known ones where the provider has no list', async () => {
@@ -350,5 +532,12 @@ describe('AI-16, AI-17: the settings client', () => {
     expect(await client.listModels('qwen', 'k', `${base}/qwen`)).toContain(
       'qwen3.8-flash',
     );
+    // Anthropic: its own key header, one page of up to 1000
+    expect(
+      await client.listModels('anthropic', 'sk-ant-k', `${base}/anthropic/v1`),
+    ).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+    expect(seen.at(-1)?.path).toBe('/anthropic/v1/models?limit=1000');
+    expect(seen.at(-1)?.headers['x-api-key']).toBe('sk-ant-k');
+    expect(seen.at(-1)?.headers).not.toHaveProperty('authorization');
   });
 });

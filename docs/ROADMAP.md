@@ -153,6 +153,7 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | 7b | Trợ lý, ngăn kéo trò chuyện, router, ẩn danh, stream, mức dùng và hạn mức, `AI_READ`; chia bước 7b-2 đến 7b-5 theo mục 10 của tài liệu thiết kế | Xong 30/11/2026 (7b-1 đến 7b-5); còn trợ lý OPS / COACH và màn hình quản trị trợ lý | AI-1 đến AI-13, AI-19 đến AI-25, AI-35, AI-36 |
 | 7e | Bộ nhớ dài hạn của người dùng (tự học), trang Cài đặt > Trợ lý AI | Xong 30/11/2026 | Quyết định 30/11/2026 (Q-M1 đến Q-M3) |
 | 7f | Tự động hóa: bản tin sáng, lead mới được giao, sinh nhật / kỷ niệm hợp đồng, tổng kết tuần (mặc định tắt) | Xong 30/11/2026 | Quyết định 30/11/2026 (Q-M5, Q-M6) |
+| 7g | Nhà cung cấp thứ tư Anthropic Claude (`@langchain/anthropic`) | Xong 01/12/2026, chưa thử với khóa thật | AI-14, AI-16, AI-17 |
 | 7c | Kho kiến thức: kho, tài liệu, chia đoạn, embedding, tìm kiếm lai, trích nguồn | Chưa làm | AI-18, AI-26 đến AI-30. Cần chọn cách tìm vector khi không có Atlas |
 | 7d | Luyện xử lý từ chối, chấm điểm, tab Sử dụng, chi phí ước tính | Chưa làm | AI-31 đến AI-34, AI-37, AI-38 |
 

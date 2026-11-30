@@ -97,7 +97,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:30`
 
 Nguồn: `requirement/14-tro-ly-ai.md:41`
 
-Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/ai-automation-rules.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-router.spec.ts`, `backend/src/modules/ai/ai-router.ts`, `backend/src/modules/ai/ai-suggestions.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `frontend/src/lib/aiQuickPrompts.ts`, `frontend/src/lib/aiStream.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/ai-automation-rules.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-router.spec.ts`, `backend/src/modules/ai/ai-router.ts`, `backend/src/modules/ai/ai-suggestions.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiQuickPrompts.ts`, `frontend/src/lib/aiStream.ts`
 
 - **AI-10** Router: một lần gọi nhỏ có output cấu trúc trên mô hình router của GA → `{ task, kb: [nhóm], query }`. Lỗi hoặc output sai → quy tắc từ khóa (tiếng Việt, bỏ dấu). Nút câu hỏi nhanh mang sẵn loại việc nên bỏ qua router.
 

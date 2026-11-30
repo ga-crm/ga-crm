@@ -67,6 +67,22 @@ export const AI_PROVIDERS = [
       'qwen-max',
     ],
   },
+  {
+    id: 'anthropic',
+    label: 'Anthropic Claude',
+    // Native Messages API through ChatAnthropic (official Anthropic SDK underneath)
+    integration: 'anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    platformKeyEnv: 'AI_PLATFORM_KEY_ANTHROPIC',
+    // Added 01/12/2026 at the project owner's request to test with a Claude key. API data is not
+    // used for training by default; customer data still goes pseudonymised only (AI-19).
+    crmData: true,
+    suggested: {
+      FAST: 'claude-haiku-5-5',
+      BALANCED: 'claude-sonnet-5-5',
+      DEEP: 'claude-opus-5-5',
+    },
+  },
 ] as const;
 
 export type AiProviderId = (typeof AI_PROVIDERS)[number]['id'];
@@ -108,7 +124,7 @@ export type ProviderErrorCode =
 /**
  * AI-16: how a provider's answer reads to the GA. Gemini rejects a bad key with 400 and a message
  * about the API key rather than 401, so the message is read too. Out of credit (DeepSeek and
- * Gemini 402, Qwen 403 `Arrearage`) reads as a key problem, since the GA fixes it on the
+ * Gemini 402, Qwen 403 `Arrearage`, Anthropic 400 "credit balance is too low") reads as a key problem, since the GA fixes it on the
  * provider's side.
  */
 export function providerErrorCode(
@@ -117,8 +133,10 @@ export function providerErrorCode(
 ): ProviderErrorCode {
   if (status === 401 || status === 402 || status === 403)
     return 'ai_key_invalid';
-  if (status === 400 && /api[ _-]?key/i.test(message)) return 'ai_key_invalid';
+  if (status === 400 && /api[ _-]?key|credit balance/i.test(message))
+    return 'ai_key_invalid';
   if (status === 404) return 'ai_model_unavailable';
-  if (status === 429) return 'ai_rate_limited';
+  // Anthropic answers 529 when it is overloaded
+  if (status === 429 || status === 529) return 'ai_rate_limited';
   return 'ai_provider_error';
 }

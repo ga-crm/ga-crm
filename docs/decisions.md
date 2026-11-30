@@ -1520,6 +1520,21 @@ Chủ dự án duyệt làm 7b-1 ngày 30/11/2026, theo thiết kế ở [resear
 | DeepSeek | Registry đánh dấu `crmData: false` (quyết định 30/11/2026): không dữ liệu CRM, không công cụ CRM. Việc chặn thực hiện ở 7b-3 |
 | Kiểm thử | `ai-chat-models.spec.ts` chạy từng tích hợp với một máy chủ giả trên máy, response theo tài liệu nhà cung cấp ngày 30/11/2026. **Cần thay bằng response thật** khi có khóa API thật |
 
+## 2026-12-01: Thêm nhà cung cấp Anthropic Claude
+
+Chủ dự án yêu cầu ngày 01/12/2026 để thử trợ lý bằng khóa API Claude của mình.
+
+| Mục | Quyết định |
+|---|---|
+| Tích hợp | `@langchain/anthropic` 1.6.6 (ghim đúng phiên bản), bên dưới là SDK chính thức `@anthropic-ai/sdk` 1.14.0, gọi thẳng Messages API của Anthropic, không qua endpoint tương thích OpenAI. Biến `AI_PLATFORM_KEY_ANTHROPIC` cho khóa của nền tảng |
+| Tên mô hình gợi ý (AI-17) | Nhanh `claude-haiku-5-5`, Cân bằng `claude-sonnet-5-5`, Chuyên sâu `claude-opus-5-5`. Danh sách sống đọc từ `/v1/models` của Anthropic (tiêu đề khóa riêng `x-api-key`, một trang tới 1000 mô hình) |
+| Suy luận | Không gửi `temperature` / `top_p` (phiên bản API hiện hành từ chối) và không cấu hình `thinking` (Opus 5.5 không tắt được suy luận). Tầng Nhanh hạ `effort` xuống `low`, chỉ với mô hình nhận tham số này (Opus 4.5, mọi mô hình từ 4.6 và dòng 5); mô hình cũ hơn như Haiku 4.5 thì không gửi |
+| Vòng công cụ | Claude từ chối lịch sử có lời gọi công cụ nếu request không khai báo công cụ, nên vòng cuối (bắt buộc trả lời, AI-23) giữ công cụ với `tool_choice: none` thay vì bỏ công cụ như nhà cung cấp khác |
+| Từ chối | Claude có thể từ chối trả lời (lý do dừng `refusal`) mà không có chữ nào; khi đó báo lỗi `ai_provider_error` như nhà cung cấp gặp lỗi, không lưu câu trả lời rỗng. Chưa dùng tham số `fallbacks` (chuyển sang mô hình khác khi bị từ chối) vì LangChain 1.6.6 chưa đọc được khối `fallback` trong response |
+| Lỗi (AI-16) | Hết tiền (400 "credit balance is too low") báo `ai_key_invalid`; 529 (Anthropic quá tải) báo `ai_rate_limited` |
+| Dữ liệu CRM | `crmData: true` như Gemini và Qwen: dữ liệu khách vẫn chỉ đi dưới dạng đã ẩn danh (AI-19); API của Anthropic mặc định không dùng dữ liệu gửi qua API để huấn luyện. **Cần Product Owner xác nhận** trước khi dùng thật |
+| Kiểm thử | `ai-chat-models.spec.ts` có máy chủ giả theo định dạng stream của Anthropic (sự kiện có tên, số token ở `message_start` và `message_delta`). Chưa chạy với khóa thật |
+
 ## 2026-11-30: Lát 7b-2: hội thoại với trợ lý AI
 
 Chủ dự án duyệt làm 7b-2 ngày 30/11/2026.
@@ -1608,9 +1623,24 @@ Chủ dự án yêu cầu làm lại giao diện khung chat ngày 30/11/2026 (`f
 | Mục | Quyết định |
 |---|---|
 | Khung | Trên màn hình từ 640 px, khung chat là **cửa sổ nổi ở góc dưới bên phải**, cách mép phải và mép dưới 16 px, bo góc, có viền như khung thông báo (`SidePanel`), rộng 480 px, **cao tối đa 720 px** (màn hình thấp hơn thì cách mép trên 16 px), không chạy hết chiều cao màn hình (chủ dự án yêu cầu 01/12/2026); đầu khung trên dải xám. Điện thoại vẫn toàn màn hình. Mở / đóng 200 ms |
-| Tin nhắn | Câu hỏi của người dùng là bong bóng nền xanh nhạt bên phải (như Trò chuyện nhóm); câu trả lời có biểu tượng trợ lý tròn bên trái, chữ không đóng khung; 👍 / 👎 và dòng "{loại việc} · {mô hình}" chung một hàng dưới câu trả lời. Đầu khung ghi tên cuộc trò chuyện đang mở. Lúc chưa hỏi: lời chào "Tôi có thể giúp gì cho bạn?" và các câu hỏi nhanh dạng thẻ; gợi ý câu hỏi tiếp theo không hiện ở cuộc trò chuyện mới |
-| Ô nhập | Như ô nhập của các app chat khác: một khung bo góc, ô chữ bắt đầu một dòng và cao dần tới khoảng 6 dòng; bên trong khung có nhãn nhỏ ngữ cảnh (biểu tượng con mắt + tên màn hình, đọc đủ "Trợ lý đang xem: …" cho trình đọc màn hình) và nút gửi / dừng |
+| Đầu khung | Dải màu thương hiệu (`hero`, đổi theo màu nhấn) với hai vòng tròn mờ như khung chào ở trang chủ; biểu tượng trợ lý, "Trợ lý AI" và tên cuộc trò chuyện đang mở; các nút Lịch sử / Cuộc trò chuyện mới / Đóng màu chữ trên dải (chủ dự án yêu cầu "đầy đặn hơn" 01/12/2026) |
+| Lúc chưa hỏi | Dải màu thương hiệu kéo dài xuống với lời chào "Tôi có thể giúp gì cho bạn?" và câu giới thiệu; các câu hỏi nhanh nằm trong một thẻ trắng đè lên mép dưới của dải, mỗi câu có ô biểu tượng theo loại việc (tra cứu, phân tích, lên kế hoạch, soạn nội dung, kiến thức), tên loại việc và mũi tên |
+| Tin nhắn | Nền khung chat màu xám nền (`chrome`). Câu hỏi của người dùng là bong bóng màu thương hiệu bên phải; câu trả lời nằm trong thẻ trắng có viền, biểu tượng trợ lý tròn bên trái; 👍 / 👎 và dòng "{loại việc} · {mô hình}" chung một hàng dưới thẻ. Gợi ý câu hỏi tiếp theo là nút nền trắng, không hiện ở cuộc trò chuyện mới. "Trò chuyện trước": công tắc gợi ý và danh sách hội thoại đều trong thẻ trắng |
+| Ô nhập | Như ô nhập của các app chat khác: một khung bo góc **nền xám khi nghỉ, chuyển nền trắng với viền màu nhấn khi đang gõ**; bấm vào bất cứ đâu trong khung là gõ được. Gợi ý ngắn "Hỏi trợ lý bất cứ điều gì…"; cách gửi (Enter, Shift + Enter xuống dòng) nằm trong chú thích của nút gửi và cho trình đọc màn hình, không in thành chữ. Ô chữ bắt đầu một dòng và cao dần tới khoảng 6 dòng. Hàng dưới trong khung: ngữ cảnh (biểu tượng con mắt + tên màn hình, đọc đủ "Trợ lý đang xem: …" cho trình đọc màn hình), bộ đếm ký tự chỉ hiện khi gần giới hạn 4000, rồi nút gửi / dừng. Trên máy tính có chuột, mở khung chat là con trỏ vào ngay ô nhập; trên điện thoại không, để bàn phím không tự bật (chủ dự án yêu cầu 01/12/2026) |
+| Câu hỏi nhanh theo nghiệp vụ | Chủ dự án yêu cầu 01/12/2026: câu hỏi nhanh mặc định (khi GA chưa tự viết, AI-1, tối đa 8) thêm các câu bán hàng: FC "Lead nào có cơ hội chốt đơn cao nhất?", "Khách nào cần được quan tâm nhiều hơn?", "Khách nào có nhiều cơ hội chăm sóc nhất?"; BM / UM "Lead nào trong tuyến có cơ hội chốt cao nhất?", "Ai trong tuyến cần tôi hỗ trợ chốt đơn?" (câu về khách chỉ là sổ khách của chính họ, vì quản lý tuyến không xem khách của tuyến); Giám đốc GA "Lead nào của GA có cơ hội chốt cao nhất?" và hai câu về khách; trang lead "Lead này có cơ hội chốt đơn cao không?"; trang khách "Lên kế hoạch chăm sóc khách này tháng này"; danh sách khách thêm "Khách nào có thể tư vấn thêm hợp đồng mới?". Mỗi màn hình 3 đến 6 câu (`frontend/src/lib/aiQuickPrompts.ts`). Quản trị viên giữ hai câu hướng dẫn vì trợ lý của họ không đọc dữ liệu CRM. "Cơ hội chốt" là AI tự đánh giá từ dữ liệu lead nó đọc được, chưa có điểm số nào trong hệ thống |
 | Khác AI-8 | **Bỏ chân trang** (ghi chú quyền riêng tư và câu "AI có thể sai. Kiểm tra lại trước khi tư vấn cho khách hàng.") và bỏ dòng chữ "Trợ lý đang xem: …" phía trên ô nhập, theo yêu cầu của chủ dự án. Ngữ cảnh vẫn hiện bằng nhãn trong ô nhập; "chỉ mình bạn xem được" vẫn có trong lời chào lúc chưa hỏi. Câu cảnh báo "AI có thể sai" hiện không còn hiện ở đâu; khóa `assistant.footer` trong `vi.json` vẫn giữ để dùng lại nếu cần |
+
+## 2026-12-01: Bố cục trang cài đặt Trợ lý AI (`/ai`)
+
+Chủ dự án yêu cầu làm lại bố cục trang "Trợ lý AI" (Thiết lập) ngày 01/12/2026 (`frontend/src/pages/AiAdminPage.tsx`). Chỉ đổi giao diện; dữ liệu, form, nút Lưu và các API giữ nguyên.
+
+| Mục | Quyết định |
+|---|---|
+| Khung trang | Bỏ một thẻ dài duy nhất (thẻ cũ còn lồng hai lớp lề). Mỗi phần là một khung trắng riêng (`Panel`) trên nền xám, cách nhau 12 px. Từ 1280 px chia hai cột: cột chính "Nhà cung cấp và khóa API" rồi "Mô hình theo tầng"; cột phụ 352 px "Trạng thái" rồi "Hạn mức". Dưới 1280 px các khung xếp chồng, cột phụ lên trước |
+| Nhà cung cấp | Mỗi nhà cung cấp một thẻ trong lưới tự chia cột (mỗi thẻ rộng ít nhất 256 px), nên nhà cung cấp thứ tư (Anthropic Claude) hay thứ năm từ API chỉ thêm một thẻ. Thẻ có ô chữ cái đầu của tên (không dùng logo), tên, nhãn trạng thái khóa, dòng ghi chú, và hàng nút Nhập / Đổi khóa, Kiểm tra, Xóa khóa. Nút "Nhập khóa" là nút phụ để chỉ nút Lưu là nút chính của trang |
+| Mô hình theo tầng | Mỗi tầng (Nhanh, Cân bằng, Chuyên sâu, Bộ định tuyến) một hàng: biểu tượng, tên và mô tả tầng, rồi hai ô "Nhà cung cấp" và "Mô hình". Cột co theo **chiều rộng của chính khung** (container query), không theo cửa sổ, và được phép co về 0, nên tên mô hình hay gợi ý dài không còn tràn ra ngoài khung ở 1280 px. Khung rộng thì tên tầng nằm cột trái; khung hẹp thì tên tầng ở trên, hai ô cạnh nhau; điện thoại thì xếp chồng |
+| Trạng thái | Công tắc (thay ô tích) "Bật trợ lý AI cho GA" trong một khung viền, dưới là số nhà cung cấp sẵn sàng ("1/4") và thời điểm lưu lần cuối |
+| Hạn mức | Số token đã dùng tháng này cỡ chữ lớn; nếu có hạn mức thì thêm thanh đã dùng / hạn mức và dòng "x% hạn mức y token" (thanh đỏ khi hết hạn mức), hạn mức 0 thì ghi "Không giới hạn". Ghi chú về hạn mức đặt trên ô nhập, đọc được trọn vẹn, vì cột phụ hẹp sẽ cắt ghi chú một dòng dưới ô |
 
 ## Not built yet
 

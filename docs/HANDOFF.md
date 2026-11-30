@@ -2,7 +2,7 @@
 
 Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, không ghi nhật ký.
 
-**Cập nhật lần cuối:** 30/11/2026
+**Cập nhật lần cuối:** 01/12/2026
 
 ## Trạng thái hiện tại
 
@@ -92,8 +92,10 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 - Lát 7b-5 xong: role `crm_ai` (migration `AiReaderRole`), `AiDb` chặn mọi lead / khách AI sắp đọc theo phạm vi ở database.
 - Lát 7e xong: `ai-memory.ts` (quy tắc), `ai-memory.service.ts` (học từ hội thoại im 30 phút, route ký ức), trang `frontend/src/pages/AssistantSettingsPage.tsx` (`/settings/assistant`).
 - Lát 7f xong: `ai-automation-rules.ts` (lịch), `ai-automation.service.ts` (vòng mỗi phút, 4 việc, thông báo `AI_AUTOMATION`), mục "Việc AI tự làm cho bạn" ở Cài đặt > Trợ lý AI.
-- Bước kế tiếp: màn hình quản trị trợ lý (Giám đốc GA viết câu hỏi nhanh, hướng dẫn) hoặc công cụ báo cáo tuyến. Cần khóa API thật để thử trợ lý đầu cuối.
-- Cần một khóa API thật (Gemini hoặc Qwen) để ghi response mẫu thay cho response giả trong `ai-chat-models.spec.ts`.
+- 01/12/2026: thêm nhà cung cấp thứ tư **Anthropic Claude** (`@langchain/anthropic`, Haiku 5.5 / Sonnet 5.5 / Opus 5.5; decisions.md cùng ngày). Làm lại giao diện khung chat (đầu khung màu thương hiệu, câu hỏi nhanh về bán hàng) và trang `/ai` (thẻ nhà cung cấp dạng lưới, cột bên cho bật / tắt và mức dùng).
+- Khóa Claude chủ dự án nhập ngày 01/12/2026 bị Anthropic trả 401 (khóa sai hoặc đã thu hồi), nên trợ lý **vẫn chưa chạy thử với nhà cung cấp thật**. Các tầng ở GA demo vẫn chọn Gemini (chưa có khóa). Kiểm tra khóa thất bại nay ghi mã HTTP vào log (`AiSettingsService`).
+- Bước kế tiếp: có khóa hợp lệ thì chọn nhà cung cấp đó cho 3 tầng và bộ phân loại, thử chat, đọc CRM theo role, gợi ý câu hỏi, `ai_usage`; ghi response thật thay response giả trong `ai-chat-models.spec.ts`. Sau đó: màn hình quản trị trợ lý hoặc công cụ báo cáo tuyến.
+- Product Owner cần xác nhận Claude được nhận dữ liệu CRM đã ẩn danh (`crmData: true`).
 
 
 Danh sách việc còn lại, xếp theo thứ tự nên làm: [viec-con-lai.md](viec-con-lai.md). Việc đầu tiên là lát 8b.
@@ -133,7 +135,7 @@ Mật khẩu của các tài khoản trong GA-TEST là `Demo@2026`. Các bước
 
 - Bảng `ai_conversations`, `ai_messages` có chính sách RESTRICTIVE theo `app_user()`: mọi truy vấn phải chạy trong transaction đã `set_config('app.user_id', ...)` (`AiChatService.own`), không thì không ra dòng nào.
 - `crm_ai` phải được cấp cho `crm_app` với `INHERIT FALSE`: kế thừa thì chính sách RLS `ai_reach` (TO crm_ai) áp luôn cho API và chặn ghi lead.
-- LangChain: không bật `streaming: true` trên `ChatOpenAI` (nó tải bảng tiktoken từ internet để ước tính token); đọc số token khi stream bằng `StreamUsage`, không đọc từ kết quả `concat` (cộng dồn số token thô, DeepSeek đếm cache hai lần). `ChatOpenAI` / `ChatDeepSeek` không gửi lại `reasoning_content`, nên DeepSeek có suy luận sẽ lỗi 400 nếu có công cụ; DeepSeek không được nhận công cụ CRM.
+- LangChain: không bật `streaming: true` trên `ChatOpenAI` (nó tải bảng tiktoken từ internet để ước tính token); đọc số token khi stream bằng `StreamUsage`, không đọc từ kết quả `concat` (cộng dồn số token thô, DeepSeek đếm cache hai lần). `ChatOpenAI` / `ChatDeepSeek` không gửi lại `reasoning_content`, nên DeepSeek có suy luận sẽ lỗi 400 nếu có công cụ; DeepSeek không được nhận công cụ CRM. Claude: không gửi `temperature` / `top_p` (API phiên bản 2026-10-21 từ chối), vòng cuối của vòng công cụ phải giữ công cụ với `tool_choice: none`; SDK 1.14 gửi khóa dạng `Authorization: Bearer`.
 
 | Hiện tượng | Nguyên nhân | Cách xử lý |
 |---|---|---|

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ChatAnthropic } from '@langchain/anthropic';
 import { ChatDeepSeek } from '@langchain/deepseek';
 import { ChatGoogle } from '@langchain/google';
 import { ChatOpenAI } from '@langchain/openai';
@@ -19,6 +20,21 @@ export interface ChatModelOptions {
   maxTokens?: number;
   /** Tests point the model at a local fake provider; production uses the registry's URL. */
   baseUrl?: string;
+}
+
+/**
+ * Claude models that take `output_config.effort`: Opus 4.5, every 4.6 and later model, and the
+ * Haiku, Sonnet, Opus, Fable and Mythos 5 lines. Older ids (Haiku 4.5, Sonnet 4.5, the 3 line)
+ * reject it.
+ */
+export function claudeTakesEffort(model: string): boolean {
+  const found = /(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d+))?/.exec(model);
+  if (!found) return false;
+  const major = Number(found[2]);
+  const minor = found[3] && found[3].length < 3 ? Number(found[3]) : 0;
+  if (major >= 5) return true;
+  if (major < 4) return false;
+  return minor >= 6 || (found[1] === 'opus' && minor === 5);
 }
 
 /**
@@ -54,6 +70,24 @@ export function createChatModel(options: ChatModelOptions): BaseChatModel {
         // Thinking is on by default
         ...(fast ? { modelKwargs: { thinking: { type: 'disabled' } } } : {}),
         configuration: { baseURL: options.baseUrl ?? entry.baseUrl },
+      });
+    case 'anthropic':
+      return new ChatAnthropic({
+        model: options.model,
+        apiKey: options.apiKey,
+        maxTokens: options.maxTokens,
+        maxRetries: MAX_RETRIES,
+        streamUsage: true,
+        // No temperature or top_p: current Claude models reject sampling parameters. Thinking is
+        // left at the model's default (adaptive; Opus 5.5 cannot turn it off), and FAST lowers
+        // effort instead, which also cuts thinking.
+        ...(fast && claudeTakesEffort(options.model)
+          ? { outputConfig: { effort: 'low' as const } }
+          : {}),
+        // The registry's URL ends in /v1 (for `/models`); the SDK adds /v1 itself
+        ...(options.baseUrl
+          ? { anthropicApiUrl: options.baseUrl.replace(/\/v1\/?$/, '') }
+          : {}),
       });
     case 'openai':
       return new ChatOpenAI({

@@ -603,6 +603,12 @@ export class AiChatService {
     });
     const withTools =
       tools.length > 0 && chat.bindTools ? chat.bindTools(tools) : null;
+    // Claude refuses a history holding tool calls unless the request names tools, so its last
+    // round keeps them with `tool_choice: none`
+    const lastRound =
+      withTools && providerOf(provider)?.integration === 'anthropic'
+        ? chat.bindTools!(tools, { tool_choice: 'none' })
+        : chat;
 
     let answer = '';
     let failure: string | null = null;
@@ -610,7 +616,7 @@ export class AiChatService {
       for (let round = 0; ; round++) {
         // AI-23: the last round has no tools, so the model must answer
         const runnable =
-          withTools && round < MAX_TOOL_ROUNDS ? withTools : chat;
+          withTools && round < MAX_TOOL_ROUNDS ? withTools : lastRound;
         const usage = new StreamUsage(provider);
         let full: AIMessageChunk | undefined;
         for await (const chunk of await runnable.stream(messages, {
@@ -636,6 +642,12 @@ export class AiChatService {
           },
           estimated: !usage.usage,
         });
+        // Claude may decline a request (stop reason `refusal`) with no text; it reads as a
+        // provider failure rather than an empty answer
+        if (!answer && full?.response_metadata?.stop_reason === 'refusal') {
+          failure = 'ai_provider_error';
+          break;
+        }
         const toolCalls =
           runnable === withTools ? (full?.tool_calls ?? []) : [];
         if (!full || toolCalls.length === 0) break;
@@ -825,7 +837,13 @@ export class AiChatService {
     const key = await this.settings.resolveKey(turn.scope, provider);
     if (!key) return [];
     const reply = await this.models
-      .create({ provider, apiKey: key.key, model, tier: 'FAST', maxTokens: 600 })
+      .create({
+        provider,
+        apiKey: key.key,
+        model,
+        tier: 'FAST',
+        maxTokens: 600,
+      })
       .invoke([
         new SystemMessage(SUGGESTIONS_PROMPT),
         new HumanMessage(
@@ -848,7 +866,9 @@ export class AiChatService {
           provider,
           model,
           usage?.input ??
-            estimate(SUGGESTIONS_PROMPT.length + question.length + answer.length),
+            estimate(
+              SUGGESTIONS_PROMPT.length + question.length + answer.length,
+            ),
           usage?.cacheRead ?? 0,
           usage?.cacheWrite ?? 0,
           usage?.output ?? estimate(reply.text.length),
@@ -883,12 +903,7 @@ export class AiChatService {
          ON CONFLICT (tenant_id, user_id) DO UPDATE
            SET suggestions = coalesce($3, ai_preferences.suggestions),
                memory = coalesce($4, ai_preferences.memory)`,
-        [
-          scope.tenantId,
-          actor.id,
-          dto.suggestions ?? null,
-          dto.memory ?? null,
-        ],
+        [scope.tenantId, actor.id, dto.suggestions ?? null, dto.memory ?? null],
       );
       await this.audit.record(
         {

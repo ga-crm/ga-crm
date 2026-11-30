@@ -50,7 +50,7 @@ export function failureOf(error: unknown): AiProviderFailure {
  */
 @Injectable()
 export class AiProviderClient {
-  /** AI-17: the chat models the key can use, read from the OpenAI-compatible `/models`. */
+  /** AI-17: the chat models the key can use, read from the provider's `/models`. */
   async listModels(
     provider: string,
     apiKey: string,
@@ -60,10 +60,17 @@ export class AiProviderClient {
     if (!entry) throw new AiProviderFailure('ai_provider_error');
     let response: Response;
     try {
-      response = await fetch(`${baseUrl ?? entry.baseUrl}/models`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      // Anthropic's `/v1/models` takes its own key header and pages at 20 by default
+      const anthropic = entry.integration === 'anthropic';
+      response = await fetch(
+        `${baseUrl ?? entry.baseUrl}/models${anthropic ? '?limit=1000' : ''}`,
+        {
+          headers: anthropic
+            ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
+            : { Authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        },
+      );
     } catch {
       throw new AiProviderFailure('ai_provider_error');
     }

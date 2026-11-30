@@ -381,9 +381,14 @@ export class AiSettingsService {
     return { scope, key: resolved.key };
   }
 
-  private fail(error: unknown): never {
-    if (error instanceof AiProviderFailure)
+  private fail(provider: string, error: unknown): never {
+    if (error instanceof AiProviderFailure) {
+      // The HTTP status tells a bad key (401) from an empty balance (400, 402) in the logs
+      this.logger.warn(
+        `AI provider ${provider} check failed: ${error.code} (HTTP ${error.status ?? 'none'})`,
+      );
       throw new ApiException(FAILURE_STATUS[error.code], error.code);
+    }
     throw error;
   }
 
@@ -393,7 +398,7 @@ export class AiSettingsService {
     try {
       return { items: await this.client.listModels(provider, key) };
     } catch (error) {
-      this.fail(error);
+      this.fail(provider, error);
     }
   }
 
@@ -413,7 +418,7 @@ export class AiSettingsService {
     try {
       await this.client.ping(provider, key, model);
     } catch (error) {
-      this.fail(error);
+      this.fail(provider, error);
     }
     return { ok: true, model };
   }

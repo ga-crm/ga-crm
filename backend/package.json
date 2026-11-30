@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1160.0",
+    "@langchain/anthropic": "1.6.6",
     "@langchain/core": "1.5.1",
     "@langchain/deepseek": "1.1.26",
     "@langchain/google": "0.2.17",

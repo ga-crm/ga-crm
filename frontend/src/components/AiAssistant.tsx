@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUp, CornerDownRight, Eye, History, LoaderCircle, MessageSquare, MessageSquarePlus, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import { ArrowUp, BookOpen, ChartColumn, ChevronRight, CornerDownRight, Eye, History, ListChecks, LoaderCircle, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { KeyboardEvent, ReactNode } from 'react'
@@ -27,16 +28,27 @@ const ALLOWED = ['p', 'strong', 'em', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 
 /** Fades and colour changes everywhere in the drawer (design rules: 200 ms ease-out). */
 const MOTION = 'transition-colors duration-200 ease-out motion-reduce:transition-none'
 
-/** The assistant's face: the header, the empty state and every answer wear it. */
-function AssistantAvatar({ size = 'sm' }: { size?: 'sm' | 'md' | 'lg' }) {
-  const box = { sm: 'size-7', md: 'size-9', lg: 'size-14' }[size]
-  const icon = { sm: 14, md: 18, lg: 26 }[size]
+/** The assistant's face: the header and every answer wear it. On the brand band it is a pale ring. */
+function AssistantAvatar({ size = 'sm', onHero = false }: { size?: 'sm' | 'md'; onHero?: boolean }) {
   return (
-    <span aria-hidden className={cn('flex flex-none items-center justify-center rounded-full bg-hero text-on-hero', box)}>
-      <Sparkles size={icon} />
+    <span aria-hidden className={cn('flex flex-none items-center justify-center rounded-full', size === 'md' ? 'size-10' : 'size-8', onHero ? 'border border-on-hero/30 bg-on-hero/15 text-on-hero' : 'bg-hero text-on-hero')}>
+      <Sparkles size={size === 'md' ? 19 : 15} />
     </span>
   )
 }
+
+/** Two soft rings on the brand band, as on the home page's welcome panel; drawn shapes, no shadow. */
+function HeroRings() {
+  return (
+    <>
+      <span aria-hidden className="pointer-events-none absolute -top-20 -right-14 size-52 rounded-full border-[32px] border-on-hero/5" />
+      <span aria-hidden className="pointer-events-none absolute -bottom-24 right-28 size-40 rounded-full border-[22px] border-on-hero/5" />
+    </>
+  )
+}
+
+/** An icon per task (AI-10), so the quick questions read at a glance. */
+const TASK_ICONS: Record<string, LucideIcon> = { LOOKUP: Search, KNOWLEDGE: BookOpen, ANALYSIS: ChartColumn, PLANNING: ListChecks, CREATIVE: PenLine }
 
 function Answer({ text, names }: { text: string; names: Record<string, string> }) {
   return (
@@ -54,11 +66,11 @@ function AnswerMeta({ task, model }: { task: string | null; model: string | null
   return parts.length > 0 ? <p className="min-w-0 text-[12px] leading-5 text-ink-meta">{parts.join(' · ')}</p> : null
 }
 
-/** The person's own question: a pale bubble on the right, as in the team chat. */
+/** The person's own question: a bubble in the brand colour on the right. */
 function UserBubble({ text }: { text: string }) {
   return (
-    <div className="flex justify-end pl-10">
-      <p className="max-w-full rounded-lg rounded-br-sm bg-band-blue px-3.5 py-2.5 text-link break-words whitespace-pre-wrap text-ink-body md:text-[15px] md:leading-6">
+    <div className="flex justify-end pl-11">
+      <p className="max-w-full rounded-lg rounded-br-sm bg-hero px-4 py-2.5 text-link break-words whitespace-pre-wrap text-on-hero md:text-[15px] md:leading-6">
         <span className="sr-only">{t('assistant.youSaid')} </span>
         {text}
       </p>
@@ -66,14 +78,17 @@ function UserBubble({ text }: { text: string }) {
   )
 }
 
-/** An answer: the assistant's avatar on the left, the text without a bubble, then its meta line. */
-function AssistantTurn({ children }: { children: ReactNode }) {
+/** An answer: the assistant's avatar on the left, the answer in a white card, then its feedback and meta line. */
+function AssistantTurn({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="flex gap-3">
       <AssistantAvatar />
-      <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
-        <span className="sr-only">{t('assistant.assistantSaid')}</span>
-        {children}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-col gap-3 rounded-lg rounded-tl-sm border border-band bg-canvas px-4 py-3">
+          <span className="sr-only">{t('assistant.assistantSaid')}</span>
+          {children}
+        </div>
+        {footer && <div className="flex flex-wrap items-center gap-x-3 pl-1">{footer}</div>}
       </div>
     </div>
   )
@@ -137,18 +152,31 @@ function Feedback({ conversationId, message }: { conversationId: string; message
 
 type Question = { label: string; text: string; task?: string }
 
-/** AI-1: the quick questions offered before the first one, a card per question. */
+/** AI-1: the quick questions offered before the first one, one row per question in a white card. */
 function QuickQuestions({ items, onAsk }: { items: Question[]; onAsk: (text: string, task?: string) => void }) {
   if (items.length === 0) return null
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-caption font-medium text-ink-meta">{t('assistant.quickTitle')}</p>
-      {items.map((item) => (
-        <button key={item.text} type="button" onClick={() => onAsk(item.text, item.task)} className={cn('group flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-band bg-canvas px-3 py-2.5 text-left text-caption text-ink-body hover:border-primary/60 hover:bg-band-blue', MOTION)}>
-          <MessageSquare aria-hidden size={16} className={cn('flex-none text-ink-meta group-hover:text-primary', MOTION)} />
-          <span className="min-w-0 flex-1">{item.label}</span>
-        </button>
-      ))}
+    <div className="rounded-lg border border-band bg-canvas p-1.5">
+      <p className="px-2.5 pt-1.5 pb-1 text-caption font-medium text-ink">{t('assistant.quickTitle')}</p>
+      <ul className="flex flex-col">
+        {items.map((item) => {
+          const Icon = (item.task && TASK_ICONS[item.task]) || MessageSquare
+          return (
+            <li key={item.text}>
+              <button type="button" onClick={() => onAsk(item.text, item.task)} className={cn('group flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left hover:bg-chrome', MOTION)}>
+                <span aria-hidden className="flex size-9 flex-none items-center justify-center rounded-md bg-band-blue text-primary-deep">
+                  <Icon size={17} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-caption text-ink">{item.label}</span>
+                  {item.task && <span className="block text-[12px] leading-4 text-ink-meta">{tDynamic(`assistant.task.${item.task}`, '')}</span>}
+                </span>
+                <ChevronRight aria-hidden size={16} className={cn('flex-none text-ink-meta group-hover:text-ink', MOTION)} />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
@@ -157,10 +185,10 @@ function QuickQuestions({ items, onAsk }: { items: Question[]; onAsk: (text: str
 function NextQuestions({ items, onAsk }: { items: Question[]; onAsk: (text: string, task?: string) => void }) {
   if (items.length === 0) return null
   return (
-    <div className="flex flex-col gap-2 pl-10">
+    <div className="flex flex-col gap-2 pl-11">
       <p className="text-caption font-medium text-ink-meta">{t('assistant.suggestionsTitle')}</p>
       {items.map((item) => (
-        <button key={item.text} type="button" onClick={() => onAsk(item.text, item.task)} className={cn('group flex min-h-11 cursor-pointer items-start gap-2 self-start rounded-md border border-band px-3 py-2 text-left text-caption text-ink-body hover:border-primary/60 hover:bg-band-blue md:min-h-9 md:py-1.5', MOTION)}>
+        <button key={item.text} type="button" onClick={() => onAsk(item.text, item.task)} className={cn('group flex min-h-11 cursor-pointer items-start gap-2 self-start rounded-md border border-band bg-canvas px-3 py-2 text-left text-caption text-ink-body hover:border-primary/60 hover:bg-band-blue md:min-h-9 md:py-1.5', MOTION)}>
           <CornerDownRight aria-hidden size={14} className={cn('mt-[3px] flex-none text-ink-meta group-hover:text-primary', MOTION)} />
           <span className="min-w-0">{item.label}</span>
         </button>
@@ -169,16 +197,21 @@ function NextQuestions({ items, onAsk }: { items: Question[]; onAsk: (text: stri
   )
 }
 
-/** Before the first question: who the assistant is, what it can do, and the quick questions. */
+/**
+ * Before the first question: the brand band of the header runs on with the greeting, and the quick
+ * questions sit in a card that overlaps its lower edge.
+ */
 function Welcome({ quick, onAsk }: { quick: Question[]; onAsk: (text: string, task?: string) => void }) {
   return (
-    <div className="flex flex-col gap-6 pt-2">
-      <div className="flex flex-col items-center gap-3 px-2 text-center">
-        <AssistantAvatar size="lg" />
-        <h2 className="text-subhead text-ink">{t('assistant.greeting')}</h2>
-        <p className="max-w-sm text-caption text-ink-list">{t('assistant.empty')}</p>
+    <div className="-mx-4 -mt-5 flex flex-col">
+      <div className="relative overflow-hidden bg-hero px-5 pt-4 pb-14 text-on-hero">
+        <HeroRings />
+        <h2 className="relative text-page-title text-on-hero">{t('assistant.greeting')}</h2>
+        <p className="relative mt-2 text-caption text-on-hero/85">{t('assistant.empty')}</p>
       </div>
-      <QuickQuestions items={quick} onAsk={onAsk} />
+      <div className="relative -mt-9 px-4">
+        <QuickQuestions items={quick} onAsk={onAsk} />
+      </div>
     </div>
   )
 }
@@ -216,18 +249,24 @@ function Composer({ draft, onDraft, onKeyDown, onSubmit, onStop, streaming, disa
     }
   }, [])
   const viewing = t('assistant.viewing', { screen: t(`assistant.context.${context}`) })
+  // The count only shows near the limit, where it helps
+  const nearLimit = draft.length > MAX_QUESTION - 400
   return (
     <form
-      className="flex-none bg-canvas px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+      className="flex-none border-t border-band bg-canvas px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()
       }}
     >
+      {/* A filled box at rest that turns white with the accent edge while typing; a click anywhere in it reaches the field */}
       <div
+        onClick={(event) => {
+          if (!(event.target instanceof Element) || !event.target.closest('button')) box.current?.focus()
+        }}
         className={cn(
-          'rounded-lg border border-ink/15 bg-canvas outline-2 outline-solid outline-transparent transition-[border-color,outline-color] duration-200 ease-out hover:border-primary/70 has-[textarea:focus]:border-primary has-[textarea:focus]:outline-primary/10 motion-reduce:transition-none',
-          disabled && 'bg-ink/4 hover:border-ink/15',
+          'cursor-text rounded-lg border border-transparent bg-chrome outline-2 outline-solid outline-transparent transition-[border-color,background-color,outline-color] duration-200 ease-out hover:border-ink/15 has-[textarea:focus]:border-primary has-[textarea:focus]:bg-canvas has-[textarea:focus]:outline-primary/10 motion-reduce:transition-none',
+          disabled && 'cursor-not-allowed opacity-60 hover:border-transparent',
         )}
       >
         <Textarea
@@ -237,25 +276,28 @@ function Composer({ draft, onDraft, onKeyDown, onSubmit, onStop, streaming, disa
           onKeyDown={onKeyDown}
           rows={1}
           maxLength={MAX_QUESTION}
-          placeholder={t('placeholder.aiQuestion')}
+          placeholder={t('assistant.placeholder')}
           aria-label={t('assistant.question')}
+          aria-description={t('assistant.keyHint')}
+          enterKeyHint="send"
           disabled={disabled}
-          className="block max-h-40 min-h-11 resize-none overflow-y-auto rounded-lg border-0 bg-transparent px-3.5 pt-3 pb-1 outline-0 hover:not-focus-visible:border-0 focus-visible:outline-0 disabled:bg-transparent md:min-h-10"
+          className="block max-h-40 min-h-11 resize-none overflow-y-auto rounded-lg border-0 bg-transparent px-3.5 pt-3 pb-1 outline-0 placeholder:text-ink-meta hover:not-focus-visible:border-0 focus-visible:outline-0 disabled:bg-transparent md:min-h-10"
         />
-        <div className="flex items-center gap-2 py-2 pr-2 pl-3">
-          {/* AI-8: what the assistant is looking at, as a chip of the question */}
-          <span title={viewing} className="flex min-w-0 items-center gap-1.5 rounded-sm bg-chrome px-2 py-1 text-[12px] leading-4 text-ink-meta">
-            <Eye aria-hidden size={13} className="flex-none" />
+        <div className="flex items-center gap-2 pt-1 pr-2 pb-2 pl-3.5">
+          {/* AI-8: what the assistant is looking at, attached to the question */}
+          <span title={viewing} className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-meta">
+            <Eye aria-hidden size={14} className="flex-none" />
             <span className="sr-only">{viewing}</span>
             <span aria-hidden className="truncate first-letter:uppercase">{t(`assistant.context.${context}`)}</span>
           </span>
           <span className="flex-1" />
+          {nearLimit && <span className="flex-none text-[12px] leading-4 text-ink-meta tabular-nums">{draft.length}/{MAX_QUESTION}</span>}
           {streaming ? (
             <Button variant="secondary" aria-label={t('assistant.stop')} title={t('assistant.stop')} onClick={onStop}>
               <Square aria-hidden size={14} className="fill-current" />
             </Button>
           ) : (
-            <Button type="submit" aria-label={t('assistant.send')} title={t('assistant.send')} disabled={disabled || !draft.trim()}>
+            <Button type="submit" aria-label={t('assistant.send')} title={t('assistant.sendHint')} disabled={disabled || !draft.trim()}>
               <ArrowUp aria-hidden size={18} />
             </Button>
           )}
@@ -385,20 +427,24 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-none items-center gap-3 border-b border-band bg-chrome py-2.5 pr-2 pl-4">
-        <AssistantAvatar size="md" />
-        <div className="min-w-0 flex-1">
-          <SheetTitle className="truncate text-nav font-semibold text-ink">{t('assistant.title')}</SheetTitle>
-          <p className="truncate text-caption text-ink-meta">{subtitle}</p>
+      {/* The brand band, as on the home page's welcome panel; on it only on-hero text and pale fills */}
+      <header className="relative flex flex-none items-center gap-3 overflow-hidden bg-hero py-3 pr-2 pl-4 text-on-hero">
+        {/* On the welcome screen the band runs on below with its own rings */}
+        {!(empty && !showHistory) && <HeroRings />}
+        <AssistantAvatar size="md" onHero />
+        <div className="relative min-w-0 flex-1">
+          <SheetTitle className="truncate text-link font-semibold text-on-hero">{t('assistant.title')}</SheetTitle>
+          <p className="truncate text-caption text-on-hero/80">{subtitle}</p>
         </div>
-        <div className="flex flex-none items-center">
-          <IconButton label={t('assistant.history')} tone="neutral" aria-pressed={showHistory} onClick={() => setShowHistory((value) => !value)} className={cn(showHistory && 'bg-band text-ink')}>
+        <div className="relative flex flex-none items-center">
+          <IconButton label={t('assistant.history')} tone="neutral" aria-pressed={showHistory} onClick={() => setShowHistory((value) => !value)} className={cn('text-on-hero/85 hover:bg-on-hero/15 hover:text-on-hero', showHistory && 'bg-on-hero/15 text-on-hero')}>
             <History aria-hidden size={18} />
           </IconButton>
           <IconButton
             label={t('assistant.newConversation')}
             tone="neutral"
             disabled={turn?.streaming}
+            className="text-on-hero/85 hover:bg-on-hero/15 hover:text-on-hero"
             onClick={() => {
               setTurn(null)
               setSuggestions([])
@@ -408,14 +454,14 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
           >
             <MessageSquarePlus aria-hidden size={18} />
           </IconButton>
-          <IconButton label={t('common.close')} tone="neutral" onClick={onClose}>
+          <IconButton label={t('common.close')} tone="neutral" onClick={onClose} className="text-on-hero/85 hover:bg-on-hero/15 hover:text-on-hero">
             <X aria-hidden size={18} />
           </IconButton>
         </div>
       </header>
       <SheetDescription className="sr-only">{t('assistant.description')}</SheetDescription>
 
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-chrome px-4 py-5">
         {showHistory ? (
           <PastConversations context={context} contextRef={contextRef} current={conversationId} onPick={(id) => { setTurn(null); setSuggestions([]); setShowHistory(false); onOpen(id) }} onDelete={(id) => setConfirm({ kind: 'one', id })} onDeleteAll={() => setConfirm({ kind: 'all' })} />
         ) : (
@@ -429,22 +475,25 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
               message.role === 'USER' ? (
                 <UserBubble key={message.id} text={message.content} />
               ) : (
-                <AssistantTurn key={message.id}>
+                <AssistantTurn
+                  key={message.id}
+                  footer={
+                    <>
+                      {conversationId && <Feedback conversationId={conversationId} message={message} />}
+                      <AnswerMeta task={message.task} model={message.model} />
+                    </>
+                  }
+                >
                   <Answer text={message.content} names={names} />
-                  <div className="flex flex-wrap items-center gap-x-3">
-                    {conversationId && <Feedback conversationId={conversationId} message={message} />}
-                    <AnswerMeta task={message.task} model={message.model} />
-                  </div>
                 </AssistantTurn>
               ),
             )}
             {turn && (
               <>
                 <UserBubble text={turn.question} />
-                <AssistantTurn>
+                <AssistantTurn footer={!turn.streaming && turn.answer ? <AnswerMeta task={turn.task} model={turn.model} /> : undefined}>
                   {turn.answer && <Answer text={turn.answer} names={names} />}
                   {turn.streaming && (turn.status || !turn.answer) && <WorkingLine text={turn.status ?? t('assistant.thinking')} />}
-                  {!turn.streaming && turn.answer && <AnswerMeta task={turn.task} model={turn.model} />}
                   {turn.error && <Alert>{errorMessage(new ApiError(0, turn.error))}</Alert>}
                 </AssistantTurn>
               </>
@@ -505,7 +554,7 @@ function SuggestionsSetting() {
     onError: (error) => toast.error(t('toast.aiPreferencesFailed'), errorMessage(error)),
   })
   return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-band px-3.5 py-3">
+    <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-band bg-canvas px-3.5 py-3">
       <span className="min-w-0 flex-1">
         <span className="block text-caption font-medium text-ink">{t('assistant.suggestionsSetting')}</span>
         <span className="block text-caption text-ink-meta">{t('assistant.suggestionsSettingHint')}</span>
@@ -517,7 +566,7 @@ function SuggestionsSetting() {
 
 function HistoryEmpty() {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg bg-chrome px-6 py-8 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-lg border border-band bg-canvas px-6 py-8 text-center">
       <History aria-hidden size={24} className="text-ink-meta" />
       <p className="text-caption text-ink-list">{t('assistant.historyEmpty')}</p>
     </div>
@@ -530,7 +579,7 @@ function ConversationList({ items: all, current, onPick, onDelete, onDeleteAll }
   return (
     <div className="flex flex-col gap-2">
       <p className="text-caption font-medium text-ink-meta">{t('assistant.history')}</p>
-      <ul className="flex flex-col gap-0.5">
+      <ul className="flex flex-col gap-0.5 rounded-lg border border-band bg-canvas p-1.5">
         {items.map((item) => {
           const active = item.id === current
           return (
@@ -595,10 +644,14 @@ export function AiAssistant({ me }: { me: Me }) {
           // rounded and framed like the notification panel (SidePanel), at most 720 px high so it does not
           // run the full height of the screen; phones keep the whole screen
           className="w-full gap-0 overflow-hidden border-band bg-canvas p-0 data-[state=closed]:duration-200 data-[state=open]:duration-200 data-[state=open]:ease-out motion-reduce:animate-none sm:top-auto sm:right-4 sm:bottom-4 sm:h-[min(720px,calc(100dvh-2rem))] sm:max-w-[480px] sm:rounded-lg sm:border"
-          // Focus the drawer itself: a header button would pop its tooltip, the field the phone keyboard
+          // With a mouse the question box takes the focus, so typing starts at once. On a touch screen the
+          // drawer itself does (the field would pop the keyboard); never a header button, whose tooltip would show
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+            const drawer = event.currentTarget
+            if (!(drawer instanceof HTMLElement)) return
+            const field = window.matchMedia('(pointer: fine)').matches ? drawer.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)') : null
+            ;(field ?? drawer).focus()
           }}
         >
           {open && <AssistantPanel conversationId={conversationId} context={screen.context} contextRef={screen.ref} roles={me.roles} onOpen={(id) => url.set({ ai: id ?? 'new' })} onClose={() => url.set({ ai: null })} />}

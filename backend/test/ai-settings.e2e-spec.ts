@@ -96,6 +96,7 @@ describe('AI settings and provider keys (e2e)', () => {
       'gemini',
       'deepseek',
       'qwen',
+      'anthropic',
     ]);
     expect(await one(head, 'gemini')).toMatchObject({
       ready: false,
