@@ -177,7 +177,7 @@ describe('AI settings and provider keys (e2e)', () => {
       kind: 'ping',
       provider: 'qwen',
       key: PLATFORM,
-      model: 'qwen-flash',
+      model: 'qwen3.8-flash',
     });
     const missing = await head
       .get(`${API}/ai/admin/keys/deepseek/models`)

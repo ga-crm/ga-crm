@@ -1394,13 +1394,25 @@ export class LeadsService {
   }
 
   /** Section 17.7. Opening a lead also marks it seen for its agent (LEAD-25), without moving updatedAt. */
-  async detail(actor: Actor, id: string) {
+  /**
+   * `markSeen: false` reads the lead without counting it as seen by its assignee: the AI assistant
+   * reading it is not the person opening it (AI-6).
+   */
+  async detail(
+    actor: Actor,
+    id: string,
+    options: { markSeen?: boolean } = {},
+  ) {
     const scope = this.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const lead = await this.requireVisible(actor, id, db);
       const newComment = this.hasNewComment(actor, lead);
       const wasNew = !!lead.assignedAgentCode && !lead.assigneeSeenAt;
-      if (actor.agentCode && lead.assignedAgentCode === actor.agentCode)
+      if (
+        options.markSeen !== false &&
+        actor.agentCode &&
+        lead.assignedAgentCode === actor.agentCode
+      )
         await db.query(
           `UPDATE leads SET assignee_viewed_at = now(),
               assignee_seen_at = coalesce(assignee_seen_at, now())

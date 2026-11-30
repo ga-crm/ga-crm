@@ -2,7 +2,7 @@
 
 Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, không ghi nhật ký.
 
-**Cập nhật lần cuối:** 25/11/2026
+**Cập nhật lần cuối:** 30/11/2026
 
 ## Trạng thái hiện tại
 
@@ -82,6 +82,20 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 
 ## Việc kế tiếp
 
+**Trợ lý AI (30/11/2026):**
+
+- Thiết kế trợ lý cá nhân trên LangChain ở [research/tro-ly-ai-ca-nhan-langchain.md](research/tro-ly-ai-ca-nhan-langchain.md). Chủ dự án đã trả lời 9 câu hỏi (decisions.md cùng ngày); giai đoạn đầu AI miễn phí, thu phí để sau ([viec-con-lai.md](viec-con-lai.md) mục 3b).
+- Lát 7b-1 xong: gói LangChain ghim phiên bản, `ai-chat-models.ts` (Gemini qua `ChatGoogle` API gốc, DeepSeek qua `ChatDeepSeek`, Qwen qua `ChatOpenAI`), `ai-usage.ts` (số token chuẩn hóa, `StreamUsage` cho stream), "Kiểm tra" khóa đi qua LangChain.
+- Lát 7b-2 xong: hội thoại có RLS theo GA và theo người (`app_user()`), bộ ẩn danh `ai-pseudonymizer.ts`, `POST /ai/conversations/{id}/messages` stream SSE (`ai-chat.service.ts`, `ai-chat.controller.ts`), ngăn kéo `components/AiAssistant.tsx` mở từ bong bóng góc dưới phải trên mọi trang (`?ai=`). GA demo đang tắt AI nên ngăn kéo hiện "Trợ lý AI đang tắt"; muốn thử thật cần khóa API thật và bật AI ở `/ai`.
+- Lát 7b-3 xong: router (`ai-router.ts`), công cụ đọc CRM `ai-crm-tools.ts` (`CrmTools`), vòng công cụ và `AI_READ` trong `AiChatService.stream` / `record`, ngữ cảnh theo trang (`screenContext` ở `frontend/src/lib/aiStream.ts`), hạn mức (`AiSettingsService.hasBudget`), tóm tắt hội thoại dài. Test e2e dùng mô hình giả có kịch bản `test/support/scripted-chat-model.ts`.
+- Lát 7b-4 xong: câu hỏi nhanh theo role và màn hình (`frontend/src/lib/aiQuickPrompts.ts`), gợi ý câu hỏi tiếp theo (`ai-suggestions.ts`, sự kiện SSE `suggestions`), bật / tắt ở `ai_preferences`, 👍 / 👎 ở `ai_messages.feedback`.
+- Lát 7b-5 xong: role `crm_ai` (migration `AiReaderRole`), `AiDb` chặn mọi lead / khách AI sắp đọc theo phạm vi ở database.
+- Lát 7e xong: `ai-memory.ts` (quy tắc), `ai-memory.service.ts` (học từ hội thoại im 30 phút, route ký ức), trang `frontend/src/pages/AssistantSettingsPage.tsx` (`/settings/assistant`).
+- Lát 7f xong: `ai-automation-rules.ts` (lịch), `ai-automation.service.ts` (vòng mỗi phút, 4 việc, thông báo `AI_AUTOMATION`), mục "Việc AI tự làm cho bạn" ở Cài đặt > Trợ lý AI.
+- Bước kế tiếp: màn hình quản trị trợ lý (Giám đốc GA viết câu hỏi nhanh, hướng dẫn) hoặc công cụ báo cáo tuyến. Cần khóa API thật để thử trợ lý đầu cuối.
+- Cần một khóa API thật (Gemini hoặc Qwen) để ghi response mẫu thay cho response giả trong `ai-chat-models.spec.ts`.
+
+
 Danh sách việc còn lại, xếp theo thứ tự nên làm: [viec-con-lai.md](viec-con-lai.md). Việc đầu tiên là lát 8b.
 
 **Kiến trúc:** đã chạy trên `backend`. Realtime và chat xong lát C0-C4, trạng thái trực tuyến có thời gian (K5). Các câu hỏi mở đã trả lời ngày 14/11/2026; mọi việc phát sinh đã xong (nhập file lớn theo lô là việc cuối, xong 14/11/2026), chỉ còn 12c đi cùng lát 8c (ROADMAP mục "Việc phát sinh từ câu trả lời 14/11/2026"). Bước kế tiếp của hạ tầng là giai đoạn 3 (Redis, BullMQ, worker: vòng nhắc việc, dọn `form_hits` và `import_rows`, nhập / xuất chạy nền). Xem [thiet-ke-he-thong.md](thiet-ke-he-thong.md) mục 13. Mọi việc mới làm ở `backend` theo skill `ga-crm-feature`.
@@ -116,6 +130,10 @@ npm run dev:web
 Mật khẩu của các tài khoản trong GA-TEST là `Demo@2026`. Các bước chạy xem [README.md](../README.md).
 
 ## Cạm bẫy đã gặp
+
+- Bảng `ai_conversations`, `ai_messages` có chính sách RESTRICTIVE theo `app_user()`: mọi truy vấn phải chạy trong transaction đã `set_config('app.user_id', ...)` (`AiChatService.own`), không thì không ra dòng nào.
+- `crm_ai` phải được cấp cho `crm_app` với `INHERIT FALSE`: kế thừa thì chính sách RLS `ai_reach` (TO crm_ai) áp luôn cho API và chặn ghi lead.
+- LangChain: không bật `streaming: true` trên `ChatOpenAI` (nó tải bảng tiktoken từ internet để ước tính token); đọc số token khi stream bằng `StreamUsage`, không đọc từ kết quả `concat` (cộng dồn số token thô, DeepSeek đếm cache hai lần). `ChatOpenAI` / `ChatDeepSeek` không gửi lại `reasoning_content`, nên DeepSeek có suy luận sẽ lỗi 400 nếu có công cụ; DeepSeek không được nhận công cụ CRM.
 
 | Hiện tượng | Nguyên nhân | Cách xử lý |
 |---|---|---|

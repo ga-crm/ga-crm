@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, Palette, ScrollText, Settings, Settings2, ShieldCheck, Signpost, Users } from 'lucide-react'
+import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, Palette, ScrollText, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { hasPermission, hasRole } from '../auth/access'
 import type { MessageKey } from '../i18n'
@@ -34,6 +34,8 @@ const FIRST_PAGE_WITH_FILTERS = {
 
 /** AGT-6: every account inside a GA has a branch to look at, even if it is only their own row. */
 export const inTenant = (me: Me) => !!me.tenant
+/** AI-3: the assistant belongs to a GA's users with ai.use. */
+export const usesAssistant = (me: Me) => !!me.tenant && me.permissions.includes('ai.use')
 export const canImport = (me: Me) => hasPermission(me, 'imports.upload')
 export const canReadImports = (me: Me) => canImport(me) || hasPermission(me, 'imports.view_all') || hasPermission(me, 'leads.import')
 /** LEAD-2 and LEAD-6: lead managers, and anyone with an agent code. */
@@ -120,6 +122,8 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { to: '/settings/security', label: 'settings.security', description: 'settings.cardSecurity', icon: ShieldCheck, visible: () => true, chunk: pages.security },
   // NTF-1: notifications belong to a GA's users
   { to: '/settings/notifications', label: 'settings.notifications', description: 'settings.cardNotifications', icon: BellRing, visible: inTenant, chunk: pages.notificationSettings },
+  // Slice 7e: the assistant's settings and what it remembers, for people who use it
+  { to: '/settings/assistant', label: 'settings.assistant', description: 'settings.cardAssistant', icon: Sparkles, visible: usesAssistant, chunk: pages.assistantSettings },
 ]
 
 /** The settings screen the path is on, for the breadcrumb under "Cài đặt". */

@@ -16,6 +16,10 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1160.0",
+    "@langchain/core": "1.5.1",
+    "@langchain/deepseek": "1.1.26",
+    "@langchain/google": "0.2.17",
+    "@langchain/openai": "1.8.5",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.0",
     "@nestjs/core": "^12.0.1",
@@ -37,7 +41,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.4",
-    "typeorm": "^1.1.2"
+    "typeorm": "^1.1.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",

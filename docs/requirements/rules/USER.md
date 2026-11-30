@@ -80,7 +80,7 @@ Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:17`
 
 Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:18`
 
-Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/auth/auth.service.ts`, `backend/src/modules/users/users.controller.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/mfa.e2e-spec.ts`, `backend/test/realtime.e2e-spec.ts`, `frontend/src/pages/UsersPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1766419200000-ai-memories.ts`, `backend/src/modules/auth/auth.service.ts`, `backend/src/modules/users/users.controller.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/ai-memory.e2e-spec.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/mfa.e2e-spec.ts`, `backend/test/realtime.e2e-spec.ts`, `frontend/src/pages/UsersPage.tsx`
 
 - **USER-10** Khi khóa hoặc lưu trữ, hệ thống PHẢI **xóa mọi session và thông tin đăng nhập** (mật khẩu, khóa MFA, liên kết SSO) của người đó ngay lập tức; người dùng bị đăng xuất ở mọi nơi. Mọi dữ liệu nghiệp vụ và lịch sử (audit, lịch sử lead, ghi chú, góp ý, lần nhập, hội thoại AI) được giữ nguyên và vẫn hiện tên người đó.
 

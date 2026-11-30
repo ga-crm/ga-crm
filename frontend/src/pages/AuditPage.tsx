@@ -34,13 +34,14 @@ const ACTION_TONES: Record<string, BadgeTone> = {
   ARCHIVE: 'warning',
   CROSS_TENANT_READ: 'notable',
   CHAT_READ: 'notable',
+  AI_READ: 'notable',
   PERMISSION_CHANGE: 'notable',
   SETTINGS_CHANGE: 'notable',
   IMPORT: 'info',
   ASSIGN: 'info',
 }
 
-const ACTIONS = ['LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'CREATE', 'UPDATE', 'DELETE', 'ARCHIVE', 'CROSS_TENANT_READ', 'PERMISSION_CHANGE', 'SETTINGS_CHANGE', 'IMPORT', 'ASSIGN', 'LINK', 'UNLINK', 'EXPORT', 'CHAT_READ']
+const ACTIONS = ['LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'CREATE', 'UPDATE', 'DELETE', 'ARCHIVE', 'CROSS_TENANT_READ', 'PERMISSION_CHANGE', 'SETTINGS_CHANGE', 'IMPORT', 'ASSIGN', 'LINK', 'UNLINK', 'EXPORT', 'CHAT_READ', 'AI_READ']
 
 /** AUD-5 */
 export function AuditPage() {

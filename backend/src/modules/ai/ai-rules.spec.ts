@@ -35,6 +35,8 @@ describe('AI keys and providers', () => {
   it('AI-16: provider statuses map to the error codes of file 20', () => {
     expect(providerErrorCode(401)).toBe('ai_key_invalid');
     expect(providerErrorCode(403)).toBe('ai_key_invalid');
+    // Out of credit: DeepSeek and Gemini 402
+    expect(providerErrorCode(402)).toBe('ai_key_invalid');
     expect(providerErrorCode(404)).toBe('ai_model_unavailable');
     expect(providerErrorCode(429)).toBe('ai_rate_limited');
     expect(providerErrorCode(500)).toBe('ai_provider_error');

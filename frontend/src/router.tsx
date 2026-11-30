@@ -6,7 +6,7 @@ import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
 import { RouteError } from './components/RouteError'
 import { Spinner } from './components/ui'
-import { canSeeAssignments, canImport, canImportLeads, canEditProducts, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant } from './lib/nav'
+import { canSeeAssignments, canImport, canImportLeads, canEditProducts, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
 import { pages } from './lib/pages'
 import type { Me } from './lib/types'
 import { NotFoundPage } from './pages/ForbiddenPage'
@@ -104,6 +104,7 @@ export const router = createBrowserRouter([
                   { path: 'settings/password', lazy: screen(pages.password) },
                   { path: 'settings/security', lazy: screen(pages.security) },
                   { path: 'settings/notifications', lazy: screen(pages.notificationSettings, inTenant) },
+                  { path: 'settings/assistant', lazy: screen(pages.assistantSettings, usesAssistant) },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

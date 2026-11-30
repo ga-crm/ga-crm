@@ -161,6 +161,55 @@ export class AiSettingsService {
     return platform ? { key: platform, source: 'PLATFORM' } : null;
   }
 
+  /** AI-11, AI-13: whether the GA's assistant is on, and its model for each tier. */
+  async chatSettings(
+    scope: Scope,
+    outer?: EntityManager,
+  ): Promise<{
+    enabled: boolean;
+    tiers: Record<AiTier, ModelRef>;
+    router: ModelRef;
+  }> {
+    const settings = await this.tenantDb.run(
+      scope,
+      (db) => this.current(db, scope),
+      outer,
+    );
+    return {
+      enabled: settings.enabled,
+      tiers: settings.tiers,
+      router: settings.router,
+    };
+  }
+
+  /**
+   * AI-13: whether the GA has tokens left this month. The limit is the GA's own (0 = none),
+   * capped by its plan (null = none).
+   */
+  async hasBudget(scope: Scope, db: EntityManager): Promise<boolean> {
+    const settings = await this.current(db, scope);
+    const plan = (await this.tenants.limits(scope, db)).aiTokensPerMonth;
+    const limits = [settings.monthlyTokenLimit || null, plan].filter(
+      (value): value is number => typeof value === 'number' && value > 0,
+    );
+    if (limits.length === 0) return true;
+    return (await this.usedThisMonth(db, scope)) < Math.min(...limits);
+  }
+
+  /** AI-13: tokens in and out this calendar month in Vietnam time (DATA-2), every user. */
+  async usedThisMonth(db: EntityManager, scope: Scope): Promise<number> {
+    const [row] = await rowsOf<{ used: string }>(
+      db,
+      `SELECT coalesce(sum(input_tokens + output_tokens), 0) AS used
+         FROM ai_usage
+        WHERE tenant_id = $1
+          AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')
+                              AT TIME ZONE 'Asia/Ho_Chi_Minh'`,
+      [scope.tenantId],
+    );
+    return Number(row.used);
+  }
+
   /** Section 17.13 GET /ai/admin/settings */
   async view(actor: Actor) {
     const scope = this.scopeOf(actor);
@@ -195,8 +244,7 @@ export class AiSettingsService {
         router: settings.router,
         monthlyTokenLimit: settings.monthlyTokenLimit,
         planTokenLimit: (await this.tenants.limits(scope, db)).aiTokensPerMonth,
-        // AI-13: counted from the assistants' messages once they answer (slice 7b)
-        usedThisMonth: 0,
+        usedThisMonth: await this.usedThisMonth(db, scope),
         updatedAt: settings.updatedAt,
         providers,
       };

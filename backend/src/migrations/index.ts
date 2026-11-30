@@ -34,6 +34,12 @@ import { LeaveSupportRequests1765641600000 } from './1765641600000-leave-support
 import { DropSavedFilters1765728000000 } from './1765728000000-drop-saved-filters.js';
 import { DropDconnect1765814400000 } from './1765814400000-drop-dconnect.js';
 import { LeadOptionIcons1765900800000 } from './1765900800000-lead-option-icons.js';
+import { AiConversations1766073600000 } from './1766073600000-ai-conversations.js';
+import { AiSummaries1766160000000 } from './1766160000000-ai-summaries.js';
+import { AiFeedback1766246400000 } from './1766246400000-ai-feedback.js';
+import { AiReaderRole1766332800000 } from './1766332800000-ai-reader-role.js';
+import { AiMemories1766419200000 } from './1766419200000-ai-memories.js';
+import { AiAutomations1766505600000 } from './1766505600000-ai-automations.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
 
 /** In order. Listed rather than globbed, so the ESM build loads them without file scanning. */
@@ -75,4 +81,10 @@ export const MIGRATIONS = [
   DropDconnect1765814400000,
   LeadOptionIcons1765900800000,
   ImportScope1765987200000,
+  AiConversations1766073600000,
+  AiSummaries1766160000000,
+  AiFeedback1766246400000,
+  AiReaderRole1766332800000,
+  AiMemories1766419200000,
+  AiAutomations1766505600000,
 ];

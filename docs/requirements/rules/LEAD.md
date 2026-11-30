@@ -53,7 +53,7 @@ Nguồn: `requirement/08-lead-pipeline.md:13`
 
 Nguồn: `requirement/08-lead-pipeline.md:16`
 
-Đã trích dẫn trong: `backend/src/modules/access/access.service.ts`, `backend/src/modules/campaigns/campaigns.controller.ts`, `backend/src/modules/campaigns/campaigns.service.ts`, `backend/src/modules/leads/lead-supporters.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/campaigns.e2e-spec.ts`, `backend/test/lead-line-assign.e2e-spec.ts`, `backend/test/lead-supporters.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/lib/nav.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766332800000-ai-reader-role.ts`, `backend/src/modules/access/access.service.ts`, `backend/src/modules/ai/ai-db.ts`, `backend/src/modules/campaigns/campaigns.controller.ts`, `backend/src/modules/campaigns/campaigns.service.ts`, `backend/src/modules/leads/lead-supporters.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/ai-reader-role.e2e-spec.ts`, `backend/test/campaigns.e2e-spec.ts`, `backend/test/lead-line-assign.e2e-spec.ts`, `backend/test/lead-supporters.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/lib/nav.ts`
 
 - **LEAD-6** Thấy: `leads.manage` → mọi lead của tenant; còn lại → lead có người được giao thuộc scope của mình.
 

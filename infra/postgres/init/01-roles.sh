@@ -9,4 +9,8 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
 CREATE ROLE crm_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'app_password';
 -- TEN-6: sign-in, session lookup, invites and audited platform reads. Kept apart so code must ask for it.
 CREATE ROLE crm_platform LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS PASSWORD :'platform_password';
+-- Slice 7b-5: the AI assistant's reader. No login; crm_app switches to it (SET LOCAL ROLE) for AI reads.
+-- The migration AiReaderRole creates it too, for clusters made before it existed.
+CREATE ROLE crm_ai NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT crm_ai TO crm_app WITH INHERIT FALSE, SET TRUE;
 SQL

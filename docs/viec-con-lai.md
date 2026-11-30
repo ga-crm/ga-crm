@@ -46,9 +46,23 @@ Cần Product Owner quyết: Admin có được đặt lại MFA của Chủ GA 
 
 | Việc | Nội dung |
 |---|---|
-| Lát 7b: trợ lý AI | 3 trợ lý mặc định, ngăn kéo "Trợ lý AI" trên mọi trang, router chọn tầng, ẩn danh, stream, mức dùng và hạn mức, audit `AI_READ`. Cần chọn thư viện gọi mô hình và có khóa API thật để thử |
+| Lát 7b: trợ lý AI | Đã xong 7b-1 (LangChain, tích hợp nhà cung cấp, đọc số token) 7b-2 (hội thoại, ẩn danh, stream, bong bóng chat) và 7b-3 (router, công cụ đọc CRM theo role, `AI_READ`, ngữ cảnh màn hình, hạn mức, tóm tắt) ngày 30/11/2026. 7b-4 (câu hỏi nhanh, gợi ý câu hỏi, 👍 / 👎) và 7b-5 (role `crm_ai` ở database) cũng xong cùng ngày. 7e (tự học, trang Cài đặt > Trợ lý AI) cũng xong. 7f (tự động hóa) cũng xong. Còn: màn hình quản trị trợ lý (bảng `ai_agents`, câu hỏi nhanh do Giám đốc GA viết), trợ lý OPS / COACH, công cụ đọc báo cáo tuyến cho trợ lý của quản lý, bản nháp việc cần làm (`create_task_draft`) (mục 10 của [thiết kế](research/tro-ly-ai-ca-nhan-langchain.md)); rồi 7e bộ nhớ dài hạn, 7f tự động hóa. Cần một khóa API thật để ghi response mẫu thay cho response giả trong test |
 | Lát 7c: kho kiến thức | RAG, tìm kiếm vector (ví dụ pgvector), trích nguồn |
 | Lát 7d: luyện tập | Luyện xử lý từ chối, chấm điểm, tab Sử dụng, chi phí ước tính |
+
+## 3b. Thu phí AI và thanh toán (làm sau, khi đông nhân viên dùng)
+
+Product Owner quyết ngày 30/11/2026: **giai đoạn đầu trợ lý AI miễn phí** cho nhân viên. Khi có nhiều nhân viên dùng mới làm phần thu phí và thanh toán. Nghiên cứu đã có ở [research/ai-va-goi-thue-bao.md](research/ai-va-goi-thue-bao.md) (mục 4 gói và tính tiền, mục 5 cổng thanh toán Việt Nam, mục 6 pháp lý, mục 8 câu hỏi Q1-Q18 và câu hỏi cho luật sư).
+
+| Việc | Nội dung | Ghi chú |
+|---|---|---|
+| Đo trước, thu sau | Ngay từ lát 7b vẫn ghi đủ `ai_usage` (token vào / cache / ra, chi phí theo bảng giá `ai_prices`) và hạn mức theo người mỗi ngày (AI-13 NEW), để có số liệu thật khi định giá | Phần này làm cùng lát 7b, không đợi thu phí |
+| Ai trả tiền AI | Đổi quyết định câu 8 (GA tự mang khóa) nếu nền tảng bán gói cho nhân viên (Q1) | Product Owner |
+| Gói và điểm AI | Danh mục gói, điểm AI quy đổi từ chi phí thật, gói trả trước không tự gia hạn, vòng đời gói, nhân viên nghỉ / chuyển GA | Mục 4 của nghiên cứu |
+| Cổng thanh toán | VietQR (payOS / SePay) cho giai đoạn đầu; ví ZaloPay / MoMo nếu cần tự gia hạn; webhook có kiểm tra chữ ký, `Idempotency-Key` (lát 8d) | Stripe không mở cho công ty Việt Nam |
+| Hóa đơn và thuế | Hóa đơn điện tử mỗi lần thu tiền cá nhân; thuế GTGT của gói AI | Hỏi kế toán / luật sư |
+| Giao diện | "Gói AI của tôi" trong Cài đặt, tab Sử dụng cho Giám đốc GA, trang Gói / Đơn hàng cho Platform Admin | |
+| Điều kiện bắt đầu | Số người dùng AI hằng tháng và chi phí thực tế đủ lớn để thu phí; Product Owner trả lời Q1-Q18 | Product Owner |
 
 ## 4. Đang chờ quyết định
 
@@ -61,6 +75,6 @@ Cần Product Owner quyết: Admin có được đặt lại MFA của Chủ GA 
 | B, 7 | Design system chính thức của DLVN | Chỉ cần đổi token trong `frontend/src/index.css` | DLVN |
 | 1 | Nơi lưu dữ liệu, thời hạn lưu | Job tự xóa lead / người dùng đã lưu trữ / tin chat; hiện giữ tất cả | Pháp chế DLVN |
 | 10 | Cột của sheet 06, 08, 09, 10 | Báo cáo R4 (hoạt động so với mục tiêu), R6 (sản lượng) | DLVN |
-| 8, 9 | Ngân sách AI mặc định; các gói dịch vụ chuẩn | Lát 7, 8 | Product Owner |
+| 8, 9 | Ngân sách AI mặc định; các gói dịch vụ chuẩn. Giai đoạn đầu AI miễn phí (30/11/2026), thu phí làm sau (mục 3b) | Lát 7, 8 | Product Owner |
 | - | Mua giấy phép thương mại Highcharts (biểu đồ trang chủ) | Go-live | Product Owner |
 | - | SSO OIDC cho nhân viên DLVN, kiểm tra mật khẩu bị lộ đầy đủ (USER-4, USER-16) | Trước go-live | Product Owner |

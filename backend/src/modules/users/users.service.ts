@@ -475,6 +475,17 @@ export class UsersService {
           },
         );
         await this.wipeAccess(scope, user, db);
+        // Decided 30/11/2026 (slice 7e): the assistant forgets what it learnt about someone who
+        // leaves. The memories are the user's alone (RLS on app_user()), so the transaction acts
+        // as them for this one statement.
+        if (archived) {
+          await db.query(`SELECT set_config('app.user_id', $1, true)`, [user.id]);
+          await db.query(
+            `DELETE FROM ai_memories WHERE tenant_id = $1 AND user_id = $2`,
+            [scope.tenantId, user.id],
+          );
+          await db.query(`SELECT set_config('app.user_id', '', true)`);
+        }
         // Open question 12e: only when the person leaves now (not when a disabled account is archived)
         if (user.status === UserStatus.Active || user.status === UserStatus.Invited)
           await this.tellHeadsAboutWork(scope, actor, user, db);

@@ -77,7 +77,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:36`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:37`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/components/PolicyParts.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1766332800000-ai-reader-role.ts`, `backend/src/modules/ai/ai-db.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/components/PolicyParts.tsx`
 
 - **CUS-8** Chỉ hiện các hợp đồng của khách nằm trong scope người xem, kèm mọi đại lý và tỉ lệ chia của từng hợp đồng.
 
@@ -85,7 +85,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:37`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:38`
 
-Đã trích dẫn trong: `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`, `frontend/src/lib/queries.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/ai-crm-tools.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`, `frontend/src/lib/queries.ts`
 
 - **CUS-9** Mở trang khách hàng ghi `VIEW_CLIENT`.
 

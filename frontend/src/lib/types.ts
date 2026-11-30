@@ -1131,3 +1131,59 @@ export interface AssignmentRequest {
   to: { code: string; name: string | null } | null
   records: { id: string; name: string | null; from: { code: string; name: string | null } | null }[]
 }
+
+/** Section 17.13 GET /ai/agents */
+export interface AiAgents {
+  enabled: boolean
+  items: { id: string; kind: string; contexts: string[]; quickPrompts: { label: string; text: string }[] }[]
+}
+
+/** Section 17.13 GET /ai/conversations */
+export interface AiConversationItem {
+  id: string
+  agentId: string
+  context: string
+  contextRef: string | null
+  title: string
+  updatedAt: string
+}
+
+export interface AiMessage {
+  id: string
+  role: 'USER' | 'ASSISTANT'
+  content: string
+  task: string | null
+  provider: string | null
+  model: string | null
+  /** Slice 7b-4: the user's 👍 / 👎 */
+  feedback: 'UP' | 'DOWN' | null
+  feedbackReason: string | null
+  createdAt: string
+}
+
+/** Section 17.13 GET /ai/conversations/{id}; `names` turns tokens such as L1 into names (AI-20). */
+export interface AiConversationDetail {
+  conversation: AiConversationItem
+  names: Record<string, string>
+  messages: AiMessage[]
+}
+
+/** Slice 7e: what the assistant may remember about its user (decided 30/11/2026). */
+export type AiMemoryKind = 'PREFERENCE' | 'STYLE' | 'GOAL' | 'HABIT'
+
+export interface AiMemory {
+  id: string
+  kind: AiMemoryKind
+  content: string
+  /** Learnt by the assistant, or written by the user. */
+  source: 'AI' | 'USER'
+  updatedAt: string
+}
+
+/** Slice 7f: the assistant's own work, each switched on by the person (decided 30/11/2026). */
+export interface AiAutomations {
+  morning: boolean
+  newLead: boolean
+  care: boolean
+  weekly: boolean
+}

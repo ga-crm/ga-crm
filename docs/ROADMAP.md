@@ -16,7 +16,7 @@ Việc chưa làm, xếp theo thứ tự ưu tiên: [viec-con-lai.md](viec-con-l
 | 4 | Nhập Success 02-05, 07; khách hàng; nhập tay khách hàng / hợp đồng; danh mục chương trình; gia đình; cơ hội chăm sóc; phân công khách hàng | Xong phần lõi (4a-4d); việc trên khách và "Tạo việc" từ tín hiệu xong ở 6c. Báo tín hiệu mới mỗi sáng xong ở 6d; góp ý trên khách hàng và @nhắc tên xong ngày 11/11 |
 | 5 | Liên kết lead - khách hàng, tự chuyển giai đoạn từ dữ liệu nhập, chiến dịch, hội thảo, form công khai | Xong (5a-5c). Còn tự phân công lead từ form (LEAD-27) |
 | 6 | Báo cáo R1-R7 và xuất, "Hôm nay", lịch, thông báo | Xong phần lõi (6a-6d). R4, R6 chờ cột sheet; web push và email tóm tắt chờ PWA / dịch vụ email |
-| 7 | AI: provider, khóa, router, trợ lý, kho kiến thức, luyện tập | Một phần: xong 7a |
+| 7 | AI: provider, khóa, router, trợ lý, kho kiến thức, luyện tập | Một phần: xong 7a, 7b |
 | 8 | Gói dịch vụ / giới hạn, console nền tảng, yêu cầu chủ thể dữ liệu, gia cố, kiểm thử tải, ra mắt | Một phần: xong 8a |
 
 ## Việc phát sinh từ câu trả lời 14/11/2026
@@ -145,7 +145,14 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | Phần | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|---|
 | 7a | Cài đặt AI: khóa API mã hóa theo GA, khóa nền tảng, kiểm tra khóa, danh sách mô hình trực tiếp, mô hình theo tầng, router, hạn mức tháng, bật / tắt | Xong | AI-11, AI-13 (phần cài đặt), AI-14 đến AI-17. Màn hình `/ai` |
-| 7b | Trợ lý, ngăn kéo trò chuyện, router, ẩn danh, stream, mức dùng và hạn mức, `AI_READ` | Chưa làm | AI-1 đến AI-13, AI-19 đến AI-25, AI-35, AI-36 |
+| 7b-1 | LangChain JS (ghim phiên bản), mô hình chat theo từng nhà cung cấp (`ai-chat-models.ts`), đọc số token chuẩn hóa (`ai-usage.ts`), registry cập nhật tên mô hình, "Kiểm tra" khóa đi qua LangChain | Xong 30/11/2026 | AI-14, AI-16, AI-17, AI-38 (phần đo). Thiết kế: `docs/research/tro-ly-ai-ca-nhan-langchain.md` |
+| 7b-2 | Hội thoại (`ai_conversations`, `ai_messages`, `ai_usage`, RLS theo GA và người), bộ ẩn danh, route chat stream SSE, ngăn kéo Trợ lý AI, xóa hội thoại / toàn bộ lịch sử | Xong 30/11/2026 | AI-3, AI-7, AI-8, AI-19, AI-20, AI-35, AI-36 |
+| 7b-3 | Router, công cụ đọc CRM theo role, `AI_READ`, ngữ cảnh lead / khách theo màn hình, chặn hạn mức tháng, tóm tắt hội thoại dài | Xong 30/11/2026 | AI-4, AI-5, AI-6, AI-9, AI-10, AI-13, AI-23, AI-24 |
+| 7b-4 | Câu hỏi nhanh theo role và màn hình, gợi ý 3 câu hỏi tiếp theo (tắt được), 👍 / 👎 có lý do | Xong 30/11/2026 | AI-1 (phần câu hỏi nhanh), AI-8 |
+| 7b-5 | Role `crm_ai`: database tự giữ AI trong phạm vi người hỏi (chỉ cột quyết định phạm vi, chính sách RLS theo người, giao dịch chỉ đọc) | Xong 30/11/2026 | AI-5, quy tắc 1, 3 |
+| 7b | Trợ lý, ngăn kéo trò chuyện, router, ẩn danh, stream, mức dùng và hạn mức, `AI_READ`; chia bước 7b-2 đến 7b-5 theo mục 10 của tài liệu thiết kế | Xong 30/11/2026 (7b-1 đến 7b-5); còn trợ lý OPS / COACH và màn hình quản trị trợ lý | AI-1 đến AI-13, AI-19 đến AI-25, AI-35, AI-36 |
+| 7e | Bộ nhớ dài hạn của người dùng (tự học), trang Cài đặt > Trợ lý AI | Xong 30/11/2026 | Quyết định 30/11/2026 (Q-M1 đến Q-M3) |
+| 7f | Tự động hóa: bản tin sáng, lead mới được giao, sinh nhật / kỷ niệm hợp đồng, tổng kết tuần (mặc định tắt) | Xong 30/11/2026 | Quyết định 30/11/2026 (Q-M5, Q-M6) |
 | 7c | Kho kiến thức: kho, tài liệu, chia đoạn, embedding, tìm kiếm lai, trích nguồn | Chưa làm | AI-18, AI-26 đến AI-30. Cần chọn cách tìm vector khi không có Atlas |
 | 7d | Luyện xử lý từ chối, chấm điểm, tab Sử dụng, chi phí ước tính | Chưa làm | AI-31 đến AI-34, AI-37, AI-38 |
 
