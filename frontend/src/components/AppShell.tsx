@@ -1,3 +1,4 @@
+import { AiAssistant } from './AiAssistant'
 import { GlobalSearch } from './GlobalSearch'
 import { Menu } from 'lucide-react'
 import { Fragment } from 'react'
@@ -100,6 +101,8 @@ export function AppShell() {
           <Outlet />
         </main>
       </SidebarInset>
+      {/* AI-3: the assistant's bubble on every page, for people with ai.use in a GA */}
+      {me.tenant && me.permissions.includes('ai.use') && <AiAssistant me={me} />}
     </SidebarProvider>
   )
 }

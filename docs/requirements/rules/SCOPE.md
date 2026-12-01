@@ -22,7 +22,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:13`
 
 Nguồn: `requirement/03-quy-tac-chung.md:20`
 
-Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/access/access.service.ts`, `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/imports/agent-plan.ts`, `backend/src/modules/imports/success-plan.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/access/access.service.ts`, `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/ai/ai-automation.service.ts`, `backend/src/modules/imports/agent-plan.ts`, `backend/src/modules/imports/success-plan.ts`
 
 - **SCOPE-2** Tuyến dưới = các đại lý có mảng `ancestors` chứa X. Scope PHẢI tính từ database, không từ input.
 

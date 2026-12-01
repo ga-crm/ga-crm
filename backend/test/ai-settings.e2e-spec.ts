@@ -96,6 +96,7 @@ describe('AI settings and provider keys (e2e)', () => {
       'gemini',
       'deepseek',
       'qwen',
+      'anthropic',
     ]);
     expect(await one(head, 'gemini')).toMatchObject({
       ready: false,
@@ -177,7 +178,7 @@ describe('AI settings and provider keys (e2e)', () => {
       kind: 'ping',
       provider: 'qwen',
       key: PLATFORM,
-      model: 'qwen-flash',
+      model: 'qwen3.8-flash',
     });
     const missing = await head
       .get(`${API}/ai/admin/keys/deepseek/models`)

@@ -28,6 +28,8 @@ export const NOTIFICATION_TYPES = [
   'CHAT_MENTION',
   /** Open question 12e: someone left with open leads or clients in their name */
   'DEPARTED_WORK',
+  /** Slice 7f (decided 30/11/2026): the assistant finished a piece of work the person switched on */
+  'AI_AUTOMATION',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

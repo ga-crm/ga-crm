@@ -16,7 +16,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:27`
 
 Nguồn: `requirement/03-quy-tac-chung.md:28`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/ai/ai-pseudonymizer.spec.ts`, `backend/src/modules/ai/ai-pseudonymizer.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/test/leads.e2e-spec.ts`
 
 - **PDP-2** Ngoại lệ (chủ sản phẩm, 10/2026): thông tin sức khỏe FC ghi về lead (tiến độ tư vấn, file lead) được lưu như đã ghi, theo từng lead. Không đưa vào ngữ cảnh AI (PDP-7).
 
@@ -56,7 +56,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:32`
 
 Nguồn: `requirement/03-quy-tac-chung.md:33`
 
-Chưa có trong code
+Đã trích dẫn trong: `backend/src/modules/ai/ai-pseudonymizer.ts`
 
 - **PDP-7** AI không bao giờ nhận danh tính: tên → token, số điện thoại / email / dãy số dài bị bỏ, mã khách hàng và số hợp đồng thành token, câu nói về sức khỏe trong ghi chú bị ẩn (file 14).
 
@@ -64,7 +64,7 @@ Chưa có trong code
 
 Nguồn: `requirement/03-quy-tac-chung.md:34`
 
-Chưa có trong code
+Đã trích dẫn trong: `backend/src/modules/audit/infrastructure/audit-event.entity.ts`
 
 - **PDP-8** Mở trang chi tiết khách hàng ghi `VIEW_CLIENT`; mỗi lần AI đọc lead / khách hàng ghi `AI_READ`; xuất dữ liệu ghi `EXPORT`.
 

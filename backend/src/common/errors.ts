@@ -110,6 +110,15 @@ export const ErrorCode = {
   AiRateLimited: 'ai_rate_limited',
   AiKeyInvalid: 'ai_key_invalid',
   AiModelUnavailable: 'ai_model_unavailable',
+  /** AI-13 */
+  AiDisabled: 'ai_disabled',
+  /** AI-13 */
+  AiBudgetExceeded: 'ai_budget_exceeded',
+  /** Slice 7e: a memory about a client, a number or health (decided 30/11/2026) */
+  AiMemoryUnsafe: 'ai_memory_unsafe',
+  AiMemoryFull: 'ai_memory_full',
+  /** AI-1: an assistant that does not exist or does not serve this screen */
+  AiAgentUnavailable: 'ai_agent_unavailable',
   /** LEAD-40 */
   LeadNotRestorable: 'lead_not_restorable',
   /** LEAD-41 */

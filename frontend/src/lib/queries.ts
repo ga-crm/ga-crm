@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
 import type {
-  AssignmentRequest, ActivityDetails, AgentDetail, AgentNode, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
+  AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentNode, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -329,6 +329,43 @@ export const queries = {
     }),
 
   /** Section 14.4: the GA's AI settings and provider key status (never a key). */
+  /** Section 17.13: the assistants the user can open, and whether the GA's AI is on. */
+  aiAgents: () =>
+    queryOptions({
+      queryKey: [...keys.ai, 'agents'],
+      queryFn: ({ signal }) => api.get<AiAgents>('/ai/agents', undefined, { signal }),
+      staleTime: 60_000,
+    }),
+  /** AI-8: "Trò chuyện trước", the user's own (AI-7). */
+  aiConversations: (context: string, ref: string | null) =>
+    queryOptions({
+      queryKey: [...keys.ai, 'conversations', 'list', context, ref ?? ''],
+      queryFn: ({ signal }) => api.get<{ items: AiConversationItem[] }>('/ai/conversations', { context, ref: ref ?? undefined }, { signal }),
+    }),
+  aiConversation: (id: string) =>
+    queryOptions({
+      queryKey: [...keys.ai, 'conversations', id],
+      queryFn: ({ signal }) => api.get<AiConversationDetail>(`/ai/conversations/${encodeURIComponent(id)}`, undefined, { signal }),
+      retry: false,
+    }),
+  /** Decided 30/11/2026: the user's own assistant preferences. */
+  aiPreferences: () =>
+    queryOptions({
+      queryKey: [...keys.ai, 'preferences'],
+      queryFn: ({ signal }) => api.get<{ suggestions: boolean; memory: boolean }>('/ai/preferences', undefined, { signal }),
+    }),
+  /** Slice 7e: what the assistant remembers about the user, theirs alone. */
+  aiMemories: () =>
+    queryOptions({
+      queryKey: [...keys.ai, 'memories'],
+      queryFn: ({ signal }) => api.get<{ learning: boolean; max: number; items: AiMemory[] }>('/ai/memories', undefined, { signal }),
+    }),
+  /** Slice 7f: the work the assistant does on its own for the user, off by default. */
+  aiAutomations: () =>
+    queryOptions({
+      queryKey: [...keys.ai, 'automations'],
+      queryFn: ({ signal }) => api.get<AiAutomations>('/ai/automations', undefined, { signal }),
+    }),
   aiSettings: () =>
     queryOptions({
       queryKey: [...keys.ai, 'settings'],

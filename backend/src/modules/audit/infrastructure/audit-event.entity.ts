@@ -25,6 +25,8 @@ export enum AuditAction {
   Unlink = 'UNLINK',
   /** K3: the GA head read someone else's conversation */
   ChatRead = 'CHAT_READ',
+  /** AI-6, PDP-8: the AI assistant read a lead or client for an answer */
+  AiRead = 'AI_READ',
 }
 
 /**

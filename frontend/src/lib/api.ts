@@ -34,6 +34,9 @@ export const setUnauthenticatedHandler = (handler: () => void) => {
   onUnauthenticated = handler
 }
 
+/** For requests made outside `api`, such as the assistant's answer stream. */
+export const onUnauthenticatedResponse = () => onUnauthenticated()
+
 type Query = Record<string, string | number | undefined>
 
 async function request<T>(method: string, path: string, options: { body?: unknown; query?: Query; signal?: AbortSignal } = {}): Promise<T> {

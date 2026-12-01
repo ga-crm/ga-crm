@@ -1487,6 +1487,161 @@ Chủ dự án yêu cầu 30/11/2026: biểu tượng và nút đóng cố đị
 
 Chủ dự án báo 30/11/2026: đổi màu nhấn (ví dụ xanh lá) nhưng nền của tab đang chọn vẫn xanh dương. Nền nhạt của mục đang chọn (`band-blue`: tab đang chọn, nút phân đoạn đang bật, mục sidebar đang mở, dòng được chọn, toast thông tin…) nay là một sắc nhạt của màu nhấn trên nền trang (8% ở giao diện sáng, 16% ở giao diện tối), đặt cùng lúc với các màu nhấn khác trong `applyAppearance` (`lib/theme.ts`). Màu chữ nhấn được chỉnh để vẫn đạt tương phản 4.5 (7 với giao diện tương phản cao) trên nền này; `theme.test.ts` kiểm tra với mọi màu nhấn. Màu nhấn mặc định giữ nguyên màu đã thiết kế cho từng giao diện.
 
+## 2026-11-30: Trợ lý AI cá nhân: bộ nhớ, gợi ý câu hỏi, tự động hóa
+
+Chủ dự án yêu cầu 30/11/2026: trợ lý AI cá nhân trên LangChain, nhớ ngữ cảnh câu hỏi, gợi ý câu hỏi, tự học, tự động hóa, mỗi người có context riêng, quyền truy cập dữ liệu theo role. Thiết kế ở [research/tro-ly-ai-ca-nhan-langchain.md](research/tro-ly-ai-ca-nhan-langchain.md). Chưa có code; làm từ lát 7b.
+
+| Mục | Quyết định |
+|---|---|
+| Bộ nhớ dài hạn (tự học) | Chỉ nhớ về **chính người dùng** (giọng văn, thói quen, mục tiêu), không nhớ dữ liệu khách / lead; điều về khách thì AI đề nghị ghi chú vào lead. Lưu trong bảng có RLS theo GA và theo người |
+| Ai xem ký ức | Chỉ người dùng; Giám đốc GA không xem (như AI-7) |
+| Đổi role | Không tự xóa ký ức. Người dùng tự xóa lịch sử chat và ký ức. AI luôn đọc dữ liệu theo role hiện tại; quy tắc cố định và system prompt nghiệp vụ giữ nguyên, ký ức không đổi quy tắc hay quyền |
+| Gợi ý câu hỏi | Sau mỗi câu trả lời gợi ý tối đa 3 câu hỏi tiếp; bật mặc định, người dùng tắt được. Mới so với đặc tả (AI-1 chỉ có câu hỏi nhanh cố định) |
+| Tự động hóa | Bản đầu có 4 việc: bản tin sáng, lead mới được giao, sinh nhật / kỷ niệm hợp đồng, tổng kết tuần. Mặc định tắt, từng người tự bật. Chạy với quyền của chính người đó; AI chỉ tạo thông báo và bản nháp, không tự ghi dữ liệu |
+| DeepSeek | Không gửi dữ liệu CRM (lưu ở Trung Quốc, có thể dùng để huấn luyện); chỉ cho việc không có dữ liệu khách |
+| Nơi xử lý dữ liệu | Chưa bắt buộc ở Việt Nam: làm trước với Gemini và Qwen (đã ẩn danh); hỏi GreenNode bằng văn bản, có cam kết thì thêm |
+| Thu phí | Giai đoạn đầu trợ lý AI **miễn phí** cho nhân viên; khi nhiều nhân viên dùng mới làm thu phí và thanh toán ([viec-con-lai.md](viec-con-lai.md) mục 3b). Vẫn đo mức dùng và chi phí từ đầu |
+| Quản trị viên | Có `ai.use`, chỉ công cụ hướng dẫn dùng app và kho kiến thức; không đọc lead / khách. Khác bảng 4.2 (Quản trị viên không có `ai.use`) |
+| Thư viện | LangChain / LangGraph JS như AI-14, AI-25, ghim phiên bản. Không dùng `PostgresSaver` / `PostgresStore` của LangGraph (không có `tenant_id`, không chạy dưới RLS) và không dùng LangSmith (gửi dữ liệu ra nước ngoài) |
+
+## 2026-11-30: Lát 7b-1: LangChain và tích hợp nhà cung cấp AI
+
+Chủ dự án duyệt làm 7b-1 ngày 30/11/2026, theo thiết kế ở [research/tro-ly-ai-ca-nhan-langchain.md](research/tro-ly-ai-ca-nhan-langchain.md).
+
+| Mục | Quyết định |
+|---|---|
+| Gói | `@langchain/core` 1.5.1, `@langchain/openai` 1.8.5, `@langchain/deepseek` 1.1.26, `@langchain/google` 0.2.17, ghim đúng phiên bản (các gói ra bản mới nhanh, bản vá có lúc đổi hành vi). `langchain` và `@langchain/langgraph` thêm ở 7b-2 khi dùng tới |
+| Tích hợp từng nhà cung cấp | Gemini qua `ChatGoogle` (API gốc của Gemini, không qua endpoint tương thích OpenAI: API gốc trả đủ token cache và token suy luận, giữ "thought signature" giữa các vòng công cụ). DeepSeek qua `ChatDeepSeek`. Qwen qua `ChatOpenAI` với base URL tương thích (LangChain JS chưa có lớp Qwen chính thức). Mỗi lần gọi tạo mô hình mới, khóa của GA không sống lâu hơn request |
+| Suy luận | Tầng FAST tắt suy luận (DeepSeek `thinking: disabled`, Qwen `enable_thinking: false`) hoặc để mức thấp nhất (Gemini 3 trở lên không tắt được, dùng `minimal`), vì token suy luận tính như token ra |
+| Số token | Chuẩn hóa về `{vào, đọc cache, ghi cache, ra, suy luận}` (`ai-usage.ts`). Khi stream, đọc từ đúng chunk mang số token (`StreamUsage`), vì nối chunk bằng `concat` cộng dồn số token thô và làm DeepSeek đếm cache hai lần. Stream bị dừng trước chunk số token thì trả "không có", để bước sau ước tính và đánh dấu. Không bật cờ `streaming: true` của ChatOpenAI: khi đó nó tự ước tính token bằng bảng tiktoken tải từ internet |
+| Tên mô hình gợi ý (AI-17) | Gemini `gemini-3.5-flash-lite` / `gemini-3.8-flash` / `gemini-3.1-pro-preview`; DeepSeek `deepseek-flash` / `deepseek-flash` / `deepseek-v4-pro` (`deepseek-v4-flash` đã bỏ); Qwen `qwen3.8-flash` / `qwen3.7-plus` / `qwen4-max`. GA đã lưu tên cũ thì giữ nguyên (màn hình đánh dấu ⚠ nếu nhà cung cấp không còn liệt kê) |
+| Danh sách mô hình Qwen | Qwen không công bố `/models` trên endpoint tương thích; khi gặp 404 thì trả danh sách mô hình đã biết trong registry |
+| Kiểm tra khóa (AI-16) | Đi qua đúng tích hợp LangChain mà trợ lý sẽ dùng, vẫn 5 token. Hết tiền (402 của DeepSeek / Gemini) báo `ai_key_invalid` ("không hợp lệ hoặc đã hết hạn") vì GA phải xử lý ở phía nhà cung cấp |
+| DeepSeek | Registry đánh dấu `crmData: false` (quyết định 30/11/2026): không dữ liệu CRM, không công cụ CRM. Việc chặn thực hiện ở 7b-3 |
+| Kiểm thử | `ai-chat-models.spec.ts` chạy từng tích hợp với một máy chủ giả trên máy, response theo tài liệu nhà cung cấp ngày 30/11/2026. **Cần thay bằng response thật** khi có khóa API thật |
+
+## 2026-12-01: Thêm nhà cung cấp Anthropic Claude
+
+Chủ dự án yêu cầu ngày 01/12/2026 để thử trợ lý bằng khóa API Claude của mình.
+
+| Mục | Quyết định |
+|---|---|
+| Tích hợp | `@langchain/anthropic` 1.6.6 (ghim đúng phiên bản), bên dưới là SDK chính thức `@anthropic-ai/sdk` 1.14.0, gọi thẳng Messages API của Anthropic, không qua endpoint tương thích OpenAI. Biến `AI_PLATFORM_KEY_ANTHROPIC` cho khóa của nền tảng |
+| Tên mô hình gợi ý (AI-17) | Nhanh `claude-haiku-5-5`, Cân bằng `claude-sonnet-5-5`, Chuyên sâu `claude-opus-5-5`. Danh sách sống đọc từ `/v1/models` của Anthropic (tiêu đề khóa riêng `x-api-key`, một trang tới 1000 mô hình) |
+| Suy luận | Không gửi `temperature` / `top_p` (phiên bản API hiện hành từ chối) và không cấu hình `thinking` (Opus 5.5 không tắt được suy luận). Tầng Nhanh hạ `effort` xuống `low`, chỉ với mô hình nhận tham số này (Opus 4.5, mọi mô hình từ 4.6 và dòng 5); mô hình cũ hơn như Haiku 4.5 thì không gửi |
+| Vòng công cụ | Claude từ chối lịch sử có lời gọi công cụ nếu request không khai báo công cụ, nên vòng cuối (bắt buộc trả lời, AI-23) giữ công cụ với `tool_choice: none` thay vì bỏ công cụ như nhà cung cấp khác |
+| Từ chối | Claude có thể từ chối trả lời (lý do dừng `refusal`) mà không có chữ nào; khi đó báo lỗi `ai_provider_error` như nhà cung cấp gặp lỗi, không lưu câu trả lời rỗng. Chưa dùng tham số `fallbacks` (chuyển sang mô hình khác khi bị từ chối) vì LangChain 1.6.6 chưa đọc được khối `fallback` trong response |
+| Lỗi (AI-16) | Hết tiền (400 "credit balance is too low") báo `ai_key_invalid`; 529 (Anthropic quá tải) báo `ai_rate_limited` |
+| Dữ liệu CRM | `crmData: true` như Gemini và Qwen: dữ liệu khách vẫn chỉ đi dưới dạng đã ẩn danh (AI-19); API của Anthropic mặc định không dùng dữ liệu gửi qua API để huấn luyện. **Cần Product Owner xác nhận** trước khi dùng thật |
+| Kiểm thử | `ai-chat-models.spec.ts` có máy chủ giả theo định dạng stream của Anthropic (sự kiện có tên, số token ở `message_start` và `message_delta`). Chưa chạy với khóa thật |
+
+## 2026-11-30: Lát 7b-2: hội thoại với trợ lý AI
+
+Chủ dự án duyệt làm 7b-2 ngày 30/11/2026.
+
+| Mục | Quyết định |
+|---|---|
+| Bảng | `ai_conversations`, `ai_messages`, `ai_usage` (migration `AiConversations1766073600000`). Hội thoại và tin nhắn có RLS theo GA **và** một chính sách RESTRICTIVE theo người (`user_id = app_user()`, hàm mới đọc `app.user_id` của transaction): câu truy vấn quên lọc theo người vẫn không ra hội thoại của ai khác, Giám đốc GA cũng vậy (AI-7). Vai trò `crm_platform` không được cấp quyền trên hai bảng này. `ai_usage` chỉ có số token, không có nội dung, RLS theo GA để màn hình Sử dụng (AI-37) đọc được |
+| Xóa | Xóa một hội thoại hoặc **toàn bộ lịch sử** của mình (route mới `DELETE /ai/conversations`, theo trả lời Q-M3) xóa hẳn nội dung tin nhắn; số token giữ trong `ai_usage` (AI-36). Có audit, không ghi nội dung |
+| Trợ lý và màn hình | Chưa có bảng `ai_agents` (làm cùng màn hình quản trị trợ lý): `GET /ai/agents` trả trợ lý mặc định `ASSISTANT`. Hội thoại chỉ ở ngữ cảnh `GENERAL`; các ngữ cảnh lead / khách (AI-4) mở ở 7b-3 cùng công cụ đọc CRM, vì phải chứng minh người dùng thấy bản ghi đó (AI-5). Trợ lý / ngữ cảnh khác báo `ai_agent_unavailable` |
+| Mô hình | Chưa có router (AI-10): mọi câu hỏi dùng tầng Cân bằng. Gửi kèm tối đa 20 lượt trước; tóm tắt hội thoại dài làm ở 7b-3 |
+| Prompt | Quy tắc cố định 14.5 (tiếng Anh), một đoạn theo role (Giám đốc, BM, UM, FC, Quản trị viên) chỉ để AI cư xử đúng, không quyết định quyền, rồi ngày hôm nay giờ Việt Nam |
+| Ẩn danh | `ai-pseudonymizer.ts`: token theo hội thoại (K, L, N, A, P) ổn định qua các lượt; câu người dùng gõ được thay tên đã biết (họ tên đầy đủ và hai chữ cuối), email → `[email]`, số điện thoại → `[sđt]`, dãy từ 9 chữ số → `[số]` trước khi gửi; tin nhắn lưu như người dùng gõ (AI-20). `stripHealth` bỏ câu nói về sức khỏe trong ghi chú, giữ tên sản phẩm (dùng ở 7b-3) |
+| Stream | `POST /ai/conversations/{id}/messages` trả `text/event-stream` (`meta`, `delta`, `done`, `error`). Lỗi trước stream (404, `ai_disabled`) trả JSON. Người dùng bấm dừng hoặc đóng ngăn kéo thì hủy lời gọi nhà cung cấp; phần đã trả lời vẫn được lưu cùng số token (ước tính khi nhà cung cấp chưa kịp gửi số) |
+| Hạn mức | `usedThisMonth` ở cài đặt AI nay đếm token vào + ra của tháng (giờ Việt Nam). Chặn khi vượt hạn mức (`ai_budget_exceeded`) làm ở 7b-3 |
+| Giao diện | Chủ dự án yêu cầu 30/11/2026: **bong bóng chat tròn cố định ở góc dưới bên phải**, hiện trên mọi trang cho người có `ai.use` (đúng AI-3). Nền màu chính, viền màu nền, không bóng đổ (khác AI-8 "bóng đổ rõ" vì design system không dùng bóng đổ); hình tròn theo yêu cầu, khác quy tắc không bo tròn. Bong bóng đặt cao 80 px so với đáy để không che nút phân trang của các danh sách, ẩn khi ngăn kéo mở. Ngăn kéo bên phải (toàn màn hình trên điện thoại), mở trên URL `?ai=new` / `?ai=<id>`; câu trả lời hiện markdown ngắn (`react-markdown`, không link, không ảnh, không HTML), token đổi thành tên (AI-20) |
+
+## 2026-11-30: Lát 7b-3: trợ lý đọc CRM theo role
+
+Chủ dự án duyệt làm 7b-3 ngày 30/11/2026.
+
+| Mục | Quyết định |
+|---|---|
+| Router (AI-10) | Mô hình router của GA trả **một từ** (CHAT, LOOKUP, KNOWLEDGE, ANALYSIS, PLANNING, CREATIVE) thay cho output cấu trúc, vì nhà cung cấp nào cũng làm được (DeepSeek không có json_schema). Lỗi, không có khóa hoặc trả từ khác thì dùng quy tắc từ khóa tiếng Việt bỏ dấu; câu không khớp quy tắc nào coi là PLANNING. Nút câu hỏi nhanh gửi kèm loại việc thì bỏ qua router. Loại việc chọn tầng theo bảng AI-9; CHAT không có công cụ |
+| Công cụ (AI-23) | `my_day`, `list_leads`, `get_lead`, `list_clients`, `get_client`, chỉ đọc, gọi đúng service của màn hình với Actor của người hỏi (phạm vi, che số điện thoại như màn hình). Kết quả dựng từng trường: người và hợp đồng thành token, không bao giờ có số điện thoại, email, địa chỉ, ngày sinh (thay bằng tuổi); ghi chú và góp ý qua bộ ẩn danh và bỏ câu về sức khỏe. Chỉ Giám đốc GA, BM, UM, FC có công cụ; công cụ khách hàng chỉ cho người có sổ khách. Tối đa 4 vòng công cụ, vòng sau phải trả lời. Input sai (Zod) hay token lạ trả lỗi cho mô hình, không cho người dùng (AI-24). `create_task_draft` để lát 7f (bản nháp) |
+| Đọc chi tiết | `LeadsService.detail` có tùy chọn không đánh dấu "đã xem" (AI đọc không phải người phụ trách mở lead); `ClientsService.detail` có tùy chọn không ghi `VIEW_CLIENT` vì AI ghi `AI_READ` thay |
+| AI_READ (AI-6) | Hành động audit mới `AI_READ`, ghi trong cùng transaction với câu trả lời: một sự kiện cho mỗi lead / khách được đọc chi tiết (kèm id), một sự kiện cho mỗi lần đọc danh sách (kèm loại danh sách và số dòng). `meta` có id hội thoại và trợ lý, không có nội dung. Trang Nhật ký có nhãn "Trợ lý AI đọc dữ liệu" |
+| Ngữ cảnh màn hình (AI-4, AI-5) | Bong bóng mở trợ lý theo trang đang xem: chi tiết lead → `LEAD`, chi tiết khách → `CLIENT`, danh sách lead / khách → `LEAD_LIST` / `CLIENT_LIST`, chỗ khác → `GENERAL`. Hội thoại lead / khách chỉ tạo được và chỉ hỏi tiếp được khi người dùng còn thấy bản ghi (404 nếu lead đã chuyển cho người khác). Dữ liệu của lead / khách đang mở được đọc lại mỗi lượt và đặt trong system prompt. "Trò chuyện trước" lọc theo đúng màn hình. Quản trị viên luôn ở `GENERAL` |
+| Hạn mức (AI-13) | Hỏi khi GA đã dùng hết hạn mức tháng (của GA, không vượt mức gói) bị từ chối `429 ai_budget_exceeded` trước khi stream. Mỗi lần gọi mô hình (router, từng vòng trả lời, tóm tắt) ghi một dòng `ai_usage` |
+| Hội thoại dài | Gửi nguyên văn 10 lượt gần nhất; phần cũ hơn được tóm tắt (tầng Nhanh, tối đa 200 chữ, giữ token) vào `ai_conversations.summary` mỗi khi có thêm 10 tin nhắn rời khỏi cửa sổ (migration `AiSummaries1766160000000`) |
+| DeepSeek | Gateway không gửi dữ liệu CRM và không gắn công cụ khi mô hình của tầng thuộc nhà cung cấp `crmData: false`; prompt nói rõ không có dữ liệu CRM |
+| Giao diện | Dòng "Trợ lý đang xem: …", dòng trạng thái khi AI dùng công cụ ("Đang xem danh sách lead…"), dòng phụ "{loại việc} · {mô hình}" dưới câu trả lời (AI-8) |
+
+## 2026-11-30: Lát 7b-4: câu hỏi nhanh, gợi ý câu hỏi tiếp theo, 👍 / 👎
+
+Chủ dự án duyệt làm 7b-4 ngày 30/11/2026.
+
+| Mục | Quyết định |
+|---|---|
+| Câu hỏi nhanh (AI-1) | Trước câu hỏi đầu của một cuộc trò chuyện, ngăn kéo hiện 2-3 câu hỏi mặc định theo màn hình (lead, khách, danh sách) và, ở màn hình chung, theo role (Giám đốc GA, quản lý tuyến, tư vấn viên, Quản trị viên). Mỗi câu mang sẵn loại việc nên bỏ qua router. Câu hỏi nằm trong `vi.json` (`assistant.quick.*`), bảng ở `frontend/src/lib/aiQuickPrompts.ts`. Khi có màn hình quản trị trợ lý, câu hỏi nhanh do Giám đốc GA viết sẽ thay bộ mặc định |
+| Gợi ý câu hỏi tiếp theo | Sau mỗi câu trả lời (trừ loại Trò chuyện), mô hình tầng Nhanh đọc câu hỏi và câu trả lời vừa rồi (đã ẩn danh) và gợi ý tối đa 3 câu hỏi kèm loại việc, gửi về bằng sự kiện SSE `suggestions`. Mô hình trả JSON dạng chữ (không dùng output cấu trúc, vì không phải nhà cung cấp nào cũng có); trả sai thì không gợi ý. Mỗi lần gọi ghi một dòng `ai_usage` loại `SUGGESTIONS`. Nếu mô hình tầng Nhanh thuộc nhà cung cấp không được nhận dữ liệu CRM (DeepSeek) và câu trả lời có dữ liệu CRM thì không gợi ý. Gợi ý chỉ hiện ngay sau câu trả lời, không lưu |
+| Bật / tắt gợi ý | Mặc định bật; mỗi người tắt ở "Trò chuyện trước" trong ngăn kéo. Lưu trong bảng `ai_preferences` (RLS theo GA và theo người), route `GET / PUT /ai/preferences`, có audit |
+| 👍 / 👎 | Dưới mỗi câu trả lời đã lưu. 👎 hỏi lý do từ danh sách cố định (Sai thông tin, Không hữu ích, Dài quá, Lý do khác), **không có ô nhập tự do** để không lọt dữ liệu cá nhân. Bấm lại để bỏ. Lưu ở `ai_messages.feedback`, `feedback_reason` (migration `AiFeedback1766246400000`), route `PUT /ai/conversations/{id}/messages/{messageId}/feedback`, có audit. Chỉ người sở hữu cuộc trò chuyện đánh giá được. Dùng cho bộ câu hỏi đánh giá (AI-39) và việc tự học ở lát 7e |
+
+## 2026-11-30: Lát 7b-5: database tự giữ AI trong phạm vi người hỏi
+
+Chủ dự án duyệt làm 7b-5 ngày 30/11/2026 (lớp 3 trong [research/ai-va-goi-thue-bao.md](research/ai-va-goi-thue-bao.md), mục 3.4.c).
+
+| Mục | Quyết định |
+|---|---|
+| Role `crm_ai` | Không đăng nhập, không BYPASSRLS. `crm_app` được chuyển sang nó (`GRANT ... WITH INHERIT FALSE, SET TRUE`): **không kế thừa**, vì chính sách gắn cho một role áp cho mọi role kế thừa nó; lần thử đầu kế thừa làm chính sách của AI chặn cả việc tạo lead của API (đã sửa trước khi commit). Migration `AiReaderRole1766332800000` tạo role nếu cụm chưa có; `infra/postgres/init/01-roles.sh` tạo cho volume mới. Trên database được quản lý, tài khoản chạy migration cần quyền tạo role |
+| Cột được đọc | `crm_ai` chỉ được SELECT các cột quyết định phạm vi: `leads (id, tenant_id, assigned_agent_code, deleted_at, erased_at)`, `lead_supporters (tenant_id, lead_id, user_id)`, `clients (id, tenant_id, visible_agent_codes)`. Không đọc được tên, số điện thoại, email, ngày sinh, địa chỉ, không đọc được hội thoại AI, không ghi được gì (giao dịch chỉ đọc, không có quyền ghi) |
+| Phạm vi | Chính sách RESTRICTIVE chỉ cho `crm_ai`, cộng với chính sách theo GA: lead trong phạm vi người hỏi (Giám đốc GA hoặc `leads.manage`: cả GA; còn lại: mã đại lý của mình) hoặc lead họ hỗ trợ, bỏ lead đã xóa; khách họ phụ trách (Giám đốc GA: cả GA; quản lý tuyến không thấy khách của tuyến). Phạm vi do API đặt vào giao dịch (`app.ai_*`) từ phiên, như `app.tenant_id` |
+| Cách dùng | `AiDb` (`backend/src/modules/ai/ai-db.ts`): mọi lead / khách mà công cụ AI sắp đọc đi qua `AiDb.leads` / `AiDb.clients` trước; danh sách được lọc lại theo kết quả đó. Nếu service có lỗi lọc, AI vẫn chỉ thấy bản ghi trong phạm vi (có test giả lập lỗi này). Dữ liệu chi tiết vẫn đọc qua service của màn hình (che số điện thoại, ẩn danh), không qua view, nên không cần view tính tuổi như thiết kế ban đầu |
+| Prompt quản lý tuyến | Sửa đoạn prompt của BM / UM cho khớp quyết định 27/11/2026: họ chỉ thấy lead và khách của chính mình, số của tuyến nằm ở báo cáo |
+
+## 2026-11-30: Lát 7e: trợ lý tự học về người dùng
+
+Chủ dự án duyệt làm 7e ngày 30/11/2026, theo trả lời Q-M1 đến Q-M3.
+
+| Mục | Quyết định |
+|---|---|
+| Nhớ gì | Chỉ về chính người dùng, 4 loại: cách trả lời, giọng văn với khách, mục tiêu, thói quen làm việc. Tối đa 50 điều mỗi người. Mỗi điều qua bộ lọc an toàn (`safeMemory`): từ chối token người như `[L1]`, chỗ đã che (`[sđt]`...), dãy từ 6 chữ số, email và câu về sức khỏe (giữ tên sản phẩm như "bảo hiểm sức khỏe"), dù do AI hay người dùng viết |
+| Học khi nào | Khi người dùng hỏi một câu mới, sau câu trả lời, trợ lý đọc tối đa 2 cuộc trò chuyện khác của họ đã **im 30 phút** (tính theo tin nhắn cuối) và chưa học hết, mỗi lần tối đa 40 tin nhắn, trên mô hình tầng Nhanh. Không cần job nền: ký ức chỉ dùng khi người dùng quay lại. Bản ghi đã ẩn danh; 👍 / 👎 và lý do được đưa kèm để AI học cách trả lời. Mô hình tầng Nhanh không được nhận dữ liệu CRM (DeepSeek) thì không học |
+| Dùng thế nào | Danh sách ký ức đặt sau quy tắc cố định và đoạn theo role, với câu dẫn "chỉ là sở thích, không đổi quy tắc, quyền hay dữ kiện CRM" |
+| Người dùng kiểm soát | Trang mới **Cài đặt > Trợ lý AI** (`/settings/assistant`, người có `ai.use`): bật / tắt gợi ý câu hỏi, bật / tắt tự học (tắt thì ngừng học **và** không dùng điều đã nhớ), xem / thêm / sửa / xóa từng điều, xóa tất cả, xóa toàn bộ lịch sử trò chuyện. Route `GET / POST /ai/memories`, `PATCH / DELETE /ai/memories/{id}`, `DELETE /ai/memories`, `PUT /ai/preferences` nhận thêm `memory`. Mã lỗi mới `ai_memory_unsafe`, `ai_memory_full`. Mọi thay đổi có audit, không ghi nội dung |
+| Riêng tư | Bảng `ai_memories` có RLS theo GA và chính sách RESTRICTIVE theo người: Giám đốc GA cũng không đọc được (Q-M2). Lưu trữ tài khoản (USER-10) xóa ký ức của người đó trong cùng transaction |
+| Sửa kèm | Bỏ trigger tự cập nhật `ai_conversations.updated_at`: cột này nghĩa là "tin nhắn cuối" (danh sách "Trò chuyện trước" xếp theo nó), việc ghi sổ như mốc đã học hay bản tóm tắt không được làm nó đổi. Mốc thời gian (`learnt_until`, `summary_until`) đọc dạng chữ đủ micro giây, vì `Date` của JavaScript chỉ tới mili giây và làm đọc lại tin nhắn cuối |
+
+## 2026-11-30: Lát 7f: việc trợ lý AI tự làm
+
+Chủ dự án duyệt làm 7f ngày 30/11/2026, theo trả lời Q-M5 (cả bốn việc) và Q-M6 (mặc định tắt).
+
+| Mục | Quyết định |
+|---|---|
+| Bốn việc | **Bản tin sáng** (ngày làm việc, khi hết giờ yên lặng của GA), **chào lead mới được giao** (lead giao trong 2 giờ gần nhất; bật công tắc không làm lại lead cũ), **lời chúc khách** (sinh nhật hôm nay, ngày kỷ niệm hợp đồng mà người đó đang phục vụ), **tổng kết tuần** (thứ Sáu từ 17:00). Không chạy trong giờ yên lặng (NTF-3) |
+| Ai dùng | Mỗi người tự bật ở Cài đặt > Trợ lý AI (bảng `ai_automations`, route `GET / PUT /ai/automations`, có audit). Chỉ Giám đốc GA, BM, UM, FC; Quản trị viên bị từ chối `ai_agent_unavailable` vì trợ lý của họ không đọc dữ liệu CRM. Chỉ người đang hoạt động, có `ai.use`, GA đang bật AI và còn hạn mức |
+| Cách chạy | Vòng mỗi phút trong tiến trình API (`AiAutomationService`, có khóa `job_locks` riêng như vòng nhắc việc; tắt khi test, test gọi `tick(now)`). Mỗi lần chạy là một **cuộc trò chuyện bình thường của chính người đó**, hỏi bằng câu cố định có sẵn loại việc (không qua router), với quyền của họ, ở đúng ngữ cảnh (lead / khách / chung): vẫn ẩn danh, `AI_READ`, đếm token, riêng tư như mọi hội thoại. Mỗi lần chạy được "giữ chỗ" một lần (`notice_keys`), nên vòng sau hay máy thứ hai không chạy lại. Tối đa 5 lần mỗi loại mỗi người mỗi vòng |
+| AI không tự ghi | Trợ lý chỉ soạn sẵn; không gửi tin, không sửa dữ liệu. Xong thì gửi thông báo loại mới `AI_AUTOMATION` (tắt được ở Cài đặt > Thông báo), bấm vào mở đúng trang kèm cuộc trò chuyện (`?ai=`) |
+| Nhà cung cấp | Việc cần dữ liệu CRM không chạy khi mô hình của tầng tương ứng thuộc nhà cung cấp không được nhận dữ liệu CRM (DeepSeek) |
+| Chưa có | Tổng kết tuần của quản lý tuyến chỉ có số của chính họ, vì trợ lý chưa có công cụ đọc báo cáo của tuyến; bản nháp việc cần làm (`create_task_draft`) chưa làm. Khi có BullMQ (hạ tầng giai đoạn 3) nên chuyển vòng này sang worker |
+
+## 2026-11-30: Giao diện khung chat trợ lý AI
+
+Chủ dự án yêu cầu làm lại giao diện khung chat ngày 30/11/2026 (`frontend/src/components/AiAssistant.tsx`). Chỉ đổi giao diện; URL `?ai=`, ngữ cảnh màn hình, stream, 👍 / 👎 và các API giữ nguyên.
+
+| Mục | Quyết định |
+|---|---|
+| Khung | Trên màn hình từ 640 px, khung chat là **cửa sổ nổi ở góc dưới bên phải**, cách mép phải và mép dưới 16 px, bo góc, có viền như khung thông báo (`SidePanel`), rộng 480 px, **cao tối đa 720 px** (màn hình thấp hơn thì cách mép trên 16 px), không chạy hết chiều cao màn hình (chủ dự án yêu cầu 01/12/2026); đầu khung trên dải xám. Điện thoại vẫn toàn màn hình. Mở / đóng 200 ms |
+| Đầu khung | Dải màu thương hiệu (`hero`, đổi theo màu nhấn) với hai vòng tròn mờ như khung chào ở trang chủ; biểu tượng trợ lý, "Trợ lý AI" và tên cuộc trò chuyện đang mở; các nút Lịch sử / Cuộc trò chuyện mới / Đóng màu chữ trên dải (chủ dự án yêu cầu "đầy đặn hơn" 01/12/2026) |
+| Lúc chưa hỏi | Dải màu thương hiệu kéo dài xuống với lời chào "Tôi có thể giúp gì cho bạn?" và câu giới thiệu; các câu hỏi nhanh nằm trong một thẻ trắng đè lên mép dưới của dải, mỗi câu có ô biểu tượng theo loại việc (tra cứu, phân tích, lên kế hoạch, soạn nội dung, kiến thức), tên loại việc và mũi tên |
+| Tin nhắn | Nền khung chat màu xám nền (`chrome`). Câu hỏi của người dùng là bong bóng màu thương hiệu bên phải; câu trả lời nằm trong thẻ trắng có viền, biểu tượng trợ lý tròn bên trái; 👍 / 👎 và dòng "{loại việc} · {mô hình}" chung một hàng dưới thẻ. Gợi ý câu hỏi tiếp theo là nút nền trắng, không hiện ở cuộc trò chuyện mới. "Trò chuyện trước": công tắc gợi ý và danh sách hội thoại đều trong thẻ trắng |
+| Ô nhập | Như ô nhập của các app chat khác: một khung bo góc **nền xám khi nghỉ, chuyển nền trắng với viền màu nhấn khi đang gõ**; bấm vào bất cứ đâu trong khung là gõ được. Gợi ý ngắn "Hỏi trợ lý bất cứ điều gì…"; cách gửi (Enter, Shift + Enter xuống dòng) nằm trong chú thích của nút gửi và cho trình đọc màn hình, không in thành chữ. Ô chữ bắt đầu một dòng và cao dần tới khoảng 6 dòng. Hàng dưới trong khung: ngữ cảnh (biểu tượng con mắt + tên màn hình, đọc đủ "Trợ lý đang xem: …" cho trình đọc màn hình), bộ đếm ký tự chỉ hiện khi gần giới hạn 4000, rồi nút gửi / dừng. Trên máy tính có chuột, mở khung chat là con trỏ vào ngay ô nhập; trên điện thoại không, để bàn phím không tự bật (chủ dự án yêu cầu 01/12/2026) |
+| Câu hỏi nhanh theo nghiệp vụ | Chủ dự án yêu cầu 01/12/2026: câu hỏi nhanh mặc định (khi GA chưa tự viết, AI-1, tối đa 8) thêm các câu bán hàng: FC "Lead nào có cơ hội chốt đơn cao nhất?", "Khách nào cần được quan tâm nhiều hơn?", "Khách nào có nhiều cơ hội chăm sóc nhất?"; BM / UM "Lead nào trong tuyến có cơ hội chốt cao nhất?", "Ai trong tuyến cần tôi hỗ trợ chốt đơn?" (câu về khách chỉ là sổ khách của chính họ, vì quản lý tuyến không xem khách của tuyến); Giám đốc GA "Lead nào của GA có cơ hội chốt cao nhất?" và hai câu về khách; trang lead "Lead này có cơ hội chốt đơn cao không?"; trang khách "Lên kế hoạch chăm sóc khách này tháng này"; danh sách khách thêm "Khách nào có thể tư vấn thêm hợp đồng mới?". Mỗi màn hình 3 đến 6 câu (`frontend/src/lib/aiQuickPrompts.ts`). Quản trị viên giữ hai câu hướng dẫn vì trợ lý của họ không đọc dữ liệu CRM. "Cơ hội chốt" là AI tự đánh giá từ dữ liệu lead nó đọc được, chưa có điểm số nào trong hệ thống |
+| Khác AI-8 | **Bỏ chân trang** (ghi chú quyền riêng tư và câu "AI có thể sai. Kiểm tra lại trước khi tư vấn cho khách hàng.") và bỏ dòng chữ "Trợ lý đang xem: …" phía trên ô nhập, theo yêu cầu của chủ dự án. Ngữ cảnh vẫn hiện bằng nhãn trong ô nhập; "chỉ mình bạn xem được" vẫn có trong lời chào lúc chưa hỏi. Câu cảnh báo "AI có thể sai" hiện không còn hiện ở đâu; khóa `assistant.footer` trong `vi.json` vẫn giữ để dùng lại nếu cần |
+
+## 2026-12-01: Bố cục trang cài đặt Trợ lý AI (`/ai`)
+
+Chủ dự án yêu cầu làm lại bố cục trang "Trợ lý AI" (Thiết lập) ngày 01/12/2026 (`frontend/src/pages/AiAdminPage.tsx`). Chỉ đổi giao diện; dữ liệu, form, nút Lưu và các API giữ nguyên.
+
+| Mục | Quyết định |
+|---|---|
+| Khung trang | Bỏ một thẻ dài duy nhất (thẻ cũ còn lồng hai lớp lề). Mỗi phần là một khung trắng riêng (`Panel`) trên nền xám, cách nhau 12 px. Từ 1280 px chia hai cột: cột chính "Nhà cung cấp và khóa API" rồi "Mô hình theo tầng"; cột phụ 352 px "Trạng thái" rồi "Hạn mức". Dưới 1280 px các khung xếp chồng, cột phụ lên trước |
+| Nhà cung cấp | Mỗi nhà cung cấp một thẻ trong lưới tự chia cột (mỗi thẻ rộng ít nhất 256 px), nên nhà cung cấp thứ tư (Anthropic Claude) hay thứ năm từ API chỉ thêm một thẻ. Thẻ có ô chữ cái đầu của tên (không dùng logo), tên, nhãn trạng thái khóa, dòng ghi chú, và hàng nút Nhập / Đổi khóa, Kiểm tra, Xóa khóa. Nút "Nhập khóa" là nút phụ để chỉ nút Lưu là nút chính của trang |
+| Mô hình theo tầng | Mỗi tầng (Nhanh, Cân bằng, Chuyên sâu, Bộ định tuyến) một hàng: biểu tượng, tên và mô tả tầng, rồi hai ô "Nhà cung cấp" và "Mô hình". Cột co theo **chiều rộng của chính khung** (container query), không theo cửa sổ, và được phép co về 0, nên tên mô hình hay gợi ý dài không còn tràn ra ngoài khung ở 1280 px. Khung rộng thì tên tầng nằm cột trái; khung hẹp thì tên tầng ở trên, hai ô cạnh nhau; điện thoại thì xếp chồng |
+| Trạng thái | Công tắc (thay ô tích) "Bật trợ lý AI cho GA" trong một khung viền, dưới là số nhà cung cấp sẵn sàng ("1/4") và thời điểm lưu lần cuối |
+| Hạn mức | Số token đã dùng tháng này cỡ chữ lớn; nếu có hạn mức thì thêm thanh đã dùng / hạn mức và dòng "x% hạn mức y token" (thanh đỏ khi hết hạn mức), hạn mức 0 thì ghi "Không giới hạn". Ghi chú về hạn mức đặt trên ô nhập, đọc được trọn vẹn, vì cột phụ hẹp sẽ cắt ghi chú một dòng dưới ô |
+
 ## Not built yet
 
 | Rule | Item | Needed before go-live |
