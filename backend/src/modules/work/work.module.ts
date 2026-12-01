@@ -19,6 +19,6 @@ import { WorkService } from './work.service.js';
   ],
   controllers: [WorkController],
   providers: [WorkService, RemindersService],
-  exports: [RemindersService],
+  exports: [RemindersService, WorkService],
 })
 export class WorkModule {}

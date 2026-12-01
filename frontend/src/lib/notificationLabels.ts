@@ -22,6 +22,7 @@ export const NOTIFICATION_TYPES = [
   'CHAT_MENTION',
   'CHAT_UNREAD',
   'DEPARTED_WORK',
+  'AI_AUTOMATION',
 ] as const
 
 const time = (at: string | number) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))
@@ -80,6 +81,20 @@ export function notificationText(item: NotificationItem): string {
       return t('notification.departedWork', { name, leads: Number(item.data.leads ?? 0), clients: Number(item.data.clients ?? 0) })
     case 'INVITE_ACCEPTED':
       return t('notification.inviteAccepted', { name })
+    // Slice 7f: the assistant finished work the person switched on
+    case 'AI_AUTOMATION':
+      switch (item.data.kind) {
+        case 'NEW_LEAD':
+          return t('notification.aiAutomation.NEW_LEAD', { name })
+        case 'BIRTHDAY':
+          return t('notification.aiAutomation.BIRTHDAY', { name })
+        case 'ANNIVERSARY':
+          return t('notification.aiAutomation.ANNIVERSARY', { name })
+        case 'WEEKLY':
+          return t('notification.aiAutomation.WEEKLY')
+        default:
+          return t('notification.aiAutomation.MORNING')
+      }
     default:
       return tDynamic(`notificationType.${item.type}`, item.type)
   }

@@ -810,7 +810,15 @@ export class ClientsService {
     });
   }
 
-  async detail(actor: Actor, clientId: string) {
+  /**
+   * `audit: false` leaves out CUS-9's VIEW_CLIENT: the AI assistant records its own AI_READ for
+   * what it reads (AI-6), in the same transaction as its answer.
+   */
+  async detail(
+    actor: Actor,
+    clientId: string,
+    options: { audit?: boolean } = {},
+  ) {
     const scope = this.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const reach = await this.reach(actor, db);
@@ -874,16 +882,17 @@ export class ClientsService {
         people.map((person) => [person.id, person.name]),
       );
 
-      await this.audit.record(
-        {
-          tenantId: scope.tenantId,
-          userId: actor.id,
-          action: AuditAction.ViewClient,
-          entity: 'client',
-          entityId: client.id,
-        },
-        db,
-      );
+      if (options.audit !== false)
+        await this.audit.record(
+          {
+            tenantId: scope.tenantId,
+            userId: actor.id,
+            action: AuditAction.ViewClient,
+            entity: 'client',
+            entityId: client.id,
+          },
+          db,
+        );
 
       // CUS-6: owners and GA_HEAD may change the client
       const canEdit =

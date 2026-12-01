@@ -38,6 +38,7 @@ export const pages = {
   publicForm: () => import('../pages/PublicFormPage').then((module) => module.PublicFormPage),
   notifications: () => import('../pages/NotificationsPage').then((module) => module.NotificationsPage),
   notificationSettings: () => import('../pages/NotificationSettingsPage').then((module) => module.NotificationSettingsPage),
+  assistantSettings: () => import('../pages/AssistantSettingsPage').then((module) => module.AssistantSettingsPage),
   tasks: () => import('../pages/TasksPage').then((module) => module.TasksPage),
   calendar: () => import('../pages/CalendarPage').then((module) => module.CalendarPage),
   reports: () => import('../pages/ReportsPage').then((module) => module.ReportsPage),

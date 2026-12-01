@@ -103,6 +103,10 @@ export class Env {
   @IsString()
   AI_PLATFORM_KEY_QWEN?: string;
 
+  @IsOptional()
+  @IsString()
+  AI_PLATFORM_KEY_ANTHROPIC?: string;
+
   /** USER-16: encrypts each user's TOTP secret. Required in production. */
   @IsOptional()
   @IsString()
