@@ -11,6 +11,8 @@
     "test",
     "dist",
     "dist-tools",
-    "**/*spec.ts"
+    "dist-worker",
+    "**/*spec.ts",
+    "src/modules/*/test"
   ]
 }

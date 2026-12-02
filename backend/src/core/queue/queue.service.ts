@@ -1,0 +1,211 @@
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Queue, UnrecoverableError, Worker } from 'bullmq';
+import type { Job, KeepJobs, RedisOptions } from 'bullmq';
+import type { Env } from '../../config/env.validation.js';
+import { QUEUES, SCHEDULE_TZ, queueRedisUrl } from './queues.js';
+import type { QueueName } from './queues.js';
+
+/** Runs one job; what it returns is kept as the job's result. */
+export type JobHandler = (job: Job) => Promise<unknown>;
+
+/** A recurring job: section 8.2 Job Schedulers, cron in Vietnam time or a fixed interval. */
+export type Schedule = {
+  queue: QueueName;
+  /** The job's name, which is also the scheduler's id: one scheduler per name. */
+  name: string;
+  run: () => Promise<unknown>;
+} & (
+  | {
+      /** Five fields (minute hour day month weekday), read in SCHEDULE_TZ. */
+      cron: string;
+      every?: never;
+    }
+  | {
+      /** Milliseconds between runs, for what must run more often than once a minute (the relay). */
+      every: number;
+      cron?: never;
+    }
+);
+
+/** What a job carries: ids and small values only, never personal data (section 8.2). */
+export type JobData = Record<string, unknown>;
+
+/** Finished jobs kept for a look in Redis; failures longer. Job data holds ids only (section 8.2). */
+const KEEP_DONE: KeepJobs = { count: 200, age: 24 * 3600 };
+const KEEP_FAILED: KeepJobs = { count: 1000, age: 7 * 24 * 3600 };
+
+/**
+ * BullMQ for every process (docs/thiet-ke-he-thong.md section 8). Modules declare their
+ * processors and schedulers when they start (`schedule`, `process`): a declaration only records
+ * a handler. Nothing touches Redis until a worker process calls `start` (src/worker.ts), so the
+ * API and the tests never run a scheduler or a processor; tests call the job's own round instead.
+ */
+@Injectable()
+export class QueueService implements OnModuleDestroy {
+  private readonly logger = new Logger(QueueService.name);
+  private readonly handlers = new Map<QueueName, Map<string, JobHandler>>();
+  private readonly schedules: {
+    queue: QueueName;
+    name: string;
+    repeat: { every: number } | { pattern: string; tz: string };
+  }[] = [];
+  private readonly queues = new Map<QueueName, Queue>();
+  private readonly workers: Worker[] = [];
+  private serving = false;
+  private closing?: Promise<void>;
+
+  constructor(private readonly config: ConfigService<Env, true>) {}
+
+  /** Declares a recurring job; the worker serving its queue keeps the scheduler in Redis. */
+  schedule(item: Schedule): void {
+    this.process(item.queue, item.name, () => item.run());
+    this.schedules.push({
+      queue: item.queue,
+      name: item.name,
+      repeat:
+        item.cron === undefined
+          ? { every: item.every }
+          : { pattern: item.cron, tz: SCHEDULE_TZ },
+    });
+  }
+
+  /** Declares the processor of the jobs of one name on a queue. */
+  process(queue: QueueName, name: string, handler: JobHandler): void {
+    const byName = this.handlers.get(queue) ?? new Map<string, JobHandler>();
+    if (byName.has(name))
+      throw new Error(`Queue ${queue}: job ${name} is declared twice`);
+    byName.set(name, handler);
+    this.handlers.set(queue, byName);
+  }
+
+  /**
+   * Adds a job. Its data carries ids only; a fixed `jobId` makes adding it again harmless
+   * (section 2.2, rule 3).
+   */
+  async add(
+    queue: QueueName,
+    name: string,
+    data: JobData,
+    jobId?: string,
+  ): Promise<void> {
+    await this.queue(queue).add(name, data, {
+      jobId,
+      attempts: QUEUES[queue].attempts,
+      backoff: { type: 'exponential', delay: 2_000 },
+      removeOnComplete: KEEP_DONE,
+      removeOnFail: KEEP_FAILED,
+    });
+  }
+
+  /**
+   * Worker process only: writes the declared schedulers of the served queues to Redis (and drops
+   * the ones no longer declared), then starts one BullMQ worker per queue that has processors.
+   */
+  async start(served: QueueName[]): Promise<void> {
+    this.serving = true;
+    for (const name of served) {
+      await this.syncSchedulers(name);
+      if (!this.handlers.has(name)) continue;
+      const worker = new Worker(name, (job) => this.dispatch(name, job), {
+        connection: this.connection('worker'),
+        concurrency: QUEUES[name].concurrency,
+      });
+      worker.on('failed', (job, error) =>
+        this.logger.warn(
+          `Job ${name}/${job?.name ?? '?'} failed: ${error.message}`,
+        ),
+      );
+      worker.on('error', (error) =>
+        this.logger.warn(`Queue ${name}: ${error.message}`),
+      );
+      this.workers.push(worker);
+      const jobs = [...this.handlers.get(name)!.keys()].join(', ');
+      this.logger.log(`Serving queue ${name} (${jobs})`);
+    }
+  }
+
+  /** Section 8.2: on SIGTERM, running jobs finish before the connections close. Safe to call twice. */
+  close(): Promise<void> {
+    this.closing ??= (async () => {
+      await Promise.allSettled(this.workers.map((worker) => worker.close()));
+      await Promise.allSettled(
+        [...this.queues.values()].map((queue) => queue.close()),
+      );
+    })();
+    return this.closing;
+  }
+
+  onModuleDestroy(): Promise<void> {
+    return this.close();
+  }
+
+  private dispatch(queue: QueueName, job: Job): Promise<unknown> {
+    const handler = this.handlers.get(queue)?.get(job.name);
+    // Another release declared it, or it was removed: retrying would never help
+    if (!handler)
+      throw new UnrecoverableError(
+        `Queue ${queue}: no processor for ${job.name}`,
+      );
+    return handler(job);
+  }
+
+  private async syncSchedulers(name: QueueName): Promise<void> {
+    const queue = this.queue(name);
+    const wanted = this.schedules.filter((item) => item.queue === name);
+    for (const item of wanted)
+      await queue.upsertJobScheduler(
+        item.name,
+        item.repeat,
+        {
+          name: item.name,
+          data: {},
+          opts: {
+            attempts: 1,
+            removeOnComplete: KEEP_DONE,
+            removeOnFail: KEEP_FAILED,
+          },
+        },
+      );
+    for (const old of await queue.getJobSchedulers())
+      if (!wanted.some((item) => item.name === old.key)) {
+        await queue.removeJobScheduler(old.key);
+        this.logger.log(
+          `Removed scheduler ${name}/${old.key}: no longer declared`,
+        );
+      }
+  }
+
+  private queue(name: QueueName): Queue {
+    let queue = this.queues.get(name);
+    if (!queue) {
+      queue = new Queue(name, {
+        connection: this.connection(this.serving ? 'worker' : 'producer'),
+      });
+      queue.on('error', (error) =>
+        this.logger.warn(`Queue ${name}: ${error.message}`),
+      );
+      this.queues.set(name, queue);
+    }
+    return queue;
+  }
+
+  /**
+   * Section 7: a worker waits for Redis however long it is gone; a producer in the API fails at
+   * once instead of holding a request while commands queue up.
+   */
+  private connection(kind: 'worker' | 'producer'): RedisOptions {
+    const url = queueRedisUrl({
+      NODE_ENV: this.config.get('NODE_ENV', { infer: true }),
+      QUEUE_REDIS_URL: this.config.get('QUEUE_REDIS_URL', { infer: true }),
+      REDIS_URL: this.config.get('REDIS_URL', { infer: true }),
+    });
+    return kind === 'worker'
+      ? {
+          url,
+          maxRetriesPerRequest: null,
+          connectionName: 'ga-crm-queue-worker',
+        }
+      : { url, enableOfflineQueue: false, connectionName: 'ga-crm-queue' };
+  }
+}

@@ -8,8 +8,8 @@
 set -euo pipefail
 
 APP_DIR=/opt/ga-crm
-# Two users: gacrm receives deploys (SSH, docker group); gacrm-api only runs the API. The docker
-# group equals root on the host, so the internet-facing process must not hold it.
+# Two users: gacrm receives deploys (SSH, docker group); gacrm-api only runs the API and the
+# worker. The docker group equals root on the host, so the internet-facing process must not hold it.
 APP_USER=gacrm
 RUN_USER=gacrm-api
 NODE_MAJOR=26
@@ -59,7 +59,8 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ -f "$DEPLOY_KEY_FILE" ]] || fail "--deploy-key-file must point at the public key (.pub)"
 grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+) ' "$DEPLOY_KEY_FILE" ||
   fail "$DEPLOY_KEY_FILE is not an OpenSSH public key; pass the .pub file, never the private key"
-for file in deploy/remote-deploy.sh deploy/systemd/ga-crm-api.service deploy/nginx/ga-crm.conf.template \
+for file in deploy/remote-deploy.sh deploy/systemd/ga-crm-api.service deploy/systemd/ga-crm-worker.service \
+  deploy/nginx/ga-crm.conf.template \
   deploy/nginx/ga-crm-headers.conf docker-compose.yml infra/postgres/init/01-roles.sh .env.example \
   scripts/setup-env.mjs; do
   [[ -f "$SRC/$file" ]] || fail "missing $file next to this script; unpack the archive from deploy/README.md"
@@ -116,18 +117,19 @@ grep -qF "$KEY" "$APP_HOME/.ssh/authorized_keys" || echo "restrict $KEY" >>"$APP
 chown "$APP_USER:$APP_USER" "$APP_HOME/.ssh/authorized_keys"
 chmod 600 "$APP_HOME/.ssh/authorized_keys"
 
-log "User $RUN_USER (runs the API)"
+log "User $RUN_USER (runs the API and the worker)"
 if ! id "$RUN_USER" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$RUN_USER"
 fi
 # Group gacrm only, to read .env (0640); never docker
 usermod -G "$APP_USER" "$RUN_USER"
 
-# Restart the API and read the end of its log, in exactly the form remote-deploy.sh uses: the only
-# root rights the deploy gets. No wildcard, so no other journalctl option (other units, --vacuum).
+# Restart the API and the worker (or stop the worker, for a release that has none) and read the
+# end of their logs, in exactly the form remote-deploy.sh uses: the only root rights the deploy
+# gets. No wildcard, so no other journalctl option (other units, --vacuum).
 SUDOERS=/etc/sudoers.d/ga-crm
 cat >"$SUDOERS.tmp" <<EOF
-$APP_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart ga-crm-api, /usr/bin/journalctl -u ga-crm-api -n 40 --no-pager
+$APP_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart ga-crm-api, /usr/bin/journalctl -u ga-crm-api -n 40 --no-pager, /usr/bin/systemctl restart ga-crm-worker, /usr/bin/systemctl stop ga-crm-worker, /usr/bin/journalctl -u ga-crm-worker -n 40 --no-pager
 EOF
 visudo -cf "$SUDOERS.tmp" >/dev/null || fail "sudoers rule did not validate"
 install -m 0440 "$SUDOERS.tmp" "$SUDOERS"
@@ -176,15 +178,22 @@ set_env APP_URL "https://$DOMAIN"
 set_env TRUST_PROXY_HOPS 1
 set_env MFA_ENFORCE true
 set_env DEV_ACCOUNT_SWITCHER false
+# Section 7: BullMQ on its own Valkey (docker compose service valkey-queue, noeviction). An .env
+# made before the worker existed gets it; a value already there (a managed Redis) is kept.
+if ! grep -qE '^QUEUE_REDIS_URL=.+' "$ENV_FILE"; then
+  set_env QUEUE_REDIS_PORT 6381
+  set_env QUEUE_REDIS_URL 'redis://localhost:${QUEUE_REDIS_PORT}'
+fi
 chown "$APP_USER:$APP_USER" "$ENV_FILE"
 # Owner gacrm writes it, group gacrm (which gacrm-api is in) reads it, nobody else
 chmod 640 "$ENV_FILE"
 
-log "systemd unit ga-crm-api"
+log "systemd units ga-crm-api and ga-crm-worker"
 install -m 0644 "$SRC/deploy/systemd/ga-crm-api.service" /etc/systemd/system/ga-crm-api.service
+install -m 0644 "$SRC/deploy/systemd/ga-crm-worker.service" /etc/systemd/system/ga-crm-worker.service
 systemctl daemon-reload
-# Enabled for boot; the first deploy starts it, once there is a release to run
-systemctl enable ga-crm-api
+# Enabled for boot; the first deploy starts them, once there is a release to run
+systemctl enable ga-crm-api ga-crm-worker
 
 log "nginx site $DOMAIN"
 install -m 0644 "$SRC/deploy/nginx/ga-crm-headers.conf" /etc/nginx/snippets/ga-crm-headers.conf

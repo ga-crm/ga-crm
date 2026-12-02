@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
-import { provinceKey, shortPlaceName } from '../modules/geo/geo.service.js';
-import { VN_PROVINCES } from '../modules/geo/vn-units.data.js';
+import { provinceKey, shortPlaceName } from '../modules/geo/units/geo.service.js';
+import { VN_PROVINCES } from '../modules/geo/units/vn-units.data.js';
 
 /**
  * Decided 26/11/2026 (docs/decisions.md): a lead no longer has "Khu vực". The province and commune

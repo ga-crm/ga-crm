@@ -15,6 +15,7 @@ scripts/setup-env.mjs
 # Tests run on main before a push (npm test), so staging carries none and its workflow only builds.
 !backend/test/**
 !backend/src/**/*.spec.ts
+!backend/src/modules/*/test/**
 !backend/vitest.config.ts
 !backend/vitest.config.int.ts
 !frontend/test/**

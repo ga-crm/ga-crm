@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Runs on the VPS, as the deploy user (gacrm), from .github/workflows/staging.yml.
 # Unpacks a release next to the previous ones, migrates, switches `current` to it and restarts the
-# API; if the API does not answer its health check, `current` goes back to the previous release.
+# API and the worker; if the API does not answer its health check or the worker does not stay up,
+# `current` goes back to the previous release.
 #
 # Layout under /opt/ga-crm (written by deploy/setup-server.sh):
 #   .env                       the only configuration; never in git
-#   docker-compose.yml, infra/ PostgreSQL, Valkey, MinIO (refreshed from each release)
+#   docker-compose.yml, infra/ PostgreSQL, Valkey (cache and queue), MinIO (refreshed from each release)
 #   incoming/<sha>.tgz         archives uploaded by the workflow
 #   releases/<sha>-<time>/     backend/, frontend/, deploy/, and a link to ../../.env
-#   current -> releases/...    what systemd (API) and nginx (web app) serve
+#   current -> releases/...    what systemd (API, worker) and nginx (web app) serve
 set -euo pipefail
 
 SHA="${1:?usage: remote-deploy.sh <git sha>}"
@@ -37,6 +38,12 @@ grep -qx 'NODE_ENV=production' .env || fail ".env must say NODE_ENV=production"
 if grep -qE '^[A-Z0-9_]+=__GENERATE__$' .env; then
   fail ".env still has __GENERATE__ values; run node scripts/setup-env.mjs"
 fi
+# Since the worker process (G7): its unit, its sudo rights and QUEUE_REDIS_URL come from
+# setup-server.sh. A server set up before then runs it once more (deploy/README.md).
+[[ -f /etc/systemd/system/ga-crm-worker.service ]] ||
+  fail "ga-crm-worker is not installed; run deploy/setup-server.sh again (deploy/README.md)"
+grep -qE '^QUEUE_REDIS_URL=.+' .env ||
+  fail ".env has no QUEUE_REDIS_URL; run deploy/setup-server.sh again (deploy/README.md)"
 
 env_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2-; }
 API_PORT="$(env_value API_PORT)"
@@ -70,8 +77,8 @@ log "Installing API packages"
 # --ignore-scripts: no package of the API needs an install script, and none gets to run one here
 (cd "$RELEASE/backend" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error)
 
-log "Starting PostgreSQL, Valkey and MinIO"
-docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/.env" up -d --wait postgres valkey minio
+log "Starting PostgreSQL, Valkey (cache and queue) and MinIO"
+docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/.env" up -d --wait postgres valkey valkey-queue minio
 
 # Before the switch: a failed migration leaves the running release untouched.
 # Migrations only add; a rollback below does not undo them.
@@ -84,6 +91,12 @@ switch_to() {
   ln -sfn "$1" "$APP_DIR/current.next"
   mv -Tf "$APP_DIR/current.next" "$APP_DIR/current"
   sudo /usr/bin/systemctl restart ga-crm-api
+  # A release from before the worker runs its timers inside the API, so the worker stops
+  if [[ -f "$1/backend/dist/worker.js" ]]; then
+    sudo /usr/bin/systemctl restart ga-crm-worker
+  else
+    sudo /usr/bin/systemctl stop ga-crm-worker
+  fi
 }
 
 healthy() {
@@ -94,16 +107,26 @@ healthy() {
   return 1
 }
 
+# The worker has no port: it is up when systemd keeps it running for ten seconds in a row
+worker_up() {
+  [[ -f "$APP_DIR/current/backend/dist/worker.js" ]] || return 0
+  for _ in $(seq 1 10); do
+    systemctl is-active --quiet ga-crm-worker || return 1
+    sleep 1
+  done
+}
+
 log "Switching to $(basename "$RELEASE")"
 switch_to "$RELEASE"
-if ! healthy; then
+if ! healthy || ! worker_up; then
   sudo /usr/bin/journalctl -u ga-crm-api -n 40 --no-pager || true
+  sudo /usr/bin/journalctl -u ga-crm-worker -n 40 --no-pager || true
   if [[ -n "$PREVIOUS" && -d "$PREVIOUS" ]]; then
     log "Health check failed; going back to $(basename "$PREVIOUS")"
     switch_to "$PREVIOUS"
-    healthy || fail "the previous release does not answer either"
+    { healthy && worker_up; } || fail "the previous release does not start either"
   fi
-  fail "the API did not answer http://127.0.0.1:$API_PORT/api/v1/health"
+  fail "the API did not answer http://127.0.0.1:$API_PORT/api/v1/health, or the worker did not stay up"
 fi
 
 log "Cleaning up"

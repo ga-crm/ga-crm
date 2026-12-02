@@ -8,7 +8,7 @@ import { AppModule } from './app.module.js';
 import { SESSION_COOKIE } from './common/auth.decorators.js';
 import type { Env } from './config/env.validation.js';
 import { configureApp } from './configure-app.js';
-import { RedisIoAdapter } from './modules/realtime/redis-io.adapter.js';
+import { RedisIoAdapter } from './modules/realtime/gateway/redis-io.adapter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

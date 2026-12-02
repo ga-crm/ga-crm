@@ -144,6 +144,15 @@ export class Env {
   REDIS_URL?: string;
 
   /**
+   * Redis / Valkey for the BullMQ queues of the worker (docs/thiet-ke-he-thong.md sections 7, 8):
+   * an instance of its own with maxmemory-policy noeviction and AOF. Empty: development and tests
+   * use REDIS_URL. The worker refuses to start without it in production.
+   */
+  @IsOptional()
+  @Matches(/^rediss?:\/\//)
+  QUEUE_REDIS_URL?: string;
+
+  /**
    * Object storage (S3 API) for chat files. A local S3-compatible server sets S3_ENDPOINT (path-style
    * addressing); real S3 leaves it empty. Without S3_BUCKET, uploads are refused. Required in production.
    */
@@ -179,6 +188,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
             key.startsWith('MFA_') ||
             key.startsWith('TURNSTILE_') ||
             key.startsWith('REDIS_') ||
+            key.startsWith('QUEUE_') ||
             key.startsWith('S3_')) &&
           value === ''
         ),
