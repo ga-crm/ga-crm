@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/14-tro-ly-ai.md:11`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/ai-suggestions.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/test/ai-chat.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiQuickPrompts.ts`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/chat/ai-chat.dto.ts`, `backend/src/modules/ai/suggestions/ai-suggestions.rules.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiQuickPrompts.ts`
 
 - **AI-1** Mỗi GA bắt đầu với 3 trợ lý mặc định (ASSISTANT, OPS, COACH), sửa được. Chủ GA (`ai.manage`) thêm không giới hạn: tên, mô tả, loại (Tùy chỉnh hoặc khung có sẵn), hướng dẫn (prompt, ≤ 8000 ký tự), bật / tắt, màn hình được dùng, kho kiến thức, mô hình theo tầng, tầng theo loại việc, khả năng (`crmData`: đọc dữ liệu CRM của màn hình; `tools`: tự tra cứu thêm), câu hỏi nhanh (≤ 8 nút, nhãn ≤ 60 + nội dung ≤ 1000; để trống = câu hỏi có sẵn theo loại), thứ tự.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:11`
 
 Nguồn: `requirement/14-tro-ly-ai.md:12`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-memory.ts`, `backend/src/modules/ai/ai-prompts.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-prompts.rules.ts`, `backend/src/modules/ai/memory/ai-memory.rules.ts`
 
 - **AI-2** Quy tắc hệ thống cố định luôn áp dụng trên hướng dẫn của GA (14.5) và GA không gỡ được.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:12`
 
 Nguồn: `requirement/14-tro-ly-ai.md:15`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-chat.controller.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/components/AppShell.tsx`, `frontend/src/lib/nav.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-chat.controller.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/components/AppShell.tsx`, `frontend/src/lib/nav.ts`
 
 - **AI-3** Người có `ai.use` mở trợ lý từ nút nổi "Trợ lý AI" trên mọi trang (ngăn kéo bên phải; toàn màn hình trên điện thoại).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:15`
 
 Nguồn: `requirement/14-tro-ly-ai.md:16`
 
-Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-crm-tools.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `backend/test/ai-chat.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiStream.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/chat/ai-answer.service.ts`, `backend/src/modules/ai/chat/ai-chat.dto.ts`, `backend/src/modules/ai/chat/ai-prompts.rules.ts`, `backend/src/modules/ai/crm-context/client.tool.ts`, `backend/src/modules/ai/crm-context/lead.tool.ts`, `backend/src/modules/ai/crm-context/my-day.tool.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiStream.ts`
 
 - **AI-4** Màn hình quyết định ngữ cảnh:
   | Màn hình | Ngữ cảnh | Dữ liệu CRM (nếu `crmData`) |
@@ -47,7 +47,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:16`
 
 Nguồn: `requirement/14-tro-ly-ai.md:24`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-automation.service.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-crm-tools.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `backend/test/ai-chat.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/automation/ai-automation.job.ts`, `backend/src/modules/ai/chat/ai-answer.service.ts`, `backend/src/modules/ai/chat/ai-chat.dto.ts`, `backend/src/modules/ai/chat/ai-conversations.service.ts`, `backend/src/modules/ai/chat/ai-turn.service.ts`, `backend/src/modules/ai/crm-context/client.tool.ts`, `backend/src/modules/ai/crm-context/crm-tools.tool.ts`, `backend/src/modules/ai/crm-context/lead.tool.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`
 
 - **AI-5** Mọi lần đọc CRM dùng đúng quy tắc scope như màn hình. Hội thoại chỉ tạo được cho lead / khách người dùng thấy (kiểm tra cả khi trợ lý không đọc dữ liệu CRM) → không thì `404`.
 
@@ -55,7 +55,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:24`
 
 Nguồn: `requirement/14-tro-ly-ai.md:25`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-crm-tools.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-turn.service.ts`, `backend/src/modules/ai/crm-context/crm-tools.tool.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/clients/profile/client-detail.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`
 
 - **AI-6** Mỗi lần đọc lead / khách cho một câu trả lời ghi `AI_READ` (thực thể, id, id hội thoại, loại trợ lý).
 
@@ -63,7 +63,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:25`
 
 Nguồn: `requirement/14-tro-ly-ai.md:26`
 
-Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/migrations/1766246400000-ai-feedback.ts`, `backend/src/migrations/1766419200000-ai-memories.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-memory.service.ts`, `backend/test/ai-automation.e2e-spec.ts`, `backend/test/ai-chat.e2e-spec.ts`, `backend/test/ai-memory.e2e-spec.ts`, `frontend/src/lib/queries.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/migrations/1766246400000-ai-feedback.ts`, `backend/src/migrations/1766419200000-ai-memories.ts`, `backend/src/modules/ai/chat/ai-conversations.service.ts`, `backend/src/modules/ai/memory/ai-memory-learning.service.ts`, `backend/src/modules/ai/memory/ai-memory.service.ts`, `backend/src/modules/ai/shared/ai-user-db.service.ts`, `backend/src/modules/ai/shared/ai-user.queries.ts`, `backend/src/modules/ai/test/e2e/automation.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/memory.e2e-spec.ts`, `frontend/src/lib/queries.ts`
 
 - **AI-7** Hội thoại riêng tư của người dùng. Quản lý không thấy hội thoại của FC. Chủ GA chỉ thấy mức sử dụng. **OPEN**: quản lý có được xem điểm luyện tập không?
 
@@ -71,7 +71,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:26`
 
 Nguồn: `requirement/14-tro-ly-ai.md:27`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-chat.controller.ts`, `backend/test/ai-chat.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiQuickPrompts.ts`, `frontend/src/lib/aiStream.ts`, `frontend/src/lib/queries.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-chat.controller.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiQuickPrompts.ts`, `frontend/src/lib/aiStream.ts`, `frontend/src/lib/queries.ts`
 
 - **AI-8** Ngăn kéo: chip trợ lý (trợ lý đang bật cho màn hình này), "Trợ lý đang xem: {ngữ cảnh}", "Trò chuyện trước" (hội thoại của màn hình này cho trợ lý này; xóa được), "Cuộc trò chuyện mới", câu hỏi nhanh trước câu đầu tiên, câu trả lời dạng stream với dòng trạng thái công cụ ("Đang tra kho kiến thức…"), danh sách nguồn `[n] tiêu đề › mục · kho`, dòng phụ "{loại việc} · {mô hình}", chân trang: ghi chú quyền riêng tư + "AI có thể sai. Kiểm tra lại trước khi tư vấn cho khách hàng." Bóng đổ rõ để nổi khỏi trang. Câu đang gửi chỉ hiện một lần (ẩn bản lưu trên server cho đến khi trả lời xong).
 
@@ -79,7 +79,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:27`
 
 Nguồn: `requirement/14-tro-ly-ai.md:30`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-router.spec.ts`, `backend/src/modules/ai/ai-router.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-answer.service.ts`, `backend/src/modules/ai/chat/ai-router.rules.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `backend/src/modules/ai/test/unit/ai-router.spec.ts`
 
 - **AI-9** Mỗi câu hỏi được xếp vào một loại việc; loại việc chọn tầng; tầng chọn mô hình:
   | Loại việc | Nghĩa | Tầng mặc định | Tra kiến thức trước | Công cụ |
@@ -97,7 +97,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:30`
 
 Nguồn: `requirement/14-tro-ly-ai.md:41`
 
-Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/ai-automation-rules.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-router.spec.ts`, `backend/src/modules/ai/ai-router.ts`, `backend/src/modules/ai/ai-suggestions.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiQuickPrompts.ts`, `frontend/src/lib/aiStream.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/automation/ai-automation.rules.ts`, `backend/src/modules/ai/chat/ai-answer.service.ts`, `backend/src/modules/ai/chat/ai-chat.dto.ts`, `backend/src/modules/ai/chat/ai-chat.types.ts`, `backend/src/modules/ai/chat/ai-router.rules.ts`, `backend/src/modules/ai/suggestions/ai-suggestions.rules.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `backend/src/modules/ai/test/unit/ai-router.spec.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/lib/aiQuickPrompts.ts`, `frontend/src/lib/aiStream.ts`
 
 - **AI-10** Router: một lần gọi nhỏ có output cấu trúc trên mô hình router của GA → `{ task, kb: [nhóm], query }`. Lỗi hoặc output sai → quy tắc từ khóa (tiếng Việt, bỏ dấu). Nút câu hỏi nhanh mang sẵn loại việc nên bỏ qua router.
 
@@ -105,7 +105,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:41`
 
 Nguồn: `requirement/14-tro-ly-ai.md:42`
 
-Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/ai-admin.controller.ts`, `backend/src/modules/ai/ai-chat-models.ts`, `backend/src/modules/ai/ai-settings.service.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/test/ai-settings.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/adapters/ai-chat-model.adapter.ts`, `backend/src/modules/ai/settings/ai-settings.controller.ts`, `backend/src/modules/ai/settings/ai-settings.dto.ts`, `backend/src/modules/ai/settings/ai-settings.rules.ts`, `backend/src/modules/ai/settings/ai-settings.service.ts`, `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`
 
 - **AI-11** Tầng (`FAST` Nhanh, `BALANCED` Cân bằng, `DEEP` Chuyên sâu) ánh xạ sang `{provider, model}` trong cài đặt GA; trợ lý có thể ghi đè mô hình theo tầng và tầng theo loại việc.
 
@@ -113,7 +113,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:42`
 
 Nguồn: `requirement/14-tro-ly-ai.md:43`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-prompts.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-answer.service.ts`, `backend/src/modules/ai/chat/ai-prompts.rules.ts`
 
 - **AI-12** Giữ phần đầu prompt (quy tắc cố định, hướng dẫn GA, dữ liệu CRM) ổn định từng byte trong một hội thoại để provider cache; đoạn kiến thức truy xuất đặt cùng câu hỏi.
 
@@ -121,7 +121,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:43`
 
 Nguồn: `requirement/14-tro-ly-ai.md:44`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763481600000-ai.ts`, `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-settings.service.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `backend/test/ai-automation.e2e-spec.ts`, `backend/test/ai-chat.e2e-spec.ts`, `backend/test/ai-settings.e2e-spec.ts`, `backend/test/plan-limits.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763481600000-ai.ts`, `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/chat/ai-turn.service.ts`, `backend/src/modules/ai/settings/ai-settings.service.ts`, `backend/src/modules/ai/test/e2e/automation.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/ai/usage/ai-budget.service.ts`, `backend/src/modules/ai/usage/ai-usage.queries.ts`, `backend/src/modules/tenants/test/e2e/plan-limits.e2e-spec.ts`
 
 - **AI-13** Ngân sách token hàng tháng theo GA (0 = không giới hạn) → `429 ai_budget_exceeded`; tắt AI theo GA → `403 ai_disabled`. **NEW**: giới hạn mềm theo người dùng mỗi ngày; giới hạn theo gói.
 
@@ -129,7 +129,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:44`
 
 Nguồn: `requirement/14-tro-ly-ai.md:47`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-chat-models.spec.ts`, `backend/src/modules/ai/ai-chat-models.ts`, `backend/src/modules/ai/ai-providers.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/adapters/ai-chat-model.adapter.ts`, `backend/src/modules/ai/adapters/ai-providers.constants.ts`, `backend/src/modules/ai/test/unit/ai-chat-model.spec.ts`
 
 - **AI-14** Provider: Google Gemini, DeepSeek, Qwen (endpoint quốc tế Alibaba Cloud), qua tích hợp chat model của LangChain (endpoint tương thích OpenAI khi cần). Danh sách provider là registry (id, nhãn, base URL, tích hợp, nguồn khóa) để thêm provider không phải sửa chỗ khác.
 
@@ -137,7 +137,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:47`
 
 Nguồn: `requirement/14-tro-ly-ai.md:48`
 
-Đã trích dẫn trong: `backend/src/config/env.validation.ts`, `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/ai-admin.controller.ts`, `backend/src/modules/ai/ai-chat-models.ts`, `backend/src/modules/ai/ai-rules.spec.ts`, `backend/src/modules/ai/ai-settings.service.ts`, `backend/src/modules/ai/ai.dto.ts`, `backend/src/modules/ai/key-crypto.ts`, `backend/test/ai-settings.e2e-spec.ts`, `frontend/src/pages/AiAdminPage.tsx`
+Đã trích dẫn trong: `backend/src/config/env.validation.ts`, `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/adapters/ai-chat-model.adapter.ts`, `backend/src/modules/ai/settings/ai-key-crypto.util.ts`, `backend/src/modules/ai/settings/ai-keys.service.ts`, `backend/src/modules/ai/settings/ai-settings.controller.ts`, `backend/src/modules/ai/settings/ai-settings.dto.ts`, `backend/src/modules/ai/settings/ai-settings.rules.ts`, `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/ai/test/unit/ai-providers.spec.ts`, `frontend/src/pages/AiAdminPage.tsx`
 
 - **AI-15** Khóa theo GA: Chủ GA nhập khóa API riêng của GA cho từng provider. Lưu mã hóa (AES-256-GCM; khóa dẫn xuất bằng HKDF từ `AI_KEYS_SECRET`; tenant id và provider làm dữ liệu xác thực bổ sung); chỉ ghi: API chỉ trả `last4`, nguồn (`GA` / `PLATFORM` / không có), thời điểm cập nhật, và `keyUnreadable` khi không giải mã được (đổi secret → nhập lại). Audit không bao giờ chứa khóa. Không có khóa GA thì dùng khóa nền tảng; không có cả hai thì provider không dùng được.
 
@@ -145,7 +145,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:48`
 
 Nguồn: `requirement/14-tro-ly-ai.md:49`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-admin.controller.ts`, `backend/src/modules/ai/ai-chat-models.spec.ts`, `backend/src/modules/ai/ai-chat-models.ts`, `backend/src/modules/ai/ai-provider.client.ts`, `backend/src/modules/ai/ai-providers.ts`, `backend/src/modules/ai/ai-rules.spec.ts`, `backend/src/modules/ai/ai-settings.service.ts`, `backend/test/ai-chat.e2e-spec.ts`, `backend/test/ai-settings.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/adapters/ai-chat-model.adapter.ts`, `backend/src/modules/ai/adapters/ai-provider.adapter.ts`, `backend/src/modules/ai/adapters/ai-providers.constants.ts`, `backend/src/modules/ai/settings/ai-keys.service.ts`, `backend/src/modules/ai/settings/ai-settings.controller.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/ai/test/unit/ai-chat-model.spec.ts`, `backend/src/modules/ai/test/unit/ai-providers.spec.ts`
 
 - **AI-16** "Kiểm tra" gửi một request tối thiểu (5 token) trên một mô hình của provider; báo thành công kèm mô hình, hoặc `ai_key_invalid` (401/403), `ai_model_unavailable` (404), `ai_rate_limited` (429), `ai_provider_error`.
 
@@ -153,7 +153,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:49`
 
 Nguồn: `requirement/14-tro-ly-ai.md:50`
 
-Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/ai-admin.controller.ts`, `backend/src/modules/ai/ai-chat-models.spec.ts`, `backend/src/modules/ai/ai-provider.client.ts`, `backend/src/modules/ai/ai-providers.ts`, `backend/src/modules/ai/ai-rules.spec.ts`, `backend/src/modules/ai/ai-settings.service.ts`, `backend/test/ai-settings.e2e-spec.ts`, `frontend/src/lib/queries.ts`, `frontend/src/pages/AiAdminPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763481600000-ai.ts`, `backend/src/modules/ai/adapters/ai-provider.adapter.ts`, `backend/src/modules/ai/adapters/ai-providers.constants.ts`, `backend/src/modules/ai/settings/ai-keys.service.ts`, `backend/src/modules/ai/settings/ai-settings.controller.ts`, `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/ai/test/unit/ai-chat-model.spec.ts`, `backend/src/modules/ai/test/unit/ai-providers.spec.ts`, `frontend/src/lib/queries.ts`, `frontend/src/pages/AiAdminPage.tsx`
 
 - **AI-17** Không cố định tên mô hình trên giao diện: khi có khóa, trang cài đặt lấy danh sách mô hình chat trực tiếp từ provider (`/models`, bỏ mô hình embedding / giọng nói / ảnh / video); mô hình đã lưu mà không có trong danh sách được đánh dấu ⚠ "có thể đã ngừng hỗ trợ". Gợi ý dự phòng (10/2026): Gemini `gemini-3.5-flash-lite` / `gemini-3.5-flash` / `gemini-3.1-pro-preview` (Gemini 2.5 đã ngừng cho người dùng mới), DeepSeek `deepseek-v4-flash` / `deepseek-v4-pro`, Qwen `qwen-flash` / `qwen-plus` / `qwen-max`. Xác minh với từng provider trước khi chạy thật.
 
@@ -169,7 +169,7 @@ Chưa có trong code
 
 Nguồn: `requirement/14-tro-ly-ai.md:64`
 
-Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/migrations/1766160000000-ai-summaries.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-crm-tools.ts`, `backend/src/modules/ai/ai-memory.service.ts`, `backend/src/modules/ai/ai-memory.ts`, `backend/src/modules/ai/ai-providers.ts`, `backend/src/modules/ai/ai-pseudonymizer.spec.ts`, `backend/src/modules/ai/ai-pseudonymizer.ts`, `backend/src/modules/ai/ai-suggestions.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `backend/test/ai-automation.e2e-spec.ts`, `backend/test/ai-chat.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/migrations/1766160000000-ai-summaries.ts`, `backend/src/modules/ai/adapters/ai-providers.constants.ts`, `backend/src/modules/ai/chat/ai-summary.service.ts`, `backend/src/modules/ai/crm-context/crm-format.rules.ts`, `backend/src/modules/ai/crm-context/crm-tools.tool.ts`, `backend/src/modules/ai/memory/ai-memory-learning.service.ts`, `backend/src/modules/ai/memory/ai-memory.rules.ts`, `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`, `backend/src/modules/ai/suggestions/ai-suggestions.rules.ts`, `backend/src/modules/ai/suggestions/ai-suggestions.service.ts`, `backend/src/modules/ai/test/e2e/automation.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `backend/src/modules/ai/test/unit/pseudonymizer.spec.ts`
 
 - **AI-19** Provider không bao giờ biết người đó là ai. Trước khi văn bản rời nền tảng:
   - người và hợp đồng thành token theo hội thoại: khách `K`, lead `L`, người thân `N`, đại lý / đồng nghiệp `A`, hợp đồng `P`, ổn định qua các lượt (bảng token → `{type, ref, name}` lưu trên hội thoại);
@@ -181,7 +181,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:64`
 
 Nguồn: `requirement/14-tro-ly-ai.md:69`
 
-Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/ai-chat.controller.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-pseudonymizer.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `backend/test/ai-chat.e2e-spec.ts`, `frontend/src/lib/aiStream.ts`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/chat/ai-chat.controller.ts`, `backend/src/modules/ai/chat/ai-chat.queries.ts`, `backend/src/modules/ai/chat/ai-conversations.service.ts`, `backend/src/modules/ai/chat/ai-turn.service.ts`, `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `frontend/src/lib/aiStream.ts`, `frontend/src/lib/types.ts`
 
 - **AI-20** Trình duyệt nhận bảng token → tên thật của hội thoại và hiển thị token thành tên (kể cả token gộp `[K1, K2]`). Tin nhắn trợ lý lưu kèm token; tin nhắn người dùng lưu như đã gõ.
 
@@ -189,7 +189,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:69`
 
 Nguồn: `requirement/14-tro-ly-ai.md:70`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-pseudonymizer.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`
 
 - **AI-21** Tên gõ tay mà CRM không biết thì không nhận diện được; chân ngăn kéo có ghi chú.
 
@@ -205,7 +205,7 @@ Chưa có trong code
 
 Nguồn: `requirement/14-tro-ly-ai.md:74`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-crm-tools.ts`, `backend/src/modules/ai/ai-usage.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-answer.service.ts`, `backend/src/modules/ai/crm-context/crm-tools.tool.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `backend/src/modules/ai/usage/ai-usage.rules.ts`
 
 - **AI-23** Công cụ cho ASSISTANT / OPS / CUSTOM (khi `tools` bật) với LOOKUP, KNOWLEDGE, ANALYSIS, PLANNING, CREATIVE; tối đa 4 vòng công cụ mỗi câu trả lời; vòng cuối không có công cụ (buộc trả lời):
   | Công cụ | Input | Trả về (đã ẩn danh) |
@@ -222,7 +222,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:74`
 
 Nguồn: `requirement/14-tro-ly-ai.md:84`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-crm-tools.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-answer.service.ts`, `backend/src/modules/ai/crm-context/crm-format.rules.ts`, `backend/src/modules/ai/crm-context/crm-tools.tool.ts`, `backend/src/modules/ai/crm-context/lead.tool.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`
 
 - **AI-24** Input công cụ kiểm tra bằng Zod; sai → trả lỗi cho mô hình; token lạ → "Không tìm thấy …".
 
@@ -310,7 +310,7 @@ Chưa có trong code
 
 Nguồn: `requirement/14-tro-ly-ai.md:101`
 
-Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-pseudonymizer.ts`, `backend/src/modules/ai/ai-usage.ts`, `backend/test/ai-chat.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/chat/ai-chat.queries.ts`, `backend/src/modules/ai/chat/ai-turn.service.ts`, `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`, `backend/src/modules/ai/usage/ai-usage.queries.ts`, `backend/src/modules/ai/usage/ai-usage.rules.ts`
 
 - **AI-35** Hội thoại: người dùng, trợ lý, ngữ cảnh + ref, tiêu đề (câu hỏi đầu, ≤ 80 ký tự; luyện tập = "Luyện xử lý từ chối"), bảng token, thiết lập luyện tập, điểm, thời điểm. Tin nhắn: vai, nội dung, loại việc, provider, mô hình, token vào / ra, nguồn, thời điểm.
 
@@ -318,7 +318,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:101`
 
 Nguồn: `requirement/14-tro-ly-ai.md:102`
 
-Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/ai-chat.controller.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/test/ai-chat.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/chat/ai-chat.controller.ts`, `backend/src/modules/ai/chat/ai-conversations.service.ts`, `backend/src/modules/ai/test/e2e/chat.e2e-spec.ts`
 
 - **AI-36** Xóa hội thoại: xóa nội dung tin nhắn, giữ số token cho báo cáo sử dụng.
 
@@ -334,7 +334,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:103`
 
 Nguồn: `requirement/14-tro-ly-ai.md:104`
 
-Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/ai-chat-models.spec.ts`, `backend/src/modules/ai/ai-chat-models.ts`, `backend/src/modules/ai/ai-chat.service.ts`, `backend/src/modules/ai/ai-usage.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766073600000-ai-conversations.ts`, `backend/src/modules/ai/adapters/ai-chat-model.adapter.ts`, `backend/src/modules/ai/chat/ai-chat.types.ts`, `backend/src/modules/ai/chat/ai-turn.service.ts`, `backend/src/modules/ai/test/unit/ai-chat-model.spec.ts`, `backend/src/modules/ai/usage/ai-usage.queries.ts`, `backend/src/modules/ai/usage/ai-usage.rules.ts`
 
 - **AI-38** **NEW**: chi phí ước tính theo mô hình (bảng giá theo provider, Platform Admin sửa); cảnh báo Chủ GA ở 80% và 100% ngân sách.
 

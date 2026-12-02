@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:14`
 
-Đã trích dẫn trong: `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/success-import/success-import.service.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
 
 - **CUS-1** Khách hàng đến từ hai nguồn [Cooked, ghi đè CUS-1 bản 2.0]:
   1. **Nhập Success** (02_Clients, hoặc gián tiếp qua dòng hợp đồng / hồ sơ) - nguồn chuẩn;
@@ -19,7 +19,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:14`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:18`
 
-Đã trích dẫn trong: `backend/src/migrations/1765814400000-drop-dconnect.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.ts`, `frontend/src/components/TierBadge.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1765814400000-drop-dconnect.ts`, `backend/src/modules/clients/care/care-signals.rules.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `frontend/src/components/TierBadge.tsx`, `frontend/src/lib/types.ts`
 
 - **CUS-2** Trường khách hàng từ Success: mã, tên, hạng (Thân thiết, Bạc, Vàng, Kim Cương), số HĐ còn / mất hiệu lực, ngày sinh, giới tính, hôn nhân (Độc thân, Đã kết hôn, Ly hôn), điểm thưởng, dùng D-Connect + lần đăng nhập gần nhất, "Đã cập nhật Căn cước" (chỉ cờ Có / Chưa, không bao giờ lưu số), đăng ký eKYC + thời điểm, ngày-tháng sinh (`dd/mm`), nhóm tuổi (<18, 18-29, 30-39, 40-49, 50-59, 60+).
 
@@ -27,7 +27,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:18`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:19`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/success-import.service.ts`
 
 - **CUS-3** **Trường GA tự quản lý** (không file Success nào ghi hay xóa) [Cooked]:
   - `clients.phone`: số điện thoại khách hàng, chuẩn hóa `0xxxxxxxxx` như số lead (`400 invalid_phone` nếu sai); được tìm trong danh sách khách hàng cùng tên và mã; được dùng cho gợi ý liên kết lead (LEAD-32); che trong audit.
@@ -37,7 +37,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:19`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:25`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-links.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/clients/lead-links.controller.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/import-batches.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/clients/lead-link/lead-links.controller.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/shared/client-links.queries.ts`, `backend/src/modules/clients/shared/client-links.rules.ts`, `backend/src/modules/clients/shared/client-links.service.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/success-import.queries.ts`, `backend/src/modules/clients/success-import/success-import.service.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/commit/write-steps.service.ts`, `backend/src/modules/imports/test/e2e/commit-batches.e2e-spec.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/link/lead-link.queries.ts`, `backend/src/modules/leads/shared/lead-reassign.service.ts`
 
 - **CUS-4** Liên kết khách hàng - đại lý (`agentLinks`, nguồn):
   | Nguồn | Tạo khi | Cho thấy | Cho sở hữu |
@@ -53,7 +53,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:25`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:34`
 
-Đã trích dẫn trong: `backend/src/common/rbac.spec.ts`, `backend/src/common/rbac.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/clients/products.controller.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/client-records.e2e-spec.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`, `backend/test/policy-details.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/components/PolicyDetail.tsx`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/access/privacy/contact-privacy.rules.ts`, `backend/src/modules/access/test/unit/permissions.spec.ts`, `backend/src/modules/clients/assignment/client-assignment.controller.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-care.controller.ts`, `backend/src/modules/clients/family/client-family.controller.ts`, `backend/src/modules/clients/lead-link/lead-link-suggestions.service.ts`, `backend/src/modules/clients/list/client-list.controller.ts`, `backend/src/modules/clients/list/client-list.queries.ts`, `backend/src/modules/clients/policies/client-policies.controller.ts`, `backend/src/modules/clients/policies/policy-contact.service.ts`, `backend/src/modules/clients/policies/product-policies.service.ts`, `backend/src/modules/clients/profile/client-detail.service.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/records/client-records.service.ts`, `backend/src/modules/clients/shared/client.access.ts`, `backend/src/modules/clients/shared/client.queries.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/policies-details.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/records.e2e-spec.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/products/catalog/products.controller.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/components/PolicyDetail.tsx`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductDetailPage.tsx`
 
 - **CUS-5** **Thấy**: khách hàng trong scope khi có liên kết bất kỳ ở bảng trên với một đại lý trong scope (FC: của mình; quản lý: tuyến; Chủ GA: tất cả). Marketing và Admin không thấy trang khách hàng (view che dữ liệu riêng, PDP-4).
 
@@ -61,7 +61,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:34`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:35`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-links.ts`, `backend/src/modules/clients/client-records.controller.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/src/modules/work/work.controller.ts`, `backend/test/client-records.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/profile/client-detail.service.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/records/client-records.controller.ts`, `backend/src/modules/clients/records/client-records.service.ts`, `backend/src/modules/clients/shared/client-links.rules.ts`, `backend/src/modules/clients/shared/client.access.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/records.e2e-spec.ts`, `backend/src/modules/work/reminders/care-signals.service.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`
 
 - **CUS-6** **Sở hữu**: đại lý có liên kết cho sở hữu (bảng trên). **Chủ GA được coi là sở hữu mọi khách hàng của GA** (sửa được mọi khách) [Cooked]. Quản lý tuyến chỉ đọc khách của tuyến dưới (kèm giải thích). Không sở hữu mà sửa → `403 client_not_yours`.
 
@@ -69,7 +69,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:35`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:36`
 
-Đã trích dẫn trong: `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/list/client-list.dto.ts`, `backend/src/modules/clients/list/client-list.queries.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`
 
 - **CUS-7** "Khách hàng của" trên danh sách = khách mà đại lý được chọn **sở hữu** (không tính `CLIENTS_SHEET_SCOPE`), để danh sách cá nhân của quản lý / Chủ GA không biến thành cả GA [Cooked].
 
@@ -77,7 +77,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:36`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:37`
 
-Đã trích dẫn trong: `backend/src/migrations/1766332800000-ai-reader-role.ts`, `backend/src/modules/ai/ai-db.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-records.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/ai-assistant-tools.e2e-spec.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/components/PolicyParts.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1766332800000-ai-reader-role.ts`, `backend/src/modules/ai/crm-context/ai-db.service.ts`, `backend/src/modules/ai/test/e2e/crm-context.e2e-spec.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/lead-link/lead-link.queries.ts`, `backend/src/modules/clients/list/client-list.controller.ts`, `backend/src/modules/clients/policies/client-policies.controller.ts`, `backend/src/modules/clients/policies/policy-contact.service.ts`, `backend/src/modules/clients/policies/policy.queries.ts`, `backend/src/modules/clients/policies/product-policies.service.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/records/client-records.service.ts`, `backend/src/modules/clients/shared/client.queries.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/products/catalog/product-catalog.service.ts`, `backend/src/modules/products/test/e2e/catalog.e2e-spec.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/components/PolicyParts.tsx`
 
 - **CUS-8** Chỉ hiện các hợp đồng của khách nằm trong scope người xem, kèm mọi đại lý và tỉ lệ chia của từng hợp đồng.
 
@@ -85,7 +85,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:37`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:38`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-crm-tools.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`, `frontend/src/lib/queries.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/crm-context/client.tool.ts`, `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/clients/profile/client-detail.service.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `frontend/src/lib/queries.ts`
 
 - **CUS-9** Mở trang khách hàng ghi `VIEW_CLIENT`.
 
@@ -93,7 +93,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:38`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:77`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-links.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client-links.rules.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`
 
 - **CUS-10** Trường hợp đồng: số, mã PO, mã LI chính, đại lý phục vụ, tên PO / LI (+ chuẩn hóa), trạng thái (như Success ghi, ví dụ "Đang hiệu lực"; mất hiệu lực khớp theo "mất hiệu lực"), ngày hiệu lực, ngày đáo hạn, định kỳ, ngày đến hạn phí, phí dự tính, phí cơ bản, phí chưa đóng, nợ APL, có người thụ hưởng.
 
@@ -101,7 +101,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:77`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:78`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/manual-clients.e2e-spec.ts`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/lib/clientLabels.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/profile/client-profile.rules.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/lib/clientLabels.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductDetailPage.tsx`
 
 - **CUS-11** Vai trò: `PO`, `LI` (LI chính và người được bảo hiểm của từng sản phẩm), `BEN` (đã mô hình, chưa có cột nguồn; **OPEN**). Một khách có thể giữ nhiều vai trò trên nhiều hợp đồng. Liên kết PO / LI từ lần nhập mới thay liên kết cũ (liên kết cũ kết thúc, giữ lịch sử).
 
@@ -109,7 +109,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:78`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:79`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
 
 - **CUS-12** Hợp đồng chia cho nhiều đại lý: quy tắc nhập ở file 12. Đại lý phục vụ = đại lý hiện hành có tỉ lệ lớn nhất; bằng nhau → giữ đại lý phục vụ hiện tại, rồi theo thứ tự trong file. Mọi đại lý của hợp đồng chia thấy hợp đồng với mọi tỉ lệ.
 
@@ -117,7 +117,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:79`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:80`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/campaigns/campaigns.service.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/clients/lead-link.ts`, `backend/src/modules/reports/reports.service.ts`, `frontend/src/pages/ClientDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/lead-link/lead-link.queries.ts`, `backend/src/modules/clients/lead-link/lead-link.rules.ts`, `backend/src/modules/clients/profile/client-profile.queries.ts`, `backend/src/modules/clients/shared/client-lookups.queries.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/reports/funnel/funnel.queries.ts`, `frontend/src/pages/ClientDetailPage.tsx`
 
 - **CUS-13** Hồ sơ YCBH: số hồ sơ, số hợp đồng, đại lý, mã khách, tên PO, ngày tạo / nhận / phát hành, trạng thái (Đã phát hành hợp đồng, Đã hủy Hồ sơ YCBH, Đang chờ phát hành hợp đồng, Đang chờ NB hủy hồ sơ YCBH, Đang chờ NB xử lý, Đang chờ Thư thỏa thuận/Bổ sung thông tin), mã sản phẩm, APE.
 
@@ -125,7 +125,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:80`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:117`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/clients.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/care/care-signals.rules.ts`, `backend/src/modules/clients/list/client-list.controller.ts`, `backend/src/modules/clients/list/client-list.dto.ts`, `backend/src/modules/clients/list/client-list.queries.ts`, `backend/src/modules/clients/list/client-list.service.ts`, `backend/src/modules/clients/list/client-list.view.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientsPage.tsx`
 
 - **CUS-14** Danh sách:
   - "Khách hàng của": chọn nhiều đại lý (mặc định khách đại lý đang đăng nhập **sở hữu**; quản lý tích FC của tuyến hoặc "Tất cả trong nhóm"; Chủ GA có "Xem toàn bộ khách hàng của GA"; server chỉ giữ đại lý trong scope; ẩn với reach OWN).
@@ -138,7 +138,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:117`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:123`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/client-assign.e2e-spec.ts`, `frontend/src/components/ClientHistory.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/clients/care/client-insights.view.ts`, `backend/src/modules/clients/care/import-files.service.ts`, `backend/src/modules/clients/profile/client-detail.service.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/imports/shared/import-lookups.queries.ts`, `frontend/src/components/ClientHistory.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientDetailPage.tsx`
 
 - **CUS-15** Chi tiết - tab [Cooked]:
   - **Khách hàng & hợp đồng** (một tab trả lời cả hai): trái "Thông tin khách hàng" (các trường hồ sơ, số điện thoại "Do GA tự quản lý", nhãn "Do tư vấn viên nhập tay, chưa có trong file Success" nếu khách nhập tay; nút "Sửa thông tin") + "Quyền lợi bảo hiểm"; phải "Cơ hội chăm sóc" + "Ghi chú"; bên dưới "Hợp đồng (n)" (thẻ hợp đồng: số, trạng thái, vai trò, đại lý và tỉ lệ, đại lý phục vụ, ngày, định kỳ, phí, phí chưa đóng, APL, các chương trình với người được bảo hiểm, nhóm, số tiền, thời hạn, phí; nút "Thêm hợp đồng", "Sửa hợp đồng") và bảng hồ sơ YCBH.
@@ -150,6 +150,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:123`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:130`
 
-Đã trích dẫn trong: `backend/src/modules/reports/reports.service.ts`, `backend/test/reports.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/reports/activities/activity-details.service.ts`, `backend/src/modules/reports/activities/activity-details.view.ts`, `backend/src/modules/reports/test/e2e/activities.e2e-spec.ts`
 
 - **CUS-16** Marketing có "Danh mục khách hàng (ẩn danh)": khách / hợp đồng / hồ sơ đã che (PDP-4) để phân tích danh mục (cơ cấu sản phẩm, phí, mất hiệu lực) và chọn phân khúc cho chiến dịch. Không truy ngược danh tính; xuất đã che và có audit.

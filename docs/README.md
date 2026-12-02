@@ -10,7 +10,7 @@
 | [decisions.md](decisions.md) | Dự án khác đặc tả ở đâu và vì sao | Khi có quyết định mới |
 | [open-questions.md](open-questions.md) | Việc nào đang chờ Product Owner hoặc DLVN trả lời | Khi có câu hỏi hoặc câu trả lời |
 | [thiet-ke-he-thong.md](thiet-ke-he-thong.md) | Thiết kế hệ thống đích: PostgreSQL, Redis, BullMQ, worker, WebSocket; công nghệ cho từng chức năng; nhất quán và bảo mật dữ liệu | Khi đổi kiến trúc hoặc có số đo mới |
-| [kien-truc-backend.md](kien-truc-backend.md) | Bản đánh giá cũ trên MongoDB, chỉ còn giá trị tham khảo về điểm nghẽn của code hiện tại | Không cập nhật nữa |
+| [kien-truc-backend.md](kien-truc-backend.md) | Kiến trúc backend: khuôn của một module, định nghĩa từng loại file, nguyên tắc viết code, test theo module, sơ đồ tách từng module, lộ trình chuyển đổi | Khi đổi cấu trúc code hoặc thêm nghiệp vụ |
 | [requirements/INDEX.md](requirements/INDEX.md) | Quy tắc nào nằm ở đâu, đã làm tới đâu | Sinh tự động |
 | [requirements/rules/](requirements/rules/) | Nguyên văn quy tắc theo từng miền (LEAD, USER, IMP...) | Sinh tự động |
 

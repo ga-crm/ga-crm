@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:113`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-insights.spec.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/WelcomePanel.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/pages/ReportsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/care/care-signals.rules.ts`, `backend/src/modules/clients/list/client-list.controller.ts`, `backend/src/modules/clients/list/client-list.dto.ts`, `backend/src/modules/clients/list/client-list.queries.ts`, `backend/src/modules/clients/list/client-list.service.ts`, `backend/src/modules/clients/list/client-list.view.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-insights.spec.ts`, `backend/src/modules/reports/care/care.queries.ts`, `backend/src/modules/reports/care/care.service.ts`, `frontend/src/components/WelcomePanel.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/pages/ReportsPage.tsx`
 
 - **SIG-1** Tab danh sách khách hàng có đếm (0 khi không có, không phải trống): "Đến hạn phí 30 ngày" (`due`), "Nợ phí / APL" (`debt`), "Đáo hạn 12 tháng" (`maturity`), "Sinh nhật tháng này" (`birthday`), "Có HĐ mất hiệu lực" (`lapsed`).
 
@@ -16,6 +16,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:113`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:114`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/notifications/notification-rules.spec.ts`, `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/src/modules/work/work.controller.ts`, `backend/src/modules/work/work.dto.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/notifications.e2e-spec.ts`, `frontend/src/components/ClientCare.tsx`, `frontend/src/components/Tasks.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/shared/client-lookups.queries.ts`, `backend/src/modules/notifications/shared/notification.rules.ts`, `backend/src/modules/notifications/test/e2e/delivery.e2e-spec.ts`, `backend/src/modules/notifications/test/unit/notification-rules.spec.ts`, `backend/src/modules/tenants/test/unit/quiet-hours.spec.ts`, `backend/src/modules/work/reminders/care-signals.service.ts`, `backend/src/modules/work/reminders/reminders.job.ts`, `backend/src/modules/work/shared/task.entities.ts`, `backend/src/modules/work/tasks/task.dto.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`, `backend/src/modules/work/tasks/tasks.service.ts`, `frontend/src/components/ClientCare.tsx`, `frontend/src/components/Tasks.tsx`
 
 - **SIG-2** **NEW**: một chạm "Tạo việc" từ tín hiệu; job ban đêm báo đại lý tín hiệu mới (phí đến hạn trong 7 ngày, sinh nhật trong 3 ngày).

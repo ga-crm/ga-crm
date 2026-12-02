@@ -1,6 +1,6 @@
 # Thiết kế hệ thống GA CRM
 
-Ngày lập: 11/11/2026. Đây là đề xuất để thảo luận, chưa có code nào đi kèm. Tài liệu thay cho phần kỹ thuật trong `requirement/02-kien-truc-va-cong-nghe.md` và cho `docs/kien-truc-backend.md`. Hai thứ vẫn giữ nguyên: quy tắc nghiệp vụ (mã LEAD-, USER-, CMT-...) và các nguyên tắc bắt buộc trong `CLAUDE.md`.
+Ngày lập: 11/11/2026. Đây là đề xuất để thảo luận, chưa có code nào đi kèm. Tài liệu thay cho phần kỹ thuật trong `requirement/02-kien-truc-va-cong-nghe.md`. Cấu trúc code của backend (module, thư mục, loại file) nằm ở [kien-truc-backend.md](kien-truc-backend.md), làm lại ngày 01/12/2026. Hai thứ vẫn giữ nguyên: quy tắc nghiệp vụ (mã LEAD-, USER-, CMT-...) và các nguyên tắc bắt buộc trong `CLAUDE.md`.
 
 ## 0. Giả định và cách đọc
 
@@ -288,6 +288,8 @@ Relay là chỗ duy nhất được giữ transaction trong lúc gọi Redis, v�
 
 Bảng `outbox` là bảng hệ thống, không bật RLS: relay đọc mọi tenant nhưng không trả dữ liệu cho người dùng. Role của relay chỉ có quyền trên `outbox`.
 
+Bản đã làm (G7 bước 2, chi tiết ở mục 13.1) khác mấy điểm nhỏ: bảng **có** RLS, nhưng chỉ để chặn API ghi dòng cho GA khác (`crm_app` chỉ được `INSERT` đúng tenant của mình, không đọc được); relay dùng role `crm_platform` (bỏ qua RLS) chứ chưa có role riêng chỉ có quyền trên `outbox`. `jobId` là `outbox-<id>` vì BullMQ 6 không nhận dấu `:` trong id tự đặt. Relay chỉ thêm job, chưa publish sự kiện realtime (các sự kiện `leads.changed`... vẫn đi bằng `afterCommit`). Relay chỉ lấy dòng của các topic mà tiến trình đang chạy biết, chạy bằng một Job Scheduler mỗi giây trên queue riêng `outbox`.
+
 ### 5.5 Idempotency
 
 | Lớp | Cách làm |
@@ -485,27 +487,11 @@ Chat 1:1, chat nhóm và trạng thái trực tuyến (Redis bitmap) được đ
 
 ## 10. Cấu trúc source code
 
-Từ 16/11/2026 thư mục gốc gồm `backend/` (API) và `frontend/` (web), không còn `apps/`. Sơ đồ đích bên dưới theo cấu trúc đó.
+**Backend:** định nghĩa duy nhất nằm ở [kien-truc-backend.md](kien-truc-backend.md) (làm lại ngày 01/12/2026): khuôn của một module, định nghĩa từng loại file, nguyên tắc viết code, thư mục test của từng module, sơ đồ tách từng module và lộ trình chuyển đổi. Sơ đồ thư mục backend từng nằm ở mục này (`api/`, `application/`, `domain/`, `infrastructure/`) đã bỏ.
+
+Phần còn lại của repo, từ 16/11/2026 thư mục gốc gồm `backend/` (API) và `frontend/` (web), không còn `apps/`:
 
 ```text
-backend/src/
-    main.ts  realtime.ts  worker.ts      # ba entrypoint, một bản build
-    core/                                # không chứa nghiệp vụ
-      tenancy/        scope, set_config trong transaction
-      security/       guard, decorator, rate limit, masking
-      persistence/    db client, transaction, outbox, idempotency
-      messaging/      queue, realtime publisher, domain events
-      errors/  observability/  config/
-    modules/
-      leads/
-        leads.module.ts
-        leads.api.ts                     # service công khai, chỉ file này được import từ ngoài
-        api/            leads.controller.ts  dto/ (đầu vào)  views/ (DTO đầu ra, che dữ liệu)
-        application/    commands/ (assign, change-stage, remove, merge)  queries/ (list, board, detail)
-        domain/         lead-rules.ts  lead-stages.ts  events.ts      # hàm thuần
-        infrastructure/ leads.table.ts  leads.repository.ts
-        jobs/           sla-reminder.processor.ts
-        realtime/       lead-room.policy.ts
 frontend/src/
     app/              router, providers, shell, kết nối socket
     shared/           ui kit, i18n, api client, hooks
@@ -514,13 +500,6 @@ packages/
   contracts/          type sinh từ OpenAPI, mã lỗi, tên sự kiện realtime
   db/                 (sau) entity và migration dùng chung khi có workspaces; hiện nằm trong backend
 ```
-
-Quy tắc ranh giới, kiểm tra trong CI bằng dependency-cruiser:
-
-- `domain/` không import framework.
-- Module khác chỉ import `<module>.api.ts`.
-- `jobs/` chỉ nạp trong worker, `realtime/` chỉ nạp trong tiến trình realtime.
-- `api/` không gọi queue trực tiếp, mà ghi outbox qua `application/`.
 
 ---
 
@@ -579,6 +558,91 @@ Cách xác định số máy, không đoán trước:
 | **5. Kiểm chứng** | k6 đủ kịch bản, observability, diễn tập khôi phục, kiểm thử xâm nhập | Đạt mục 12 với số máy đã tính |
 
 Nếu giả định G1 sai (đã có dữ liệu thật trên MongoDB), cần thêm hai bước: script chuyển dữ liệu theo tenant có đối soát số lượng và checksum, và một khoảng bảo trì ngắn cho mỗi GA. Không chạy hai database song song cho cùng một nghiệp vụ, vì audit phải nằm cùng transaction.
+
+### 13.1 Tiến độ giai đoạn 3-4 (G7)
+
+Chủ dự án chọn làm đủ theo thiết kế (03/12/2026). Việc chia năm bước, mỗi bước một lần làm: (1) tiến trình worker và nền BullMQ, (2) outbox và relay, (3) worker-heavy và nhập file, (4) tiến trình realtime, (5) các queue còn lại (`signals`, `maintenance`, `job_failures`). Niêm phong audit (`audit-seal`, mục 5.6) nằm ngoài G7 vì còn chờ Product Owner và pháp chế.
+
+**Bước 1. Worker và nền BullMQ (xong 03/12/2026)**
+
+Bốn việc định kỳ trước đây chạy bằng `setInterval` bên trong API nay chạy trong tiến trình **worker** bằng BullMQ Job Scheduler. API không còn chạy việc nào trong bốn việc này.
+
+| Tiến trình | Lệnh | Làm gì |
+|---|---|---|
+| `api` | `node dist/main.js` (máy dev: `npm run dev:api`) | Như trước, trừ bốn việc định kỳ. Không ghi scheduler, không xử lý job nào |
+| `worker` | `node dist/worker.js`, tùy chọn `--queues=a,b` (máy dev: `npm run dev:worker`) | Chạy processor và scheduler của các queue nó phục vụ. Không mở cổng HTTP, không có socket gateway. Mặc định phục vụ mọi queue của tiến trình `worker` |
+
+| Queue (mục 8.1) | Concurrency | Việc định kỳ | Lịch (giờ Việt Nam) | File |
+|---|---|---|---|---|
+| `reminders` | 1 | `reminders`: nhắc việc mỗi phút và vòng buổi sáng | `* * * * *` | `work/reminders/reminders.job.ts` |
+| `notifications` | 20 | `chat-notices`: báo tin nhắn chưa đọc 5 phút, dọn file chưa gửi | `* * * * *` | `chat/notices/chat-notices.job.ts` |
+| `ai` | 1 | `ai-automation`: việc trợ lý AI tự làm | `* * * * *` | `ai/automation/ai-automation.job.ts` |
+| `maintenance` | 1 | `stalled-imports`: đóng lần ghi theo lô đã dừng quá 10 phút | `*/5 * * * *` | `imports/commit/stalled-imports.job.ts` |
+
+Cách chạy:
+
+- Mỗi `.job.ts` khai báo việc của mình lúc khởi động (`QueueService.schedule` trong `onModuleInit`). Khai báo chỉ ghi lại hàm xử lý trong bộ nhớ, chưa đụng Redis. Chỉ `worker.ts` gọi `QueueService.start`: ghi scheduler vào Redis (`upsertJobScheduler`, `tz: Asia/Ho_Chi_Minh`), xóa scheduler không còn khai báo, rồi mở một BullMQ worker cho mỗi queue có processor. Vì vậy API và test không bao giờ chạy scheduler hay processor nào.
+- Nội dung việc không đổi. Các hàm test vẫn gọi giữ nguyên: `RemindersJob.tick(now)`, `ChatNoticesJob.tick(now)`, `AiAutomationJob.tick(now)`, `StalledImportsJob.closeStalled(now)`. Job chỉ mang `{}`, không có dữ liệu cá nhân.
+- Khi nhận SIGTERM (hoặc Ctrl+C), worker chờ các job đang chạy xong (`worker.close()`), rồi mới đóng kết nối database và Redis (mục 8.2).
+- **Khóa `job_locks` (`claimLease`) vẫn giữ** ở `reminders`, `chat-notices`, `ai-automation`. BullMQ đã bảo đảm mỗi lượt của scheduler chỉ có một job, nhưng khóa vẫn chặn hai lượt bắt đầu trong cùng một phút trong ba trường hợp: chạy hai worker, job bị coi là treo rồi chạy lại, và lúc deploy khi API của bản cũ (còn `setInterval`) chạy song song với worker của bản mới. Khóa chỉ là một dòng SQL mỗi phút. `stalled-imports` không cần khóa: đóng một lần nhập là một câu `UPDATE ... WHERE status = 'COMMITTING'`, lượt thứ hai không còn gì để đóng.
+- **Sự kiện realtime từ worker**: worker không giữ socket nào. `worker.ts` gắn cho `RealtimeService` một `RedisPublisher` (`modules/realtime/publisher/redis-publisher.adapter.ts`): một server Socket.IO không mở cổng, dùng cùng `@socket.io/redis-adapter` như API. Sự kiện worker phát đi qua Redis tới socket mà API đang giữ; `fetchSockets` (kiểm người dùng còn kết nối không) cũng hỏi được các bản API. Nhờ vậy `RealtimeService` chạy giống nhau ở cả hai tiến trình. Không dùng `@socket.io/redis-emitter` vì emitter không có `fetchSockets`, và cách này không cần thêm gói. Worker thiếu `REDIS_URL` thì sự kiện không tới trình duyệt (worker ghi cảnh báo lúc khởi động).
+
+Cấu hình và hạ tầng:
+
+| Mục | Giá trị |
+|---|---|
+| Biến mới | `QUEUE_REDIS_URL`: Redis / Valkey riêng cho BullMQ (mục 7). Để trống thì máy dev và test dùng `REDIS_URL`. Production: worker từ chối khởi động nếu thiếu. API không cần biến này ở bước 1 |
+| Docker | Dịch vụ `valkey-queue` (cổng 6381, `noeviction`, AOF `everysec`, volume `valkey_queue_data`); `npm run db:up` bật cùng các dịch vụ khác. `.env.example` có `QUEUE_REDIS_PORT`, `QUEUE_REDIS_URL` |
+| Gói npm | `bullmq` 6.7.7 (ghim đúng phiên bản, phát hành 17/11/2026). BullMQ 6 dùng `ioredis` có sẵn của dự án |
+| Deploy | `deploy/systemd/ga-crm-worker.service` (người dùng `gacrm-api`, sandbox như API, chờ tối đa 90 giây khi tắt). `setup-server.sh` cài và bật unit, thêm quyền sudo khởi động lại / dừng worker và đọc log, thêm `QUEUE_REDIS_URL` vào `.env` nếu chưa có. `remote-deploy.sh` bật `valkey-queue`, dừng ngay từ đầu nếu server chưa chạy lại `setup-server.sh`, khởi động lại worker sau API, coi worker là hỏng nếu nó không chạy liền 10 giây, và khi quay về một bản cũ chưa có `dist/worker.js` thì dừng worker (bản cũ tự chạy việc nền trong API). VPS đã dựng trước G7 phải chạy lại `setup-server.sh` một lần (`deploy/README.md`) |
+| Máy dev | `npm run dev:worker` biên dịch vào `backend/dist-worker` (`tsconfig.worker.json`), để không xóa `dist` của `dev:api` đang chạy |
+
+File mới: `core/queue/queues.ts` (danh sách queue, chọn queue theo `--queues`, chọn URL Redis), `core/queue/queue.service.ts`, `core/queue/queue.module.ts`, `core/queue/queues.spec.ts`; `src/app.features.ts` (các module dùng chung cho API và worker, cùng thứ tự cũ nên tài liệu OpenAPI không đổi), `src/worker.module.ts`, `src/worker.ts`; `modules/realtime/publisher/redis-publisher.adapter.ts`; `backend/test/worker.e2e-spec.ts`.
+
+Test: không cần hàm hỗ trợ mới, vì test vẫn gọi thẳng vòng của từng việc như trước; không bộ test cũ nào phải sửa. Bộ mới `test/worker.e2e-spec.ts` chứng minh: API không ghi scheduler nào vào Redis; worker ghi đúng bốn scheduler theo giờ Việt Nam và xóa scheduler cũ; một job trên queue chạy đúng vòng của module; job không ai khai báo hỏng ngay, không thử lại; thông báo do worker tạo tới đúng socket người nhận trên API qua Redis, GA khác không nhận (TEN-7).
+
+Khác với thiết kế ở mục 8 và 9, và lý do:
+
+- **Worker nạp mọi module**, không chỉ các `.job.ts` (mục 12 của `kien-truc-backend.md`). Bốn việc gọi service của gần hết các module (thông báo, lead, khách, cài đặt GA, AI), nên tách riêng không đáng. Worker khởi động bằng `NestFactory.createApplicationContext`: không có HTTP server nên controller được tạo ra nhưng không phục vụ gì; không có guard, không có throttler; socket gateway không được gắn vào server nào.
+- **Lượt định kỳ chỉ thử một lần** ở mọi queue (lượt sau bù), kể cả queue có số lần thử lớn hơn ở mục 8.1. Số lần thử của queue dùng cho job thêm bằng `QueueService.add` (bước 2 trở đi).
+- `ai` chạy 1 job một lúc cho tới khi đo được hạn mức nhà cung cấp. `chat-notices` nằm ở `notifications` vì nó tạo thông báo; `stalled-imports` ở `maintenance`.
+- Hai vòng nhỏ khác vẫn chạy trong mỗi tiến trình như trước: vòng trạng thái trực tuyến (chỉ xét socket của chính tiến trình, nên ở worker không làm gì) và ảnh chụp DAU mỗi giờ (có khóa Redis nên chỉ một tiến trình làm). Bước 5 có thể chuyển ảnh chụp DAU sang `maintenance`.
+- `StalledImportsJob` vẫn bỏ qua lần nhập mà `ImportCommitService.isRunning` thấy đang chạy, nhưng hàm này chỉ biết lần ghi của tiến trình mình. Lần ghi theo lô vẫn chạy trong API ở bước 1, nên ở worker thứ bảo vệ thật là quy tắc "10 phút không tiến" (mỗi lô cập nhật `updated_at`). Bước 3 phải thay bằng trạng thái job trên queue `imports`.
+
+Thời điểm thay đổi: các vòng chạy đúng đầu mỗi phút (và mỗi 5 phút) theo giờ Việt Nam, thay vì 60 giây sau lúc API khởi động. Máy dev không chạy worker thì việc nền không xảy ra. Production: worker dừng thì nhắc việc và thông báo nền chờ tới khi worker chạy lại.
+
+**Bước 2. Outbox và relay (xong 03/12/2026)**
+
+Thông báo do thao tác của người dùng sinh ra không còn được tạo trong request. Request ghi thay đổi, audit và **một dòng `outbox`** trong cùng một transaction (mục 2.2); worker đọc dòng đó, tạo thông báo và đẩy `notification.new` tới chuông. Người dùng nhận phản hồi như cũ; thông báo tới chậm khoảng 1-2 giây.
+
+| Phần | Cách làm |
+|---|---|
+| Bảng | Bảng `outbox` có sẵn từ migration `1762876800000-foundation.ts` và khớp mục 5.4 (`id bigint` identity, `topic`, `payload jsonb`, `published_at`, chỉ mục một phần `outbox_pending_idx` trên dòng chưa gửi). Quyền đúng như cần: `crm_app` chỉ `INSERT` (không `RETURNING`, không đọc), `crm_platform` đọc / sửa / xóa. **Không cần migration mới** |
+| Ghi | `NotificationsService.notifyLater(scope, userIds, input, db)` và `notifyAgentLater(scope, agentCode, input, { except, db })`: cùng tham số với `notify` / `notifyAgent`, nhưng chỉ ghi một dòng topic `notification.requested` bằng `enqueue` (`core/persistence/outbox.ts`) trong transaction của nơi gọi. Payload chỉ có id người nhận, loại thông báo, đường dẫn và `data` (đếm và id, NTF-4), không có tên hay số điện thoại. Mã đại lý được đổi ra id người dùng ngay trong request, như trước |
+| Relay | `core/outbox/outbox-relay.job.ts`. Một Job Scheduler `outbox-relay` chạy **mỗi giây** (`every: 1000`) trên queue mới `outbox` (concurrency 1, thử 1 lần). Mỗi lượt: trong một transaction `crm_platform` lấy tối đa 200 dòng chưa gửi `FOR UPDATE SKIP LOCKED` theo thứ tự `id`, đánh dấu `published_at`, thêm mỗi dòng một job vào queue của topic với `jobId = 'outbox-<id>'`; lặp tới khi lô không đầy (tối đa 10 lô một lượt). Redis lỗi hoặc không trả lời trong 10 giây thì transaction rollback, các dòng chờ lượt sau |
+| Định tuyến topic | `core/outbox/outbox-topics.service.ts` (`OutboxTopics`). `core` không được biết module, nên mỗi module tự khai báo topic của mình lúc khởi động: `consume(topic, queue, handler)` vừa ghi đường đi topic → queue, vừa khai báo processor (tên job = tên topic). Relay chỉ lấy dòng của topic đã khai báo; dòng của topic lạ (bản mới hơn ghi, bản cũ đang chạy) nằm chờ worker biết nó |
+| Xử lý | `notifications/delivery/notification-requests.job.ts` khai báo `notification.requested` → queue `notifications` (concurrency 20, thử 5 lần, backoff mũ). Processor (`NotificationsService.deliverRequested`) chạy `notify` như cũ (NTF-3 sở thích, NTF-5 chỉ người còn hoạt động của đúng GA, xét tại lúc gửi) và trong cùng transaction giữ khóa `outbox:<id>` ở bảng `notice_keys`, nên job chạy lại không tạo thông báo hai lần (mục 5.5). Khóa chống trùng của các vòng định kỳ (`task_due:...`, `morning:...`) giữ nguyên |
+| Dọn dẹp | Scheduler `outbox-cleanup` trên `maintenance`, 02:30 mỗi đêm giờ Việt Nam: xóa dòng đã gửi quá 7 ngày, mỗi lần 5.000 dòng |
+
+File mới: `core/outbox/outbox.module.ts`, `outbox-topics.service.ts`, `outbox-relay.job.ts`, `outbox.queries.ts`; `modules/notifications/delivery/notification-requests.job.ts`, `delivery.constants.ts`; `backend/test/support/outbox.ts`, `backend/test/outbox.e2e-spec.ts`. Sửa: `core/queue/queues.ts` (queue `outbox`), `core/queue/queue.service.ts` (scheduler theo khoảng `every`), `app.features.ts` (nạp `OutboxModule`), `notifications.service.ts` (`notifyLater`, `notifyAgentLater`, `deliverRequested`) và 13 file service gọi thông báo. Không thêm biến cấu hình, gói npm hay unit systemd: relay chạy trong worker đã có.
+
+Nơi đã chuyển sang outbox (đều chạy trong request): giao lead (`leads/assignment`), lead mới / đăng ký lại qua form (`leads/pipeline`), bình luận và @nhắc tên trên lead (`leads/activity`) và trên khách (`clients/care`), người hỗ trợ và yêu cầu hỗ trợ (`leads/supporters`), giao khách (`clients/assignment`), yêu cầu giao chờ duyệt và kết quả duyệt (`assignments/requests`), @nhắc tên trong chat (`chat/messages`), lời mời được nhận (`auth/invitations`), người nghỉ còn việc (`users/lifecycle`), nhập lead từ file (`leads/import`, ghi theo lô vẫn chạy trong API tới bước 3).
+
+Giữ gọi thẳng `notify` / `notifyAgent`, vì đã chạy trong worker và có khóa chống trùng riêng: vòng nhắc việc (`work/reminders`: nhắc việc, lịch hẹn, hạn liên hệ, tín hiệu chăm sóc, vòng buổi sáng), báo tin nhắn chưa đọc (`chat/notices`), việc AI tự làm (`ai/automation`). Đi qua outbox ở đây chỉ thêm một bước trễ mà không thêm an toàn.
+
+Test: hàm mới `drainOutbox(app)` (`backend/test/support/outbox.ts`) chạy relay thật rồi gọi processor ngay trong tiến trình test, không cần Redis, không chờ. Test nào kiểm thông báo sau một request thì gọi nó sau request; không có `sleep`, không kỳ vọng nào bị nới. Bộ mới `test/outbox.e2e-spec.ts`: rollback thì không có dòng nào; payload chỉ có id; relay lấy theo thứ tự, chỉ một lần, bỏ qua topic lạ, Redis lỗi thì dòng quay lại chờ; job chạy hai lần chỉ tạo một thông báo; người của GA khác không nhận (TEN-7); dọn dòng quá 7 ngày. `test/worker.e2e-spec.ts` thêm: scheduler `outbox-relay` và `outbox-cleanup`, và một request thật (tạo lead giao cho FC) mà thông báo tới socket của FC qua relay và queue BullMQ thật.
+
+Khác với thiết kế, và lý do:
+
+- **Một topic chung `notification.requested`** thay vì topic theo sự kiện (`leads.assigned`, `comment.mentioned`). Ai nhận, loại nào, đường dẫn nào vẫn do code nghiệp vụ trong request quyết như trước, nên chuyển sang outbox không đổi nghiệp vụ; worker chỉ làm phần ghi. Topic theo sự kiện thêm sau, khi một sự kiện cần nhiều việc nền (thông báo, email, realtime).
+- **Relay chạy bằng Job Scheduler mỗi giây** trên queue riêng `outbox` (không có ở mục 8.1), không phải vòng lặp riêng. BullMQ bảo đảm mỗi giây chỉ một lượt dù chạy nhiều worker, tắt an toàn theo cùng cách với các job khác, và `--queues` chọn được tiến trình nào chạy relay; queue riêng để relay không phải chờ sau 20 job thông báo hay việc dọn dẹp. `SKIP LOCKED` vẫn giữ để hai lượt chồng nhau (job treo chạy lại, lúc deploy) không lấy trùng dòng. Đổi lại: trễ tối đa khoảng 1 giây cộng thời gian xử lý, và Redis có thêm một job mỗi giây.
+- `jobId` là `outbox-<id>` (mục 5.4 viết `outbox:` nhưng BullMQ 6 từ chối dấu `:`). Relay chưa publish realtime: các sự kiện thay đổi dữ liệu (`leads.changed`...) vẫn đi bằng `afterCommit` như trước (bước này không đổi).
+- Relay dùng role `crm_platform` (lý do `outbox-relay` trong `PlatformDb`), chưa có role riêng chỉ có quyền trên `outbox`.
+- Khóa chống trùng `outbox:<id>` thêm một dòng `notice_keys` cho mỗi yêu cầu thông báo. Chưa có việc dọn `notice_keys`; bước 5 (dọn thông báo cũ) nên dọn luôn khóa cũ.
+
+Thời điểm thay đổi: thông báo do request sinh ra tới chuông sau khoảng 1-2 giây thay vì ngay khi request xong. Sở thích (NTF-3) và trạng thái người nhận (NTF-5) được xét lúc worker gửi, không phải lúc request. Máy dev không chạy worker thì không có thông báo mới (dòng nằm chờ trong `outbox`, worker chạy lên sẽ gửi bù). Production: worker dừng thì thông báo dồn lại và đi ra khi worker chạy lại. Khi deploy, API bản mới ghi `outbox` trước khi worker bản mới chạy: dòng chờ vài giây. Quay về bản cũ (không có relay) thì các dòng còn chờ không được gửi.
+
+Bước kế: worker-heavy và nhập file (bước 3).
 
 ---
 

@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:4`
 
-Đã trích dẫn trong: `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/auth/me.service.ts`, `backend/src/modules/platform/platform.dto.ts`, `backend/src/modules/tenants/infrastructure/tenant.entity.ts`, `backend/test/settings.e2e-spec.ts`, `frontend/src/pages/TenantsPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/auth/me/me.service.ts`, `backend/src/modules/platform/ga-management/ga-management.dto.ts`, `backend/src/modules/tenants/registry/tenant-registry.service.ts`, `backend/src/modules/tenants/shared/tenant.entities.ts`, `backend/src/modules/tenants/test/e2e/settings.e2e-spec.ts`, `frontend/src/pages/TenantsPage.tsx`
 
 - **TENANT-1** Một tenant = một GA: `gaCode` (duy nhất toàn hệ thống, viết hoa, `^[A-Z0-9][A-Z0-9-]{1,30}[A-Z0-9]$`, ví dụ `GA-HCM-012`), `name`, `status` (`active` / `suspended`), gói dịch vụ, cài đặt, ngày tạo. Thanh tiêu đề app hiện **tên GA** (không kèm mã GA) [Cooked].
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:4`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:5`
 
-Đã trích dẫn trong: `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/leads/lead-options.service.ts`, `backend/src/modules/platform/platform.service.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/editing/user-agent.service.ts`, `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/platform/ga-management/ga-management.service.ts`, `backend/src/modules/platform/test/e2e/ga-management.e2e-spec.ts`, `backend/src/modules/users/invitations/user-invitations.service.ts`, `backend/src/modules/users/shared/user.access.ts`
 
 - **TENANT-2** Chỉ Platform Admin tạo tenant, cùng Chủ GA đầu tiên (email, tên, mã đại lý tùy chọn). Chủ GA được tạo ở trạng thái INVITED kèm link mời (file 06). Trùng mã → `409 ga_code_taken`. Tenant mới được khởi tạo: quyền mặc định, cài đặt, Danh mục lead mặc định (5.3), 3 chương trình bảo hiểm mặc định (5.4), trợ lý AI mặc định.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:5`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:6`
 
-Đã trích dẫn trong: `backend/src/modules/auth/auth.service.ts`, `backend/src/modules/platform/platform.service.ts`, `backend/src/modules/realtime/realtime.service.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/work.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/auth/sign-in/sessions.service.ts`, `backend/src/modules/platform/ga-management/ga-management.service.ts`, `backend/src/modules/platform/test/e2e/ga-management.e2e-spec.ts`, `backend/src/modules/realtime/publisher/realtime.service.ts`, `backend/src/modules/tenants/shared/tenant-lookups.queries.ts`, `backend/src/modules/work/calendar/calendar.queries.ts`, `backend/src/modules/work/calendar/calendar.service.ts`, `backend/src/modules/work/test/e2e/calendar.e2e-spec.ts`
 
 - **TENANT-3** Tenant bị tạm ngưng: mọi người dùng nhận `401` ở request kế tiếp; dữ liệu được giữ; Platform Admin kích hoạt lại được.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:6`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:7`
 
-Đã trích dẫn trong: `backend/src/modules/platform/platform.service.ts`, `backend/src/modules/tenants/tenants.service.ts`, `frontend/src/lib/queries.ts`, `frontend/src/pages/TenantsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/platform/ga-management/ga-management.service.ts`, `backend/src/modules/platform/test/e2e/ga-management.e2e-spec.ts`, `backend/src/modules/tenants/registry/tenant-registry.queries.ts`, `backend/src/modules/tenants/registry/tenant-registry.service.ts`, `backend/src/modules/users/shared/user-lookups.queries.ts`, `frontend/src/lib/queries.ts`, `frontend/src/pages/TenantsPage.tsx`
 
 - **TENANT-4** Platform Admin xem danh sách tenant (số người dùng, hoạt động gần nhất, mức dùng gói), mở danh sách người dùng của tenant (audit `CROSS_TENANT_READ`), cấp lại link mời (audit). Platform Admin không sửa dữ liệu nghiệp vụ của tenant.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:7`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:8`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1764345600000-products.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/client-rules.spec.ts`, `backend/src/modules/clients/client-rules.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/products.controller.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/products/product.entity.ts`, `backend/src/modules/products/products.dto.ts`, `backend/src/modules/products/products.module.ts`, `backend/src/modules/products/products.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`, `backend/test/products.e2e-spec.ts`, `backend/test/support/demo-data.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/components/ClientProgrammes.tsx`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/components/ProductPicker.tsx`, `frontend/src/lib/clientCare.ts`, `frontend/src/lib/nav.ts`, `frontend/src/lib/productFile.ts`, `frontend/src/lib/products.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/CatalogPage.tsx`, `frontend/src/pages/LeadDetailPage.tsx`, `frontend/src/pages/LeadsPage.tsx`, `frontend/src/pages/PlatformProductsPage.tsx`, `frontend/src/pages/ProductDetailPage.tsx`, `frontend/src/pages/ProductsPage.tsx`, `frontend/src/router.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1764345600000-products.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/clients/care/coverage.rules.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/policies/policy.dto.ts`, `backend/src/modules/clients/policies/policy.queries.ts`, `backend/src/modules/clients/policies/product-policies.service.ts`, `backend/src/modules/clients/profile/client-detail.service.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/list/lead-list.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/products/catalog/platform-products.controller.ts`, `backend/src/modules/products/catalog/product-catalog.service.ts`, `backend/src/modules/products/catalog/products.controller.ts`, `backend/src/modules/products/catalog/products.dto.ts`, `backend/src/modules/products/catalog/products.service.ts`, `backend/src/modules/products/products.module.ts`, `backend/src/modules/products/shared/product.entities.ts`, `backend/src/modules/products/test/e2e/catalog.e2e-spec.ts`, `backend/test/row-level-security.e2e-spec.ts`, `backend/test/support/demo-data.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/components/ClientProgrammes.tsx`, `frontend/src/components/PolicyParts.tsx`, `frontend/src/components/ProductForms.tsx`, `frontend/src/components/ProductPicker.tsx`, `frontend/src/lib/clientCare.ts`, `frontend/src/lib/nav.ts`, `frontend/src/lib/productFile.ts`, `frontend/src/lib/products.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/CatalogPage.tsx`, `frontend/src/pages/LeadDetailPage.tsx`, `frontend/src/pages/LeadsPage.tsx`, `frontend/src/pages/PlatformProductsPage.tsx`, `frontend/src/pages/ProductDetailPage.tsx`, `frontend/src/pages/ProductsPage.tsx`, `frontend/src/router.tsx`
 
 - **TENANT-5** Danh mục sản phẩm DLVN (11_Products) dùng chung mọi tenant, do Platform Admin nạp; quyết định nhóm quyền lợi (file 10, COV-3). Upsert theo mã sản phẩm; audit `IMPORT products`.
 

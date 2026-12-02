@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/03-quy-tac-chung.md:46`
 
-Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/agents/infrastructure/agent.entity.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/src/modules/users/infrastructure/user.entity.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/users/shared/user.entities.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`
 
 - **DATA-1** Khóa tự nhiên từ DLVN là **chuỗi** và giữ số 0 đầu: mã khách hàng (**đúng 10 chữ số, áp dụng cả khi nhập tay** [QĐ 11/2026]), số hợp đồng (đúng 9 chữ số), số hồ sơ YCBH (4-20 chữ và số), mã đại lý (chữ số), mã sản phẩm. Không bao giờ ép sang số.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:46`
 
 Nguồn: `requirement/03-quy-tac-chung.md:47`
 
-Đã trích dẫn trong: `backend/src/common/validators.ts`, `backend/src/modules/agents/infrastructure/agent.entity.ts`, `backend/src/modules/ai/ai-automation-rules.ts`, `backend/src/modules/ai/ai-prompts.ts`, `backend/src/modules/ai/ai-settings.service.ts`, `backend/src/modules/campaigns/public-form.service.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/presence/presence-bits.spec.ts`, `backend/src/modules/presence/presence-bits.ts`, `backend/src/modules/reports/report-rules.ts`, `backend/src/modules/work/work-rules.ts`, `backend/test/support/owner-db.ts`, `frontend/src/components/WelcomePanel.tsx`, `frontend/src/components/charts.tsx`, `frontend/src/i18n/index.ts`, `frontend/src/lib/calendarGrid.ts`, `frontend/src/lib/leadLabels.ts`, `frontend/src/lib/reportPeriods.ts`, `frontend/src/pages/AgentsPage.tsx`
+Đã trích dẫn trong: `backend/src/common/validators.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/ai/automation/ai-automation.rules.ts`, `backend/src/modules/ai/chat/ai-prompts.rules.ts`, `backend/src/modules/ai/usage/ai-usage.queries.ts`, `backend/src/modules/campaigns/public-form/public-form.service.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/parsing/cells.rules.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/presence/shared/presence-bits.rules.ts`, `backend/src/modules/presence/test/unit/presence-bits.spec.ts`, `backend/src/modules/reports/shared/report-period.rules.ts`, `backend/src/modules/tenants/settings/quiet-hours.rules.ts`, `backend/src/modules/work/shared/work.rules.ts`, `backend/test/support/owner-db.ts`, `frontend/src/components/WelcomePanel.tsx`, `frontend/src/components/charts.tsx`, `frontend/src/i18n/index.ts`, `frontend/src/lib/calendarGrid.ts`, `frontend/src/lib/leadLabels.ts`, `frontend/src/lib/reportPeriods.ts`, `frontend/src/pages/AgentsPage.tsx`
 
 - **DATA-2** Ngày từ Success là `dd/mm/yyyy`; lưu ngày lịch dạng chuỗi `YYYY-MM-DD`; lưu thời điểm dạng `Date` UTC; hiển thị theo `Asia/Ho_Chi_Minh` (UTC+7). "Hôm nay", "tháng này", ngày trong báo cáo đều tính theo giờ Việt Nam; một tháng là khoảng nửa mở [ngày 1 00:00 +07:00, ngày 1 tháng sau 00:00 +07:00).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:48`
 
 Nguồn: `requirement/03-quy-tac-chung.md:49`
 
-Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `frontend/src/lib/validation.ts`
+Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/lib/validation.ts`
 
 - **DATA-4** Số điện thoại chuẩn hóa thành `0xxxxxxxxx` (10 số; `+84` / `84` được đổi). Không hợp lệ → `invalid_phone`.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:49`
 
 Nguồn: `requirement/03-quy-tac-chung.md:50`
 
-Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/agents/infrastructure/agent.entity.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/lib/agentTree.ts`
+Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/tree/agent-tree.queries.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/lib/agentTree.ts`
 
 - **DATA-5** So khớp tên tiếng Việt dùng dạng chuẩn hóa: bỏ dấu, `đ` → `d`, viết hoa, gộp khoảng trắng (`nameNorm`).
 
@@ -56,7 +56,7 @@ Chưa có trong code
 
 Nguồn: `requirement/03-quy-tac-chung.md:52`
 
-Đã trích dẫn trong: `backend/src/common/pagination.ts`, `backend/src/modules/imports/imports.dto.ts`
+Đã trích dẫn trong: `backend/src/common/pagination.ts`, `backend/src/modules/imports/sessions/import-session.dto.ts`, `backend/src/modules/imports/sessions/import-session.queries.ts`
 
 - **DATA-7** Mọi endpoint danh sách có phân trang (mặc định 25, tối đa 50; lỗi nhập tối đa 500) và lọc theo scope ở server.
 
@@ -64,7 +64,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:52`
 
 Nguồn: `requirement/03-quy-tac-chung.md:53`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/campaigns/campaigns.controller.ts`, `backend/src/modules/campaigns/campaigns.service.ts`, `backend/test/campaigns.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/campaigns/management/campaigns.controller.ts`, `backend/src/modules/campaigns/management/campaigns.service.ts`, `backend/src/modules/campaigns/members/campaign-members.queries.ts`, `backend/src/modules/campaigns/test/e2e/management.e2e-spec.ts`, `backend/src/modules/leads/campaign/campaign-leads.queries.ts`
 
 - **DATA-8** Không xóa dữ liệu nghiệp vụ khi nhập file (dòng vắng mặt trong snapshot mới được giữ). Xóa do người dùng là hành động tường minh, có audit. **Không xóa cứng bất kỳ bản ghi nào mà bản ghi khác đang tham chiếu** (người dùng, đại lý, chương trình, giá trị danh mục): dùng ẩn / khóa / lưu trữ [QĐ 11/2026]. Xóa theo PDP là xóa cứng các trường cá nhân.
 

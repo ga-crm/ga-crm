@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:15`
 
-Đã trích dẫn trong: `backend/src/common/rbac.spec.ts`, `backend/src/common/rbac.ts`
+Đã trích dẫn trong: `backend/src/modules/access/permissions/permissions.rules.ts`, `backend/src/modules/access/reach/reach.rules.ts`, `backend/src/modules/access/test/unit/permissions.spec.ts`
 
 - **ROLE-1** Một người có thể giữ nhiều vai trò; quyền là hợp; reach lấy rộng nhất.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:15`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:16`
 
-Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/notifications/notifications.service.ts`, `backend/src/modules/platform/platform.dto.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/plan-limits.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`, `backend/test/user-agent-tree.e2e-spec.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/TenantsPage.tsx`, `frontend/src/pages/UsersPage.tsx`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/agents/editing/agent-editing.rules.ts`, `backend/src/modules/agents/editing/user-agent.service.ts`, `backend/src/modules/agents/test/e2e/editing.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/audit/test/e2e/viewer.e2e-spec.ts`, `backend/src/modules/auth/test/e2e/invitations.e2e-spec.ts`, `backend/src/modules/auth/test/e2e/me.e2e-spec.ts`, `backend/src/modules/auth/test/e2e/passwords.e2e-spec.ts`, `backend/src/modules/auth/test/e2e/sign-in.e2e-spec.ts`, `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/shared/notification-users.service.ts`, `backend/src/modules/platform/ga-management/ga-management.dto.ts`, `backend/src/modules/tenants/test/e2e/plan-limits.e2e-spec.ts`, `backend/src/modules/users/profile/user-profile.service.ts`, `backend/src/modules/users/shared/user-hooks.queries.ts`, `backend/src/modules/users/shared/user.access.ts`, `backend/src/modules/users/test/e2e/invitations.e2e-spec.ts`, `backend/src/modules/users/test/e2e/lifecycle.e2e-spec.ts`, `backend/src/modules/users/test/e2e/passwords.e2e-spec.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/TenantsPage.tsx`, `frontend/src/pages/UsersPage.tsx`
 
 - **ROLE-2** Vai trò đại lý (FC, UM, BM, GAD) cần mã đại lý → `400 agent_code_required`. Mã đại lý là duy nhất trong tenant giữa các người dùng chưa lưu trữ → `409 agent_code_taken`.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:16`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:17`
 
-Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/users/users.dto.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/modules/users/invitations/user-invitations.dto.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`
 
 - **ROLE-3** `PLATFORM_ADMIN` không bao giờ được gán trong tenant.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:17`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:18`
 
-Đã trích dẫn trong: `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`, `frontend/src/pages/UsersPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/auth/test/e2e/sign-in.e2e-spec.ts`, `backend/src/modules/users/lifecycle/user-lifecycle.service.ts`, `backend/src/modules/users/profile/user-profile.service.ts`, `backend/src/modules/users/shared/user.access.ts`, `backend/src/modules/users/test/e2e/lifecycle.e2e-spec.ts`, `backend/src/modules/users/test/e2e/passwords.e2e-spec.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `frontend/src/pages/UsersPage.tsx`
 
 - **ROLE-4** Chỉ Chủ GA mới tạo, sửa, khóa, lưu trữ, mời lại hoặc thu hồi lời mời của một Chủ GA, hoặc gán vai trò Chủ GA → `403 forbidden`.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:18`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:19`
 
-Đã trích dẫn trong: `backend/src/modules/tenants/tenants.service.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/auth.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/tenants/settings/tenant-settings.queries.ts`, `backend/src/modules/tenants/settings/tenant-settings.service.ts`, `backend/src/modules/users/lifecycle/user-lifecycle.service.ts`, `backend/src/modules/users/profile/user-profile.service.ts`, `backend/src/modules/users/shared/user.access.ts`, `backend/src/modules/users/shared/user.queries.ts`, `backend/src/modules/users/test/e2e/lifecycle.e2e-spec.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`
 
 - **ROLE-5** Tenant luôn còn ít nhất một Chủ GA đang hoạt động → `409 last_ga_head`.
 

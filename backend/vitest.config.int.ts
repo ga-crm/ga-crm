@@ -4,13 +4,19 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['test/**/*.int-spec.ts', 'test/**/*.e2e-spec.ts'],
+    // A module keeps its e2e specs in its own test/e2e folder; backend/test holds the suites that
+    // cross modules (docs/kien-truc-backend.md, section 7)
+    include: [
+      'test/**/*.int-spec.ts',
+      'test/**/*.e2e-spec.ts',
+      'src/modules/*/test/e2e/**/*.e2e-spec.ts',
+    ],
     // The spec files share one test database
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 60_000,
     // Its own database, never the dev data. DATABASE_*_URL expand from PG_DB (config/load-env.ts).
-    // MFA is forced only in the suite that tests it (test/mfa.e2e-spec.ts)
+    // MFA is forced only in the suite that tests it (modules/auth/test/e2e/mfa.e2e-spec.ts)
     // Redis database 15, never the dev data in database 0; suites that use it flush it first
     env: {
       NODE_ENV: 'test',

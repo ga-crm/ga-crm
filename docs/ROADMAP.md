@@ -195,3 +195,17 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | 18, 35, 37-41, 43 | Danh mục chương trình; file không ghi đè trường GA giữ; thêm / sửa khách và hợp đồng tay; số điện thoại khách; Chủ GA sửa mọi khách | Xong |
 | 44 | Gia đình: quan hệ ngược, gắn nhãn người chỉ có trên hợp đồng, ngày sinh một phần, tạo lead, `already_client`, `same_client`, sở hữu | Xong (`test/client-care.e2e-spec.ts`) |
 | 45 | Nhóm quyền lợi và lỗ hổng chỉ khi có chi tiết sản phẩm; tín hiệu và đếm tab (0 khi trống) | Xong |
+
+## Tái cấu trúc backend (G0-G7)
+
+Định nghĩa ở [kien-truc-backend.md](kien-truc-backend.md) (mục 12); tiến trình nền ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md) mục 13.1.
+
+| Bước | Hạng mục | Trạng thái |
+|---|---|---|
+| G0-G2 | Test kiến trúc, `<module>.api.ts` cho 21 module, quy tắc phân quyền về `access`, module mẫu `ai` | Xong 02/12/2026 |
+| G3-G4 | Cả 21 module chia thư mục theo nghiệp vụ, bộ test vào từng module, hết vòng phụ thuộc | Xong 02/12/2026 |
+| G5 | Không hàm nào trên 100 dòng, không file nào vượt trần | Xong 02/12/2026 |
+| G6 | Chỉ module sở hữu được ghi bảng; đọc chéo qua `api.ts`, cột công khai hoặc ba file đọc chéo có tên; bỏ danh sách nợ | Xong 03/12/2026 |
+| G7 | Tách tiến trình: worker và BullMQ (bước 1), outbox và relay cho thông báo (bước 2) | Bước 1-2 xong 03/12/2026 |
+| G7 | worker-heavy cho nhập file (bước 3), tiến trình realtime riêng (bước 4), hàng đợi tín hiệu / dọn dẹp / job lỗi (bước 5) | Đang làm |
+| G7 | Niêm phong audit bằng worker (`audit-seal`) | Chờ Product Owner và pháp chế (thiet-ke-he-thong.md mục 5.6) |

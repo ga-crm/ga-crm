@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:83`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/clients/care/family-tab.rules.ts`, `backend/src/modules/clients/family/family.queries.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/shared/client.entities.ts`
 
 - **FAM-1** Gia đình = (a) người trên hợp đồng của khách trong scope (PO / LI), tự tìm; (b) quan hệ FC gắn nhãn; (c) người thân FC thêm, chưa là khách hàng.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:83`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:84`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-insights.spec.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/care/family-tab.rules.ts`, `backend/src/modules/clients/family/client-family.controller.ts`, `backend/src/modules/clients/family/client-family.service.ts`, `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/clients/family/family.queries.ts`, `backend/src/modules/clients/family/family.rules.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-insights.spec.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/lib/types.ts`
 
 - **FAM-2** Một bản ghi cho mỗi cặp `(clientCode, relatedClientCode)`, duy nhất trong tenant, `relation` theo phía khách: `SPOUSE` Vợ / Chồng, `CHILD` Con, `PARENT` Bố / Mẹ, `SIBLING` Anh / Chị / Em, `OTHER` Khác. Khách bên kia thấy quan hệ ngược (CHILD ↔ PARENT; còn lại đối xứng). Sửa từ phía bên kia thì lưu quan hệ ngược.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:84`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:85`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/clients/care/family-tab.rules.ts`, `backend/src/modules/clients/family/client-family.service.ts`, `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/clients/family/family.queries.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
 
 - **FAM-3** Gắn nhãn người khác: phải là khách trong scope người gọi hoặc người có trên hợp đồng của khách trong scope → không thì `404`; không phải chính khách → `400 same_client`.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:85`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:86`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/clients/family/client-family.controller.ts`, `backend/src/modules/clients/family/client-family.service.ts`, `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/clients/family/family.queries.ts`, `backend/src/modules/clients/family/family.rules.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
 
 - **FAM-4** Người thân chưa là khách: họ tên (bắt buộc), giới tính, ngày / tháng / năm sinh (mỗi phần tùy chọn), quan hệ, ghi chú (≤ 1000). Nếu thực ra là khách hàng → `409 already_client`.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:86`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:87`
 
-Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/client-insights.spec.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/coverage.rules.ts`, `backend/src/modules/clients/care/family-tab.rules.ts`, `backend/src/modules/clients/family/family.rules.ts`, `backend/src/modules/clients/test/e2e/care-notes.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-insights.spec.ts`, `frontend/src/components/ClientFamily.tsx`
 
 - **FAM-5** 02_Clients chỉ liệt kê PO, nên con / vợ / chồng được bảo hiểm thường không có bản ghi khách: hiện từ hợp đồng (tên viết hoa chữ đầu từ tên LI / PO trên hợp đồng), có quyền lợi, gắn nhãn được, không có trang khách hàng.
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:87`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:88`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/family/client-family.controller.ts`, `backend/src/modules/clients/family/client-family.service.ts`, `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `backend/src/modules/leads/pipeline/lead-create.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `frontend/src/components/ClientFamily.tsx`
 
 - **FAM-6** "Tạo lead" trên người thân chưa là khách: tạo lead của FC (origin REFERRAL / FC_OWN, điền sẵn tên, cần số điện thoại) và liên kết với bản ghi gia đình (`leadId`); hoặc liên kết lead đã có mà FC thấy.
 
@@ -56,7 +56,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:88`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:89`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/care/family-tab.rules.ts`, `backend/src/modules/clients/family/family.rules.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`
 
 - **FAM-7** Tab Gia đình: bảng (tên, quan hệ, giới tính, ngày sinh, là / chưa là khách, hợp đồng chung kèm vai trò, tóm tắt quyền lợi, thao tác) và form "Thêm người thân" (người thân hoặc khách hàng có sẵn; tìm khách trong scope, tối đa 10 kết quả).
 
@@ -64,6 +64,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:89`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:90`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/test/client-care.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/family/client-family.controller.ts`, `backend/src/modules/clients/family/client-family.service.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`
 
 - **FAM-8** Chỉ người sở hữu khách sửa gia đình (CUS-6). Có audit.

@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/13-bao-cao.md:4`
 
-Đã trích dẫn trong: `backend/src/modules/reports/report-rules.spec.ts`, `backend/src/modules/reports/report-rules.ts`, `backend/src/modules/reports/reports.controller.ts`, `backend/src/modules/reports/reports.service.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ReportsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/reports/activities/activities.service.ts`, `backend/src/modules/reports/care/care.controller.ts`, `backend/src/modules/reports/care/care.service.ts`, `backend/src/modules/reports/conversion/conversion.controller.ts`, `backend/src/modules/reports/conversion/conversion.service.ts`, `backend/src/modules/reports/conversion/handovers.service.ts`, `backend/src/modules/reports/pipeline/pipeline.controller.ts`, `backend/src/modules/reports/pipeline/pipeline.service.ts`, `backend/src/modules/reports/shared/report-tree.rules.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ReportsPage.tsx`
 
 - **RPT-1** Dòng đi theo cây đại lý người xem thấy: Chủ GA → BM → UM → FC. Quản lý có đội có **dòng nhóm** với tổng của cả đội, nhãn "Ban kinh doanh {tên}" cho BM, "Phòng kinh doanh {tên}" cho UM / SUM (còn lại "Nhóm {tên}"). Trong nhóm: **số của chính quản lý trên một dòng riêng**, rồi nhóm con, rồi cá nhân.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/13-bao-cao.md:5`
 
 Nguồn: `requirement/13-bao-cao.md:6`
 
-Đã trích dẫn trong: `backend/src/modules/reports/report-rules.spec.ts`, `backend/src/modules/reports/report-rules.ts`, `backend/src/modules/reports/reports.controller.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/test/dashboard.e2e-spec.ts`, `backend/test/reports.e2e-spec.ts`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/HomePage.tsx`
+Đã trích dẫn trong: `backend/src/modules/reports/activities/activities.controller.ts`, `backend/src/modules/reports/activities/activity-details.service.ts`, `backend/src/modules/reports/care/care.controller.ts`, `backend/src/modules/reports/conversion/conversion.controller.ts`, `backend/src/modules/reports/dashboard/dashboard.controller.ts`, `backend/src/modules/reports/dashboard/dashboard.queries.ts`, `backend/src/modules/reports/dashboard/dashboard.service.ts`, `backend/src/modules/reports/funnel/funnel.controller.ts`, `backend/src/modules/reports/pipeline/pipeline.controller.ts`, `backend/src/modules/reports/shared/report-scope.access.ts`, `backend/src/modules/reports/shared/report-tree.rules.ts`, `backend/src/modules/reports/test/e2e/activities.e2e-spec.ts`, `backend/src/modules/reports/test/e2e/conversion.e2e-spec.ts`, `backend/src/modules/reports/test/e2e/dashboard.e2e-spec.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/HomePage.tsx`
 
 - **RPT-3** Ai thấy gì: FC → dòng của mình; quản lý → tuyến của mình; Chủ GA và người có quyền báo cáo → tất cả, kèm "Chưa phân công" cho lead chưa giao trong báo cáo lead.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/13-bao-cao.md:6`
 
 Nguồn: `requirement/13-bao-cao.md:7`
 
-Đã trích dẫn trong: `backend/src/modules/reports/report-rules.spec.ts`, `backend/src/modules/reports/report-rules.ts`, `backend/src/modules/reports/reports.dto.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/test/reports.e2e-spec.ts`, `frontend/src/lib/reportPeriods.ts`
+Đã trích dẫn trong: `backend/src/modules/reports/shared/report-period.rules.ts`, `backend/src/modules/reports/shared/report-scope.access.ts`, `backend/src/modules/reports/shared/report.constants.ts`, `backend/src/modules/reports/shared/report.dto.ts`, `backend/src/modules/reports/test/e2e/conversion.e2e-spec.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/lib/reportPeriods.ts`
 
 - **RPT-4** Bộ lọc thời gian (từ / đến, ngày Việt Nam; mặc định tháng này), chọn nhanh (tuần này, tháng này, tháng trước, quý này).
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/13-bao-cao.md:22`
 
 Nguồn: `requirement/13-bao-cao.md:23`
 
-Đã trích dẫn trong: `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/reports/reports.controller.ts`, `backend/src/modules/reports/reports.dto.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/test/reports.e2e-spec.ts`, `frontend/src/pages/ReportsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/reports/export/export.controller.ts`, `backend/src/modules/reports/export/export.dto.ts`, `backend/src/modules/reports/export/export.service.ts`, `backend/src/modules/reports/test/e2e/export.e2e-spec.ts`, `frontend/src/pages/ReportsPage.tsx`
 
 - **RPT-6** Xuất Excel (`exports.data`): audit `EXPORT` kèm bộ lọc; Marketing xuất dữ liệu Success đã che; file dựng ở server (job với file lớn), tải một lần qua link ký hết hạn sau 15 phút.
 
@@ -64,6 +64,6 @@ Chưa có trong code
 
 Nguồn: `requirement/13-bao-cao.md:25`
 
-Đã trích dẫn trong: `backend/src/modules/reports/report-rules.spec.ts`, `backend/src/modules/reports/report-rules.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/test/reports.e2e-spec.ts`, `frontend/src/lib/reportPeriods.ts`
+Đã trích dẫn trong: `backend/src/modules/reports/dashboard/dashboard.queries.ts`, `backend/src/modules/reports/dashboard/dashboard.rules.ts`, `backend/src/modules/reports/dashboard/dashboard.service.ts`, `backend/src/modules/reports/shared/report-period.rules.ts`, `backend/src/modules/reports/shared/report-scope.access.ts`, `backend/src/modules/reports/shared/report.constants.ts`, `backend/src/modules/reports/test/e2e/conversion.e2e-spec.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/lib/reportPeriods.ts`
 
 - **RPT-8** Mọi khoảng tháng là nửa mở theo giờ Việt Nam (DATA-2): ngày cuối tháng (kể cả tháng 12) được tính, ngày 1 tháng sau không tính (bài học từ lỗi báo cáo sử dụng AI trong PoC).

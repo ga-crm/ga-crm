@@ -16,7 +16,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:45`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:46`
 
-Đã trích dẫn trong: `backend/src/common/rbac.spec.ts`, `backend/src/common/rbac.ts`, `backend/src/migrations/1765555200000-admin-ai-use.ts`, `backend/src/modules/tenants/tenants.service.ts`, `backend/test/lead-line-assign.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1765555200000-admin-ai-use.ts`, `backend/src/modules/access/permissions/permissions.rules.ts`, `backend/src/modules/access/test/unit/permissions.spec.ts`, `backend/src/modules/clients/test/e2e/programs.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/assignment-line.e2e-spec.ts`, `backend/src/modules/tenants/permissions/tenant-permissions.queries.ts`, `backend/src/modules/tenants/permissions/tenant-permissions.service.ts`, `backend/src/modules/tenants/registry/tenant-registry.queries.ts`, `backend/src/modules/tenants/registry/tenant-registry.service.ts`, `backend/src/modules/tenants/shared/permission-steps.constants.ts`, `backend/src/modules/tenants/test/e2e/permissions.e2e-spec.ts`
 
 - **PERM-2** Tenant mới nhận quyền mặc định. Migration thêm quyền mới PHẢI cấp quyền đó cho vai trò mặc định của tenant hiện có.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:46`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:47`
 
-Đã trích dẫn trong: `backend/src/modules/leads/lead-options.controller.ts`, `backend/src/modules/leads/lead-options.service.ts`, `backend/test/lead-options.e2e-spec.ts`, `frontend/src/pages/CatalogPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/options/lead-options-editor.service.ts`, `backend/src/modules/leads/options/lead-options.controller.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `frontend/src/pages/CatalogPage.tsx`
 
 - **PERM-3** Danh mục lead (Nhu cầu, Trạng thái hiện tại, Nguồn) chỉ Chủ GA sửa (không phải quyền cấu hình được) [Cooked].
 
@@ -32,6 +32,6 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:47`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:48`
 
-Đã trích dẫn trong: `backend/src/modules/auth/auth.guards.ts`, `backend/src/modules/leads/lead-removal.service.ts`, `backend/test/ai-settings.e2e-spec.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/mfa.e2e-spec.ts`, `frontend/src/auth/guards.tsx`, `frontend/src/components/ClientAssignDialog.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/router.tsx`
+Đã trích dẫn trong: `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/auth/shared/auth.guard.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/platform/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/users/test/e2e/passwords.e2e-spec.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `frontend/src/auth/guards.tsx`, `frontend/src/components/ClientAssignDialog.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/router.tsx`
 
 - **PERM-4** Menu ẩn những gì người dùng không dùng được, nhưng API kiểm tra mọi quyền độc lập.

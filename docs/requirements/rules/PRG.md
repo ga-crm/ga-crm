@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:49`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/shared/client.entities.ts`
 
 - **PRG-1** Mỗi chương trình: `code`, `label` (≤ 200), `productRole` (`Chính` / `Bổ trợ`), `productCode` (mã sản phẩm DLVN trên 11_Products, tùy chọn), `active`, `sortOrder`.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:49`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:50`
 
-Đã trích dẫn trong: `backend/src/modules/clients/programs.service.ts`, `backend/test/manual-clients.e2e-spec.ts`, `backend/test/support/demo-data.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/programs/programs.queries.ts`, `backend/src/modules/clients/programs/programs.service.ts`, `backend/src/modules/clients/test/e2e/programs.e2e-spec.ts`, `backend/test/support/demo-data.ts`
 
 - **PRG-2** Mọi GA bắt đầu với 3 chương trình: An Tâm Song Hành (`AN_TAM_SONG_HANH`, Chính), BH Chăm Sóc Sức Khoẻ (`BH_CHAM_SOC_SUC_KHOE`, Bổ trợ), BH Tai Nạn Cao Cấp (`BH_TAI_NAN_CAO_CAP`, Bổ trợ).
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:50`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:51`
 
-Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/clients/programs.controller.ts`, `backend/src/modules/clients/programs.service.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/clients/programs/program.view.ts`, `backend/src/modules/clients/programs/programs.controller.ts`, `backend/src/modules/clients/programs/programs.queries.ts`, `backend/src/modules/clients/programs/programs.service.ts`, `backend/src/modules/clients/test/e2e/programs.e2e-spec.ts`
 
 - **PRG-3** Ai sửa: người có `catalog.manage` (mặc định Admin) và Chủ GA. Mọi người trong GA đọc (mọi form hợp đồng cần).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:51`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:52`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/clients/programs.controller.ts`, `backend/src/modules/clients/programs.service.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/programs/programs.controller.ts`, `backend/src/modules/clients/programs/programs.queries.ts`, `backend/src/modules/clients/programs/programs.service.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/test/e2e/programs.e2e-spec.ts`
 
 - **PRG-4** Mã sinh từ nhãn (DATA-9) và không đổi khi đổi tên, để hợp đồng đang mang mã vẫn hiện đúng. Hai nhãn sinh cùng mã là cùng chương trình → `409 program_exists`.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:52`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:53`
 
-Đã trích dẫn trong: `backend/src/modules/clients/programs.controller.ts`, `backend/src/modules/clients/programs.service.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/programs/programs.controller.ts`, `backend/src/modules/clients/programs/programs.queries.ts`, `backend/src/modules/clients/programs/programs.service.ts`
 
 - **PRG-5** Chương trình có hợp đồng dùng không xóa được, chỉ ẩn → `409 program_in_use`. Chương trình ẩn rời khỏi ô chọn nhưng vẫn hiện trên dòng hợp đồng đang mang nó.
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:53`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:54`
 
-Đã trích dẫn trong: `backend/src/modules/clients/programs.dto.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/programs/programs.dto.ts`
 
 - **PRG-6** `productCode` là mã DLVN nếu GA biết: dòng sản phẩm của hợp đồng nhập tay lấy `productCode` này (nếu có), nếu không lấy `code`. Điền đúng mã DLVN giúp lần nhập 04_Policy_Products sau khớp đúng dòng.
 
@@ -56,7 +56,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:54`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:55`
 
-Đã trích dẫn trong: `backend/src/modules/clients/clients.dto.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/policies/policy.dto.ts`
 
 - **PRG-7** Tên chương trình và vai trò lấy từ danh mục, không gõ trên form (dòng hợp đồng vẫn có thể ghi đè vai trò).
 
@@ -64,7 +64,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:55`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:56`
 
-Đã trích dẫn trong: `backend/src/modules/clients/programs.service.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/programs/programs.service.ts`
 
 - **PRG-8** Mọi thay đổi có audit (`insurance_program`).
 

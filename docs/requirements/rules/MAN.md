@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:50`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/pages/ClientsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/profile/client-profile.rules.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/pages/ClientsPage.tsx`
 
 - **MAN-1** "Thêm khách hàng" (trên danh sách khách hàng): dùng khi khách đã có hợp đồng ở Dai-ichi nhưng chưa nhập file Success. Người có reach khác NONE mới thêm được (Marketing, Admin → `403`).
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:50`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:51`
 
-Đã trích dẫn trong: `backend/src/migrations/1765814400000-drop-dconnect.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-rules.spec.ts`, `backend/src/modules/clients/client-rules.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1765814400000-drop-dconnect.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/lib/types.ts`
 
 - **MAN-2** Trường: **Mã khách hàng (bắt buộc, đúng 10 chữ số** → `400 invalid_input` với gợi ý "Mã khách hàng gồm đúng 10 chữ số" [QĐ 11/2026]), họ tên (bắt buộc), số điện thoại, hạng, ngày sinh, nhóm tuổi (để trống thì tự tính theo ngày sinh), giới tính (Nam / Nữ), hôn nhân, điểm thưởng, dùng D-Connect (không rõ / Có / Chưa), lần đăng nhập D-Connect gần nhất, đăng ký eKYC + thời điểm, "Đã cập nhật Căn cước" (chỉ Có / Chưa, gợi ý "hệ thống không lưu số căn cước"). `birthDayMonth` suy từ ngày sinh. Số HĐ còn / mất hiệu lực để cho file nhập (màn hình tự đếm hợp đồng).
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:51`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:52`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/test/manual-clients.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/shared/client.access.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
 
 - **MAN-3** Khách thuộc về đại lý nào: mặc định người thêm; quản lý chọn được đại lý trong tuyến; Chủ GA không phải đại lý thì phải chọn → `400 agent_required`. Đại lý ngoài scope → `400 agent_not_found`. Tạo liên kết `MANUAL` (khách là của đại lý đó, ai thêm cũng vậy).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:52`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:53`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`
 
 - **MAN-4** Mã đã có trong GA luôn bị từ chối → `409 client_exists`; chỉ trả lại mã (để form gợi ý "Xem khách hàng này") khi người gọi đã thấy khách đó, để không dò được khách của đại lý khác. Không bao giờ "nhận" khách của người khác bằng cách gõ mã.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:53`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:54`
 
-Đã trích dẫn trong: `backend/src/modules/clients/clients.controller.ts`, `frontend/src/components/ClientForms.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.controller.ts`, `frontend/src/components/ClientForms.tsx`
 
 - **MAN-5** Có thể nhập kèm hợp đồng ngay trên form (mục "Hợp đồng và chương trình bảo hiểm", tối đa 10 hợp đồng); khách và hợp đồng lưu cùng một transaction: số hợp đồng bị từ chối thì không tạo khách dở dang.
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:54`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:55`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/test/manual-clients.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/profile/client-profile.queries.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
 
 - **MAN-6** "Sửa thông tin" (trang khách hàng): người sở hữu khách (CUS-6) sửa mọi trường hồ sơ; trường không gửi thì giữ nguyên, gửi `null` thì xóa; `nameNorm`, `birthDayMonth`, nhóm tuổi tính lại theo tên / ngày sinh. Mã khách hàng không sửa được (là khóa); đổi người phụ trách qua "Phân công". Gợi ý trên form: "Trừ số điện thoại do GA tự quản lý, các trường còn lại sẽ bị file Success ghi đè ở lần nhập sau."
 
@@ -56,7 +56,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:55`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:56`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`
 
 - **MAN-7** Mọi thao tác có audit (`CREATE` / `UPDATE client`; số điện thoại che).
 
@@ -64,6 +64,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:56`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:57`
 
-Đã trích dẫn trong: `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/client-assign.e2e-spec.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/lead-link.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/success-import/success-import.queries.ts`, `backend/src/modules/clients/success-import/success-import.service.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/success-import/success-stored.queries.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/imports/planning/success-adoption.rules.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`
 
 - **MAN-8** Lần nhập 02_Clients sau tìm đúng bản ghi theo mã và ghi đè mọi cột sheet có (trừ trường GA tự quản lý).

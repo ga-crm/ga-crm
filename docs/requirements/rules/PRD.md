@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:69`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/client-rules.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/components/PolicyParts.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/policies/policy.dto.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/components/PolicyParts.tsx`
 
 - **PRD-1** Mỗi dòng = một chương trình cho một người được bảo hiểm. Thứ tự trên form (trái → phải, theo yêu cầu GA): tên người được bảo hiểm, ngày sinh, giới tính, chương trình, số tiền bảo hiểm, thời hạn bảo hiểm (năm, 0-120), tình trạng sản phẩm, mức phí (phí năm), vai trò (Chính / Bổ trợ; mặc định theo danh mục), ngày bắt đầu.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:69`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:70`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-rules.spec.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/programs.service.ts`, `frontend/src/components/ClientForms.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/policies/policy.dto.ts`, `backend/src/modules/clients/programs/programs.service.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `frontend/src/components/ClientForms.tsx`
 
 - **PRD-2** Chương trình **chỉ chọn từ Danh mục chương trình bảo hiểm** của GA (file 05, 5.4), không gõ tay → không có / đã ẩn: `400 unknown_program`. Tên chương trình lấy từ danh mục; mã sản phẩm = `productCode` của chương trình nếu có, không thì `code`.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:70`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:71`
 
-Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-insights.ts`, `backend/src/modules/clients/client-rules.spec.ts`, `backend/src/modules/clients/client-rules.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/care/coverage.rules.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/profile/client-profile.rules.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`
 
 - **PRD-3** Người được bảo hiểm có thể không phải khách hàng của GA: lưu tên, ngày sinh, giới tính dạng chữ. `insuredCode` (khóa, là mã khách hàng) chỉ chứa mã người được bảo hiểm chính khi tên trên dòng là của họ, ngược lại để `''` (không tự tạo liên kết khách hàng cho một cái tên).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:71`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:72`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-rules.spec.ts`, `backend/src/modules/clients/client-rules.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`
 
 - **PRD-4** Một chương trình chỉ ghi một lần cho mỗi người được bảo hiểm trên cùng hợp đồng → `409 program_repeated`. Cùng chương trình cho hai người khác nhau thì được.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:72`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:73`
 
-Đã trích dẫn trong: `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.spec.ts`, `backend/src/modules/imports/success-plan.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/product-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
 
 - **PRD-5** Các cột `insuredName`, `insuredDob`, `insuredGender`, `termYears` là trường GA tự quản lý: sheet 04_Policy_Products không có, nên không lần nhập nào ghi hay xóa.
 
@@ -48,6 +48,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:73`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:74`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-rules.spec.ts`, `backend/src/modules/clients/client-rules.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `backend/src/modules/imports/success-plan.ts`, `frontend/src/lib/products.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/product-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/products/shared/product.constants.ts`, `frontend/src/lib/products.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductsPage.tsx`
 
 - **PRD-6** Dòng sản phẩm từ file Success: mã sản phẩm, tên, vai trò, mã người được bảo hiểm (trống = người được bảo hiểm chính), số tiền bảo hiểm, phí năm, chương trình (plan), ngày bắt đầu, trạng thái.
