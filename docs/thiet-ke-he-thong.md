@@ -607,7 +607,7 @@ Khác với thiết kế ở mục 8 và 9, và lý do:
 - **Lượt định kỳ chỉ thử một lần** ở mọi queue (lượt sau bù), kể cả queue có số lần thử lớn hơn ở mục 8.1. Số lần thử của queue dùng cho job thêm bằng `QueueService.add` (bước 2 trở đi).
 - `ai` chạy 1 job một lúc cho tới khi đo được hạn mức nhà cung cấp. `chat-notices` nằm ở `notifications` vì nó tạo thông báo; `stalled-imports` ở `maintenance`.
 - Hai vòng nhỏ khác vẫn chạy trong mỗi tiến trình như trước: vòng trạng thái trực tuyến (chỉ xét socket của chính tiến trình, nên ở worker không làm gì) và ảnh chụp DAU mỗi giờ (có khóa Redis nên chỉ một tiến trình làm). Bước 5 có thể chuyển ảnh chụp DAU sang `maintenance`.
-- `StalledImportsJob` vẫn bỏ qua lần nhập mà `ImportCommitService.isRunning` thấy đang chạy, nhưng hàm này chỉ biết lần ghi của tiến trình mình. Lần ghi theo lô vẫn chạy trong API ở bước 1, nên ở worker thứ bảo vệ thật là quy tắc "10 phút không tiến" (mỗi lô cập nhật `updated_at`). Bước 3 phải thay bằng trạng thái job trên queue `imports`.
+- `StalledImportsJob` vẫn bỏ qua lần nhập mà `ImportCommitService.isRunning` thấy đang chạy, nhưng hàm này chỉ biết lần ghi của tiến trình mình. Lần ghi theo lô vẫn chạy trong API ở bước 1, nên ở worker thứ bảo vệ thật là quy tắc "10 phút không tiến" (mỗi lô cập nhật `updated_at`). Bước 3 phải thay bằng trạng thái job trên queue `imports` (đã làm, xem bước 3).
 
 Thời điểm thay đổi: các vòng chạy đúng đầu mỗi phút (và mỗi 5 phút) theo giờ Việt Nam, thay vì 60 giây sau lúc API khởi động. Máy dev không chạy worker thì việc nền không xảy ra. Production: worker dừng thì nhắc việc và thông báo nền chờ tới khi worker chạy lại.
 
@@ -642,7 +642,63 @@ Khác với thiết kế, và lý do:
 
 Thời điểm thay đổi: thông báo do request sinh ra tới chuông sau khoảng 1-2 giây thay vì ngay khi request xong. Sở thích (NTF-3) và trạng thái người nhận (NTF-5) được xét lúc worker gửi, không phải lúc request. Máy dev không chạy worker thì không có thông báo mới (dòng nằm chờ trong `outbox`, worker chạy lên sẽ gửi bù). Production: worker dừng thì thông báo dồn lại và đi ra khi worker chạy lại. Khi deploy, API bản mới ghi `outbox` trước khi worker bản mới chạy: dòng chờ vài giây. Quay về bản cũ (không có relay) thì các dòng còn chờ không được gửi.
 
-Bước kế: worker-heavy và nhập file (bước 3).
+**Bước 3. worker-heavy và nhập file (xong 03/12/2026)**
+
+File nhập từ 2.000 dòng (câu hỏi mở I) không còn được ghi trong tiến trình API. Request xác nhận chỉ nhận việc (trạng thái "đang ghi") và ghi **một dòng `outbox`** trong cùng transaction; worker chuyển dòng đó thành job trên queue `imports`; tiến trình **worker-heavy** ghi theo lô. File dưới 2.000 dòng vẫn ghi ngay trong request, một transaction, có đủ hoặc không có gì, như trước (thiết kế không yêu cầu đổi phần này).
+
+| Tiến trình | Lệnh | Làm gì |
+|---|---|---|
+| `worker-heavy` | `node dist/worker.js --queues=imports` | Chỉ chạy job của queue `imports`. Cùng code và cùng `worker.ts` với worker, không mở cổng |
+| `worker` | như bước 1 | Ngoài production, khi không có `--queues`, phục vụ **mọi** queue (gồm `imports`), nên máy dev chỉ cần `npm run dev:worker`. Production và test: mặc định vẫn chỉ các queue của `worker` |
+
+| Queue | Tiến trình | Concurrency | Thử | Job | File |
+|---|---|---|---|---|---|
+| `imports` | worker-heavy | 2 | 3 lần, backoff mũ từ 2 giây | `import.commit-requested`, id `import-<id lần nhập>` | `imports/commit/import-commit.job.ts` |
+
+Cách chạy:
+
+- **Request** (`ImportCommitService.commit`): khóa lần nhập, kiểm quyền, chuyển sang `COMMITTING`, ghi dòng outbox topic `import.commit-requested` với `{ importId, actorId }` (chỉ id). Phản hồi như cũ.
+- **Relay** (worker, mỗi giây) thêm job với `jobId = import-<id>` thay vì `outbox-<id dòng>`: `OutboxTopics.consume` nhận thêm tùy chọn `jobId` để module đặt id cố định của mình. Nhờ vậy vòng quét hỏi được BullMQ về đúng lần nhập.
+- **Job** (`ImportCommitJob.run`): đọc lại người nhập (`SessionsService.loadActor`, nay xuất qua `auth.api.ts`: còn hoạt động, GA còn hoạt động, quyền theo vai trò hiện tại), đọc lại lần nhập (phải của người đó, trong GA đó, còn `COMMITTING`) và kiểm lại quyền nhập loại file (mục 8.2). Không còn hoạt động, không còn quyền, không thấy lần nhập (kể cả người của GA khác, TEN-7) → `UnrecoverableError`, không thử lại, không ghi gì; vòng quét đóng lần nhập sau đó.
+- **Điểm dừng.** Lần chạy đầu lập kế hoạch rồi lưu nguyên kế hoạch vào bảng mới `import_checkpoints`, cùng transaction. Mỗi lô là một transaction: khóa dòng `imports`, kiểm `progress.done` đúng bằng số thứ tự lô, ghi lô, ghi `progress.done + 1` (và số vòng lặp của cây đại lý nếu có). Lô hỏng: lỗi từng dòng, `progress` và số thứ tự lô hỏng (`failed_steps`) ghi trong một transaction. Job chạy lại (lỗi tạm, tiến trình chết, deploy) lấy kế hoạch đã lưu và các lô hỏng, rồi **ghi tiếp từ lô kế**, cùng đồng hồ (`committed_at`) với request. Không lập kế hoạch lại, vì sau khi đã ghi một phần, kế hoạch mới sẽ coi dòng đã ghi là "cập nhật" hay "không đổi" và số liệu, audit sẽ sai. Hai lần chạy cùng một lần nhập (BullMQ tưởng job treo rồi chạy lại) không ghi trùng lô: lần nào thấy `progress.done` khác số lô của mình thì dừng.
+- **Kết thúc** như trước (số lượng, lỗi chéo dòng, xóa dòng chờ, `COMMITTED`, audit IMPORT) và xóa điểm dừng, trong một transaction. Job chạy lại sau khi đã xong không làm gì.
+- **Tắt an toàn** (mục 8.2): khi SIGTERM, `QueueService` báo cho job đang chạy (`JobControl.stopping`); job ghi xong lô đang ghi rồi tự trả về hàng đợi (`JobControl.putBack`: `moveToWait`, không tính là một lần thử). Worker-heavy kế tiếp ghi tiếp từ lô kế. Unit systemd chờ tối đa 180 giây: một lô, cộng lúc lập kế hoạch nếu job vừa bắt đầu; lô bị cắt giữa chừng thì rollback và được ghi lại sau.
+- **Tiến độ** như trước: sự kiện `import.progress` tới tab của người nhập, nay đi từ worker-heavy qua Redis (`RedisPublisher` của bước 1), và lưu ở `imports.progress`.
+- **Vòng quét `stalled-imports`** (worker, mỗi 5 phút), ý nghĩa giữ nguyên: lần ghi không nhúc nhích quá 10 phút thì đóng như hiện trạng, báo `import_interrupted`. `ImportCommitService.isRunning` (chỉ biết tiến trình của mình) được thay bằng hai câu hỏi đúng trên mọi tiến trình: còn dòng outbox chưa chuyển cho lần nhập này không (`pendingPayloadValues` của `core/outbox`), và job `import-<id>` còn chờ, đang chạy hay chờ thử lại không (`QueueService.isLive`). Còn thì để yên, dù lâu bao nhiêu (worker-heavy đang bận hai file khác, hoặc đang dừng). Không hỏi được Redis thì lượt này cũng để yên. Đóng lần nhập cũng xóa điểm dừng.
+
+Vì sao qua outbox mà không gọi `QueueService.add` sau commit:
+
+- Nhận việc và tạo job nằm trong một transaction (mục 2.2). Không có lần nhập "đang ghi" mà thiếu job vì API chết giữa commit và lệnh gửi Redis, hay Redis hàng đợi lỗi đúng lúc đó (khi ấy phải hoàn tác trạng thái và trả lỗi 503).
+- API vẫn không nói chuyện với Redis hàng đợi, không cần `QUEUE_REDIS_URL`, giữ đúng bước 1-2.
+- Test dùng luôn `drainOutbox`, không cần cơ chế giả hàng đợi mới.
+- Đổi lại: chậm thêm tối đa khoảng 1 giây (relay), và job chỉ vào hàng đợi khi worker (relay) chạy.
+
+Cấu hình và hạ tầng:
+
+| Mục | Giá trị |
+|---|---|
+| Biến | Không có biến mới |
+| Bảng mới | `import_checkpoints` (migration `1766592000000-import-checkpoints.ts`): khóa chính `(tenant_id, import_id)`, khóa ngoại tới `imports` (xóa theo), `plan jsonb`, `failed_steps integer[]`, `cycles`, `created_at`. RLS `FORCE` theo `app_tenant()`, `crm_app` đọc / ghi / xóa. Thuộc module `imports` (`backend/test/architecture/ownership.ts`). Chỉ tồn tại trong lúc ghi; dữ liệu giống dòng chờ `import_rows` (không có số CCCD, tài khoản ngân hàng, sức khỏe: các cột đó bị loại ở bước đọc ô, PDP). Máy dev phải chạy `npm run db:migrate` một lần |
+| Deploy | `deploy/systemd/ga-crm-worker-heavy.service`: cùng người dùng và sandbox như worker, `ExecStart=/usr/bin/node dist/worker.js --queues=imports`, `TimeoutStopSec=180`. `setup-server.sh` cài và bật unit, thêm quyền sudo khởi động lại / dừng / đọc log. `remote-deploy.sh` dừng ngay từ đầu nếu server chưa có unit, khởi động lại worker-heavy sau worker, coi hỏng nếu một trong hai worker không chạy liền 10 giây, và khi quay về bản chưa có `backend/dist/modules/imports/commit/import-commit.job.js` thì dừng worker-heavy (bản đó tự ghi trong API). `deploy/README.md`: VPS đã dựng chạy lại `setup-server.sh` một lần |
+| Máy dev | Không có lệnh mới: `npm run dev:worker` phục vụ mọi queue, kể cả `imports`. Muốn thử riêng một worker-heavy: `npm --prefix backend run build` rồi `cd backend && node dist/worker.js --queues=imports` (worker của `dev:worker` vẫn nhận job `imports`, hai bên chia nhau) |
+| Test | `vitest.config.int.ts` đặt `QUEUE_REDIS_URL` rỗng: BullMQ trong test dùng Redis database 15 (`REDIS_URL`), không dùng Valkey hàng đợi mà `.env` (tạo từ `.env.example` trên CI) trỏ tới, vì CI không bật dịch vụ đó |
+| Gói npm | Không thêm |
+
+File mới: `imports/commit/import-commit.job.ts`, `imports/commit/plan-snapshot.util.ts`, `migrations/1766592000000-import-checkpoints.ts`, `imports/test/unit/plan-snapshot.spec.ts`, `deploy/systemd/ga-crm-worker-heavy.service`. Sửa: `core/queue/queues.ts` (queue `imports`, mặc định theo môi trường của `servedQueues`), `core/queue/queue.service.ts` (`JobControl`, `isLive`), `core/outbox/outbox-topics.service.ts` (tùy chọn `jobId`, `jobIdOf`), `core/outbox/outbox-relay.job.ts`, `core/outbox/outbox.queries.ts` (`pendingPayloadValues`), `imports/commit/import-commit.service.ts` (bỏ `waitForCommit`, `isRunning`, `onModuleDestroy`; ghi outbox), `import-batches.service.ts` (điểm dừng), `import-commit.queries.ts` (SQL của `import_checkpoints`), `stalled-imports.job.ts`, `shared/import.constants.ts` (topic, `importJobId`), `imports.module.ts`, `auth/auth.api.ts` (xuất `SessionsService`), `worker.ts`.
+
+Test: không cần hàm hỗ trợ mới; `drainOutbox(app)` chạy luôn job ghi theo lô trong tiến trình test. Đã đổi đúng 4 chỗ `app.get(ImportCommitService).waitForCommit(id)` thành `drainOutbox(app)` (3 ở `imports/test/e2e/commit-batches.e2e-spec.ts`, 1 ở `imports/test/e2e/sessions.e2e-spec.ts`); không kỳ vọng nào đổi. Test mới: ở `commit-batches` (xác nhận ghi đúng một dòng outbox chỉ có id, chưa ghi gì tới khi job chạy; job dừng ở điểm dừng rồi chạy lại ghi tiếp từ lô kế, số liệu và audit như chạy một lèo, chạy lần nữa không làm gì; job từ chối người khác / GA khác / người không tồn tại và không ghi gì; vòng quét để yên lần nhập còn dòng outbox chờ hoặc job đang chờ, đóng khi job không còn), ở `test/worker.e2e-spec.ts` (một file 2.000 dòng qua API: relay thật đưa job `import-<id>` vào BullMQ, một worker-heavy riêng ghi xong và người nhập nhận tiến độ qua socket; worker-heavy tắt giữa chừng thì job về `waiting` với 0 lần thử, worker-heavy mới ghi tiếp tới xong), unit `plan-snapshot.spec.ts` và `queues.spec.ts`.
+
+Khác với thiết kế, và lý do:
+
+- **Không chạy trong sandbox** (mục 8.2). Việc ghi là I/O database theo lô; phần tốn CPU là lập kế hoạch lúc job bắt đầu (vài giây với 20.000 dòng [Giả định]). Lock của BullMQ mặc định 30 giây; nếu event loop bị chặn lâu hơn, BullMQ có thể chạy lại job song song, nhưng việc kiểm `progress.done` ở mỗi lô ngăn ghi trùng. Chuyển sang sandbox khi đo thấy cần.
+- **Kế hoạch lưu nguyên** trong `import_checkpoints.plan` (vài MB với 20.000 dòng). Lý do ở trên. Nếu deploy một bản đổi cách chia bước đúng lúc một file đang ghi, lần chạy sau có thể không khớp kế hoạch cũ; rủi ro nhỏ, chỉ khi deploy giữa lúc ghi.
+- **Lần thử cuối hỏng**: job chuyển `failed`, lần nhập vẫn "đang ghi" tới khi vòng quét đóng (10-15 phút), đúng ý nghĩa cũ. Bước 5 (`job_failures`) nên ghi lại và có thể đóng ngay.
+- **Không có queue `exports`**: `reports/export` chỉ ghi audit EXPORT, trình duyệt dựng file. Máy chủ chỉ dựng file mẫu (IMP-11, tĩnh) và báo cáo lỗi của một lần nhập (IMP-10, tối đa 20.000 dòng) ngay trong request; để nguyên, là ứng viên cho `exports` khi có S3 và đo thấy chậm.
+- `jobId` là `import-<id>` (dấu `-`, BullMQ 6 từ chối `:`).
+
+Thời điểm thay đổi: file từ 2.000 dòng bắt đầu ghi sau khoảng 1 giây (relay) thay vì ngay sau request. Worker hoặc worker-heavy dừng thì lần nhập nằm "đang ghi" tới khi chúng chạy lại, rồi ghi tiếp. Mỗi worker-heavy ghi tối đa 2 file cùng lúc; file thứ ba chờ. Khởi động lại hay deploy worker-heavy giữa lúc ghi **không còn đóng lần nhập**: nó ghi tiếp từ lô kế (trước đây API khởi động lại thì lần nhập bị đóng sau 10 phút và người dùng phải tải lại file). Máy dev không chạy worker thì file lớn không được ghi.
+
+Bước kế: tiến trình realtime (bước 4).
 
 ---
 

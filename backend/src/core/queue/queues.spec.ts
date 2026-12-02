@@ -13,6 +13,18 @@ describe('Queues (docs/thiet-ke-he-thong.md section 8)', () => {
     ).toEqual(['reminders', 'ai']);
   });
 
+  it('worker-heavy queues run only where named, except in development where one worker serves all', () => {
+    expect(QUEUES.imports.process).toBe('worker-heavy');
+    expect(servedQueues(['node', 'dist/worker.js'])).not.toContain('imports');
+    expect(servedQueues(['dist/worker.js', '--queues=imports'])).toEqual([
+      'imports',
+    ]);
+    expect(servedQueues(['dist/worker.js'], 'development')).toEqual(
+      Object.keys(QUEUES),
+    );
+    expect(servedQueues(['dist/worker.js'], 'test')).not.toContain('imports');
+  });
+
   it('an unknown or empty --queues stops the process instead of serving nothing', () => {
     expect(() => servedQueues(['--queues=remindrs'])).toThrow(/remindrs/);
     expect(() => servedQueues(['--queues='])).toThrow(/none named/);

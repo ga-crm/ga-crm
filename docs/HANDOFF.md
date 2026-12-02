@@ -137,6 +137,8 @@ Việc nền (nhắc việc mỗi phút, thông báo tin nhắn chưa đọc, vi
 npm run dev:worker
 ```
 
+Từ bước 3 của G7, **file nhập từ 2.000 dòng** cũng được ghi trong worker (hàng đợi `imports`): bấm xác nhận thì lần nhập chuyển sang "đang ghi" và chỉ ghi khi worker chạy. Trên máy dev, `npm run dev:worker` phục vụ mọi hàng đợi, kể cả `imports`; production tách thành hai tiến trình (`worker` và `worker-heavy` chạy `dist/worker.js --queues=imports`). File nhỏ hơn vẫn ghi ngay trong request như trước.
+
 Worker không mở cổng. `.env` cũ chưa có `QUEUE_REDIS_URL` thì worker dùng Valkey cache (`REDIS_URL`) và in cảnh báo `Eviction policy is allkeys-lru`, vô hại khi dev; thêm hai dòng `QUEUE_REDIS_PORT`, `QUEUE_REDIS_URL` của `.env.example` để dùng Valkey hàng đợi (`npm run db:up` đã bật nó).
 
 Mật khẩu của các tài khoản trong GA-TEST là `Demo@2026`. Các bước chạy xem [README.md](../README.md).
@@ -155,7 +157,7 @@ Mật khẩu của các tài khoản trong GA-TEST là `Demo@2026`. Các bước
 | CLI `shadcn add` ghi file vào `frontend/@/components/shadcn/` | CLI không đọc được alias `@/` qua tsconfig gốc (chỉ có `references`) | Chuyển file vào `src/components/shadcn/` rồi chỉnh theo skill `ga-crm-ui` |
 | Chuông thông báo không cập nhật ngay, API log `Redis unavailable` | Valkey chưa chạy (Docker tắt, hoặc chỉ bật `postgres`) | `npm run db:up`; API tự kết nối lại. Trong lúc đó mỗi bản API vẫn đẩy được tới socket của chính nó |
 | Socket không kết nối khi chạy frontend ở cổng khác | Origin không khớp `APP_URL` thì handshake bị từ chối (`forbidden_origin`) | Đặt `APP_URL` đúng origin của frontend, như cặp `api-check` / `web-api-check` |
-| Lần nhập lớn nằm ở "Đang ghi dữ liệu" mãi | API bị tắt hoặc khởi động lại giữa lúc ghi theo lô (ghi chạy trong tiến trình API, chưa có hàng đợi) | Sau 10 phút không nhúc nhích, vòng quét 5 phút đóng nó kèm lỗi `import_interrupted`; tải file lại để ghi nốt (dòng đã ghi sẽ là "Không đổi"). Test gọi `ImportsService.waitForCommit(id)` / `closeStalled(now)` thay vì chờ |
+| Lần nhập lớn nằm ở "Đang ghi dữ liệu" mãi | Từ G7 bước 3, file từ 2.000 dòng do worker ghi (hàng đợi `imports`): máy dev không chạy `npm run dev:worker`, hoặc production `ga-crm-worker` / `ga-crm-worker-heavy` đang dừng. Database dev chưa chạy `npm run db:migrate` (bảng `import_checkpoints`) thì job hỏng | Bật worker: job ghi tiếp từ lô kế, không ghi lại từ đầu. Vòng quét 5 phút chỉ đóng (lỗi `import_interrupted`) lần nhập 10 phút không nhúc nhích **và** không còn job chờ / đang chạy (job hỏng hẳn sau 3 lần thử, hoặc tiến trình chết trước khi có job). Test gọi `drainOutbox(app)` (chạy job ngay trong tiến trình test) / `closeStalled(now)` thay vì chờ |
 | `api-check` báo `database "ga_crm_check" does not exist` | DB kiểm tra đã bị xóa sau lần kiểm tra trước | Tạo lại database trống rồi chạy migration (lệnh trong skill `ga-crm-verify`), rồi khởi động lại `api-check` |
 | Trang tự cuộn cả trang khi có biểu đồ hoặc chữ `sr-only` | Phần tử `absolute` (chữ `sr-only`, phần tử trợ năng ẩn của Highcharts) không có tổ tiên `relative` nên bám vào trang thay vì khung cuộn | Đặt `relative` cho khối chứa (đã làm trong `ChartPanel`, thẻ số liệu, mũi tên xu hướng) |
 | Lưới / nhãn biểu đồ tối khi app ở theme sáng | Mặc định của Highcharts theo chế độ sáng / tối của hệ điều hành | Đặt màu trên từng component `XAxis`, `YAxis`, `Legend`, `Tooltip` (hàm `themed` trong `components/charts.tsx`), không đặt trong `options` |

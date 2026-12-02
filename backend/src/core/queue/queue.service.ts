@@ -1,13 +1,35 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Queue, UnrecoverableError, Worker } from 'bullmq';
-import type { Job, KeepJobs, RedisOptions } from 'bullmq';
+import { Queue, UnrecoverableError, WaitingError, Worker } from 'bullmq';
+import type { Job, JobState, KeepJobs, RedisOptions } from 'bullmq';
 import type { Env } from '../../config/env.validation.js';
 import { QUEUES, SCHEDULE_TZ, queueRedisUrl } from './queues.js';
 import type { QueueName } from './queues.js';
 
+/** What a running job may ask of the worker that runs it. */
+export interface JobControl {
+  /** True once the worker is shutting down (SIGTERM): a long job stops at its next checkpoint. */
+  stopping(): boolean;
+  /**
+   * Puts the job back in its queue without spending an attempt, for the next worker to resume
+   * (section 8.2: the grace period covers one batch, not a whole import). Always throws.
+   */
+  putBack(): Promise<never>;
+}
+
 /** Runs one job; what it returns is kept as the job's result. */
-export type JobHandler = (job: Job) => Promise<unknown>;
+export type JobHandler = (job: Job, control: JobControl) => Promise<unknown>;
+
+/** States in which a job is still going to run: waiting, running, or between attempts. */
+const LIVE_STATES: ReadonlySet<JobState | 'unknown'> = new Set([
+  'waiting',
+  'active',
+  'delayed',
+  'prioritized',
+  'waiting-children',
+]);
+/** How long a question to the queue Redis may take before the caller gives up. */
+const ASK_TIMEOUT_MS = 5_000;
 
 /** A recurring job: section 8.2 Job Schedulers, cron in Vietnam time or a fixed interval. */
 export type Schedule = {
@@ -53,6 +75,7 @@ export class QueueService implements OnModuleDestroy {
   private readonly queues = new Map<QueueName, Queue>();
   private readonly workers: Worker[] = [];
   private serving = false;
+  private stopping = false;
   private closing?: Promise<void>;
 
   constructor(private readonly config: ConfigService<Env, true>) {}
@@ -99,6 +122,33 @@ export class QueueService implements OnModuleDestroy {
   }
 
   /**
+   * Whether the job of this id is still going to run: waiting, running, or between attempts.
+   * Fails when the queue Redis does not answer within a few seconds, so the caller can tell
+   * "gone" from "cannot know".
+   */
+  async isLive(queue: QueueName, jobId: string): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () =>
+          reject(
+            new Error(`Queue ${queue}: no answer in ${ASK_TIMEOUT_MS} ms`),
+          ),
+        ASK_TIMEOUT_MS,
+      );
+    });
+    const asked = this.queue(queue).getJobState(jobId);
+    // A late failure after the timeout has nobody waiting for it
+    asked.catch(() => undefined);
+    try {
+      const state = await Promise.race([asked, timeout]);
+      return LIVE_STATES.has(state);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
    * Worker process only: writes the declared schedulers of the served queues to Redis (and drops
    * the ones no longer declared), then starts one BullMQ worker per queue that has processors.
    */
@@ -107,10 +157,14 @@ export class QueueService implements OnModuleDestroy {
     for (const name of served) {
       await this.syncSchedulers(name);
       if (!this.handlers.has(name)) continue;
-      const worker = new Worker(name, (job) => this.dispatch(name, job), {
-        connection: this.connection('worker'),
-        concurrency: QUEUES[name].concurrency,
-      });
+      const worker = new Worker(
+        name,
+        (job, token) => this.dispatch(name, job, token),
+        {
+          connection: this.connection('worker'),
+          concurrency: QUEUES[name].concurrency,
+        },
+      );
       worker.on('failed', (job, error) =>
         this.logger.warn(
           `Job ${name}/${job?.name ?? '?'} failed: ${error.message}`,
@@ -128,6 +182,7 @@ export class QueueService implements OnModuleDestroy {
   /** Section 8.2: on SIGTERM, running jobs finish before the connections close. Safe to call twice. */
   close(): Promise<void> {
     this.closing ??= (async () => {
+      this.stopping = true;
       await Promise.allSettled(this.workers.map((worker) => worker.close()));
       await Promise.allSettled(
         [...this.queues.values()].map((queue) => queue.close()),
@@ -140,33 +195,40 @@ export class QueueService implements OnModuleDestroy {
     return this.close();
   }
 
-  private dispatch(queue: QueueName, job: Job): Promise<unknown> {
+  private dispatch(
+    queue: QueueName,
+    job: Job,
+    token: string | undefined,
+  ): Promise<unknown> {
     const handler = this.handlers.get(queue)?.get(job.name);
     // Another release declared it, or it was removed: retrying would never help
     if (!handler)
       throw new UnrecoverableError(
         `Queue ${queue}: no processor for ${job.name}`,
       );
-    return handler(job);
+    return handler(job, {
+      stopping: () => this.stopping,
+      putBack: async () => {
+        // Back to waiting with its attempts untouched; BullMQ then ignores the error below
+        await job.moveToWait(token);
+        throw new WaitingError();
+      },
+    });
   }
 
   private async syncSchedulers(name: QueueName): Promise<void> {
     const queue = this.queue(name);
     const wanted = this.schedules.filter((item) => item.queue === name);
     for (const item of wanted)
-      await queue.upsertJobScheduler(
-        item.name,
-        item.repeat,
-        {
-          name: item.name,
-          data: {},
-          opts: {
-            attempts: 1,
-            removeOnComplete: KEEP_DONE,
-            removeOnFail: KEEP_FAILED,
-          },
+      await queue.upsertJobScheduler(item.name, item.repeat, {
+        name: item.name,
+        data: {},
+        opts: {
+          attempts: 1,
+          removeOnComplete: KEEP_DONE,
+          removeOnFail: KEEP_FAILED,
         },
-      );
+      });
     for (const old of await queue.getJobSchedulers())
       if (!wanted.some((item) => item.name === old.key)) {
         await queue.removeJobScheduler(old.key);

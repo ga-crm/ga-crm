@@ -12,14 +12,16 @@ import {
 import { WorkerModule } from './worker.module.js';
 
 /**
- * The worker process (docs/thiet-ke-he-thong.md sections 2.1 and 8): runs the BullMQ processors
- * and schedulers of the queues it serves, `--queues=a,b` or every queue of the worker by default.
- * No HTTP port. Events for browsers go through Redis to the sockets the API holds.
+ * The worker processes (docs/thiet-ke-he-thong.md sections 2.1 and 8): runs the BullMQ processors
+ * and schedulers of the queues it serves, `--queues=a,b`, or by default every queue of the
+ * `worker` process (in development every queue). worker-heavy is the same entry with
+ * `--queues=imports`. No HTTP port. Events for browsers go through Redis to the sockets the API
+ * holds.
  */
 async function bootstrap(): Promise<void> {
   const log = new Logger('Worker');
   // Before booting, so a mistyped queue name stops the process at once
-  const served = servedQueues(process.argv);
+  const served = servedQueues(process.argv, process.env.NODE_ENV);
   const app = await NestFactory.createApplicationContext(WorkerModule);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 

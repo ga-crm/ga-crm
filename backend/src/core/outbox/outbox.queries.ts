@@ -59,3 +59,21 @@ export async function deleteRelayedBefore(
   );
   return rows.length;
 }
+
+/**
+ * One payload field of the rows of a topic not relayed yet, for a sweep that must not take work
+ * still on its way to its queue for work that was lost (the stalled-import sweep).
+ */
+export async function pendingPayloadValues(
+  db: EntityManager,
+  topic: string,
+  field: string,
+): Promise<Set<string>> {
+  const rows = await rowsOf<{ value: string | null }>(
+    db,
+    `SELECT DISTINCT payload ->> $2 AS value FROM outbox
+      WHERE published_at IS NULL AND topic = $1`,
+    [topic, field],
+  );
+  return new Set(rows.flatMap((row) => (row.value ? [row.value] : [])));
+}

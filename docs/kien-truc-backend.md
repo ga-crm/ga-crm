@@ -663,10 +663,10 @@ Trước bước này: 13 file nằm ngang hàng và một thư mục `infrastru
 
 | Thư mục | Nghiệp vụ | Quy tắc đặc tả |
 |---|---|---|
-| `shared/` | Entity của `imports`, `import_rows`, `import_errors`; ai đọc / ai ghi được một lần nhập; câu SQL dùng chung; hằng số; tạo file Excel | IMP-12, IMP-13, mục 17.10, mục 18.6 |
+| `shared/` | Entity của `imports`, `import_rows`, `import_errors` (`import_checkpoints` không có entity, SQL ở `commit/`); ai đọc / ai ghi được một lần nhập; câu SQL dùng chung; hằng số; tạo file Excel | IMP-12, IMP-13, mục 17.10, mục 18.6 |
 | `sessions/` | Phiên nhập: bắt đầu (hủy lần chưa xác nhận trước đó), tải dòng lên, hủy, lịch sử, chi tiết, danh sách lỗi, báo cáo lỗi | IMP-2 đến IMP-4, IMP-10, IMP-12, IMP-13, IMP-23, AGT-4, quyết định 27/11 và 30/11/2026 |
 | `planning/` | Kiểm tra chéo và xem trước: nạp dữ liệu đang lưu, chạy kế hoạch của từng sheet, lỗi chéo dòng, số lượng | IMP-3 bước 4, IMP-9, IMP-18, MAN-8, AGT-3 đến AGT-5, mục 12.2, 12.3, 12.5 |
-| `commit/` | Xác nhận ghi: một transaction, hoặc theo lô 500 dòng chạy nền; tiến độ; lỗi của lô; kết thúc và audit; đóng lần nhập bị treo; ghi cây đại lý | IMP-3 bước 5, IMP-10, IMP-21, CUS-4, LEAD-33, AUD-3, câu hỏi mở I |
+| `commit/` | Xác nhận ghi: một transaction, hoặc theo lô 500 dòng do job `imports` chạy trong worker-heavy, có điểm dừng; tiến độ; lỗi của lô; kết thúc và audit; đóng lần nhập bị treo; ghi cây đại lý | IMP-3 bước 5, IMP-10, IMP-21, CUS-4, LEAD-33, AUD-3, câu hỏi mở I |
 | `templates/` | File mẫu tải về, cột của từng sheet, xếp loại sheet, màn hình ánh xạ cột của file lead | IMP-6, IMP-11, IMP-23, IMP-24, IMP-33, mục 19 |
 | `parsing/` | Đọc từng ô: ngày, số, có / không, mã có số 0 ở đầu, cột bị cấm; thông báo lỗi lưu cùng dòng | IMP-5 đến IMP-8, IMP-31, IMP-32, DATA-2, PDP-2, mục 19.1, 19.10, 20.5 |
 
@@ -674,7 +674,7 @@ Từng file và việc của nó (số dòng ngày 02/12/2026):
 
 ```text
 modules/imports/
-  imports.module.ts                    4 controller (thứ tự có chủ ý, xem dưới), 13 provider
+  imports.module.ts                    4 controller (thứ tự có chủ ý, xem dưới), 14 provider
   imports.api.ts                       mặt tiền (hiện không module nào dùng imports)
 
   shared/
@@ -715,16 +715,22 @@ modules/imports/
 
   commit/                              XÁC NHẬN GHI
     import-commit.controller.ts   36   POST /imports/:id/commit
-    import-commit.service.ts     107   commit: dưới 2.000 dòng ghi một lần, từ 2.000 dòng nhận việc và
-                                       ghi nền; waitForCommit (cho test), isRunning
-    import-batches.service.ts    125   ghi theo lô, mỗi lô một transaction; tiến độ qua realtime
+    import-commit.service.ts      83   commit: dưới 2.000 dòng ghi một lần, từ 2.000 dòng nhận việc và
+                                       ghi một dòng outbox `import.commit-requested` (G7 bước 3)
+    import-commit.job.ts          82   job `import-<id>` trên queue `imports` (worker-heavy): đọc lại người
+                                       nhập, kiểm lại quyền, ghi theo lô; tắt máy thì trả job về hàng đợi
+    import-batches.service.ts    245   ghi theo lô, mỗi lô một transaction kèm điểm dừng; chạy lại thì ghi
+                                       tiếp từ lô kế với kế hoạch của lần đầu; tiến độ qua realtime
+    plan-snapshot.util.ts         36   kế hoạch thành JSON và ngược lại, giữ Date, Map, Set
     write-steps.service.ts       301   các bước ghi theo thứ tự: lead, cây đại lý, khách / hợp đồng /
                                        hồ sơ, lịch sử thay đổi và liên kết (IMP-21, CUS-4, LEAD-33), hoạt động
     import-finish.service.ts      82   kết thúc: số lượng, lỗi, xóa dòng chờ, trạng thái, audit IMPORT
     agent-import.service.ts       75   ghi cây đại lý và lịch sử thay đổi (từ applyAgentPlan)
-    stalled-imports.job.ts       102   mỗi 5 phút đóng lần ghi theo lô đã dừng quá 10 phút (closeStalled)
+    stalled-imports.job.ts       123   mỗi 5 phút đóng lần ghi theo lô đã dừng quá 10 phút mà job không còn
+                                       (không còn dòng outbox chờ, job không chờ / không chạy) (closeStalled)
     import-commit.rules.ts       120   bước ghi, chia lô, lỗi của lô, trừ số lượng của lô hỏng
-    import-commit.queries.ts      73   khóa dòng chờ, lỗi chéo dòng, lần nhập bị treo
+    import-commit.queries.ts     144   khóa dòng chờ, lỗi chéo dòng, lần nhập bị treo, điểm dừng của lần
+                                       ghi theo lô (`import_checkpoints`)
     agent-import.queries.ts       39   ghi `agents`
 
   templates/                           FILE MẪU
@@ -762,7 +768,7 @@ Khác với bản thiết kế trước của mục này:
 - **Chi tiết, danh sách lỗi và báo cáo lỗi nằm ở `sessions/`** (`import-history.service.ts`), không tách `import-report.service.ts`: chung cách kiểm quyền đọc và cách che số.
 - **Kiểm tra quyền trên lần nhập là các hàm thuần trong `shared/import.access.ts`**, không phải class tiêm được như `LeadAccess`, vì không cần service nào khác.
 - **Bốn controller cùng đường dẫn `imports`**; thứ tự trong `imports.module.ts` có chủ ý: `ImportTemplatesController` đứng trước `ImportSessionsController`, để Express khớp `GET /imports/lead-setup` trước `GET /imports/:id`.
-- **`ImportsService` tách thành 12 service và một job**; test gọi `ImportCommitService.waitForCommit(id)` và `StalledImportsJob.closeStalled(now)`. Vòng quét 5 phút chuyển từ `onModuleInit` của service sang `stalled-imports.job.ts`; khi tắt máy, `ImportCommitService` vẫn chờ các lô đang ghi xong bước hiện tại.
+- **`ImportsService` tách thành 12 service và một job**; test gọi `ImportCommitService.waitForCommit(id)` và `StalledImportsJob.closeStalled(now)`. Vòng quét 5 phút chuyển từ `onModuleInit` của service sang `stalled-imports.job.ts`; khi tắt máy, `ImportCommitService` vẫn chờ các lô đang ghi xong bước hiện tại. (G7 bước 3: `waitForCommit` và `isRunning` đã bỏ; việc ghi theo lô là job `import-commit.job.ts` trong worker-heavy, test chạy nó bằng `drainOutbox(app)`.)
 - **`imports` gọi `leads` qua `leads.api.ts`** (trước là import thẳng `lead.rules.ts`, `lead-import-plan.rules.ts`, `lead-options.service.ts`, `leads.service.ts`, `leads.module.ts`), và `ClientsModule` qua `clients.api.ts`, vì `imports` không còn trên vòng phụ thuộc. Đã kiểm: app khởi động bình thường (máy chủ dev, test tích hợp).
 - **SQL trên bảng của module khác gom theo chỗ dùng**: đọc `agents` ở `planning/import-planning.queries.ts`, đọc `clients` ở `planning/success-planning.queries.ts`, ghi `agents` ở `commit/agent-import.queries.ts`, tên người (`users`) ở `sessions/import-session.queries.ts`. Ghi `record_changes` (của `clients`) qua entity ở `commit/import-commit.queries.ts`. G6 thay bằng hàm của module sở hữu.
 - **Tài liệu OpenAPI**: 171 đường dẫn, 216 thao tác, tham số, schema, mô tả giống hệt trước; chỉ `operationId` của 12 route đổi theo tên controller mới (ví dụ `ImportsController_commit_v1` thành `ImportCommitController_commit_v1`).
@@ -1694,7 +1700,7 @@ Ngoài công cụ:
 | `work` | `tasks`, `calendar_tokens` |
 | `assignments` | `assignment_requests` |
 | `notifications` | `notifications`, `notice_keys` |
-| `imports` | `imports`, `import_rows`, `import_errors` |
+| `imports` | `imports`, `import_rows`, `import_errors`, `import_checkpoints` |
 | `chat` | `conversations`, `conversation_members`, `messages`, `chat_files` |
 | `ai` | `ai_settings`, `ai_provider_keys`, `ai_conversations`, `ai_messages`, `ai_usage`, `ai_preferences`, `ai_memories`, `ai_automations` |
 | `presence` | `activity_days` |
@@ -1733,7 +1739,7 @@ Quy tắc cho mọi PR tái cấu trúc:
 | **G4. Các module còn lại** (**xong 02/12/2026**) | 17 module trong 6 đợt, đợt đầu cắt hai vòng phụ thuộc lớn | Kết quả ở mục 12.3 | Đã làm |
 | **G5. Chia hàm dài** (**xong 02/12/2026**) | 7 hàm còn trên 100 dòng sau G4, tất cả ở `leads` và `clients`, và file `success-plan.rules.ts` (595 dòng) | Kết quả ở mục 12.4 | Đã làm |
 | **G6. Sở hữu bảng** (**xong 03/12/2026**) | Thay SQL đọc / ghi chéo bảng (`users`, `leads`, `clients`, `agents`...) bằng hàm của module sở hữu, cột công bố, điểm móc; đo tốc độ truy vấn trước và sau ở các màn hình danh sách; xóa các service mặt tiền chuyển tiếp | Kết quả ở mục 12.5: danh sách nợ rỗng, đã xóa thư mục `debt/` | Đã làm |
-| **G7. Tách tiến trình** (giai đoạn 3-4 của hạ tầng; **bước 1 và 2 trong 5 xong 03/12/2026**) | Năm bước: (1) tiến trình worker và nền BullMQ (`core/queue/`, `src/worker.ts`, bốn `.job.ts` thành Job Scheduler), (2) outbox và relay (`core/outbox/`: relay mỗi giây, định tuyến topic do module khai báo; thông báo do request sinh ra đi qua outbox, worker tạo), (3) worker-heavy và nhập file, (4) tiến trình realtime (`realtime.ts` chỉ nạp `realtime`), (5) các queue còn lại. Worker nạp mọi module (job gọi service của gần hết các module) nhưng không có HTTP server | Theo `docs/thiet-ke-he-thong.md`; tiến độ và chỗ khác thiết kế ở mục 13.1 của tài liệu đó | Bước 1-2 đã làm; bước 3-5 còn lại |
+| **G7. Tách tiến trình** (giai đoạn 3-4 của hạ tầng; **bước 1, 2 và 3 trong 5 xong 03/12/2026**) | Năm bước: (1) tiến trình worker và nền BullMQ (`core/queue/`, `src/worker.ts`, bốn `.job.ts` thành Job Scheduler), (2) outbox và relay (`core/outbox/`: relay mỗi giây, định tuyến topic do module khai báo; thông báo do request sinh ra đi qua outbox, worker tạo), (3) worker-heavy và nhập file (`worker.js --queues=imports`; file từ 2.000 dòng ghi bằng job `imports/commit/import-commit.job.ts`, có điểm dừng mỗi lô, bảng `import_checkpoints`), (4) tiến trình realtime (`realtime.ts` chỉ nạp `realtime`), (5) các queue còn lại. Worker nạp mọi module (job gọi service của gần hết các module) nhưng không có HTTP server | Theo `docs/thiet-ke-he-thong.md`; tiến độ và chỗ khác thiết kế ở mục 13.1 của tài liệu đó (bước 3: "Bước 3. worker-heavy và nhập file") | Bước 1-3 đã làm; bước 4-5 còn lại |
 
 ### 12.1 Kết quả G1 và việc chuyển sang bước sau
 

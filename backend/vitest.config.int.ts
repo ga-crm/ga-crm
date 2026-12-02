@@ -23,6 +23,9 @@ export default defineConfig({
       PG_DB: 'ga_crm_test',
       MFA_ENFORCE: 'false',
       REDIS_URL: 'redis://localhost:6380/15',
+      // Empty means "not set": the BullMQ queues use REDIS_URL above, not the dev queue Valkey of
+      // .env (QUEUE_REDIS_URL), which CI does not start
+      QUEUE_REDIS_URL: '',
       // Its own bucket on the local MinIO, created on start and emptied by the suites that use it
       S3_BUCKET: 'ga-crm-test',
     },

@@ -5,8 +5,8 @@ import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
+import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
-import { ImportCommitService } from '../../commit/import-commit.service.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -814,7 +814,7 @@ describe('Agent tree and imports (e2e)', () => {
         .post(`${API}/imports/${id}/commit`)
         .expect(200);
       expect(claimed.body.status).toBe('COMMITTING');
-      await app.get(ImportCommitService).waitForCommit(id);
+      await drainOutbox(app);
       const done = await head.get(`${API}/imports/${id}`).expect(200);
       expect(done.body.status).toBe('COMMITTED');
       expect(done.body.sheets[0]).toMatchObject({

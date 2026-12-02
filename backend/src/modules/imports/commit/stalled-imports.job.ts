@@ -1,17 +1,25 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { pendingPayloadValues } from '../../../core/outbox/outbox.queries.js';
 import { QueueService } from '../../../core/queue/queue.service.js';
 import { PlatformDb } from '../../../core/tenancy/platform-db.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { importMessage } from '../parsing/import-messages.constants.js';
 import {
+  IMPORT_COMMIT_REQUESTED,
+  importJobId,
+} from '../shared/import.constants.js';
+import {
   deleteStagedRows,
   insertImportErrors,
 } from '../shared/import.queries.js';
-import { closeStalledImport, stalledImports } from './import-commit.queries.js';
-import { ImportCommitService } from './import-commit.service.js';
+import {
+  closeStalledImport,
+  deleteCheckpoint,
+  stalledImports,
+} from './import-commit.queries.js';
 
-/** A batched write whose import has not moved for this long was cut off (a restart, a crash). */
+/** A batched write whose import has not moved for this long may have been cut off. */
 const STALLED_MS = 10 * 60_000;
 
 /**
@@ -21,11 +29,12 @@ const STALLED_MS = 10 * 60_000;
  */
 @Injectable()
 export class StalledImportsJob implements OnModuleInit {
+  private readonly logger = new Logger(StalledImportsJob.name);
+
   constructor(
     private readonly platformDb: PlatformDb,
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
-    private readonly commits: ImportCommitService,
     private readonly queues: QueueService,
   ) {}
 
@@ -40,17 +49,26 @@ export class StalledImportsJob implements OnModuleInit {
   }
 
   /**
-   * Open question I: a batched write that stopped moving (the server restarted mid-way) is closed
-   * as it stands. What was written stays; the person is told the rest did not go in.
+   * Open question I: a batched write that stopped moving and whose job is gone (it failed for good,
+   * or the process died before the job existed) is closed as it stands. What was written stays;
+   * the person is told the rest did not go in. A write still on its way to the queue, waiting
+   * there or running on worker-heavy is left alone however long it takes (G7 stage 3).
    */
   async closeStalled(now = new Date()): Promise<number> {
-    const stalled = await this.platformDb.run('scheduler', (db) =>
-      stalledImports(db, new Date(now.getTime() - STALLED_MS)),
+    const { stalled, onTheirWay } = await this.platformDb.run(
+      'scheduler',
+      async (db) => ({
+        stalled: await stalledImports(db, new Date(now.getTime() - STALLED_MS)),
+        onTheirWay: await pendingPayloadValues(
+          db,
+          IMPORT_COMMIT_REQUESTED,
+          'importId',
+        ),
+      }),
     );
     let closed = 0;
     for (const { id, tenant_id: tenantId } of stalled) {
-      // Only knows the writes of this process; the 10 minutes without progress is the real guard
-      if (this.commits.isRunning(id)) continue;
+      if (onTheirWay.has(id) || !(await this.jobGone(id))) continue;
       const done = await this.tenantDb.run({ tenantId }, async (db) => {
         const item = await closeStalledImport(db, tenantId, id);
         if (!item) return false;
@@ -66,6 +84,7 @@ export class StalledImportsJob implements OnModuleInit {
           },
         ]);
         await deleteStagedRows(db, tenantId, id);
+        await deleteCheckpoint(db, tenantId, id);
         await this.audit.record(
           {
             tenantId,
@@ -88,5 +107,17 @@ export class StalledImportsJob implements OnModuleInit {
       if (done) closed++;
     }
     return closed;
+  }
+
+  /** Whether the import's job is over (failed, done or never added); unsure counts as not. */
+  private async jobGone(id: string): Promise<boolean> {
+    try {
+      return !(await this.queues.isLive('imports', importJobId(id)));
+    } catch (error) {
+      this.logger.warn(
+        `Import ${id}: queue state unknown, left open: ${String(error)}`,
+      );
+      return false;
+    }
   }
 }

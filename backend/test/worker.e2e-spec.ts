@@ -12,6 +12,7 @@ import { outboxJobId } from '../src/core/outbox/outbox-relay.job.js';
 import { QueueService } from '../src/core/queue/queue.service.js';
 import { SCHEDULE_TZ, servedQueues } from '../src/core/queue/queues.js';
 import type { QueueName } from '../src/core/queue/queues.js';
+import { importJobId } from '../src/modules/imports/shared/import.constants.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.api.js';
 import { RedisIoAdapter } from '../src/modules/realtime/gateway/redis-io.adapter.js';
 import {
@@ -38,6 +39,8 @@ describe('Worker process (e2e)', () => {
   let app: INestApplication;
   let worker: TestingModule;
   let publisher: RedisPublisher;
+  let heavy: TestingModule | undefined;
+  let heavyPublisher: RedisPublisher | undefined;
   let redis: Redis;
   const queues = new Map<QueueName, Queue>();
   const events = new Map<QueueName, QueueEvents>();
@@ -84,6 +87,59 @@ describe('Worker process (e2e)', () => {
       socket.once('connect_error', reject);
     });
 
+  /** Signs the GA head in and sends a validated 01_Agents file of 2,000 new agents; returns its id. */
+  const largeImport = async (prefix: string) => {
+    const cookie = await signIn('head');
+    const api = (method: 'get' | 'post', path: string) =>
+      request(app.getHttpServer())[method](`${API}${path}`).set('Cookie', cookie).set('Origin', APP_ORIGIN);
+    const headers = [
+      'Quản lý',
+      'Tư vấn tài chính',
+      'Giới tính',
+      'Ngày sinh',
+      'Trạng thái',
+      'Điện thoại',
+      'Ngày bắt đầu hoạt động',
+      'Ngày chấm dứt hoạt động',
+      'office_code',
+    ];
+    const { body } = await api('post', '/imports')
+      .send({
+        fileName: 'cay-qua-worker.xlsx',
+        snapshotDate: '2026-12-03',
+        kind: 'SUCCESS',
+        scope: 'AGENTS',
+        sheets: [{ name: '01_Agents', headers }],
+      })
+      .expect(201);
+    const id = body.id as string;
+    const present = (body.sheets as { present: number[] }[])[0].present;
+    const codes = Array.from({ length: 2_000 }, (_, index) => `${prefix}${String(index).padStart(6, '0')}`);
+    for (let at = 0; at < codes.length; at += 500)
+      await api('post', `/imports/${id}/rows`)
+        .send({
+          sheet: '01_Agents',
+          rows: codes.slice(at, at + 500).map((code, index) => {
+            const row = ['SUM: 00100001-Chủ GA', `FC: ${code}-Tư vấn ${code}`, '', '', 'Đang hoạt động', '', '01/01/2024', '', ''];
+            return { r: 2 + at + index, c: present.map((column) => row[column] ?? null) };
+          }),
+        })
+        .expect(200);
+    await api('post', `/imports/${id}/validate`).expect(200);
+    return { id, cookie, api };
+  };
+
+  /** A worker-heavy process: the worker module serving only the imports queue. */
+  const startHeavy = async () => {
+    const { WorkerModule } = await import('../src/worker.module.js');
+    const module = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
+    await module.init();
+    heavyPublisher ??= new RedisPublisher(REDIS_URL);
+    module.get(RealtimeService).attach(heavyPublisher.server);
+    await module.get(QueueService).start(servedQueues(['--queues=imports']));
+    return module;
+  };
+
   beforeAll(async () => {
     redis = new Redis(REDIS_URL);
     await redis.flushdb();
@@ -102,6 +158,9 @@ describe('Worker process (e2e)', () => {
     for (const socket of sockets) socket.disconnect();
     await Promise.allSettled([...events.values()].map((item) => item.close()));
     await Promise.allSettled([...queues.values()].map((item) => item.close()));
+    await heavy?.get(QueueService).close();
+    await heavy?.close();
+    await heavyPublisher?.close();
     await worker?.get(QueueService).close();
     await worker?.close();
     await publisher?.close();
@@ -224,4 +283,70 @@ describe('Worker process (e2e)', () => {
     );
     expect(made.rows).toHaveLength(1);
   });
+
+  it('G7 stage 3: a large import is written by worker-heavy (--queues=imports) as job import-<id>, and its uploader sees the progress', async () => {
+    // The worker above serves the worker queues only; worker-heavy is a second process
+    expect(servedQueues(['--queues=imports'])).toEqual(['imports']);
+    heavy = await startHeavy();
+
+    const { id, cookie, api } = await largeImport('09');
+    const uploader = await connect(cookie);
+    const steps: { done: number; finished: boolean }[] = [];
+    const finished = new Promise((resolve) =>
+      uploader.on('import.progress', (event: { importId: string; done: number; finished: boolean }) => {
+        if (event.importId !== id) return;
+        steps.push({ done: event.done, finished: event.finished });
+        if (event.finished) resolve(event);
+      }),
+    );
+    expect((await api('post', `/imports/${id}/commit`).expect(200)).body.status).toBe('COMMITTING');
+
+    // The relay (worker) adds the job; worker-heavy writes four batches of agents and the tree
+    expect(await finished).toEqual(
+      expect.objectContaining({ importId: id, done: 5, total: 5, failedBatches: 0, finished: true }),
+    );
+    expect(steps.at(-2)).toEqual({ done: 5, finished: false });
+    const job = await queue('imports').getJob(importJobId(id));
+    expect(await job?.getState()).toBe('completed');
+    expect(job?.data).toEqual(expect.objectContaining({ payload: { importId: id, actorId: expect.any(String) } }));
+    const detail = await api('get', `/imports/${id}`).expect(200);
+    expect(detail.body.status).toBe('COMMITTED');
+    expect(detail.body.sheets[0]).toEqual(expect.objectContaining({ found: 2_000, inserted: 2_000 }));
+  }, 60_000);
+
+  it('section 8.2: worker-heavy shutting down mid-import puts the job back without spending an attempt; the next one resumes', async () => {
+    const { id, cookie, api } = await largeImport('19');
+    const uploader = await connect(cookie);
+    const firstBatch = new Promise<void>((resolve) =>
+      uploader.on('import.progress', (event: { importId: string; done: number }) => {
+        if (event.importId === id && event.done >= 1) resolve();
+      }),
+    );
+    await api('post', `/imports/${id}/commit`).expect(200);
+    await firstBatch;
+
+    // SIGTERM: the running batch ends, the rest waits in the queue
+    await heavy!.get(QueueService).close();
+    await heavy!.close();
+    heavy = undefined;
+    const job = await queue('imports').getJob(importJobId(id));
+    expect(await job?.getState()).toBe('waiting');
+    expect(job?.attemptsMade).toBe(0);
+    const stopped = (await api('get', `/imports/${id}`).expect(200)).body;
+    expect(stopped.status).toBe('COMMITTING');
+    expect(stopped.progress.done).toBeGreaterThanOrEqual(1);
+    expect(stopped.progress.done).toBeLessThan(5);
+
+    const finished = new Promise((resolve) =>
+      uploader.on('import.progress', (event: { importId: string; finished: boolean }) => {
+        if (event.importId === id && event.finished) resolve(event);
+      }),
+    );
+    heavy = await startHeavy();
+    expect(await finished).toEqual(expect.objectContaining({ done: 5, total: 5, failedBatches: 0 }));
+    const done = (await api('get', `/imports/${id}`).expect(200)).body;
+    expect(done.status).toBe('COMMITTED');
+    expect(done.sheets[0]).toEqual(expect.objectContaining({ found: 2_000, inserted: 2_000 }));
+    expect(await (await queue('imports').getJob(importJobId(id)))?.getState()).toBe('completed');
+  }, 60_000);
 });

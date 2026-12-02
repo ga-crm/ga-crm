@@ -71,3 +71,74 @@ export async function closeStalledImport(
   );
   return item;
 }
+
+/** The checkpoint of a batched write (G7 stage 3): the plan of the first attempt, as text. */
+export interface Checkpoint {
+  plan: string;
+  failed_steps: number[];
+  cycles: number;
+}
+
+export async function findCheckpoint(
+  db: EntityManager,
+  tenantId: string,
+  importId: string,
+): Promise<Checkpoint | undefined> {
+  const [row] = await rowsOf<Checkpoint>(
+    db,
+    `SELECT plan::text AS plan, failed_steps, cycles FROM import_checkpoints
+      WHERE tenant_id = $1 AND import_id = $2`,
+    [tenantId, importId],
+  );
+  return row;
+}
+
+export async function insertCheckpoint(
+  db: EntityManager,
+  tenantId: string,
+  importId: string,
+  plan: string,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO import_checkpoints (tenant_id, import_id, plan) VALUES ($1, $2, $3::jsonb)`,
+    [tenantId, importId, plan],
+  );
+}
+
+/** A step whose batch failed and was reported; a retry counts it as failed again. */
+export async function addFailedStep(
+  db: EntityManager,
+  tenantId: string,
+  importId: string,
+  step: number,
+): Promise<void> {
+  await db.query(
+    `UPDATE import_checkpoints SET failed_steps = array_append(failed_steps, $3)
+      WHERE tenant_id = $1 AND import_id = $2`,
+    [tenantId, importId, step],
+  );
+}
+
+export async function saveCycles(
+  db: EntityManager,
+  tenantId: string,
+  importId: string,
+  cycles: number,
+): Promise<void> {
+  await db.query(
+    `UPDATE import_checkpoints SET cycles = $3 WHERE tenant_id = $1 AND import_id = $2`,
+    [tenantId, importId, cycles],
+  );
+}
+
+/** The checkpoint goes with the staging rows once the import is written or closed. */
+export async function deleteCheckpoint(
+  db: EntityManager,
+  tenantId: string,
+  importId: string,
+): Promise<void> {
+  await db.query(
+    `DELETE FROM import_checkpoints WHERE tenant_id = $1 AND import_id = $2`,
+    [tenantId, importId],
+  );
+}

@@ -21,6 +21,11 @@ export const QUEUES = {
   ai: { process: 'worker', concurrency: 1, attempts: 3 },
   /** Clean-up: batched imports that stopped moving, outbox rows relayed a week ago. */
   maintenance: { process: 'worker', concurrency: 1, attempts: 3 },
+  /**
+   * Large import files written batch by batch (open question I), on the worker-heavy process so a
+   * long write never delays a reminder or a notification. A retry resumes after the last batch.
+   */
+  imports: { process: 'worker-heavy', concurrency: 2, attempts: 3 },
 } as const satisfies Record<string, QueueSpec>;
 
 export interface QueueSpec {
@@ -39,14 +44,18 @@ const isQueue = (name: string): name is QueueName =>
   Object.hasOwn(QUEUES, name);
 
 /**
- * The queues a worker process serves: those named by `--queues=a,b`, or every queue of the
- * `worker` process when none is named. An unknown name stops the process rather than being ignored.
+ * The queues a worker process serves: those named by `--queues=a,b`; when none is named, every
+ * queue of the `worker` process, or in development every queue at all, so one `npm run dev:worker`
+ * also writes large imports. An unknown name stops the process rather than being ignored.
  */
-export function servedQueues(argv: readonly string[]): QueueName[] {
+export function servedQueues(
+  argv: readonly string[],
+  nodeEnv = 'production',
+): QueueName[] {
   const arg = argv.find((item) => item.startsWith('--queues='));
   if (!arg)
     return (Object.keys(QUEUES) as QueueName[]).filter(
-      (name) => QUEUES[name].process === 'worker',
+      (name) => nodeEnv === 'development' || QUEUES[name].process === 'worker',
     );
   const names = arg
     .slice('--queues='.length)

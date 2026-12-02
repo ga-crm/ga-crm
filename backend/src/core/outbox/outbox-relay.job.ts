@@ -8,8 +8,7 @@ import {
   type OutboxMessageData,
 } from './outbox.queries.js';
 
-/** The fixed BullMQ job id of an outbox row, so relaying it twice adds one job (section 5.5). */
-export const outboxJobId = (id: string): string => `outbox-${id}`;
+export { outboxJobId } from './outbox-topics.service.js';
 
 /** Rows per relay transaction (section 5.4). */
 const BATCH = 200;
@@ -24,7 +23,8 @@ const PUBLISH_TIMEOUT_MS = 10_000;
 /**
  * Section 5.4: the relay of the transactional outbox. Every second, in the worker, it takes the
  * waiting rows of the declared topics (FOR UPDATE SKIP LOCKED), adds one BullMQ job per row with
- * `jobId = 'outbox-' + id` on the topic's queue (BullMQ 6 refuses a ':' in a custom id), and marks
+ * `jobId = 'outbox-' + id` (or the topic's own fixed id) on the topic's queue (BullMQ 6 refuses a
+ * ':' in a custom id), and marks
  * them relayed in the same transaction: if Redis fails the transaction rolls back and the rows wait
  * for the next tick. A BullMQ Job Scheduler (`every`) starts it, so one run happens per tick however
  * many workers there are. Nightly, rows relayed more than 7 days ago are deleted.
@@ -65,7 +65,7 @@ export class OutboxRelayJob implements OnModuleInit {
         this.topics.queueOf(message.topic),
         message.topic,
         { ...message },
-        outboxJobId(message.id),
+        this.topics.jobIdOf(message),
       ),
   ): Promise<number> {
     const topics = this.topics.topics();

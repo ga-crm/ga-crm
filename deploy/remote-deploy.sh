@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Runs on the VPS, as the deploy user (gacrm), from .github/workflows/staging.yml.
 # Unpacks a release next to the previous ones, migrates, switches `current` to it and restarts the
-# API and the worker; if the API does not answer its health check or the worker does not stay up,
-# `current` goes back to the previous release.
+# API and the workers (worker, worker-heavy); if the API does not answer its health check or a
+# worker does not stay up, `current` goes back to the previous release.
 #
 # Layout under /opt/ga-crm (written by deploy/setup-server.sh):
 #   .env                       the only configuration; never in git
 #   docker-compose.yml, infra/ PostgreSQL, Valkey (cache and queue), MinIO (refreshed from each release)
 #   incoming/<sha>.tgz         archives uploaded by the workflow
 #   releases/<sha>-<time>/     backend/, frontend/, deploy/, and a link to ../../.env
-#   current -> releases/...    what systemd (API, worker) and nginx (web app) serve
+#   current -> releases/...    what systemd (API, workers) and nginx (web app) serve
 set -euo pipefail
 
 SHA="${1:?usage: remote-deploy.sh <git sha>}"
@@ -42,6 +42,9 @@ fi
 # setup-server.sh. A server set up before then runs it once more (deploy/README.md).
 [[ -f /etc/systemd/system/ga-crm-worker.service ]] ||
   fail "ga-crm-worker is not installed; run deploy/setup-server.sh again (deploy/README.md)"
+# Since worker-heavy (G7 stage 3): its unit and sudo rights, the same way
+[[ -f /etc/systemd/system/ga-crm-worker-heavy.service ]] ||
+  fail "ga-crm-worker-heavy is not installed; run deploy/setup-server.sh again (deploy/README.md)"
 grep -qE '^QUEUE_REDIS_URL=.+' .env ||
   fail ".env has no QUEUE_REDIS_URL; run deploy/setup-server.sh again (deploy/README.md)"
 
@@ -87,6 +90,10 @@ log "Migrating the database"
 
 PREVIOUS="$(readlink "$APP_DIR/current" 2>/dev/null || true)"
 
+# worker-heavy exists from the release that writes large imports as a job (G7 stage 3); an older
+# one writes them inside the API and would refuse `--queues=imports`
+HEAVY_MARK=backend/dist/modules/imports/commit/import-commit.job.js
+
 switch_to() {
   ln -sfn "$1" "$APP_DIR/current.next"
   mv -Tf "$APP_DIR/current.next" "$APP_DIR/current"
@@ -96,6 +103,11 @@ switch_to() {
     sudo /usr/bin/systemctl restart ga-crm-worker
   else
     sudo /usr/bin/systemctl stop ga-crm-worker
+  fi
+  if [[ -f "$1/$HEAVY_MARK" ]]; then
+    sudo /usr/bin/systemctl restart ga-crm-worker-heavy
+  else
+    sudo /usr/bin/systemctl stop ga-crm-worker-heavy
   fi
 }
 
@@ -107,11 +119,17 @@ healthy() {
   return 1
 }
 
-# The worker has no port: it is up when systemd keeps it running for ten seconds in a row
+# A worker has no port: it is up when systemd keeps it running for ten seconds in a row
 worker_up() {
-  [[ -f "$APP_DIR/current/backend/dist/worker.js" ]] || return 0
+  local units=()
+  [[ -f "$APP_DIR/current/backend/dist/worker.js" ]] && units+=(ga-crm-worker)
+  [[ -f "$APP_DIR/current/$HEAVY_MARK" ]] && units+=(ga-crm-worker-heavy)
+  [[ ${#units[@]} -gt 0 ]] || return 0
   for _ in $(seq 1 10); do
-    systemctl is-active --quiet ga-crm-worker || return 1
+    # One at a time: with several units, is-active succeeds when any of them runs
+    for unit in "${units[@]}"; do
+      systemctl is-active --quiet "$unit" || return 1
+    done
     sleep 1
   done
 }
@@ -121,12 +139,13 @@ switch_to "$RELEASE"
 if ! healthy || ! worker_up; then
   sudo /usr/bin/journalctl -u ga-crm-api -n 40 --no-pager || true
   sudo /usr/bin/journalctl -u ga-crm-worker -n 40 --no-pager || true
+  sudo /usr/bin/journalctl -u ga-crm-worker-heavy -n 40 --no-pager || true
   if [[ -n "$PREVIOUS" && -d "$PREVIOUS" ]]; then
     log "Health check failed; going back to $(basename "$PREVIOUS")"
     switch_to "$PREVIOUS"
     { healthy && worker_up; } || fail "the previous release does not start either"
   fi
-  fail "the API did not answer http://127.0.0.1:$API_PORT/api/v1/health, or the worker did not stay up"
+  fail "the API did not answer http://127.0.0.1:$API_PORT/api/v1/health, or a worker did not stay up"
 fi
 
 log "Cleaning up"

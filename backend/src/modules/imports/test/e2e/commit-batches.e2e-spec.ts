@@ -1,11 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
+import { Queue } from 'bullmq';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
+import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
-import { ImportCommitService } from '../../commit/import-commit.service.js';
+import { OutboxRelayJob } from '../../../../core/outbox/outbox-relay.job.js';
+import type { OutboxMessageData } from '../../../../core/outbox/outbox.queries.js';
+import { ImportCommitJob } from '../../commit/import-commit.job.js';
 import { StalledImportsJob } from '../../commit/stalled-imports.job.js';
-import { BATCH_THRESHOLD } from '../../shared/import.constants.js';
+import { BATCH_THRESHOLD, IMPORT_COMMIT_REQUESTED, importJobId } from '../../shared/import.constants.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -90,6 +94,18 @@ describe('Importing a large file in batches (e2e)', () => {
     return id;
   };
   const detail = async (id: string) => (await head.get(`${API}/imports/${id}`).expect(200)).body as Detail;
+  /** What the worker's relay would add to the imports queue, taken here instead (G7 stage 3). */
+  const relayed = async (id: string) => {
+    const messages: OutboxMessageData[] = [];
+    await app.get(OutboxRelayJob).relay(async (message) => {
+      messages.push(message);
+    });
+    const mine = messages.filter((message) => message.payload.importId === id);
+    expect(mine).toHaveLength(1);
+    return mine[0].payload as { importId: string; actorId: string };
+  };
+  const userId = async (key: string, ga = 1) =>
+    (await ownerDb().query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [demoEmail(ga, key)])).rows[0].id;
 
   beforeAll(async () => {
     app = await startApp();
@@ -127,7 +143,7 @@ describe('Importing a large file in batches (e2e)', () => {
 
     const started = await head.post(`${API}/imports/${id}/commit`).expect(200);
     expect(started.body.status).toBe('COMMITTING');
-    await app.get(ImportCommitService).waitForCommit(id);
+    await drainOutbox(app);
 
     const done = await detail(id);
     expect(done.status).toBe('COMMITTED');
@@ -178,7 +194,7 @@ describe('Importing a large file in batches (e2e)', () => {
         .expect(200);
     await fc.post(`${API}/imports/${id}/validate`).expect(200);
     expect((await fc.post(`${API}/imports/${id}/commit`).expect(200)).body.status).toBe('COMMITTING');
-    await app.get(ImportCommitService).waitForCommit(id);
+    await drainOutbox(app);
 
     const done = (await fc.get(`${API}/imports/${id}`).expect(200)).body as Detail;
     // Five batches of clients, then the links
@@ -272,7 +288,7 @@ describe('Importing a large file in batches (e2e)', () => {
         { name: '04_Policy_Products', headers: PRODUCT_HEADERS, rows: productRows('Mất hiệu lực') },
       ]);
       expect((await fc.post(`${API}/imports/${id}/commit`).expect(200)).body.status).toBe('COMMITTING');
-      await app.get(ImportCommitService).waitForCommit(id);
+      await drainOutbox(app);
       const done = (await fc.get(`${API}/imports/${id}`).expect(200)).body as Detail;
       expect(done.status).toBe('COMMITTED');
       expect(done.progress?.failedBatches).toBe(1);
@@ -289,6 +305,119 @@ describe('Importing a large file in batches (e2e)', () => {
       expect(problems.map((item) => item.sheet)).toEqual(['03_Policies', '04_Policy_Products']);
     } finally {
       await ownerDb().query(`DROP TRIGGER IF EXISTS test_refuse_policy ON policies; DROP FUNCTION IF EXISTS test_refuse_policy()`);
+    }
+  });
+
+  it('section 2.2: confirming a large file claims it and leaves one outbox row, ids only, in the same transaction', async () => {
+    const list = codes(20_000, BATCH_THRESHOLD);
+    const id = await validated(list);
+    await head.post(`${API}/imports/${id}/commit`).expect(200);
+
+    const { rows } = await ownerDb().query<{ payload: unknown; published: boolean }>(
+      `SELECT payload, published_at IS NOT NULL AS published FROM outbox WHERE topic = $1 AND payload ->> 'importId' = $2`,
+      [IMPORT_COMMIT_REQUESTED, id],
+    );
+    expect(rows).toEqual([{ payload: { importId: id, actorId: await userId('head') }, published: false }]);
+    // Nothing is written until the job runs
+    expect(await stored(list)).toBe(0);
+    await drainOutbox(app);
+    expect((await detail(id)).status).toBe('COMMITTED');
+    expect(await stored(list)).toBe(2_000);
+  });
+
+  it('G7 stage 3: a write stopped at a checkpoint resumes after the last committed batch, with the plan of the first attempt', async () => {
+    const list = codes(30_000, BATCH_THRESHOLD);
+    const id = await validated(list);
+    await head.post(`${API}/imports/${id}/commit`).expect(200);
+    const payload = await relayed(id);
+    const job = app.get(ImportCommitJob);
+
+    // The worker is shut down after two batches: the job goes back to its queue
+    let asked = 0;
+    const putBack = new Error('put back');
+    await expect(
+      job.run(payload, {
+        stopping: () => ++asked > 2,
+        putBack: () => Promise.reject(putBack),
+      }),
+    ).rejects.toBe(putBack);
+    const stopped = await detail(id);
+    expect(stopped.status).toBe('COMMITTING');
+    expect(stopped.progress).toEqual({ done: 2, total: 5, failedBatches: 0, failedRows: 0 });
+    expect(await stored(list)).toBe(1_000);
+
+    // The next run takes the remaining three steps; the first thousand count as inserted, as planned
+    await expect(job.run(payload)).resolves.toBe('finished');
+    const done = await detail(id);
+    expect(done.status).toBe('COMMITTED');
+    expect(done.progress).toEqual({ done: 5, total: 5, failedBatches: 0, failedRows: 0 });
+    expect(done.sheets[0]).toEqual(expect.objectContaining({ found: 2_000, inserted: 2_000, updated: 0, rejected: 0 }));
+    expect(await stored(list)).toBe(2_000);
+    const { rows: audits } = await ownerDb().query(
+      `SELECT meta FROM audit_events WHERE entity = 'import' AND entity_id = $1 AND action = 'IMPORT'`,
+      [id],
+    );
+    expect(audits).toEqual([{ meta: expect.objectContaining({ inserted: 2_000, batches: 5, failedBatches: 0 }) }]);
+    const { rows: checkpoints } = await ownerDb().query(`SELECT 1 FROM import_checkpoints WHERE import_id = $1`, [id]);
+    expect(checkpoints).toHaveLength(0);
+
+    // At least once (section 2.2): the same job again does nothing
+    await expect(job.run(payload)).resolves.toBe('not-committing');
+    expect((await detail(id)).progress).toEqual(done.progress);
+  });
+
+  it('section 8.2: the job checks the uploader again; someone else, or another GA (TEN-7), fails it for good and writes nothing', async () => {
+    const list = codes(40_000, BATCH_THRESHOLD);
+    const id = await validated(list);
+    await head.post(`${API}/imports/${id}/commit`).expect(200);
+    const payload = await relayed(id);
+    const job = app.get(ImportCommitJob);
+
+    for (const actorId of [await userId('fc'), await userId('head', 2), '00000000-0000-7000-8000-000000000000'])
+      await expect(job.run({ ...payload, actorId })).rejects.toMatchObject({ name: 'UnrecoverableError' });
+    expect(await stored(list)).toBe(0);
+    expect((await detail(id)).status).toBe('COMMITTING');
+
+    await expect(job.run(payload)).resolves.toBe('finished');
+    expect(await stored(list)).toBe(2_000);
+  });
+
+  it('open question I: the stalled sweep leaves a write whose job is on its way or in the queue, and closes it once the job is gone', async () => {
+    const id = await validated(codes(7_000, 3));
+    await ownerDb().query(`UPDATE imports SET status = 'COMMITTING' WHERE id = $1`, [id]);
+    const sweep = app.get(StalledImportsJob);
+    const later = () => new Date(Date.now() + 11 * 60_000);
+    const status = async () => (await detail(id)).status;
+
+    // Still in the outbox: the relay has not added the job yet
+    const { rows } = await ownerDb().query<{ tenant_id: string }>(`SELECT tenant_id FROM imports WHERE id = $1`, [id]);
+    await ownerDb().query(`INSERT INTO outbox (tenant_id, topic, payload) VALUES ($1, $2, $3)`, [
+      rows[0].tenant_id,
+      IMPORT_COMMIT_REQUESTED,
+      { importId: id, actorId: await userId('head') },
+    ]);
+    await sweep.closeStalled(later());
+    expect(await status()).toBe('COMMITTING');
+
+    // Relayed and waiting for worker-heavy, however long that takes
+    await ownerDb().query(`UPDATE outbox SET published_at = now() WHERE topic = $1 AND payload ->> 'importId' = $2`, [
+      IMPORT_COMMIT_REQUESTED,
+      id,
+    ]);
+    const queue = new Queue('imports', { connection: { url: process.env.REDIS_URL! } });
+    try {
+      const waiting = await queue.add(IMPORT_COMMIT_REQUESTED, {}, { jobId: importJobId(id) });
+      await sweep.closeStalled(later());
+      expect(await status()).toBe('COMMITTING');
+
+      // The job is gone (it failed for good): the write is closed as it stands
+      await waiting.remove();
+      await sweep.closeStalled(later());
+      expect(await status()).toBe('COMMITTED');
+      const { body } = await head.get(`${API}/imports/${id}/errors`).expect(200);
+      expect(body.items).toEqual([expect.objectContaining({ code: 'import_interrupted', row: 1 })]);
+    } finally {
+      await queue.close();
     }
   });
 

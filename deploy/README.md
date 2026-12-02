@@ -24,10 +24,11 @@ Muốn thêm hoặc bớt thứ được sang staging: sửa `deploy/staging-pat
 |---|---|
 | `staging-paths.txt` | Danh sách đường dẫn được sang nhánh `staging`; dòng bắt đầu bằng `!` loại bớt file (hiện là file test) |
 | `sync-staging.sh` | Dựng nhánh `staging` từ một commit của `main` theo danh sách trên, không đụng thư mục làm việc |
-| `setup-server.sh` | Chạy **một lần** bằng root trên VPS mới: cài gói, Node 26, Docker, hai người dùng (`gacrm` nhận deploy, `gacrm-api` chạy API và worker), quyền sudo hẹp, thư mục `/opt/ga-crm`, file `.env`, systemd (API và worker), nginx, tường lửa, sao lưu hằng ngày, chứng chỉ HTTPS. Chạy lại an toàn |
-| `remote-deploy.sh` | GitHub Actions chạy mỗi lần deploy: giải nén bản mới, cài package, bật PostgreSQL, hai Valkey (cache và hàng đợi) và MinIO, migration, chuyển `current`, khởi động lại API và worker, health check API, kiểm worker chạy liền 10 giây, tự quay về bản trước nếu hỏng |
+| `setup-server.sh` | Chạy **một lần** bằng root trên VPS mới: cài gói, Node 26, Docker, hai người dùng (`gacrm` nhận deploy, `gacrm-api` chạy API và hai worker), quyền sudo hẹp, thư mục `/opt/ga-crm`, file `.env`, systemd (API, worker, worker-heavy), nginx, tường lửa, sao lưu hằng ngày, chứng chỉ HTTPS. Chạy lại an toàn |
+| `remote-deploy.sh` | GitHub Actions chạy mỗi lần deploy: giải nén bản mới, cài package, bật PostgreSQL, hai Valkey (cache và hàng đợi) và MinIO, migration, chuyển `current`, khởi động lại API, worker và worker-heavy, health check API, kiểm hai worker chạy liền 10 giây, tự quay về bản trước nếu hỏng |
 | `systemd/ga-crm-api.service` | Dịch vụ chạy API bằng người dùng `gacrm-api` (không thuộc nhóm `docker`), có sandbox |
 | `systemd/ga-crm-worker.service` | Dịch vụ chạy worker (việc nền: nhắc việc, thông báo tin nhắn chưa đọc, việc AI tự làm, dọn lần nhập bị dừng) bằng cùng người dùng, không mở cổng; khi tắt chờ việc đang chạy xong (tối đa 90 giây) |
+| `systemd/ga-crm-worker-heavy.service` | Dịch vụ chạy worker-heavy (`dist/worker.js --queues=imports`: ghi file nhập lớn theo lô) bằng cùng người dùng, không mở cổng; khi tắt, lần nhập đang ghi xong lô hiện tại rồi quay lại hàng đợi (tối đa 180 giây), lần chạy sau ghi tiếp từ lô kế |
 | `nginx/ga-crm.conf.template` | Site nginx: file tĩnh của web, `/api` và `/socket.io` chuyển vào API, nén gzip, cache file build 1 năm |
 | `nginx/ga-crm-headers.conf` | Header bảo mật cho file tĩnh (HSTS, nosniff, chặn nhúng iframe, no-referrer) |
 | `../.github/workflows/staging.yml` | Workflow "Promote to staging" (chỉ có trên `main`): đồng bộ sang `staging`, build (trình biên dịch vẫn bắt lỗi kiểu), gửi gói lên VPS, gọi `remote-deploy.sh`, rồi kiểm tra địa chỉ công khai |
@@ -42,7 +43,7 @@ Trên VPS:
   incoming/                gói GitHub Actions gửi lên
   backups/                 bản sao lưu PostgreSQL hằng ngày, giữ 14 ngày
   releases/<sha>-<giờ>/    5 bản gần nhất
-  current -> releases/...  bản đang chạy (systemd chạy API và worker, nginx dùng)
+  current -> releases/...  bản đang chạy (systemd chạy API và hai worker, nginx dùng)
 ```
 
 ## Bước 1. Khóa SSH cho GitHub Actions (trên máy bạn)
@@ -116,12 +117,15 @@ Chạy lại khi `main` không có gì mới vẫn được: bước đồng b�
 
 **VPS dựng trước khi có worker (G7, 03/12/2026)** phải chạy lại `setup-server.sh` một lần (bước 2, chép lại file từ `origin/main`) trước lần deploy đầu tiên có worker: script cài `ga-crm-worker.service`, thêm quyền sudo khởi động lại worker và thêm `QUEUE_REDIS_URL` vào `.env`. Thiếu bước này, `remote-deploy.sh` dừng ngay từ đầu, bản đang chạy không bị đụng tới.
 
+**VPS dựng trước khi có worker-heavy (G7 bước 3, 03/12/2026)** cũng chạy lại `setup-server.sh` một lần như trên: script cài `ga-crm-worker-heavy.service` và thêm quyền sudo khởi động lại / dừng / đọc log của nó. Thiếu bước này, `remote-deploy.sh` cũng dừng ngay từ đầu.
+
 ## Vận hành
 
-- Log API (bằng root hoặc người dùng có sudo): `sudo journalctl -u ga-crm-api -f`; log worker: `sudo journalctl -u ga-crm-worker -f`
-- Trạng thái: `systemctl status ga-crm-api ga-crm-worker`, `docker compose --project-directory /opt/ga-crm ps`
+- Log API (bằng root hoặc người dùng có sudo): `sudo journalctl -u ga-crm-api -f`; log worker: `sudo journalctl -u ga-crm-worker -f`; log worker-heavy: `sudo journalctl -u ga-crm-worker-heavy -f`
+- Trạng thái: `systemctl status ga-crm-api ga-crm-worker ga-crm-worker-heavy`, `docker compose --project-directory /opt/ga-crm ps`
 - Việc nền (nhắc việc mỗi phút, thông báo tin chưa đọc, việc AI tự làm, dọn lần nhập bị dừng mỗi 5 phút) chỉ chạy trong worker. Worker dừng thì API vẫn phục vụ bình thường nhưng nhắc việc và thông báo nền không ra cho tới khi worker chạy lại.
-- Quay về bản trước bằng tay (bằng người dùng `gacrm`): `ln -sfn /opt/ga-crm/releases/<bản-cũ> /opt/ga-crm/current && sudo systemctl restart ga-crm-api && sudo systemctl restart ga-crm-worker` (bản cũ chưa có `backend/dist/worker.js` thì thay lệnh cuối bằng `sudo systemctl stop ga-crm-worker`, vì bản đó tự chạy việc nền trong API). Migration không được hoàn tác; các migration hiện có chỉ thêm nên bản cũ vẫn chạy.
+- File nhập từ 2.000 dòng được ghi trong worker-heavy (file nhỏ hơn vẫn ghi ngay trong request). Worker-heavy dừng thì lần nhập nằm ở trạng thái "đang ghi" và chờ trong hàng đợi `imports`; khi chạy lại nó ghi tiếp từ lô kế, không ghi lại từ đầu. Worker (relay outbox) cũng phải chạy thì job mới vào hàng đợi.
+- Quay về bản trước bằng tay (bằng người dùng `gacrm`): `ln -sfn /opt/ga-crm/releases/<bản-cũ> /opt/ga-crm/current && sudo systemctl restart ga-crm-api && sudo systemctl restart ga-crm-worker` (bản cũ chưa có `backend/dist/worker.js` thì thay lệnh cuối bằng `sudo systemctl stop ga-crm-worker`, vì bản đó tự chạy việc nền trong API), rồi `sudo systemctl restart ga-crm-worker-heavy`, hoặc `sudo systemctl stop ga-crm-worker-heavy` nếu bản cũ chưa có `backend/dist/modules/imports/commit/import-commit.job.js` (bản đó ghi file nhập lớn ngay trong API). Migration không được hoàn tác; các migration hiện có chỉ thêm nên bản cũ vẫn chạy.
 - Sao lưu PostgreSQL: `setup-server.sh` đã đặt cron `/etc/cron.d/ga-crm-backup`, chạy 03:15 mỗi ngày, ghi vào `/opt/ga-crm/backups` (chỉ `gacrm` đọc được), giữ 14 ngày. Bản sao lưu nằm cùng ổ đĩa với dữ liệu, nên cần chép thêm ra ngoài VPS. Khôi phục: `docker exec -i ga-crm-postgres pg_restore -U crm_owner -d ga_crm --clean < file.dump`.
 
 - Sửa nginx sau khi certbot đã thêm HTTPS: sửa thẳng `/etc/nginx/sites-available/ga-crm` (chạy lại `setup-server.sh` không ghi đè file đã có chứng chỉ), rồi `sudo nginx -t && sudo systemctl reload nginx`.
