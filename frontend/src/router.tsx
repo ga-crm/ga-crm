@@ -67,8 +67,10 @@ export const router = createBrowserRouter([
                   { path: 'clients/:clientId', lazy: screen(pages.clientDetail, canUseClients) },
                   // TENANT-5: the shared product catalogue, read by everyone in a GA
                   { path: 'products', lazy: screen(pages.products, inTenant) },
-                  { path: 'products/manage', lazy: screen(pages.platformProducts, canEditProducts) },
+                  // Decided 03/12/2026: the director's catalogue screen moved to its own menu entry
+                  { path: 'products/manage', element: <Navigate to="/product-catalog" replace /> },
                   { path: 'products/:code', lazy: screen(pages.productDetail, inTenant) },
+                  { path: 'product-catalog', lazy: screen(pages.platformProducts, canEditProducts) },
                   { path: 'agents', lazy: screen(pages.agents, inTenant) },
                   { path: 'imports', lazy: screen(pages.imports, canReadImports) },
                   // Decided 30/11/2026: no screen imports everything; an old link lands on the history

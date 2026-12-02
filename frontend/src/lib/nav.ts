@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, Palette, ScrollText, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
+import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { hasPermission, hasRole } from '../auth/access'
 import type { MessageKey } from '../i18n'
@@ -57,8 +57,11 @@ export const canSeeAssignments = (me: Me) =>
   !!me.tenant && (hasRole(me, 'GAD') || hasPermission(me, 'leads.manage') || hasPermission(me, 'leads.assign_line') || hasPermission(me, 'clients.assign'))
 /** TENANT-5: the shared product catalogue is read by everyone in a GA and kept by the Platform Admin. */
 export const canManageProducts = (me: Me) => hasRole(me, 'PLATFORM_ADMIN')
-/** Decided 30/11/2026: a GA director keeps the shared catalogue too, from the Products page. */
-export const canEditProducts = (me: Me) => hasRole(me, 'PLATFORM_ADMIN') || (!!me.tenant && hasRole(me, 'GAD'))
+/**
+ * Decided 30/11/2026: a GA director keeps the shared catalogue too. Decided 03/12/2026: from a
+ * screen of its own under "Thiết lập", apart from the Products page that sales read.
+ */
+export const canEditProducts = (me: Me) => !!me.tenant && hasRole(me, 'GAD')
 
 /**
  * PERM-4: hides entries the user cannot open. The API still checks every permission.
@@ -98,12 +101,35 @@ export const NAV_ITEMS: NavItem[] = [
   // How the GA is set up
   { to: '/lead-sources', label: 'nav.leadSources', icon: Signpost, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.leadSources, prefetch: () => queries.leadOptions() },
   { to: '/catalog', label: 'nav.catalog', icon: ListChecks, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.catalog, prefetch: () => queries.leadOptions() },
+  { to: '/product-catalog', label: 'nav.productCatalog', icon: PackagePlus, group: 'nav.groupSetup', visible: canEditProducts, chunk: pages.platformProducts, prefetch: queries.platformProducts },
   { to: '/ai', label: 'nav.ai', icon: Bot, group: 'nav.groupSetup', visible: (me) => !!me.tenant && hasPermission(me, 'ai.manage'), chunk: pages.aiAdmin, prefetch: () => queries.aiSettings() },
   { to: '/ga-settings', label: 'nav.settingsGa', icon: Settings2, group: 'nav.groupSetup', visible: (me) => hasRole(me, 'GAD'), chunk: pages.gaSettings, prefetch: () => queries.gaSettings() },
   { to: '/platform/tenants', label: 'nav.tenants', icon: Building2, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.tenants, prefetch: () => queries.tenants(FIRST_PAGE_WITH_FILTERS.tenants) },
   { to: '/platform/products', label: 'nav.platformProducts', icon: Package, group: 'nav.groupPlatform', visible: canManageProducts, chunk: pages.platformProducts, prefetch: queries.platformProducts },
   { to: '/platform/settings', label: 'nav.platformSettings', icon: Settings2, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.platformSettings, prefetch: () => queries.platformSettings() },
   { to: '/settings', label: 'nav.settings', icon: Settings, bottom: true, visible: () => true, chunk: pages.settings },
+]
+
+/** An "add" the header search offers: it opens the screen with its create form already open. */
+export interface QuickAction {
+  to: string
+  label: MessageKey
+  icon: LucideIcon
+  visible: (me: Me) => boolean
+}
+
+/**
+ * Decided 03/12/2026: the header search also offers the quick adds, each to whoever may use it on its
+ * screen. Each target screen opens its form from `?create=1` and checks the same right again.
+ */
+export const QUICK_ACTIONS: QuickAction[] = [
+  { to: '/leads?create=1', label: 'quick.addLead', icon: ContactRound, visible: canUseLeads },
+  { to: '/clients?create=1', label: 'quick.addClient', icon: IdCard, visible: canUseClients },
+  { to: '/tasks?create=1', label: 'quick.addTask', icon: ListTodo, visible: inTenant },
+  { to: '/campaigns?create=1', label: 'quick.addCampaign', icon: Megaphone, visible: (me) => canUseLeads(me) && hasPermission(me, 'campaigns.manage') },
+  { to: '/agents?create=1', label: 'quick.addAgent', icon: Network, visible: (me) => inTenant(me) && hasPermission(me, 'agents.edit_tree') },
+  { to: '/products?create=1', label: 'quick.addProduct', icon: Package, visible: canEditProducts },
+  { to: '/product-catalog?create=1', label: 'quick.addCatalogEntry', icon: PackagePlus, visible: canEditProducts },
 ]
 
 /** A card on the Settings page; each opens one of the person's own settings screens. */
@@ -163,7 +189,6 @@ const CHILD_SCREENS: { under: string; match: RegExp; label: MessageKey }[] = [
   { under: '/leads', match: /^\/leads\/[^/]+$/, label: 'breadcrumb.leadDetail' },
   { under: '/campaigns', match: /^\/campaigns\/[^/]+$/, label: 'breadcrumb.campaignDetail' },
   { under: '/clients', match: /^\/clients\/[^/]+$/, label: 'breadcrumb.clientDetail' },
-  { under: '/products', match: /^\/products\/manage$/, label: 'breadcrumb.productManage' },
   { under: '/products', match: /^\/products\/[^/]+$/, label: 'breadcrumb.productDetail' },
   { under: '/imports', match: /^\/imports\/[^/]+$/, label: 'breadcrumb.importDetail' },
 ]
