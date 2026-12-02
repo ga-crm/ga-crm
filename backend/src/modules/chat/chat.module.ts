@@ -1,16 +1,41 @@
 import { Module } from '@nestjs/common';
-import { NotificationsModule } from '../notifications/notifications.module.js';
-import { TenantsModule } from '../tenants/tenants.module.js';
-import { ChatFilesService } from './chat-files.service.js';
-import { ChatNoticesService } from './chat-notices.service.js';
-import { ChatController } from './chat.controller.js';
-import { ChatService } from './chat.service.js';
+import { TenantsModule } from '../tenants/tenants.api.js';
+import { NotificationsModule } from '../notifications/notifications.api.js';
+import { ChatController } from './conversations/conversations.controller.js';
+import { ConversationsService } from './conversations/conversations.service.js';
+import { ChatFilesController } from './files/chat-files.controller.js';
+import { ChatFilesService } from './files/chat-files.service.js';
+import { ChatMembersController } from './members/members.controller.js';
+import { MembersService } from './members/members.service.js';
+import { ChatTypingService } from './messages/chat-typing.service.js';
+import { ChatMessagesController } from './messages/messages.controller.js';
+import { MessagesService } from './messages/messages.service.js';
+import { ChatNoticesJob } from './notices/chat-notices.job.js';
+import { ChatReviewController } from './review/review.controller.js';
+import { ReviewService } from './review/review.service.js';
+import { ChatMemberCache } from './shared/chat-member-cache.service.js';
+import { ChatTimelineService } from './shared/chat-timeline.service.js';
 
-/** Realtime slices C2 and C3. RealtimeModule is global; the gateway asks ChatService about typing. */
+/** Realtime slices C2 to C4. RealtimeModule is global; ChatTypingService tells its gateway who hears typing. */
 @Module({
   imports: [NotificationsModule, TenantsModule],
-  controllers: [ChatController],
-  providers: [ChatService, ChatFilesService, ChatNoticesService],
-  exports: [ChatService],
+  controllers: [
+    ChatController,
+    ChatMembersController,
+    ChatMessagesController,
+    ChatFilesController,
+    ChatReviewController,
+  ],
+  providers: [
+    ChatTimelineService,
+    ChatMemberCache,
+    ConversationsService,
+    MembersService,
+    MessagesService,
+    ChatFilesService,
+    ReviewService,
+    ChatNoticesJob,
+    ChatTypingService,
+  ],
 })
 export class ChatModule {}

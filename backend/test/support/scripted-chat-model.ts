@@ -3,7 +3,7 @@ import { AIMessage, AIMessageChunk } from '@langchain/core/messages';
 import type { BaseMessage } from '@langchain/core/messages';
 import { ChatGenerationChunk } from '@langchain/core/outputs';
 import type { ChatResult } from '@langchain/core/outputs';
-import type { ChatModelOptions } from '../../src/modules/ai/ai-chat-models.js';
+import type { ChatModelOptions } from '../../src/modules/ai/adapters/ai-chat-model.adapter.js';
 
 /** What the fake provider answers to one call. */
 export interface Reply {

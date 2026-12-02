@@ -1,0 +1,134 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDate,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
+import { CONTACT_TYPES } from '../shared/lead.entities.js';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+const isSet = (_: unknown, value: unknown) => value !== undefined;
+
+export class AddNoteDto {
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  body: string;
+}
+
+export class AddActivityDto {
+  @ApiProperty({ enum: CONTACT_TYPES })
+  @IsIn(CONTACT_TYPES)
+  type: (typeof CONTACT_TYPES)[number];
+
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  note: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  outcome?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  occurredAt?: Date;
+}
+
+export class AddCommentDto {
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  body: string;
+
+  /** CMT-5: users named with @; each must be able to see the lead or client. */
+  @ApiPropertyOptional({ type: [String], maxItems: 10 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID(undefined, { each: true })
+  mentions?: string[];
+}
+
+/** NOTE-8: the author changes their own note or contact text within 24 hours. */
+export class EditNoteDto {
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  body: string;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 200 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  outcome?: string | null;
+}
+
+/** CMT-5: people who could be mentioned, by name or email. */
+export class MentionQueryDto {
+  @ApiPropertyOptional({ example: 'Trang' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
+export class AddTaskDto {
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  title: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  @Type(() => Date)
+  @IsDate()
+  dueAt: Date;
+}
+
+export class UpdateTaskDto {
+  @ApiPropertyOptional()
+  @ValidateIf(isSet)
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  title?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @ValidateIf(isSet)
+  @Type(() => Date)
+  @IsDate()
+  dueAt?: Date;
+
+  @ApiPropertyOptional()
+  @ValidateIf(isSet)
+  @IsBoolean()
+  done?: boolean;
+}

@@ -1,0 +1,97 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+import { Permission, Role, UI_THEMES } from '../../../common/rbac.js';
+import type { Reach, UiTheme } from '../../../common/rbac.js';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class AppearanceDto {
+  @ApiProperty({ enum: UI_THEMES, example: 'dark' })
+  @IsIn(UI_THEMES)
+  theme: UiTheme;
+
+  @ApiProperty({ example: '#0057d2', description: 'Màu nhấn dạng #rrggbb' })
+  @Matches(/^#[0-9a-fA-F]{6}$/)
+  accent: string;
+}
+
+export class UpdateMeDto {
+  @ApiPropertyOptional({ example: 'Nguyễn Văn A' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name?: string;
+
+  @ApiPropertyOptional({ type: AppearanceDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AppearanceDto)
+  appearance?: AppearanceDto;
+}
+
+class MeUserDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  email: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiPropertyOptional()
+  agentCode?: string;
+}
+
+class MeTenantDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ example: 'GA-HN' })
+  gaCode: string;
+
+  @ApiProperty()
+  name: string;
+}
+
+/** Section 17.2: GET /me */
+export class MeDto {
+  @ApiProperty({ type: MeUserDto })
+  user: MeUserDto;
+
+  @ApiProperty({ type: MeTenantDto, nullable: true })
+  tenant: MeTenantDto | null;
+
+  @ApiProperty({ enum: Role, enumName: 'Role', isArray: true })
+  roles: Role[];
+
+  @ApiProperty({ enum: Permission, enumName: 'Permission', isArray: true })
+  permissions: Permission[];
+
+  @ApiProperty({ enum: ['TENANT', 'DOWNLINE', 'OWN', 'NONE'] })
+  reach: Reach;
+
+  @ApiProperty({ type: AppearanceDto })
+  appearance: AppearanceDto;
+
+  @ApiProperty({ type: Object })
+  settings: Record<string, unknown>;
+
+  @ApiProperty({
+    type: Object,
+    description: 'USER-16: `{enabled, required, setupRequired}`',
+  })
+  mfa: { enabled: boolean; required: boolean; setupRequired: boolean };
+}

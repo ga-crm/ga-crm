@@ -1,38 +1,99 @@
 import { Module } from '@nestjs/common';
-import { AgentsModule } from '../agents/agents.module.js';
-import { LeadsModule } from '../leads/leads.module.js';
-import { NotificationsModule } from '../notifications/notifications.module.js';
-import { ProductsModule } from '../products/products.module.js';
-import { ClientCareService } from './client-care.service.js';
-import { ClientEditorService } from './client-editor.service.js';
-import { ClientRecordsController } from './client-records.controller.js';
-import { ClientRecordsService } from './client-records.service.js';
-import { ClientsController } from './clients.controller.js';
-import { ClientsService } from './clients.service.js';
-import { LeadLinkService } from './lead-link.service.js';
-import { LeadLinksController } from './lead-links.controller.js';
-import { ProgramsController } from './programs.controller.js';
-import { ProgramsService } from './programs.service.js';
-import { ProductsController } from './products.controller.js';
+import { AgentsModule } from '../agents/agents.api.js';
+import { AssignmentsModule } from '../assignments/assignments.api.js';
+import { LeadsModule } from '../leads/leads.api.js';
+import { NotificationsModule } from '../notifications/notifications.api.js';
+import { ProductsModule } from '../products/products.api.js';
+import { UsersModule } from '../users/users.api.js';
+import { ClientAssignmentController } from './assignment/client-assignment.controller.js';
+import { ClientAssignmentService } from './assignment/client-assignment.service.js';
+import { ClientCareController } from './care/client-care.controller.js';
+import { ClientCommentsService } from './care/client-comments.service.js';
+import { ClientInsightsService } from './care/client-insights.service.js';
+import { ImportFilesService } from './care/import-files.service.js';
+import { ClientNotesService } from './care/client-notes.service.js';
+import { ClientFamilyController } from './family/client-family.controller.js';
+import { ClientFamilyService } from './family/client-family.service.js';
+import { LeadLinkService } from './lead-link/lead-link.service.js';
+import { LeadLinkSuggestionsService } from './lead-link/lead-link-suggestions.service.js';
+import { LeadLinksController } from './lead-link/lead-links.controller.js';
+import { ClientListController } from './list/client-list.controller.js';
+import { ClientListService } from './list/client-list.service.js';
+import { ClientPoliciesController } from './policies/client-policies.controller.js';
+import { PolicyBuilderService } from './policies/policy-builder.service.js';
+import { PolicyContactService } from './policies/policy-contact.service.js';
+import { PolicyCreateService } from './policies/policy-create.service.js';
+import { PolicyUpdateService } from './policies/policy-update.service.js';
+import { ProductPoliciesService } from './policies/product-policies.service.js';
+import { ClientDetailService } from './profile/client-detail.service.js';
+import { ClientProfileController } from './profile/client-profile.controller.js';
+import { ClientProfileService } from './profile/client-profile.service.js';
+import { ProgramsController } from './programs/programs.controller.js';
+import { ProgramsService } from './programs/programs.service.js';
+import { ClientRecordsController } from './records/client-records.controller.js';
+import { ClientRecordsService } from './records/client-records.service.js';
+import { ClientAccess } from './shared/client.access.js';
+import { ClientHooksService } from './shared/client-hooks.service.js';
+import { ClientLinksService } from './shared/client-links.service.js';
+import { ActivityImportService } from './success-import/activity-import.service.js';
+import { SuccessImportService } from './success-import/success-import.service.js';
 
 /** Chapter 10: clients, policies, family, care and the lead-to-client link. */
 @Module({
-  imports: [AgentsModule, LeadsModule, NotificationsModule, ProductsModule],
+  imports: [
+    AgentsModule,
+    LeadsModule,
+    NotificationsModule,
+    ProductsModule,
+    AssignmentsModule,
+    UsersModule,
+  ],
+  // Express matches routes in this order: the list's `clients/counts` comes before `clients/:clientId`
   controllers: [
-    ClientsController,
+    ClientListController,
+    ClientAssignmentController,
+    ClientProfileController,
+    ClientPoliciesController,
+    ClientFamilyController,
+    ClientCareController,
     ClientRecordsController,
     ProgramsController,
     LeadLinksController,
-    ProductsController,
   ],
   providers: [
-    ClientsService,
-    ClientEditorService,
-    ClientCareService,
+    ClientAccess,
+    ClientHooksService,
+    ImportFilesService,
+    ClientLinksService,
+    ClientListService,
+    ClientProfileService,
+    ClientDetailService,
+    PolicyBuilderService,
+    PolicyCreateService,
+    PolicyUpdateService,
+    PolicyContactService,
+    ProductPoliciesService,
+    ClientAssignmentService,
+    ClientInsightsService,
+    ClientNotesService,
+    ClientCommentsService,
+    ClientFamilyService,
     ClientRecordsService,
     LeadLinkService,
+    LeadLinkSuggestionsService,
+    SuccessImportService,
+    ActivityImportService,
     ProgramsService,
   ],
-  exports: [ClientsService, ClientEditorService, LeadLinkService],
+  exports: [
+    ClientAccess,
+    ClientLinksService,
+    ClientListService,
+    ClientDetailService,
+    SuccessImportService,
+    LeadLinkService,
+    ActivityImportService,
+    ImportFilesService,
+  ],
 })
 export class ClientsModule {}

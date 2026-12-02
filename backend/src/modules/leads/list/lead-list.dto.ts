@@ -1,0 +1,142 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsIn,
+  IsUUID,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import { PageQueryDto } from '../../../common/pagination.js';
+import {
+  PRODUCT_KEY,
+  PROVINCE_CODE,
+  WARD_CODE,
+} from '../shared/lead-input.constants.js';
+import {
+  LEAD_STAGES,
+  type LeadCareStatus,
+  type LeadInterest,
+  type LeadStage,
+} from '../shared/lead.rules.js';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export class ListLeadsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({
+    description: 'Theo tên; theo số điện thoại chỉ với leads.manage (LEAD-35)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional({
+    example: 'LIFE',
+    description: 'Mã trong Danh mục lead (OPT-1), hoặc NONE = chưa có',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  interest?: LeadInterest;
+
+  @ApiPropertyOptional({
+    example: 'CARING',
+    description: 'Mã trong Danh mục lead (OPT-1), hoặc NONE = chưa có',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  care?: LeadCareStatus;
+
+  @ApiPropertyOptional({ enum: LEAD_STAGES })
+  @IsOptional()
+  @IsIn(LEAD_STAGES)
+  stage?: LeadStage;
+
+  /** TENANT-5: leads interested in this catalogue product. */
+  @ApiPropertyOptional({ example: 'P001' })
+  @IsOptional()
+  @Matches(PRODUCT_KEY)
+  product?: string;
+
+  /** Decided 26/11/2026: leads in this province, and in this commune of it. */
+  @ApiPropertyOptional({ example: '01' })
+  @IsOptional()
+  @Matches(PROVINCE_CODE)
+  province?: string;
+
+  @ApiPropertyOptional({ example: '00004' })
+  @IsOptional()
+  @Matches(WARD_CODE)
+  ward?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  source?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  campaignId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Mã đại lý; NONE là chưa phân công; DEPARTED là lead của người đã nghỉ (câu 12e)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  assignee?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-01' })
+  @IsOptional()
+  @Matches(ISO_DATE)
+  from?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-30' })
+  @IsOptional()
+  @Matches(ISO_DATE)
+  to?: string;
+
+  @ApiPropertyOptional({ enum: ['1'] })
+  @IsOptional()
+  @IsIn(['1'])
+  overdue?: '1';
+
+  /** Decided 27/11/2026: leads back in the pool because their agent dropped them or left them. */
+  @ApiPropertyOptional({ enum: ['1'] })
+  @IsOptional()
+  @IsIn(['1'])
+  released?: '1';
+
+  @ApiPropertyOptional({ enum: ['1'] })
+  @IsOptional()
+  @IsIn(['1'])
+  isNew?: '1';
+
+  @ApiPropertyOptional({ enum: ['1'] })
+  @IsOptional()
+  @IsIn(['1'])
+  newComment?: '1';
+
+  @ApiPropertyOptional({ enum: ['1'], description: 'Chỉ lead của tôi' })
+  @IsOptional()
+  @IsIn(['1'])
+  mine?: '1';
+
+  @ApiPropertyOptional({ enum: ['1'], description: 'Chỉ lead tôi đang hỗ trợ' })
+  @IsOptional()
+  @IsIn(['1'])
+  supporting?: '1';
+
+  @ApiPropertyOptional({
+    enum: ['asc', 'desc'],
+    description: 'Theo ngày nhận lead; mặc định theo LEAD-38',
+  })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  order?: 'asc' | 'desc';
+}
