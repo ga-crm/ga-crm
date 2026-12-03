@@ -6,6 +6,7 @@
 
 /** What a retry decision needs of a `job_failures` row. */
 export interface RetryFacts {
+  queue: string;
   scheduled: boolean;
   tenantId: string | null;
   /** Whether this release still has the queue the job was on. */
@@ -14,6 +15,13 @@ export interface RetryFacts {
   retryStatus: 'PENDING' | 'RETRIED' | 'GONE' | null;
   retriedAt: Date | null;
 }
+
+/**
+ * Queues whose failed jobs are never retried from the console. A batched import whose job failed for
+ * good is closed at once as `import_interrupted` (`StalledImportsJob.closeFailed`), so its job would
+ * only fail again; the uploader sends the file again instead (decided 03/12/2026).
+ */
+const NOT_RETRYABLE_QUEUES: ReadonlySet<string> = new Set(['imports']);
 
 /** Why a retry is refused; each value is the API error code it is answered with (409). */
 export type RetryRefusal =
@@ -54,7 +62,12 @@ export function retryRefusal(
   keptMs: number,
 ): RetryRefusal | null {
   if (facts.scheduled) return 'job_scheduled_round';
-  if (!facts.queueKnown || !facts.tenantId) return 'job_not_retryable';
+  if (
+    !facts.queueKnown ||
+    !facts.tenantId ||
+    NOT_RETRYABLE_QUEUES.has(facts.queue)
+  )
+    return 'job_not_retryable';
   const state = retryState(facts);
   if (state === 'PENDING' || state === 'RETRIED') return 'job_already_retried';
   if (state === 'GONE') return 'job_gone';

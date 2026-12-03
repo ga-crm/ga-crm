@@ -850,7 +850,7 @@ Giới hạn và việc để lại:
 
 - **Không có "đánh dấu đã xử lý"** (`resolved_at`): cần route, cột, bộ lọc "chưa xử lý" và quyết định dòng đã xử lý có ẩn mặc định không. Để khi chủ dự án muốn.
 - **Thời gian giữ `job_failures`**: vẫn chưa xóa dòng nào (chưa có quyết định; đề xuất 90 ngày ở trên).
-- Chạy lại job ghi theo lô của một lần nhập (`import-<id>`) thường vô ích: khi job hỏng hẳn, lần nhập đã bị đóng (`import_interrupted`), nên job chạy lại bị từ chối ngay (`UnrecoverableError`), không ghi gì, và dòng hiện "Hỏng lại". Người dùng tải lại file như trước.
+- Job ghi theo lô của một lần nhập (hàng đợi `imports`) **không chạy lại được** từ màn hình này (409 `job_not_retryable`, chủ dự án chốt 03/12/2026): khi job hỏng hẳn, lần nhập đã bị đóng (`import_interrupted`), chạy lại chỉ hỏng lại mà không ghi gì. Người dùng tải lại file như trước.
 - Mỗi lần mở hoặc lật trang ghi một dòng audit `CROSS_TENANT_READ`, như danh sách người dùng của một GA.
 
 ---

@@ -12,6 +12,7 @@ const ago = (ms: number) => new Date(NOW.getTime() - ms);
 const facts = (extra: Partial<RetryFacts> = {}): RetryFacts => ({
   scheduled: false,
   tenantId: '019a0000-0000-7000-8000-000000000001',
+  queue: 'notifications',
   queueKnown: true,
   lastFailedAt: ago(DAY),
   retryStatus: null,
@@ -36,6 +37,8 @@ describe('Job failures console (docs/thiet-ke-he-thong.md section 8.2)', () => {
   it('a job without a GA, or of a queue this release no longer has, is not retryable', () => {
     expect(retryRefusal(facts({ tenantId: null }), NOW, KEPT)).toBe('job_not_retryable');
     expect(retryRefusal(facts({ queueKnown: false }), NOW, KEPT)).toBe('job_not_retryable');
+    // A failed import is already closed, so its job would only fail again
+    expect(retryRefusal(facts({ queue: 'imports' }), NOW, KEPT)).toBe('job_not_retryable');
   });
 
   it('one retry at a time; a job that ran again waits until it fails again', () => {

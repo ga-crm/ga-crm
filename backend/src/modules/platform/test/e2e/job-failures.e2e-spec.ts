@@ -242,6 +242,12 @@ describe('Platform console of failed jobs (e2e)', () => {
     const { id: odd } = await rowOf('odd-1');
     expect((await platform.post(`${API}/platform/job-failures/${odd}/retry`).expect(409)).body.error).toBe('job_not_retryable');
 
+    // A batched import whose job failed for good is already closed, so it is not run again (03/12/2026)
+    await failed('imports', { id: 'import-x', name: 'import.commit-requested', data: { tenantId: ga1 } }, new Error('boom'));
+    const { id: imp } = await rowOf('import-x');
+    expect((await platform.post(`${API}/platform/job-failures/${imp}/retry`).expect(409)).body.error).toBe('job_not_retryable');
+    expect(await itemOf('import-x')).toMatchObject({ canRetry: false, retryRefusal: 'job_not_retryable' });
+
     for (const missing of ['999999', 'abc', '0'])
       expect((await platform.post(`${API}/platform/job-failures/${missing}/retry`).expect(404)).body.error).toBe('not_found');
     expect(await retryRows()).toHaveLength(outboxBefore);
