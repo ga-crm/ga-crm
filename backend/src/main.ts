@@ -8,7 +8,7 @@ import { AppModule } from './app.module.js';
 import { SESSION_COOKIE } from './common/auth.decorators.js';
 import type { Env } from './config/env.validation.js';
 import { configureApp } from './configure-app.js';
-import { RedisIoAdapter } from './modules/realtime/gateway/redis-io.adapter.js';
+import { useApiSockets } from './configure-realtime.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -16,9 +16,8 @@ async function bootstrap() {
   const port = config.get('API_PORT', { infer: true });
 
   configureApp(app);
-  // Section 9.1: realtime events cross instances through Redis; without it they stay in this process
-  const redisUrl = config.get('REDIS_URL', { infer: true });
-  if (redisUrl) app.useWebSocketAdapter(new RedisIoAdapter(app, redisUrl));
+  // Section 9: the sockets live here or in the realtime process (REALTIME_IN_API)
+  const sockets = useApiSockets(app);
   app.enableShutdownHooks();
 
   if (config.get('NODE_ENV', { infer: true }) !== 'production') {
@@ -49,7 +48,10 @@ async function bootstrap() {
   server.headersTimeout = 15_000;
   server.keepAliveTimeout = 65_000;
   new Logger('Bootstrap').log(
-    `API (PostgreSQL): http://localhost:${port}/api/v1 | Swagger: http://localhost:${port}/docs`,
+    `API (PostgreSQL): http://localhost:${port}/api/v1 | Swagger: http://localhost:${port}/docs | ` +
+      (sockets
+        ? 'sockets: in this process'
+        : 'sockets: realtime process (REALTIME_IN_API=false)'),
   );
 }
 await bootstrap();

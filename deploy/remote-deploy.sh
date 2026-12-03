@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Runs on the VPS, as the deploy user (gacrm), from .github/workflows/staging.yml.
 # Unpacks a release next to the previous ones, migrates, switches `current` to it and restarts the
-# API and the workers (worker, worker-heavy); if the API does not answer its health check or a
-# worker does not stay up, `current` goes back to the previous release.
+# API, the realtime process and the workers (worker, worker-heavy); if the API or the realtime
+# process does not answer its health check or a worker does not stay up, `current` goes back to
+# the previous release.
 #
 # Layout under /opt/ga-crm (written by deploy/setup-server.sh):
 #   .env                       the only configuration; never in git
 #   docker-compose.yml, infra/ PostgreSQL, Valkey (cache and queue), MinIO (refreshed from each release)
 #   incoming/<sha>.tgz         archives uploaded by the workflow
 #   releases/<sha>-<time>/     backend/, frontend/, deploy/, and a link to ../../.env
-#   current -> releases/...    what systemd (API, workers) and nginx (web app) serve
+#   current -> releases/...    what systemd (API, realtime, workers) and nginx (web app) serve
 set -euo pipefail
 
 SHA="${1:?usage: remote-deploy.sh <git sha>}"
@@ -45,12 +46,17 @@ fi
 # Since worker-heavy (G7 stage 3): its unit and sudo rights, the same way
 [[ -f /etc/systemd/system/ga-crm-worker-heavy.service ]] ||
   fail "ga-crm-worker-heavy is not installed; run deploy/setup-server.sh again (deploy/README.md)"
+# Since the realtime process (G7 stage 4): its unit, its sudo rights and the nginx upstream
+[[ -f /etc/systemd/system/ga-crm-realtime.service && -f /etc/nginx/conf.d/ga-crm-upstreams.conf ]] ||
+  fail "ga-crm-realtime is not installed; run deploy/setup-server.sh again (deploy/README.md)"
 grep -qE '^QUEUE_REDIS_URL=.+' .env ||
   fail ".env has no QUEUE_REDIS_URL; run deploy/setup-server.sh again (deploy/README.md)"
 
 env_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2-; }
 API_PORT="$(env_value API_PORT)"
 API_PORT="${API_PORT:-4200}"
+REALTIME_PORT="$(env_value REALTIME_PORT)"
+REALTIME_PORT="${REALTIME_PORT:-4201}"
 
 # A deploy that stops half-way (any exit but success) leaves no release behind to take a slot
 # among the kept ones; a release that `current` points at is never removed
@@ -93,11 +99,19 @@ PREVIOUS="$(readlink "$APP_DIR/current" 2>/dev/null || true)"
 # worker-heavy exists from the release that writes large imports as a job (G7 stage 3); an older
 # one writes them inside the API and would refuse `--queues=imports`
 HEAVY_MARK=backend/dist/modules/imports/commit/import-commit.job.js
+# The realtime process exists from G7 stage 4; an older release serves sockets inside the API,
+# where nginx's backup upstream finds them
+REALTIME_MARK=backend/dist/realtime.js
 
 switch_to() {
   ln -sfn "$1" "$APP_DIR/current.next"
   mv -Tf "$APP_DIR/current.next" "$APP_DIR/current"
   sudo /usr/bin/systemctl restart ga-crm-api
+  if [[ -f "$1/$REALTIME_MARK" ]]; then
+    sudo /usr/bin/systemctl restart ga-crm-realtime
+  else
+    sudo /usr/bin/systemctl stop ga-crm-realtime
+  fi
   # A release from before the worker runs its timers inside the API, so the worker stops
   if [[ -f "$1/backend/dist/worker.js" ]]; then
     sudo /usr/bin/systemctl restart ga-crm-worker
@@ -111,12 +125,19 @@ switch_to() {
   fi
 }
 
-healthy() {
+answers() {
   for _ in $(seq 1 30); do
-    if curl -fsS -m 3 "http://127.0.0.1:$API_PORT/api/v1/health" >/dev/null; then return 0; fi
+    if curl -fsS -m 3 "$1" >/dev/null; then return 0; fi
     sleep 2
   done
   return 1
+}
+
+# The API, and the realtime process when the release has one (it answers GET /health and nothing else)
+healthy() {
+  answers "http://127.0.0.1:$API_PORT/api/v1/health" || return 1
+  [[ -f "$APP_DIR/current/$REALTIME_MARK" ]] || return 0
+  answers "http://127.0.0.1:$REALTIME_PORT/health"
 }
 
 # A worker has no port: it is up when systemd keeps it running for ten seconds in a row
@@ -138,6 +159,7 @@ log "Switching to $(basename "$RELEASE")"
 switch_to "$RELEASE"
 if ! healthy || ! worker_up; then
   sudo /usr/bin/journalctl -u ga-crm-api -n 40 --no-pager || true
+  sudo /usr/bin/journalctl -u ga-crm-realtime -n 40 --no-pager || true
   sudo /usr/bin/journalctl -u ga-crm-worker -n 40 --no-pager || true
   sudo /usr/bin/journalctl -u ga-crm-worker-heavy -n 40 --no-pager || true
   if [[ -n "$PREVIOUS" && -d "$PREVIOUS" ]]; then
@@ -145,7 +167,7 @@ if ! healthy || ! worker_up; then
     switch_to "$PREVIOUS"
     { healthy && worker_up; } || fail "the previous release does not start either"
   fi
-  fail "the API did not answer http://127.0.0.1:$API_PORT/api/v1/health, or a worker did not stay up"
+  fail "the API (http://127.0.0.1:$API_PORT/api/v1/health) or the realtime process (http://127.0.0.1:$REALTIME_PORT/health) did not answer, or a worker did not stay up"
 fi
 
 log "Cleaning up"

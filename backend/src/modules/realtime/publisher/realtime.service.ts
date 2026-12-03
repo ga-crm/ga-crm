@@ -31,9 +31,10 @@ interface CheckedSocket {
 /**
  * Pushes events to signed-in browsers and ends sockets whose session no longer holds. Other
  * modules call it after their transaction commits (`afterCommit`), so a rolled-back change is
- * never announced. In the API the gateway attaches the socket server; in the worker, worker.ts
- * attaches a RedisPublisher, whose events reach the API's sockets through Redis. Without either
- * (no REDIS_URL in the worker) every call does nothing.
+ * never announced. Where the gateway starts (the realtime process, and the API) it attaches its
+ * socket server; in the API with REALTIME_IN_API off that server holds no sockets and reaches the
+ * realtime process through Redis. In the worker, worker.ts attaches a RedisPublisher the same way.
+ * Without either (no REDIS_URL in the worker) every call does nothing.
  */
 @Injectable()
 export class RealtimeService implements OnModuleDestroy {

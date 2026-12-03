@@ -9,7 +9,7 @@ Lập ngày 01/12/2026 theo yêu cầu của chủ dự án: làm lại thiết 
 - dòng "Cấu trúc thư mục: giữ phẳng" trong `docs/decisions.md` ngày 12/11/2026;
 - bản nghiên cứu `docs/research/danh-gia-kien-truc-backend.md` (đã xóa, kết luận nằm ở mục 1).
 
-**Trạng thái (03/12/2026):** bước G0 đến G6 ở mục 12 đã xong; **cả 21 module đúng khuôn** (`ai` ở mục 8 là module mẫu; các module khác ở mục 9.1 đến 9.3 và 9.5 đến 9.21). Không còn vòng phụ thuộc nào giữa các module, mọi import giữa các module đi qua `<module>.api.ts`, mọi câu SQL nằm trong `.queries.ts`, không file nào vượt trần, không hàm nào dài quá 100 dòng, chỉ module sở hữu mới ghi bảng của mình, module khác đọc qua `api.ts` của chủ bảng hoặc cột công bố (mục 6.3). Không còn danh sách nợ: **test kiến trúc hỏng ở bất kỳ vi phạm nào** (mục 10). Nơi đọc chéo có tên, chỉ đọc: `reports/`, `ai/crm-context/` và ba file một câu `auth/sign-in/actor.queries.ts`, `campaigns/members/seminar-leads.queries.ts`, `clients/lead-link/link-suggestions.queries.ts` (mục 6.3 quy tắc 3). Code mới phải theo khuôn. Bước kế là G7 (tách tiến trình worker / realtime): bước 1 (worker và BullMQ) xong 03/12/2026, tiến độ ở mục 13.1 của `docs/thiet-ke-he-thong.md`. Phần hạ tầng (PostgreSQL, RLS, Redis, hàng đợi, realtime) vẫn theo `docs/thiet-ke-he-thong.md`; các quy tắc bắt buộc trong `CLAUDE.md` không đổi.
+**Trạng thái (03/12/2026):** bước G0 đến G6 ở mục 12 đã xong; **cả 21 module đúng khuôn** (`ai` ở mục 8 là module mẫu; các module khác ở mục 9.1 đến 9.3 và 9.5 đến 9.21). Không còn vòng phụ thuộc nào giữa các module, mọi import giữa các module đi qua `<module>.api.ts`, mọi câu SQL nằm trong `.queries.ts`, không file nào vượt trần, không hàm nào dài quá 100 dòng, chỉ module sở hữu mới ghi bảng của mình, module khác đọc qua `api.ts` của chủ bảng hoặc cột công bố (mục 6.3). Không còn danh sách nợ: **test kiến trúc hỏng ở bất kỳ vi phạm nào** (mục 10). Nơi đọc chéo có tên, chỉ đọc: `reports/`, `ai/crm-context/` và ba file một câu `auth/sign-in/actor.queries.ts`, `campaigns/members/seminar-leads.queries.ts`, `clients/lead-link/link-suggestions.queries.ts` (mục 6.3 quy tắc 3). Code mới phải theo khuôn. Bước kế là G7 (tách tiến trình worker / realtime): bước 1 đến 4 (worker và BullMQ, outbox, worker-heavy, tiến trình realtime) xong 03/12/2026, tiến độ ở mục 13.1 của `docs/thiet-ke-he-thong.md`. Phần hạ tầng (PostgreSQL, RLS, Redis, hàng đợi, realtime) vẫn theo `docs/thiet-ke-he-thong.md`; các quy tắc bắt buộc trong `CLAUDE.md` không đổi.
 
 Số dòng và tên hàm trong tài liệu đếm ngày 01/12/2026 trên nhánh `refactor/ui` (commit `2c40c23`), không tính file `*.spec.ts`. Số dòng của từng hàm là ước lượng (khoảng cách tới hàm kế tiếp). Chỗ nào ghi **[Giả định]** là ước lượng của người viết.
 
@@ -45,10 +45,12 @@ Lấy có chọn lọc từ các kiểu đó:
 ```text
 backend/
   src/
-    main.ts                 # tiến trình API (sau này thêm realtime.ts: cùng một bản build)
+    main.ts                 # tiến trình API (cùng một bản build với worker.ts, realtime.ts)
     worker.ts               # tiến trình worker: BullMQ, không có HTTP (G7, thiet-ke-he-thong.md mục 13.1)
-    app.module.ts           # ghép các module cho API; worker.module.ts cho worker
-    app.features.ts         # các module mà API và worker cùng nạp
+    realtime.ts             # tiến trình realtime: chỉ Socket.IO và GET /health, không REST (G7 bước 4)
+    app.module.ts           # ghép các module cho API; worker.module.ts cho worker; realtime-app.module.ts cho realtime
+    app.features.ts         # các module mà API, worker và realtime cùng nạp
+    configure-realtime.ts   # socket ở API hay ở realtime (REALTIME_IN_API); cấu hình tiến trình realtime
     app.entities.ts         # danh sách entity của mọi module (chuyển từ core/db/entities.ts)
     configure-app.ts
     config/                 # đọc và kiểm tra biến môi trường
@@ -1739,7 +1741,7 @@ Quy tắc cho mọi PR tái cấu trúc:
 | **G4. Các module còn lại** (**xong 02/12/2026**) | 17 module trong 6 đợt, đợt đầu cắt hai vòng phụ thuộc lớn | Kết quả ở mục 12.3 | Đã làm |
 | **G5. Chia hàm dài** (**xong 02/12/2026**) | 7 hàm còn trên 100 dòng sau G4, tất cả ở `leads` và `clients`, và file `success-plan.rules.ts` (595 dòng) | Kết quả ở mục 12.4 | Đã làm |
 | **G6. Sở hữu bảng** (**xong 03/12/2026**) | Thay SQL đọc / ghi chéo bảng (`users`, `leads`, `clients`, `agents`...) bằng hàm của module sở hữu, cột công bố, điểm móc; đo tốc độ truy vấn trước và sau ở các màn hình danh sách; xóa các service mặt tiền chuyển tiếp | Kết quả ở mục 12.5: danh sách nợ rỗng, đã xóa thư mục `debt/` | Đã làm |
-| **G7. Tách tiến trình** (giai đoạn 3-4 của hạ tầng; **bước 1, 2 và 3 trong 5 xong 03/12/2026**) | Năm bước: (1) tiến trình worker và nền BullMQ (`core/queue/`, `src/worker.ts`, bốn `.job.ts` thành Job Scheduler), (2) outbox và relay (`core/outbox/`: relay mỗi giây, định tuyến topic do module khai báo; thông báo do request sinh ra đi qua outbox, worker tạo), (3) worker-heavy và nhập file (`worker.js --queues=imports`; file từ 2.000 dòng ghi bằng job `imports/commit/import-commit.job.ts`, có điểm dừng mỗi lô, bảng `import_checkpoints`), (4) tiến trình realtime (`realtime.ts` chỉ nạp `realtime`), (5) các queue còn lại. Worker nạp mọi module (job gọi service của gần hết các module) nhưng không có HTTP server | Theo `docs/thiet-ke-he-thong.md`; tiến độ và chỗ khác thiết kế ở mục 13.1 của tài liệu đó (bước 3: "Bước 3. worker-heavy và nhập file") | Bước 1-3 đã làm; bước 4-5 còn lại |
+| **G7. Tách tiến trình** (giai đoạn 3-4 của hạ tầng; **bước 1, 2, 3 và 4 trong 5 xong 03/12/2026**) | Năm bước: (1) tiến trình worker và nền BullMQ (`core/queue/`, `src/worker.ts`, bốn `.job.ts` thành Job Scheduler), (2) outbox và relay (`core/outbox/`: relay mỗi giây, định tuyến topic do module khai báo; thông báo do request sinh ra đi qua outbox, worker tạo), (3) worker-heavy và nhập file (`worker.js --queues=imports`; file từ 2.000 dòng ghi bằng job `imports/commit/import-commit.job.ts`, có điểm dừng mỗi lô, bảng `import_checkpoints`), (4) tiến trình realtime (`realtime.ts`: chỉ Socket.IO, không REST; API không giữ socket khi `REALTIME_IN_API=false`, mặc định ở production), (5) các queue còn lại. Worker và realtime nạp mọi module (job gọi service của gần hết các module; cổng socket cần điểm móc của `auth`, `presence`, `chat`, `platform`), worker không có HTTP server, realtime bỏ hết controller | Theo `docs/thiet-ke-he-thong.md`; tiến độ và chỗ khác thiết kế ở mục 13.1 của tài liệu đó (bước 4: "Bước 4. Tiến trình realtime") | Bước 1-4 đã làm; bước 5 còn lại |
 
 ### 12.1 Kết quả G1 và việc chuyển sang bước sau
 

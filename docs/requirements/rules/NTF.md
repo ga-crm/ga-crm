@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/15-thong-bao.md:3`
 
-Đã trích dẫn trong: `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/inbox/inbox.service.ts`, `backend/src/modules/notifications/inbox/notifications.controller.ts`, `backend/src/modules/notifications/shared/notification.rules.ts`, `backend/src/modules/notifications/test/e2e/inbox.e2e-spec.ts`, `backend/src/modules/realtime/test/e2e/gateway.e2e-spec.ts`, `backend/test/worker.e2e-spec.ts`, `frontend/src/components/AppShell.tsx`, `frontend/src/components/NotificationBell.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/realtimeStatus.ts`, `frontend/src/pages/NotificationSettingsPage.tsx`, `frontend/src/pages/NotificationsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/inbox/inbox.service.ts`, `backend/src/modules/notifications/inbox/notifications.controller.ts`, `backend/src/modules/notifications/shared/notification.rules.ts`, `backend/src/modules/notifications/test/e2e/inbox.e2e-spec.ts`, `backend/src/modules/realtime/test/e2e/gateway.e2e-spec.ts`, `backend/test/realtime-process.e2e-spec.ts`, `backend/test/worker.e2e-spec.ts`, `frontend/src/components/AppShell.tsx`, `frontend/src/components/NotificationBell.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/realtimeStatus.ts`, `frontend/src/pages/NotificationSettingsPage.tsx`, `frontend/src/pages/NotificationsPage.tsx`
 
 - **NTF-1** Kênh: trong app (chuông có số chưa đọc và danh sách), web push (PWA, bật theo thiết bị), email tóm tắt (hằng ngày, tùy chọn). Zalo OA: sau này.
 

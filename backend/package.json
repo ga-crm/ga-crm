@@ -10,6 +10,8 @@
     "start:prod": "NODE_ENV=production node dist/main",
     "start:worker:dev": "nest start --watch --path tsconfig.worker.json --entryFile worker",
     "start:worker:prod": "NODE_ENV=production node dist/worker",
+    "start:realtime:dev": "nest start --watch --path tsconfig.realtime.json --entryFile realtime",
+    "start:realtime:prod": "NODE_ENV=production node dist/realtime",
     "lint": "oxlint --type-aware src/ test/",
     "typecheck": "tsc --noEmit --incremental false",
     "test": "vitest run",

@@ -27,6 +27,7 @@
     "node_modules",
     "dist",
     "dist-tools",
-    "dist-worker"
+    "dist-worker",
+    "dist-realtime"
   ]
 }

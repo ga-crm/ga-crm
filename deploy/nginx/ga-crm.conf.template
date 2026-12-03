@@ -35,16 +35,22 @@ server {
         proxy_read_timeout 120s;
     }
 
-    # Realtime (Socket.IO): same origin, so the session cookie goes with the WebSocket
+    # Realtime (Socket.IO): same origin, so the session cookie goes with the WebSocket. The
+    # realtime process holds the sockets (upstream ga_crm_realtime in ga-crm-upstreams.conf: port
+    # 4201, the API as backup); REST stays on the API above.
     location /socket.io/ {
-        proxy_pass http://127.0.0.1:4200;
+        proxy_pass http://ga_crm_realtime;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $ga_crm_connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # A stopped realtime process refuses at once; the backup takes the handshake
+        proxy_connect_timeout 5s;
+        # Socket.IO pings every 25 seconds, so a quiet but live socket is never cut
         proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
     }
 
     # Built files carry a hash in their name, so they can be kept for a year.

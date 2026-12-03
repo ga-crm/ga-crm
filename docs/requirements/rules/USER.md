@@ -136,7 +136,7 @@ Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:26`
 
 Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:27`
 
-Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/auth/shared/auth.entities.ts`, `backend/src/modules/auth/sign-in/sessions.service.ts`, `backend/src/modules/auth/test/e2e/sign-in.e2e-spec.ts`, `backend/src/modules/realtime/gateway/socket-hooks.service.ts`
+Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/auth/shared/auth.entities.ts`, `backend/src/modules/auth/sign-in/sessions.service.ts`, `backend/src/modules/auth/test/e2e/sign-in.e2e-spec.ts`, `backend/src/modules/realtime/gateway/socket-hooks.service.ts`, `backend/test/realtime-process.e2e-spec.ts`
 
 - **USER-17** Session: cookie HTTP-only secure, hết hạn trượt (mặc định 7 ngày; thời gian chờ cho admin **OPEN**). Actor (vai trò, quyền, trạng thái tenant) được nạp lại từ database ở mỗi request, nên đổi vai trò hay khóa có hiệu lực ngay.
 
@@ -144,6 +144,6 @@ Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:27`
 
 Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:28`
 
-Đã trích dẫn trong: `backend/src/modules/auth/shared/auth.guard.ts`, `backend/src/modules/auth/sign-in/socket-session.service.ts`, `backend/src/modules/auth/test/e2e/sign-in.e2e-spec.ts`, `backend/src/modules/realtime/gateway/realtime.gateway.ts`, `backend/src/modules/realtime/gateway/socket-hooks.service.ts`, `backend/src/modules/realtime/test/e2e/gateway.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/auth/shared/auth.guard.ts`, `backend/src/modules/auth/sign-in/socket-session.service.ts`, `backend/src/modules/auth/test/e2e/sign-in.e2e-spec.ts`, `backend/src/modules/realtime/gateway/realtime.gateway.ts`, `backend/src/modules/realtime/gateway/socket-hooks.service.ts`, `backend/src/modules/realtime/test/e2e/gateway.e2e-spec.ts`, `backend/test/realtime-process.e2e-spec.ts`
 
 - **USER-18** Chống CSRF cho mọi request thay đổi dữ liệu (kiểm tra origin theo `APP_URL`).

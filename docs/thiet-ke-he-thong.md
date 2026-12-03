@@ -561,7 +561,7 @@ Nếu giả định G1 sai (đã có dữ liệu thật trên MongoDB), cần th
 
 ### 13.1 Tiến độ giai đoạn 3-4 (G7)
 
-Chủ dự án chọn làm đủ theo thiết kế (03/12/2026). Việc chia năm bước, mỗi bước một lần làm: (1) tiến trình worker và nền BullMQ, (2) outbox và relay, (3) worker-heavy và nhập file, (4) tiến trình realtime, (5) các queue còn lại (`signals`, `maintenance`, `job_failures`). Niêm phong audit (`audit-seal`, mục 5.6) nằm ngoài G7 vì còn chờ Product Owner và pháp chế.
+Chủ dự án chọn làm đủ theo thiết kế (03/12/2026). Bước 1 đến 4 đã xong. Việc chia năm bước, mỗi bước một lần làm: (1) tiến trình worker và nền BullMQ, (2) outbox và relay, (3) worker-heavy và nhập file, (4) tiến trình realtime, (5) các queue còn lại (`signals`, `maintenance`, `job_failures`). Niêm phong audit (`audit-seal`, mục 5.6) nằm ngoài G7 vì còn chờ Product Owner và pháp chế.
 
 **Bước 1. Worker và nền BullMQ (xong 03/12/2026)**
 
@@ -698,7 +698,61 @@ Khác với thiết kế, và lý do:
 
 Thời điểm thay đổi: file từ 2.000 dòng bắt đầu ghi sau khoảng 1 giây (relay) thay vì ngay sau request. Worker hoặc worker-heavy dừng thì lần nhập nằm "đang ghi" tới khi chúng chạy lại, rồi ghi tiếp. Mỗi worker-heavy ghi tối đa 2 file cùng lúc; file thứ ba chờ. Khởi động lại hay deploy worker-heavy giữa lúc ghi **không còn đóng lần nhập**: nó ghi tiếp từ lô kế (trước đây API khởi động lại thì lần nhập bị đóng sau 10 phút và người dùng phải tải lại file). Máy dev không chạy worker thì file lớn không được ghi.
 
-Bước kế: tiến trình realtime (bước 4).
+Bước kế: tiến trình realtime (bước 4, đã làm, xem dưới).
+
+**Bước 4. Tiến trình realtime (xong 03/12/2026)**
+
+Ở production, WebSocket của trình duyệt nay do tiến trình **realtime** giữ. API chỉ phục vụ REST; sự kiện mà API và worker phát ra đi qua Redis tới socket ở tiến trình realtime. Trình duyệt không đổi gì: vẫn nối `/socket.io` trên cùng tên miền, nginx chuyển sang realtime.
+
+| Tiến trình | Lệnh | Làm gì |
+|---|---|---|
+| `realtime` | `node dist/realtime.js` (máy dev: `npm run dev:realtime`) | Giữ socket: bắt tay bằng cookie phiên và kiểm `Origin` (USER-18), vào phòng của người dùng và của GA, nhịp tim trực tuyến, "đang gõ", vòng trực tuyến 15 giây và vòng kiểm phiên 60 giây cho socket của chính nó. Cổng `REALTIME_PORT` (4201). Chỉ trả lời `/socket.io` và `GET /health`; mọi đường khác trả 404 `{ error: 'not_found' }`. Thiếu `REDIS_URL` thì không khởi động |
+| `api` | như trước | `REALTIME_IN_API=false` (mặc định ở production): không giữ socket nào, `/socket.io` trên cổng API bị từ chối. Vẫn phát sự kiện, hỏi người dùng còn kết nối không (`isConnected`) và ngắt socket hết phiên (`recheckUsers`, `recheckTenant`), tất cả qua Redis |
+
+Cách chạy:
+
+- **`realtime.ts`** khởi động `RealtimeAppModule` (`src/realtime-app.module.ts`) bằng `NestFactory.create`. Module này nạp **mọi module** như worker, vì cổng socket hỏi `auth` (socket là của ai, phiên nào còn hiệu lực), `presence` (trực tuyến) và `chat` (ai nghe "đang gõ") qua điểm móc, và `auth` lại đọc điểm móc của `platform` (công tắc bắt buộc MFA). Chọn tay một phần module thì tiến trình vẫn khởi động được nhưng thiếu điểm móc, và quyết định khác API mà không báo lỗi. `configureRealtime` (`src/configure-realtime.ts`) bỏ hết controller trước khi Nest gắn route (không có route REST nào, không có guard), đặt một middleware đầu tiên trả `GET /health` và 404 cho mọi yêu cầu HTTP khác, và chạy Socket.IO trên `RedisIoAdapter`.
+- **API**: `main.ts` gọi `useApiSockets` (cùng file). `REALTIME_IN_API` để trống nghĩa là `true` ở máy dev và test, `false` ở production (`socketsInApi` trong `config/env.validation.ts`). Khi `false`, cổng socket vẫn khởi động nhưng trên một server Socket.IO không gắn vào HTTP (`RedisIoAdapter` với `listen: false`), giống `RedisPublisher` của worker: mọi lời gọi `RealtimeService` đi qua Redis. `REALTIME_IN_API=false` mà thiếu `REDIS_URL` thì cấu hình bị từ chối lúc khởi động.
+- **Vì sao máy dev mặc định giữ socket trong API**: `npm run dev:api` một mình vẫn đủ app (chuông, trực tuyến, chat tức thời), các bộ test e2e cũ không phải đổi cách khởi động, còn production tách đúng thiết kế. Cùng một biến cho phép quay về cách cũ ở production (`REALTIME_IN_API=true`, dừng `ga-crm-realtime`) mà không cần bản build khác.
+
+Những việc chạy theo socket (đã rà):
+
+| Việc | Chạy ở đâu | Vì sao không chạy hai lần |
+|---|---|---|
+| Nhịp tim, ngắt kết nối, "đang gõ" | Chỉ nơi giữ socket (realtime; API khi `REALTIME_IN_API=true`) | Mỗi socket nằm ở một tiến trình |
+| Vòng trực tuyến 15 giây (`PresenceService.tick`) | Hẹn giờ có ở mọi tiến trình nạp `presence`, nhưng chỉ xét GA có socket **của chính tiến trình** (`localTenantIds`); API không giữ socket và worker nên không làm gì | Nhiều bản realtime: khóa Redis theo GA và theo lượt (`SET NX`), như trước |
+| Kiểm phiên định kỳ 60 giây (`recheckLocal`) | Mọi tiến trình đã gắn server, nhưng chỉ socket của chính tiến trình (`local.fetchSockets`) | Mỗi socket chỉ do tiến trình giữ nó kiểm |
+| Ngắt socket ngay sau đăng xuất, đổi mật khẩu, reset MFA, khóa người dùng, tạm dừng GA (`recheckUsers`, `recheckTenant`) | Tiến trình có thay đổi (API) hỏi socket của mọi tiến trình qua Redis (`fetchSockets`), kiểm phiên một lần ở API, lệnh ngắt đi qua Redis tới realtime | Một lời gọi sau commit |
+| Ảnh chụp DAU mỗi giờ (`ActivityService.snapshot`) | Hẹn giờ ở mọi tiến trình (API, worker, realtime) | Khóa Redis `sys:lock:activity:<giờ>`; không liên quan socket. Bước 5 có thể chuyển sang queue `maintenance` |
+
+Frontend: `frontend/src/lib/realtime.ts` đã dùng `transports: ['websocket']` (mục 9.1) từ lát C0, không cần đổi. Proxy của Vite (`frontend/vite.config.ts`) đọc `.env` gốc: có `REALTIME_IN_API=false` thì `/socket.io` sang `http://localhost:<REALTIME_PORT>`, không thì sang API như trước; biến `REALTIME_TARGET` ghi đè cả hai.
+
+Cấu hình và hạ tầng:
+
+| Mục | Giá trị |
+|---|---|
+| Biến mới | `REALTIME_PORT` (mặc định 4201). `REALTIME_IN_API` (`true` / `false`; trống: `true` ngoài production, `false` ở production). Cả hai có trong `.env.example` |
+| nginx | File mới `deploy/nginx/ga-crm-upstreams.conf`, cài vào `/etc/nginx/conf.d/` mỗi lần chạy `setup-server.sh`: upstream `ga_crm_realtime` gồm cổng 4201 và API cổng 4200 làm dự phòng (`backup`). Site: `location /socket.io/` chuyển vào upstream đó, giữ header nâng cấp WebSocket, `proxy_connect_timeout 5s`, `proxy_read_timeout` và `proxy_send_timeout` 3600 giây; `/api/` vẫn vào API. Site đã có chứng chỉ (certbot đã sửa) thì `setup-server.sh` chỉ sửa đúng dòng `proxy_pass` của `/socket.io/`, bản cũ lưu ở `ga-crm.before-realtime` |
+| Dự phòng | Khi realtime không chạy, nginx đưa lần bắt tay sang API: bản cũ (quay về bản trước G7 bước 4) hoặc API có `REALTIME_IN_API=true` giữ được socket; còn không thì API từ chối, trình duyệt thử lại và chuông quay về hỏi 60 giây |
+| systemd | `deploy/systemd/ga-crm-realtime.service`: người dùng `gacrm-api`, sandbox như API, `LimitNOFILE=65536`, `TimeoutStopSec=20` (SIGTERM đóng socket, trình duyệt tự nối lại) |
+| Deploy | `setup-server.sh` cài và bật unit, thêm quyền sudo khởi động lại / dừng / đọc log, cài upstream; tường lửa giữ cả 4200 và 4201 sau nginx. `remote-deploy.sh` dừng ngay từ đầu nếu thiếu unit hoặc upstream, khởi động lại realtime ngay sau API, health check thêm `GET http://127.0.0.1:$REALTIME_PORT/health`, và khi quay về bản chưa có `backend/dist/realtime.js` thì dừng realtime (bản đó giữ socket trong API). `deploy/README.md`: VPS đã dựng chạy lại `setup-server.sh` một lần |
+| Máy dev | `npm run dev:realtime` biên dịch vào `backend/dist-realtime` (`tsconfig.realtime.json`), không xóa `dist` của `dev:api` |
+| Gói npm | Không thêm |
+
+File mới: `src/realtime.ts`, `src/realtime-app.module.ts`, `src/configure-realtime.ts`, `backend/tsconfig.realtime.json`, `backend/test/realtime-process.e2e-spec.ts`, `deploy/systemd/ga-crm-realtime.service`, `deploy/nginx/ga-crm-upstreams.conf`. Sửa: `main.ts` (gọi `useApiSockets`), `config/env.validation.ts` (+ spec), `modules/realtime/gateway/redis-io.adapter.ts` (tùy chọn `listen`), chú thích của `realtime.gateway.ts` và `realtime.service.ts`, `frontend/vite.config.ts`, `deploy/nginx/ga-crm.conf.template`, `setup-server.sh`, `remote-deploy.sh`, `deploy/README.md`, `.env.example`, `package.json` (gốc và backend), `.gitignore`, `tsconfig.json` / `tsconfig.build.json` của backend.
+
+Test: không cần hàm hỗ trợ mới và **không bộ test cũ nào phải sửa**: ở test `REALTIME_IN_API` trống nên API vẫn giữ socket như trước. Bộ mới `test/realtime-process.e2e-spec.ts` khởi động API như production (`useApiSockets(app, false)`) và tiến trình realtime riêng (`RealtimeAppModule` + `configureRealtime`), cả hai trên Redis database 15, rồi chứng minh: realtime giữ socket và không phục vụ REST (404 cả đường đăng nhập), API không nhận socket; realtime vẫn từ chối phiên lạ và origin lạ; thông báo và sự kiện sau một request REST ở API tới đúng socket ở realtime, người khác và GA khác không nhận (TEN-7), API thấy người dùng đang kết nối ở tiến trình kia; đăng xuất qua API ngắt đúng socket của phiên đó ở realtime, máy khác của cùng người và GA khác giữ kết nối; kiểm lại theo GA từ API chỉ ngắt socket của GA đó; vòng kiểm phiên của realtime ngắt socket của nó còn API không có gì để kiểm; trực tuyến và "đang gõ" chạy ở realtime và đọc được qua API. Unit: hai test mới ở `env.validation.spec.ts`.
+
+Khác với thiết kế, và lý do:
+
+- **Tiến trình realtime nạp mọi module** (mục 12 của `kien-truc-backend.md` ghi "`realtime.ts` chỉ nạp `realtime`"). Lý do ở trên: điểm móc. Đổi lại, bộ nhớ và thời gian khởi động gần bằng API; controller vẫn được tạo nhưng bị bỏ trước khi gắn route, nên không có đường REST nào.
+- **Có `GET /health`** trên cổng realtime (không có trong thiết kế) để `remote-deploy.sh` kiểm được tiến trình đã nghe cổng. Không đọc dữ liệu nào.
+- **Cache thành viên chat** (15 giây, cho "đang gõ") nằm trong realtime; API xóa cache của chính nó khi đổi thành viên nhóm, không xóa được cache ở realtime. Nên trong tối đa 15 giây, người vừa bị bỏ khỏi nhóm vẫn có thể thấy dấu "đang gõ" (không có nội dung). Trước đây chạy nhiều bản API cũng vậy.
+- **Chưa có load test 2.000 kết nối** (điều kiện xong của giai đoạn 4 ở bảng trên): để cho giai đoạn 5 (k6).
+
+Thời điểm thay đổi: không đổi gì về nghiệp vụ; sự kiện từ API tới trình duyệt thêm một chặng qua Redis. Ở production, khởi động lại API không còn ngắt socket; khởi động lại realtime (mỗi lần deploy) làm mọi tab mất socket vài giây rồi tự nối lại, TanStack Query đọc lại khi nối lại. Realtime dừng thì REST vẫn chạy bình thường, chuông quay về hỏi mỗi 60 giây, chấm trực tuyến không cập nhật.
+
+Bước kế: các queue còn lại (bước 5).
 
 ---
 

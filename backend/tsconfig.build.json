@@ -12,6 +12,7 @@
     "dist",
     "dist-tools",
     "dist-worker",
+    "dist-realtime",
     "**/*spec.ts",
     "src/modules/*/test"
   ]

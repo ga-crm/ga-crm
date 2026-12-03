@@ -24,7 +24,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:5`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:6`
 
-Đã trích dẫn trong: `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/auth/sign-in/sessions.service.ts`, `backend/src/modules/platform/ga-management/ga-management.service.ts`, `backend/src/modules/platform/test/e2e/ga-management.e2e-spec.ts`, `backend/src/modules/realtime/publisher/realtime.service.ts`, `backend/src/modules/tenants/shared/tenant-lookups.queries.ts`, `backend/src/modules/work/calendar/calendar.queries.ts`, `backend/src/modules/work/calendar/calendar.service.ts`, `backend/src/modules/work/test/e2e/calendar.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/auth/sign-in/sessions.service.ts`, `backend/src/modules/platform/ga-management/ga-management.service.ts`, `backend/src/modules/platform/test/e2e/ga-management.e2e-spec.ts`, `backend/src/modules/realtime/publisher/realtime.service.ts`, `backend/src/modules/tenants/shared/tenant-lookups.queries.ts`, `backend/src/modules/work/calendar/calendar.queries.ts`, `backend/src/modules/work/calendar/calendar.service.ts`, `backend/src/modules/work/test/e2e/calendar.e2e-spec.ts`, `backend/test/realtime-process.e2e-spec.ts`
 
 - **TENANT-3** Tenant bị tạm ngưng: mọi người dùng nhận `401` ở request kế tiếp; dữ liệu được giữ; Platform Admin kích hoạt lại được.
 

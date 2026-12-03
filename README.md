@@ -132,6 +132,8 @@ Nếu cần việc nền (nhắc việc, thông báo tin nhắn chưa đọc, vi
 npm run dev:worker
 ```
 
+Thông báo tức thời, trạng thái trực tuyến và "đang gõ" đi qua WebSocket. Trên máy dev, `npm run dev:api` tự giữ WebSocket nên không cần thêm gì. Production chạy WebSocket ở một tiến trình riêng (realtime); muốn thử như vậy trên máy dev, thêm `REALTIME_IN_API=false` vào `.env`, khởi động lại hai terminal trên, rồi mở thêm một terminal chạy `npm run dev:realtime`.
+
 ### Bước 6: Mở trình duyệt và đăng nhập
 
 Mở http://localhost:5173 rồi đăng nhập bằng một tài khoản bên dưới.

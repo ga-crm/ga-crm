@@ -18,6 +18,7 @@
     "docs:rules:check": "node scripts/build-rule-index.mjs --check",
     "dev:api": "npm --prefix backend run start:dev",
     "dev:worker": "npm --prefix backend run start:worker:dev",
+    "dev:realtime": "npm --prefix backend run start:realtime:dev",
     "dev:web": "npm --prefix frontend run dev"
   }
 }

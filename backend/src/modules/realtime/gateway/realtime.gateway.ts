@@ -30,9 +30,10 @@ const MIN_BEAT_MS = 10_000;
 const MIN_TYPING_MS = 2_000;
 
 /**
- * Section 9: one WebSocket per tab, on the API's own port and path, so cookies and the reverse
- * proxy work as for REST. WebSocket transport only: long-polling would need sticky sessions
- * across instances (docs/thiet-ke-he-thong.md section 9.1).
+ * Section 9: one WebSocket per tab, on the app's own origin and path `/socket.io`, so the session
+ * cookie goes with it as for REST. The realtime process serves it (realtime.ts); the API does too
+ * while REALTIME_IN_API is on (configure-realtime.ts). WebSocket transport only: long-polling
+ * would need sticky sessions across instances (docs/thiet-ke-he-thong.md section 9.1).
  */
 @WebSocketGateway({
   path: '/socket.io',

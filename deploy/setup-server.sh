@@ -8,8 +8,8 @@
 set -euo pipefail
 
 APP_DIR=/opt/ga-crm
-# Two users: gacrm receives deploys (SSH, docker group); gacrm-api only runs the API and the
-# worker. The docker group equals root on the host, so the internet-facing process must not hold it.
+# Two users: gacrm receives deploys (SSH, docker group); gacrm-api only runs the API, the
+# realtime process and the workers. The docker group equals root on the host, so the internet-facing process must not hold it.
 APP_USER=gacrm
 RUN_USER=gacrm-api
 NODE_MAJOR=26
@@ -60,8 +60,8 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+) ' "$DEPLOY_KEY_FILE" ||
   fail "$DEPLOY_KEY_FILE is not an OpenSSH public key; pass the .pub file, never the private key"
 for file in deploy/remote-deploy.sh deploy/systemd/ga-crm-api.service deploy/systemd/ga-crm-worker.service \
-  deploy/systemd/ga-crm-worker-heavy.service deploy/nginx/ga-crm.conf.template \
-  deploy/nginx/ga-crm-headers.conf docker-compose.yml infra/postgres/init/01-roles.sh .env.example \
+  deploy/systemd/ga-crm-worker-heavy.service deploy/systemd/ga-crm-realtime.service \
+  deploy/nginx/ga-crm.conf.template deploy/nginx/ga-crm-headers.conf deploy/nginx/ga-crm-upstreams.conf docker-compose.yml infra/postgres/init/01-roles.sh .env.example \
   scripts/setup-env.mjs; do
   [[ -f "$SRC/$file" ]] || fail "missing $file next to this script; unpack the archive from deploy/README.md"
 done
@@ -117,19 +117,19 @@ grep -qF "$KEY" "$APP_HOME/.ssh/authorized_keys" || echo "restrict $KEY" >>"$APP
 chown "$APP_USER:$APP_USER" "$APP_HOME/.ssh/authorized_keys"
 chmod 600 "$APP_HOME/.ssh/authorized_keys"
 
-log "User $RUN_USER (runs the API and the workers)"
+log "User $RUN_USER (runs the API, the realtime process and the workers)"
 if ! id "$RUN_USER" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$RUN_USER"
 fi
 # Group gacrm only, to read .env (0640); never docker
 usermod -G "$APP_USER" "$RUN_USER"
 
-# Restart the API and the two workers (or stop a worker, for a release that has none) and read
-# the end of their logs, in exactly the form remote-deploy.sh uses: the only root rights the
+# Restart the API, the realtime process and the two workers (or stop one, for a release that has
+# none) and read the end of their logs, in exactly the form remote-deploy.sh uses: the only root rights the
 # deploy gets. No wildcard, so no other journalctl option (other units, --vacuum).
 SUDOERS=/etc/sudoers.d/ga-crm
 cat >"$SUDOERS.tmp" <<EOF
-$APP_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart ga-crm-api, /usr/bin/journalctl -u ga-crm-api -n 40 --no-pager, /usr/bin/systemctl restart ga-crm-worker, /usr/bin/systemctl stop ga-crm-worker, /usr/bin/journalctl -u ga-crm-worker -n 40 --no-pager, /usr/bin/systemctl restart ga-crm-worker-heavy, /usr/bin/systemctl stop ga-crm-worker-heavy, /usr/bin/journalctl -u ga-crm-worker-heavy -n 40 --no-pager
+$APP_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart ga-crm-api, /usr/bin/journalctl -u ga-crm-api -n 40 --no-pager, /usr/bin/systemctl restart ga-crm-worker, /usr/bin/systemctl stop ga-crm-worker, /usr/bin/journalctl -u ga-crm-worker -n 40 --no-pager, /usr/bin/systemctl restart ga-crm-worker-heavy, /usr/bin/systemctl stop ga-crm-worker-heavy, /usr/bin/journalctl -u ga-crm-worker-heavy -n 40 --no-pager, /usr/bin/systemctl restart ga-crm-realtime, /usr/bin/systemctl stop ga-crm-realtime, /usr/bin/journalctl -u ga-crm-realtime -n 40 --no-pager
 EOF
 visudo -cf "$SUDOERS.tmp" >/dev/null || fail "sudoers rule did not validate"
 install -m 0440 "$SUDOERS.tmp" "$SUDOERS"
@@ -188,20 +188,32 @@ chown "$APP_USER:$APP_USER" "$ENV_FILE"
 # Owner gacrm writes it, group gacrm (which gacrm-api is in) reads it, nobody else
 chmod 640 "$ENV_FILE"
 
-log "systemd units ga-crm-api, ga-crm-worker and ga-crm-worker-heavy"
+log "systemd units ga-crm-api, ga-crm-realtime, ga-crm-worker and ga-crm-worker-heavy"
 install -m 0644 "$SRC/deploy/systemd/ga-crm-api.service" /etc/systemd/system/ga-crm-api.service
+install -m 0644 "$SRC/deploy/systemd/ga-crm-realtime.service" /etc/systemd/system/ga-crm-realtime.service
 install -m 0644 "$SRC/deploy/systemd/ga-crm-worker.service" /etc/systemd/system/ga-crm-worker.service
 install -m 0644 "$SRC/deploy/systemd/ga-crm-worker-heavy.service" /etc/systemd/system/ga-crm-worker-heavy.service
 systemctl daemon-reload
 # Enabled for boot; the first deploy starts them, once there is a release to run
-systemctl enable ga-crm-api ga-crm-worker ga-crm-worker-heavy
+systemctl enable ga-crm-api ga-crm-realtime ga-crm-worker ga-crm-worker-heavy
 
 log "nginx site $DOMAIN"
 install -m 0644 "$SRC/deploy/nginx/ga-crm-headers.conf" /etc/nginx/snippets/ga-crm-headers.conf
+# The realtime upstream (G7 stage 4), in the http context, rewritten on every run
+install -m 0644 "$SRC/deploy/nginx/ga-crm-upstreams.conf" /etc/nginx/conf.d/ga-crm-upstreams.conf
 SITE=/etc/nginx/sites-available/ga-crm
 if [[ -f "$SITE" ]] && grep -q 'managed by Certbot' "$SITE"; then
   # certbot has edited the site; writing it again would drop HTTPS
   echo "$SITE already holds the certificate; left as it is."
+  # A site from before the realtime process sends /socket.io/ to the API: point that one line at
+  # the realtime upstream (the API stays its backup). Nothing else in the site changes.
+  if ! grep -q 'proxy_pass http://ga_crm_realtime;' "$SITE"; then
+    cp "$SITE" "$SITE.before-realtime"
+    sed -i '/location \/socket\.io\/ {/,/}/ s|proxy_pass http://127\.0\.0\.1:4200;|proxy_pass http://ga_crm_realtime;|' "$SITE"
+    grep -q 'proxy_pass http://ga_crm_realtime;' "$SITE" ||
+      fail "could not point /socket.io/ of $SITE at the realtime process; edit it by hand (deploy/README.md)"
+    echo "$SITE: /socket.io/ now goes to the realtime process (copy of the old site: $SITE.before-realtime)."
+  fi
 else
   sed "s/__DOMAIN__/$DOMAIN/g" "$SRC/deploy/nginx/ga-crm.conf.template" >"$SITE"
 fi
@@ -211,8 +223,8 @@ nginx -t
 systemctl reload nginx
 
 log "Firewall"
-# PostgreSQL, Valkey and MinIO publish on 127.0.0.1 only. The API listens on every interface, so
-# this rule is what keeps port 4200 behind nginx: reached directly, a client could fake its IP
+# PostgreSQL, Valkey and MinIO publish on 127.0.0.1 only. The API and the realtime process listen
+# on every interface, so this rule is what keeps ports 4200 and 4201 behind nginx: reached directly, a client could fake its IP
 # through X-Forwarded-For (TRUST_PROXY_HOPS=1).
 ufw default deny incoming
 ufw default allow outgoing
