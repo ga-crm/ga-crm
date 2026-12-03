@@ -5,6 +5,7 @@ import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { Alert, Button, Container, Field, Input, Notice, PageHeader, Select, Spinner, LinkButton } from '../components/ui'
+import { TemplatePreview } from '../components/TemplatePreview'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import type { LeadColumn } from '../lib/leadImport'
@@ -162,10 +163,13 @@ export function LeadImportPage() {
               <li>{t('leadImport.step2')}</li>
               <li>{t('imports.step3')}</li>
             </ol>
-            <LinkButton href={TEMPLATE_URL} download variant="secondary">
-              <Download aria-hidden size={16} />
-              {t('imports.downloadTemplate')}
-            </LinkButton>
+            <span className="flex flex-col gap-2 sm:flex-row">
+              <LinkButton href={TEMPLATE_URL} download variant="secondary">
+                <Download aria-hidden size={16} />
+                {t('imports.downloadTemplate')}
+              </LinkButton>
+              <TemplatePreview url={TEMPLATE_URL} />
+            </span>
             <label
               onDragOver={(event) => {
                 event.preventDefault()

@@ -77,6 +77,13 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @MaxLength(200)
   source?: string;
 
+  /** Decided 03/12/2026: "NGUỒN SĐT", as written on the lead. */
+  @ApiPropertyOptional({ example: 'Xin số' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  phoneSource?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

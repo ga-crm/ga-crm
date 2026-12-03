@@ -3,6 +3,7 @@ import type { TableColumnsType, TableProps, ThemeConfig } from 'antd'
 import viVN from 'antd/locale/vi_VN'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useIsMobile } from '../hooks/use-mobile'
 import { cn } from '../lib/utils'
 
 /**
@@ -131,6 +132,8 @@ interface DataTableProps<T extends object> {
   /** One column sorted by the server, named by the column's `key`. */
   sort?: { key: string; order: SortOrder; onChange: (order: SortOrder) => void }
   rowSelection?: TableProps<T>['rowSelection']
+  /** Rows that open to show more under them, such as a policy owner's policies. */
+  expandable?: TableProps<T>['expandable']
   rowClassName?: TableProps<T>['rowClassName']
   onRow?: TableProps<T>['onRow']
   className?: string
@@ -142,7 +145,13 @@ const TO_ANTD = { asc: 'ascend', desc: 'descend' } as const
  * The app's table: Ant Design's Table in a frame, rules between every cell, a grey header, the pager
  * (`Pagination`) of the list below it. Pages render their own empty state, so this never shows antd's.
  */
-export function DataTable<T extends object>({ columns, rows, rowKey, minWidth, loading = false, fill = true, summary, sort, rowSelection, rowClassName, onRow, className }: DataTableProps<T>) {
+export function DataTable<T extends object>({ columns: given, rows, rowKey, minWidth, loading = false, fill = true, summary, sort, rowSelection: givenSelection, expandable: givenExpandable, rowClassName, onRow, className }: DataTableProps<T>) {
+  // Decided 04/12/2026 (owner): columns stay fixed while the table scrolls sideways on a desktop
+  // screen only; below it (the sidebar's drawer width) every column scrolls with the rest
+  const mobile = useIsMobile()
+  const columns = mobile ? given.map(({ fixed: _fixed, ...column }) => column) : given
+  const rowSelection = mobile && givenSelection ? { ...givenSelection, fixed: false } : givenSelection
+  const expandable = mobile && givenExpandable ? { ...givenExpandable, fixed: false } : givenExpandable
   const sorted = sort
     ? columns.map((column) =>
         column.key === sort.key ? { ...column, sorter: true, sortDirections: ['descend', 'ascend'] as const, sortOrder: sort.order ? TO_ANTD[sort.order] : null, showSorterTooltip: false } : column,
@@ -167,7 +176,7 @@ export function DataTable<T extends object>({ columns, rows, rowKey, minWidth, l
       observer.disconnect()
     }
     // Set up again only when the columns change; the observer follows size changes in between
-  }, [columns.length])
+  }, [columns.length, mobile])
   return (
     <div ref={frame} className={cn('data-grid', fill && 'is-fill', loading && 'is-loading', className)} aria-busy={loading}>
       <Table<T>
@@ -180,6 +189,7 @@ export function DataTable<T extends object>({ columns, rows, rowKey, minWidth, l
         // A list's header stays while its rows scroll; the height comes from the card (index.css)
         scroll={{ x: minWidth ?? 'max-content', y: fill ? 400 : undefined }}
         rowSelection={rowSelection}
+        expandable={expandable}
         rowClassName={rowClassName}
         onRow={onRow}
         locale={{ emptyText: ' ' }}

@@ -37,6 +37,8 @@ export interface TemplateColumn {
   subHeader?: string;
   /** A list in the lookups sheet the template offers as a dropdown, without refusing other values. */
   suggest?: string;
+  /** Read from a file that has the column, but not written in the downloaded template (03/12/2026). */
+  uploadOnly?: boolean;
 }
 
 export interface SheetTemplate {

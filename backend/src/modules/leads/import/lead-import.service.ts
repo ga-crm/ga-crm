@@ -132,6 +132,17 @@ export class LeadImportService {
     for (const write of plan.writes)
       if (write.values.source)
         write.values.source = sourceCode.get(write.values.source)!;
+    // Decided 03/12/2026: so do its phone sources ("NGUỒN SĐT"), which stay as written on the lead
+    await this.leadOptions.registerPhoneSources(
+      scope,
+      userId,
+      [
+        ...new Set(
+          plan.writes.flatMap((write) => write.values.phoneSource || []),
+        ),
+      ],
+      db,
+    );
   }
 
   /**

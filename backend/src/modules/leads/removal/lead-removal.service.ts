@@ -146,7 +146,13 @@ export class LeadRemovalService {
         items: items.map((item) => ({
           id: item.id,
           fullName: item.fullName,
-          phone: item.deletedPhone,
+          // PDP-3 (decided 04/12/2026): the bin masks the number like the list, unless the lead is yours
+          phone: item.deletedPhone
+            ? this.leadAccess.phoneFor(actor, {
+                assignedAgentCode: item.assignedAgentCode,
+                phone: item.deletedPhone,
+              })
+            : null,
           assignedAgentCode: item.assignedAgentCode,
           stage: item.stage,
           deletedAt: item.deletedAt,

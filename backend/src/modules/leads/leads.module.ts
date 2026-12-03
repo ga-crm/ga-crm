@@ -15,6 +15,8 @@ import { LeadAssignmentService } from './assignment/lead-assignment.service.js';
 import { LeadReleaseService } from './assignment/lead-release.service.js';
 import { LeadImportService } from './import/lead-import.service.js';
 import { LeadCountsService } from './list/lead-counts.service.js';
+import { LeadExportController } from './export/lead-export.controller.js';
+import { LeadExportService } from './export/lead-export.service.js';
 import { LeadListController } from './list/lead-list.controller.js';
 import { LeadListService } from './list/lead-list.service.js';
 import { LeadOptionsController } from './options/lead-options.controller.js';
@@ -59,18 +61,14 @@ const EXPORTED = [
 
 @Module({
   imports: [
-    AccessModule,
-    AgentsModule,
-    TenantsModule,
-    NotificationsModule,
-    ProductsModule,
-    AssignmentsModule,
-    UsersModule,
+    AccessModule, AgentsModule, TenantsModule, NotificationsModule,
+    ProductsModule, AssignmentsModule, UsersModule,
   ],
   // Express matches routes in this order: the controllers with static paths under `leads/`
   // (`leads/board`, `leads/deleted`, `leads/departed`...) come before `leads/:id`
   controllers: [
     LeadListController,
+    LeadExportController,
     LeadRemovalController,
     LeadAssignmentController,
     LeadsController,
@@ -81,6 +79,7 @@ const EXPORTED = [
   providers: [
     ...EXPORTED,
     LeadUpdateService,
+    LeadExportService,
     LeadAssignmentService,
     DepartedLeadsService,
     LeadNotesService,

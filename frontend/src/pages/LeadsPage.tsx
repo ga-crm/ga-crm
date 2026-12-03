@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, Columns3, FileUp, Table2, Handshake, MessageSquareText, Plus, Trash2, UserPlus, UserRound } from 'lucide-react'
+import { AlarmClock, Columns3, Download, FileUp, Table2, Handshake, MessageSquareText, Plus, Trash2, UserPlus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { hasPermission } from '../auth/access'
 import { canAssignLeads } from '../lib/nav'
 import { useContactDeadlineHours, useMe } from '../auth/useMe'
+import { useIsMobile } from '../hooks/use-mobile'
 import { LeadBoard } from '../components/LeadBoard'
 import { LeadAssignDialog } from '../components/LeadAssignDialog'
 import { OptionPicker } from '../components/OptionPicker'
@@ -15,8 +16,8 @@ import { PlaceFields } from '../components/PlaceFields'
 import { ProvincePicker, WardPicker } from '../components/PlacePicker'
 import { ProductPicker } from '../components/ProductPicker'
 import { DataTable } from '../components/DataTable'
-import { Alert, Badge, Button, Card, Container, Dialog, EmptyState, Field, FilterBand, FilterField, FilterTags, Input, MoreFilters, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Segmented, Select, Spinner, TabBar, Textarea, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
-import { formatDateTime, t, tDynamic } from '../i18n'
+import { Alert, Badge, Button, Card, Container, Dialog, EmptyState, Field, FilterBand, FilterField, FilterTags, Input, MoreFilters, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Segmented, Select, Spinner, TabBar, Textarea, TruncatedText, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
+import { formatDate, formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
 import { careIcon, careTone, interestIcon, interestTone, showDate } from '../lib/leadLabels'
 import { keys, queries } from '../lib/queries'
@@ -57,9 +58,9 @@ const schema = z.object({
   source: requiredText(60),
   // LEAD-3, changed 26/11/2026: may stay blank and be answered later
   email: optionalEmail,
-  // Decided 26/11/2026: the province and commune after 1/7/2025, and the street address
+  // Decided 26/11/2026: the province after 1/7/2025 and the street address; decided 04/12/2026,
+  // the commune is not asked when creating a lead (it can be set on the edit form)
   provinceCode: z.string(),
-  wardCode: z.string(),
   addressLine: optionalText(300),
   gender: optionalText(50),
   dob: optionalBirthDate,
@@ -71,7 +72,7 @@ const schema = z.object({
 })
 type FormValues = z.infer<typeof schema>
 
-const FIELD_ERRORS = { invalid_phone: 'phone', phone_exists: 'phone', agent_not_found: 'assignedAgentCode', campaign_not_found: 'campaignId', unknown_option: 'source', unknown_product: 'productCode', unknown_place: 'wardCode' } as const
+const FIELD_ERRORS = { invalid_phone: 'phone', phone_exists: 'phone', agent_not_found: 'assignedAgentCode', campaign_not_found: 'campaignId', unknown_option: 'source', unknown_product: 'productCode', unknown_place: 'provinceCode' } as const
 
 /** LEAD-3 */
 function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onClose: () => void; onCreated: (id: string) => void }) {
@@ -82,15 +83,14 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
     resolver: zodResolver(schema),
     // Errors appear when leaving a field, then update while it is being corrected
     mode: 'onTouched',
-    defaultValues: { fullName: '', phone: '', source: '', email: '', provinceCode: '', wardCode: '', addressLine: '', gender: '', dob: '', note: '', campaignId: '', assignedAgentCode: '', productCode: '' },
+    defaultValues: { fullName: '', phone: '', source: '', email: '', provinceCode: '', addressLine: '', gender: '', dob: '', note: '', campaignId: '', assignedAgentCode: '', productCode: '' },
   })
   const create = useMutation({
-    mutationFn: ({ email, provinceCode, wardCode, addressLine, gender, dob, note, campaignId, assignedAgentCode, productCode, ...required }: FormValues) =>
+    mutationFn: ({ email, provinceCode, addressLine, gender, dob, note, campaignId, assignedAgentCode, productCode, ...required }: FormValues) =>
       api.post<{ id: string }>('/leads', {
         ...required,
         email: email || undefined,
         provinceCode: provinceCode || undefined,
-        wardCode: wardCode || undefined,
         addressLine: addressLine || undefined,
         gender: gender || undefined,
         dob: dob || undefined,
@@ -138,7 +138,7 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
         <Field label={t('leads.dob')} htmlFor="lead-dob" error={errors.dob?.message}>
           <Input id="lead-dob" type="date" min="1900-01-01" aria-invalid={!!errors.dob} {...form.register('dob')} />
         </Field>
-        <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="lead" />
+        <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="lead" ward={false} />
         <Field label={t('agents.gender')} htmlFor="lead-gender" error={errors.gender?.message}>
           <Input id="lead-gender" placeholder={t('agents.genderPlaceholder')} {...form.register('gender')} />
         </Field>
@@ -183,16 +183,20 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
   )
 }
 
-/** The customer, first in the row: their name, then the phone with a button that copies it. */
+/** The customer's name, which opens the lead. */
 function CustomerCell({ lead }: { lead: LeadRow }) {
   return (
-    <>
-      <Link to={`/leads/${lead.id}`} title={lead.fullName} className="block truncate font-medium text-primary hover:underline">
+    <TruncatedText text={lead.fullName}>
+      <Link to={`/leads/${lead.id}`} className="font-medium text-primary hover:underline">
         {lead.fullName}
       </Link>
-      <PhoneLine phone={lead.phone} name={lead.fullName} />
-    </>
+    </TruncatedText>
   )
+}
+
+/** A free text cell on one line; decided 04/12/2026: a cut text shows whole in a tooltip. */
+function TextCell({ value }: { value: string | null }) {
+  return value ? <TruncatedText text={value} /> : <NotSet tag />
 }
 
 /** What needs attention on a lead, in its own column. */
@@ -232,6 +236,8 @@ export function LeadsPage() {
   const care = url.get('care')
   const stage = url.oneOf('stage', LEAD_STAGES)
   const source = url.get('source')
+  // Decided 03/12/2026: the lead file's "NGUỒN SĐT"
+  const phoneSource = url.get('phoneSource')
   const campaignId = url.get('campaign')
   const assignee = url.get('assignee')
   // TENANT-5: leads interested in one catalogue product
@@ -253,6 +259,7 @@ export function LeadsPage() {
     care,
     stage,
     source,
+    phoneSource,
     campaignId,
     product,
     province,
@@ -298,6 +305,14 @@ export function LeadsPage() {
   // LEAD-24: "Chọn tất cả theo bộ lọc", the ids in list order, capped at one assignment
   const { page: _page, pageSize: _pageSize, ...filterParams } = params
   const total = leads.data?.total ?? 0
+  const wide = !useIsMobile()
+  // Decided 03/12/2026: the leads of the current filter as the customer's lead file (exports.data)
+  const canExport = hasPermission(me, 'exports.data')
+  const exportFile = useMutation({
+    mutationFn: () => api.download('/leads/export.xlsx', { ...params, page: undefined, pageSize: undefined }),
+    onSuccess: () => toast.success(t('toast.leadsExported', { count: total }), t('toast.leadsExportedDetail')),
+    onError: (error) => toast.error(t('toast.leadsExportFailed'), errorMessage(error)),
+  })
   const selectByFilter = useMutation({
     mutationFn: () => queryClient.fetchQuery(queries.leadIds(filterParams)),
     onSuccess: ({ ids }) => setSelected(new Set(ids)),
@@ -325,6 +340,7 @@ export function LeadsPage() {
     interest && { key: 'interest', label: t('leads.interest'), value: interest === 'NONE' ? t('leads.noInterest') : catalogue.label('interest', interest), onRemove: drop({ interest: null }) },
     stage && { key: 'stage', label: t('leads.stage'), value: tDynamic(`stage.${stage}`, stage), onRemove: drop({ stage: null }) },
     source && { key: 'source', label: t('leads.source'), value: catalogue.label('source', source), onRemove: drop({ source: null }) },
+    phoneSource && { key: 'phoneSource', label: t('leads.phoneSource'), value: phoneSource, onRemove: drop({ phoneSource: null }) },
     campaignId && { key: 'campaign', label: t('leads.campaign'), value: facets.data?.campaigns.find((campaign) => campaign.id === campaignId)?.name ?? '…', onRemove: drop({ campaign: null }) },
     product && { key: 'product', label: t('leads.productInterest'), value: products.data?.items.find((item) => item.productCode === product)?.productName ?? product, onRemove: drop({ product: null }) },
     province && { key: 'province', label: t('leads.province'), value: provinces.data?.items.find((place) => place.code === province)?.name ?? '…', onRemove: drop({ province: null, ward: null }) },
@@ -345,6 +361,12 @@ export function LeadsPage() {
                 <Trash2 aria-hidden size={16} />
                 {t('leads.deletedLink')}
               </LinkButton>
+            )}
+            {canExport && !board && (
+              <Button variant="secondary" disabled={exportFile.isPending || total === 0} onClick={() => exportFile.mutate()}>
+                <Download aria-hidden size={16} />
+                {t('leads.export')}
+              </Button>
             )}
             {canImport && (
               <LinkButton to="/leads/import" variant="secondary">
@@ -429,6 +451,16 @@ export function LeadsPage() {
               {catalogue.all('source').map((option) => (
                 <option key={option.id} value={option.code}>
                   {option.label}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label={t('leads.phoneSource')} showLabel>
+            <Select value={phoneSource} onChange={(event) => url.set({ phoneSource: event.target.value, page: null })}>
+              <option value="">{t('leads.allPhoneSources')}</option>
+              {facets.data?.phoneSources.map((value) => (
+                <option key={value} value={value}>
+                  {value}
                 </option>
               ))}
             </Select>
@@ -519,7 +551,7 @@ export function LeadsPage() {
               rows={items}
               rowKey="id"
               loading={leads.isPlaceholderData}
-              minWidth={1540}
+              minWidth={2450}
               sort={{ key: 'leadDate', order: order || null, onChange: (next) => url.set({ order: next, page: null }) }}
               rowSelection={
                 assigns
@@ -534,40 +566,49 @@ export function LeadsPage() {
                     }
                   : undefined
               }
+              // Decided 03/12/2026 (owner): the 11 columns of the customer's lead file come first; then the
+              // columns agents work from. Decided 04/12/2026 (owner): the customer leads and is the one
+              // column that stays in view on a wide screen; FC and update date follow it. The download
+              // keeps the file's own order
               columns={[
-                { key: 'customer', title: t('leads.customer'), width: 240, fixed: 'left', render: (_value, lead) => <CustomerCell lead={lead} /> },
-                { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
-                { key: 'leadDate', title: t('leads.leadDate'), width: 172, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
+                { key: 'customer', title: t('leads.file.customer'), width: 190, fixed: wide ? 'left' : undefined, render: (_value, lead) => <CustomerCell lead={lead} /> },
+                {
+                  key: 'agent',
+                  title: t('leads.file.agent'),
+                  width: 140,
+                  render: (_value, lead) =>
+                    lead.assignedAgentCode ? <TruncatedText text={lead.agentName ?? lead.assignedAgentCode} /> : <span className="text-ink-meta">{t('leads.unassigned')}</span>,
+                },
+                { key: 'updated', title: t('leads.file.updated'), width: 112, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
+                { key: 'phone', title: t('leads.file.phone'), width: 180, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
+                { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 130, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
+                { key: 'region', title: t('leads.file.region'), width: 140, render: (_value, lead) => <TextCell value={lead.province} /> },
                 {
                   key: 'source',
-                  title: t('leads.source'),
+                  title: t('leads.file.source'),
                   width: 130,
                   render: (_value, lead) => (
-                    <span title={lead.campaignName ? `${lead.source} · ${lead.campaignName}` : lead.source}>
+                    <span title={lead.source}>
                       <OptionLabel label={lead.source} icon={catalogue.icon('source', lead.source)} />
                     </span>
                   ),
                 },
                 {
-                  key: 'assignee',
-                  title: t('leads.assignee'),
-                  width: 150,
-                  ellipsis: true,
-                  render: (_value, lead) =>
-                    lead.assignedAgentCode ? <span title={lead.agentName ?? undefined}>{lead.agentName ?? lead.assignedAgentCode}</span> : <span className="text-ink-meta">{t('leads.unassigned')}</span>,
-                },
-                {
                   key: 'interest',
-                  title: t('leads.interest'),
+                  title: t('leads.file.interest'),
                   width: 176,
                   render: (_value, lead) => (lead.interest ? <Badge tone={interestTone(lead.interest)} icon={interestIcon(lead.interest)}>{catalogue.label('interest', lead.interest)}</Badge> : <NotSet tag />),
                 },
                 {
                   key: 'care',
-                  title: t('leads.careColumn'),
-                  width: 162,
+                  title: t('leads.file.care'),
+                  width: 176,
                   render: (_value, lead) => (lead.careStatus ? <Badge tone={careTone(lead.careStatus)} icon={careIcon(lead.careStatus)}>{catalogue.label('care_status', lead.careStatus)}</Badge> : <NotSet tag />),
                 },
+                { key: 'campaign', title: t('leads.file.campaign'), width: 150, render: (_value, lead) => <TextCell value={lead.campaignName} /> },
+                { key: 'progress', title: t('leads.file.progress'), width: 260, render: (_value, lead) => <TextCell value={lead.progressNote} /> },
+                { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
+                { key: 'leadDate', title: t('leads.leadDate'), width: 172, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
                 { key: 'lastContact', title: t('leads.lastContact'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
                 { key: 'nextAction', title: t('leads.nextAction'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.nextActionAt ? formatDateTime(lead.nextActionAt) : <NotSet tag />) },
               ]}

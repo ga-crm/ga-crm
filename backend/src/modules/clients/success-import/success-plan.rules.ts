@@ -1,4 +1,8 @@
 import { normalizeName } from '../../../common/normalize.js';
+import {
+  CLIENT_CONTACT_FIELDS,
+  type ClientContactField,
+} from '../shared/client.constants.js';
 import type { LinkSource } from '../shared/client.constants.js';
 import { birthDayMonthOf } from '../shared/client.rules.js';
 import { planPolicies } from './policy-plan.rules.js';
@@ -187,6 +191,12 @@ function planClients(
       ...row.data,
       nameNorm: normalizeName(row.data.name),
     };
+    // CUS-3, changed 03/12/2026: a file fills the contact data a client lacks and never replaces
+    // what is there, so a number the GA typed stays
+    const kept = new Set(
+      CLIENT_CONTACT_FIELDS.filter((field) => existing?.[field]),
+    );
+    for (const field of kept) delete set[field];
     // MAN-2, as manual entry does: birthday reminders read birth_day_month, so a birth date
     // gives it unless the file has its own birth_day_month
     if (row.data.dob && !row.data.birthDayMonth)
@@ -198,6 +208,7 @@ function planClients(
       for (const [field, value] of Object.entries(row.data)) {
         if (
           field !== 'clientCode' &&
+          !kept.has(field as ClientContactField) &&
           recordChange(ctx, 'client', clientCode, field, existing[field], value)
         )
           changed = true;

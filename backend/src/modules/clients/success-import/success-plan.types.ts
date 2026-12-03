@@ -153,6 +153,11 @@ export interface SuccessPlanInput {
   /** Agents on the tree, plus those the file's 01_Agents adds. */
   knownAgents: ReadonlySet<string>;
   uploader: SuccessUploader;
+  /**
+   * Decided 03/12/2026: the agent whose contract list this is. Such a file holds only that agent's
+   * share of a policy, so IMP-16 reads it as an agent's own file, whoever uploads it.
+   */
+  agentFile?: string;
   now: Date;
 }
 

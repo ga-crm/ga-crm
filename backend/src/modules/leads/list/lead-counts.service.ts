@@ -81,6 +81,7 @@ export class LeadCountsService {
       const distinct = async (column: string) =>
         distinctValues(await this.leadAccess.visibleLeads(actor, db), column);
       const sources = await distinct('source');
+      const phoneSources = await distinct('phoneSource');
       const campaignIds = await distinct('campaignId');
       const agentCodes = await distinct('assignedAgentCode');
       const campaigns = await this.campaignStore
@@ -89,6 +90,7 @@ export class LeadCountsService {
       const agentNames = await this.agents.namesByCode(scope, agentCodes, db);
       return {
         sources: sources.sort((a, b) => a.localeCompare(b)),
+        phoneSources: phoneSources.sort((a, b) => a.localeCompare(b)),
         campaigns: [...campaigns].map(([id, name]) => ({ id, name })),
         agents: [...agentNames].map(([code, name]) => ({ code, name })),
       };

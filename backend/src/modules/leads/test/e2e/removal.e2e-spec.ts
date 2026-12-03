@@ -87,10 +87,11 @@ describe('Deleting and merging leads (e2e)', () => {
       'CANCELLED',
     ]);
     const bin = (await head.get(`${API}/leads/deleted`).expect(200)).body;
+    // PDP-3 (decided 04/12/2026): the bin masks the number of a lead that is not the viewer's
     expect(bin.items[0]).toMatchObject({
       id,
       fullName: 'Lead Tạo Nhầm',
-      phone: '0936000001',
+      phone: '**********',
       reason: 'Tạo nhầm',
       deletedBy: 'Giám đốc GA 1',
       mergedInto: null,
@@ -320,19 +321,29 @@ describe('Deleting and merging leads (e2e)', () => {
       .expect(204);
 
     const { body } = await head.get(`${API}/leads/${keep}`).expect(200);
-    expect(body.lead.email).toBe('khach@example.com');
+    // PDP-3 (04/12/2026): the email moved over; only the lead's agent reads it
+    expect(body.lead.email).toBe('**********');
+    expect(
+      (await fc.get(`${API}/leads/${keep}`).expect(200)).body.lead.email,
+    ).toBe('khach@example.com');
     expect(
       body.interactions.map((note: { note: string }) => note.note),
     ).toContain('Đã gọi số cũ');
     expect(
       body.comments.map((comment: { body: string }) => comment.body),
     ).toContain('Khách đổi số rồi');
+    // PDP-3 (03/12/2026): the director sees the merged number masked; the history holds it whole
     expect(
       body.history.some(
         (item: { field: string; oldValue: string }) =>
-          item.field === 'merge' && item.oldValue === '0936000006',
+          item.field === 'merge' && item.oldValue === '**********',
       ),
     ).toBe(true);
+    expect(
+      await connection
+        .collection('leadHistory')
+        .countDocuments({ leadId: keep, field: 'merge', oldValue: '0936000006' }),
+    ).toBe(1);
     // PDP-3: Admin sees the merged number masked, as on the phone field (27/11/2026)
     const um = await as('admin');
     const forUm = (await um.get(`${API}/leads/${keep}`).expect(200)).body;

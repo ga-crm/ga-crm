@@ -54,6 +54,8 @@ export class ImportSessionService {
         agentCode: actor.agentCode ?? null,
         kind: dto.kind,
         scope: importScope,
+        // Decided 03/12/2026: only a client import reads a contract list
+        agentFile: importScope === 'CLIENTS' ? (dto.agentFile ?? null) : null,
         fileName: dto.fileName,
         snapshotDate: dto.snapshotDate,
         status: ImportStatus.Parsing,

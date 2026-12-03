@@ -13,9 +13,9 @@ const CLIENT_MASKED = '**********';
 type Agent = ReturnType<typeof request.agent>;
 
 /**
- * Decided 27/11/2026: every role is a sales person. A customer's phone (lead or client) is for
- * whoever looks after the customer and the GA director; Admin sees every customer without the
- * phone; a line manager sees only their own customers, not those of their line.
+ * Decided 27/11/2026: every role is a sales person; a line manager sees only their own customers,
+ * not those of their line. PDP-3, changed 03/12/2026: a customer's phone (lead or client) is only
+ * for whoever looks after the customer; the GA director and Admin see every customer without it.
  */
 describe('Customers stay with whoever looks after them (e2e)', () => {
   let app: INestApplication;
@@ -74,14 +74,14 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     await stopApp(app);
   });
 
-  it('a lead: its agent and the director see the phone; Admin sees the rest masked; the line manager sees nothing', async () => {
+  it('PDP-3: a lead: only its agent sees the phone; the director and Admin see the rest masked; the line manager sees nothing', async () => {
     expect(
       (await fc.get(`${API}/leads/${leadId}`).expect(200)).body.lead.phone,
     ).toBe(LEAD_PHONE);
-    expect(
-      (await director.get(`${API}/leads/${leadId}`).expect(200)).body.lead
-        .phone,
-    ).toBe(LEAD_PHONE);
+    const byDirector = (await director.get(`${API}/leads/${leadId}`).expect(200))
+      .body;
+    expect(byDirector.lead.phone).toBe(LEAD_MASKED);
+    expect(JSON.stringify(byDirector)).not.toContain(LEAD_PHONE);
 
     const seen = (await admin.get(`${API}/leads/${leadId}`).expect(200)).body;
     expect(seen.lead).toMatchObject({
@@ -94,9 +94,14 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       (await admin.get(`${API}/leads`).query({ q: LEAD_PHONE }).expect(200))
         .body.items,
     ).toEqual([]);
+    // Nor does it find it for the director (03/12/2026); the agent finds their own
+    expect(
+      (await director.get(`${API}/leads`).query({ q: LEAD_PHONE }).expect(200))
+        .body.items,
+    ).toEqual([]);
     expect(
       (
-        (await director.get(`${API}/leads`).query({ q: LEAD_PHONE }))
+        (await fc.get(`${API}/leads`).query({ q: LEAD_PHONE }))
           .body as { items: { id: string }[] }
       ).items.map((item) => item.id),
     ).toContain(leadId);
@@ -112,15 +117,24 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     ).not.toContain('Khách Riêng Của FC');
   });
 
-  it('a client: its agent and the director see the phone; Admin sees it masked; the line manager sees nothing', async () => {
+  it('PDP-3: a client: only its agent sees the phone; the director and Admin see it masked; the line manager sees nothing', async () => {
     expect(
       (await fc.get(`${API}/clients/${clientId}`).expect(200)).body.client
         .phone,
     ).toBe(CLIENT_PHONE);
+    const byDirector = (
+      await director.get(`${API}/clients/${clientId}`).expect(200)
+    ).body;
+    expect(byDirector.client.phone).toBe(CLIENT_MASKED);
+    expect(JSON.stringify(byDirector)).not.toContain(CLIENT_PHONE);
     expect(
-      (await director.get(`${API}/clients/${clientId}`).expect(200)).body
-        .client.phone,
-    ).toBe(CLIENT_PHONE);
+      (
+        await director
+          .get(`${API}/clients`)
+          .query({ agents: 'ALL', q: CLIENT_PHONE })
+          .expect(200)
+      ).body.items,
+    ).toEqual([]);
 
     const seen = (await admin.get(`${API}/clients/${clientId}`).expect(200))
       .body;
@@ -149,6 +163,96 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       await um.get(`${API}/clients`).query({ agents: 'ALL' }).expect(200)
     ).body.items as { id: string }[];
     expect(umList.some((item) => item.id === clientId)).toBe(false);
+  });
+
+  it("PDP-3 (decided 04/12/2026): email, street address, their history, the bin, the link search and a phone conflict stay with the customer's agent", async () => {
+    // Two changes, so the history holds old and new values
+    await fc
+      .patch(`${API}/leads/${leadId}`)
+      .send({ email: 'khach.rieng@example.com', addressLine: '12 Phố Riêng' })
+      .expect(200);
+    await fc
+      .patch(`${API}/leads/${leadId}`)
+      .send({ email: 'moi.rieng@example.com', addressLine: '34 Phố Mới' })
+      .expect(200);
+    const secrets = [
+      'khach.rieng@example.com',
+      'moi.rieng@example.com',
+      '12 Phố Riêng',
+      '34 Phố Mới',
+    ];
+    const own = (await fc.get(`${API}/leads/${leadId}`).expect(200)).body;
+    expect(own.lead).toMatchObject({
+      email: 'moi.rieng@example.com',
+      addressLine: '34 Phố Mới',
+    });
+    expect(JSON.stringify(own)).toContain('khach.rieng@example.com');
+    for (const viewer of [director, admin]) {
+      const seen = (await viewer.get(`${API}/leads/${leadId}`).expect(200))
+        .body;
+      expect(seen.lead).toMatchObject({
+        email: LEAD_MASKED,
+        addressLine: LEAD_MASKED,
+      });
+      for (const secret of secrets)
+        expect(JSON.stringify(seen)).not.toContain(secret);
+    }
+
+    // Typing a number does not tell the director or Admin whose lead holds it
+    for (const viewer of [director, admin]) {
+      const res = await viewer
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Dò Số',
+          phone: LEAD_PHONE,
+          source: 'Facebook',
+          assignedAgentCode: FC,
+        })
+        .expect(409);
+      expect(res.body).toEqual({ error: 'phone_exists' });
+    }
+    expect(
+      (
+        await fc
+          .post(`${API}/leads`)
+          .send({ fullName: 'Dò Số', phone: LEAD_PHONE, source: 'Facebook' })
+          .expect(409)
+      ).body,
+    ).toEqual({ error: 'phone_exists', leadId });
+
+    // Linking a lead: a number finds only the searcher's own clients, the director's included
+    const suggested = async (agent: Agent) =>
+      (
+        (
+          await agent
+            .get(`${API}/leads/${leadId}/link-suggestions`)
+            .query({ q: CLIENT_PHONE })
+            .expect(200)
+        ).body as { items: { clientId: string }[] }
+      ).items.map((item) => item.clientId);
+    expect(await suggested(director)).not.toContain(clientId);
+    expect(await suggested(fc)).toContain(clientId);
+
+    // The bin: a deleted lead of the FC keeps its number masked for the director
+    const binned = (
+      await admin
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Lead Bỏ Thùng Rác',
+          phone: '0912000666',
+          source: 'Facebook',
+          assignedAgentCode: FC,
+        })
+        .expect(201)
+    ).body.id as string;
+    await director
+      .delete(`${API}/leads/${binned}`)
+      .send({ reason: 'Trùng', mode: 'SOFT' })
+      .expect(204);
+    const bin = (await director.get(`${API}/leads/deleted`).expect(200)).body
+      .items as { id: string; phone: string | null }[];
+    expect(bin.find((item) => item.id === binned)?.phone).toBe(LEAD_MASKED);
+    expect(JSON.stringify(bin)).not.toContain('0912000666');
   });
 
   it("only the director sees everyone's tasks, and gives a new client to another agent", async () => {

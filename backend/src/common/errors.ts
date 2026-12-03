@@ -81,6 +81,8 @@ export const ErrorCode = {
   ImportNotValidated: 'import_not_validated',
   SheetNotReady: 'sheet_not_ready',
   ImportTooLarge: 'import_too_large',
+  /** Decided 03/12/2026: one download holds 20,000 rows at most; narrow the filter. */
+  ExportTooLarge: 'export_too_large',
   AgentNotFound: 'agent_not_found',
   CampaignNotFound: 'campaign_not_found',
   /** CMP-1 */

@@ -2,7 +2,6 @@ import type { SelectQueryBuilder } from 'typeorm';
 import { escapeLike } from '../../../common/pagination.js';
 import { normalizeName } from '../../../common/normalize.js';
 import type { Actor } from '../../../common/rbac.js';
-import { Role } from '../../../common/rbac.js';
 import { departedCodesSql } from '../../access/access.api.js';
 import { STOPPED_AGENT_STATUS } from '../../agents/agents.api.js';
 import type { Lead } from '../shared/lead.entities.js';
@@ -24,13 +23,8 @@ export function filterLeads(
     const name = `%${escapeLike(normalizeName(query.q))}%`;
     const digits = query.q.replace(/\D/g, '');
     // PDP-3: searching by phone would let others confirm a number they only see masked, so a
-    // number finds only the leads whose phone the person sees (decided 27/11/2026)
-    if (digits.length >= 3 && actor.roles.includes(Role.GAD))
-      builder.andWhere(
-        '(lead.nameNorm LIKE :name OR lead.phone LIKE :digits)',
-        { name, digits: `%${digits}%` },
-      );
-    else if (digits.length >= 3 && actor.agentCode)
+    // number finds only the leads whose phone the person sees: their own (03/12/2026)
+    if (digits.length >= 3 && actor.agentCode)
       builder.andWhere(
         '(lead.nameNorm LIKE :name OR (lead.phone LIKE :digits AND lead.assignedAgentCode = :ownCode))',
         { name, digits: `%${digits}%`, ownCode: actor.agentCode },
@@ -55,6 +49,10 @@ export function filterLeads(
     builder.andWhere('lead.stage = :stage', { stage: query.stage });
   if (query.source)
     builder.andWhere('lead.source = :source', { source: query.source });
+  if (query.phoneSource)
+    builder.andWhere('lead.phoneSource = :phoneSource', {
+      phoneSource: query.phoneSource,
+    });
   if (query.product)
     builder.andWhere('lead.productCode = :product', {
       product: query.product,

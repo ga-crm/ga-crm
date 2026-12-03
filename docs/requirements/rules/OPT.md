@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:21`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/list/lead-list.dto.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadsPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/export/lead-export.view.ts`, `backend/src/modules/leads/list/lead-list.dto.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadsPage.tsx`
 
 - **OPT-1** Ba danh sách: `interest` (Nhu cầu), `care_status` (Trạng thái hiện tại), `source` (Nguồn). Mỗi giá trị: `code`, `label`, `isOpportunity` (chỉ Nhu cầu), `isFinal` (chỉ Nhu cầu), `active`, `sortOrder`, `builtIn`.
 

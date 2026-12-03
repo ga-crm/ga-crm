@@ -80,19 +80,24 @@ function acceptedPolicyRows(
   return groups;
 }
 
-/** IMP-16: a GA file lists every agent and adds up to 100%; nobody may go over 100% */
+/**
+ * IMP-16: a GA file lists every agent and adds up to 100%; nobody may go over 100%. Decided
+ * 03/12/2026: a contract list is one agent's file whoever uploads it, so it is never the full set.
+ */
 function checkSplits(
   uploader: SuccessUploader,
+  agentFile: string | undefined,
   rows: readonly Row<ParsedPolicyRow>[],
 ): { complete: boolean; invalid: boolean } {
+  const wholeGa = uploader.tenantWide && !agentFile;
   const splits = rows.map((row) => row.data.splitPercent);
   const total = splits.reduce<number>((sum, value) => sum + (value ?? 0), 0);
   const allBlank = splits.every((value) => value === undefined);
   const complete =
-    uploader.tenantWide &&
+    wholeGa &&
     ((allBlank && rows.length === 1) ||
       (!allBlank && Math.abs(total - 100) < 0.01));
-  const invalid = total > 100.01 || (uploader.tenantWide && !complete);
+  const invalid = total > 100.01 || (wholeGa && !complete);
   return { complete, invalid };
 }
 
@@ -104,7 +109,11 @@ function planPolicy(
   rows: Row<ParsedPolicyRow>[],
 ): void {
   const { input } = ctx;
-  const { complete, invalid } = checkSplits(input.uploader, rows);
+  const { complete, invalid } = checkSplits(
+    input.uploader,
+    input.agentFile,
+    rows,
+  );
   if (invalid) {
     for (const row of rows)
       reporter(sheet, row.rowNo, policyNo).error('split_total', 'Tỉ lệ chia');

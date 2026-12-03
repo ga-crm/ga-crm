@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEmail,
   IsISO8601,
   IsIn,
   IsInt,
@@ -82,6 +83,32 @@ export class ClientFieldsDto {
   @ValidateIf(given)
   @IsISO8601({ strict: true })
   ekycRegisteredAt?: string | null;
+
+  /** Decided 03/12/2026: contact data, seen only by whoever looks after the client (PDP-3). */
+  @ApiPropertyOptional({ example: 'khach@example.com', nullable: true })
+  @ValidateIf(given)
+  @IsEmail()
+  @MaxLength(254)
+  email?: string | null;
+
+  @ApiPropertyOptional({ example: '02438000000', nullable: true })
+  @ValidateIf(given)
+  @IsString()
+  @MaxLength(30)
+  homePhone?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf(given)
+  @IsString()
+  @MaxLength(500)
+  address?: string | null;
+
+  /** "thông tin chăm sóc"; never sent to the assistant. */
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf(given)
+  @IsString()
+  @MaxLength(4000)
+  careInfo?: string | null;
 
   /** PDP-1: whether the ID card was updated; the number is never stored. */
   @ApiPropertyOptional({ nullable: true })

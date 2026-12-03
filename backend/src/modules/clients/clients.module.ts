@@ -17,6 +17,8 @@ import { ClientFamilyService } from './family/client-family.service.js';
 import { LeadLinkService } from './lead-link/lead-link.service.js';
 import { LeadLinkSuggestionsService } from './lead-link/lead-link-suggestions.service.js';
 import { LeadLinksController } from './lead-link/lead-links.controller.js';
+import { ContractListController } from './contracts/contract.controller.js';
+import { ContractListService } from './contracts/contract.service.js';
 import { ClientListController } from './list/client-list.controller.js';
 import { ClientListService } from './list/client-list.service.js';
 import { ClientPoliciesController } from './policies/client-policies.controller.js';
@@ -50,6 +52,7 @@ import { SuccessImportService } from './success-import/success-import.service.js
   ],
   // Express matches routes in this order: the list's `clients/counts` comes before `clients/:clientId`
   controllers: [
+    ContractListController,
     ClientListController,
     ClientAssignmentController,
     ClientProfileController,
@@ -66,6 +69,7 @@ import { SuccessImportService } from './success-import/success-import.service.js
     ImportFilesService,
     ClientLinksService,
     ClientListService,
+    ContractListService,
     ClientProfileService,
     ClientDetailService,
     PolicyBuilderService,
@@ -86,14 +90,8 @@ import { SuccessImportService } from './success-import/success-import.service.js
     ProgramsService,
   ],
   exports: [
-    ClientAccess,
-    ClientLinksService,
-    ClientListService,
-    ClientDetailService,
-    SuccessImportService,
-    LeadLinkService,
-    ActivityImportService,
-    ImportFilesService,
+    ClientAccess, ClientLinksService, ClientListService, ClientDetailService,
+    SuccessImportService, LeadLinkService, ActivityImportService, ImportFilesService,
   ],
 })
 export class ClientsModule {}

@@ -260,7 +260,7 @@ describe('Leads (e2e)', () => {
       }
     });
 
-    it('LEAD-1 + test 19: one lead per phone, and the id only for someone who may see it', async () => {
+    it('LEAD-1 + test 19: one lead per phone, and the id only for the agent who looks after it (PDP-3, 04/12/2026)', async () => {
       const phone = nextPhone();
       const { id } = await newLead(fc, { phone });
       const sees = await marketing
@@ -272,7 +272,8 @@ describe('Leads (e2e)', () => {
           consent: false,
         })
         .expect(409);
-      expect(sees.body).toEqual({ error: 'phone_exists', leadId: id });
+      // Marketing manages every lead but does not look after this one: the number names no lead
+      expect(sees.body).toEqual({ error: 'phone_exists' });
 
       const other = await as('fc');
       expect(
@@ -318,7 +319,7 @@ describe('Leads (e2e)', () => {
   });
 
   describe('who sees what', () => {
-    it('LEAD-6 (changed 27/11/2026): each sees their own leads; Admin sees all masked; the director sees all', async () => {
+    it('LEAD-6 (changed 27/11/2026) + PDP-3 (03/12/2026): each sees their own leads; Admin and the director see all, masked', async () => {
       const { id, phone } = await newLead(fc);
       const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
       // Decided 29/11/2026: a hidden phone shows no digit at all
@@ -347,7 +348,8 @@ describe('Leads (e2e)', () => {
         ).phone,
       ).toBe(masked);
       expect((await open(fc, id)).lead.phone).toBe(phone);
-      expect((await open(head, peer.id)).lead.phone).toBe(peer.phone);
+      // The director sees every lead, never another agent's number (03/12/2026)
+      expect((await open(head, peer.id)).lead.phone).toBe(masked);
     });
 
     it('LEAD-4: an unassigned lead is only for lead managers', async () => {
@@ -357,12 +359,12 @@ describe('Leads (e2e)', () => {
       await head.get(`${API}/leads/${id}`).expect(200);
     });
 
-    it('PDP-3 (changed 27/11/2026): a number finds a lead only for whoever sees its phone', async () => {
+    it('PDP-3 (changed 03/12/2026): a number finds a lead only for the agent it belongs to', async () => {
       const { phone } = await newLead(fc);
       const found = async (agent: Agent) =>
         (await list(agent, { q: phone })).total;
       expect(await found(fc)).toBe(1);
-      expect(await found(head)).toBe(1);
+      expect(await found(head)).toBe(0);
       expect(await found(marketing)).toBe(0);
       expect(await found(um)).toBe(0);
     });
@@ -1345,10 +1347,14 @@ describe('Leads (e2e)', () => {
         recordKey: string;
       }[];
     const byPhone = async (phone: string) => {
-      // Decided 27/11/2026: only the GA director finds any lead by its number
-      const { items } = await list(head, { q: phone });
-      expect(items).toHaveLength(1);
-      return open(head, items[0].id);
+      // PDP-3 (03/12/2026): nobody finds another agent's lead by its number, the director
+      // included, so the test finds it in the database and opens it as the director
+      const found = await connection
+        .collection('leads')
+        .find({ phone, deletedAt: null })
+        .toArray();
+      expect(found).toHaveLength(1);
+      return open(head, found[0]._id as string);
     };
 
     it('IMP-11: the template downloads and imports with no errors', async () => {
@@ -1369,34 +1375,35 @@ describe('Leads (e2e)', () => {
         '12_Lookups',
       ]);
       const sheet = workbook.getWorksheet('13_Leads')!;
-      // Decided 25/11/2026: laid out like a GA's "Chia Lead" file, groups over two header rows;
-      // the second row names every column (a merged cell repeats its value)
-      expect(sheet.getCell('A1').value).toBe('TÊN TVV');
-      // Decided 26/11/2026: no "KHU VỰC KHÁCH HÀNG" column any more
-      expect(sheet.getCell('M1').value).toBe('XỬ LÝ SAU');
-      expect(sheet.getCell('M2').value).toBe('10 NGÀY');
-      expect(sheet.getCell('Q1').value).toBe('THÔNG TIN THÊM');
-      const headers = (sheet.getRow(2).values as string[]).slice(1);
-      expect(headers).not.toContain('KHU VỰC KHÁCH HÀNG');
-      expect(headers.slice(0, 4)).toEqual([
-        'TÊN TVV',
+      // Decided 03/12/2026: the customer's lead file, its 11 headers on one row
+      const headers = (sheet.getRow(1).values as string[]).slice(1);
+      expect(headers).toEqual([
+        'Tên FC',
         'NGÀY CẬP NHẬT LEAD',
         'TÊN KHÁCH HÀNG',
         'SỐ ĐIỆN THOẠI',
+        'NGUỒN SĐT',
+        'KHU VỰC\nKHÁCH HÀNG',
+        'Nguồn',
+        'Tình Trạng\nTVV',
+        'Trạng Thái Hiện Tại\nTVV',
+        'Chiến Dịch',
+        'TIẾN ĐỘ TƯ VẤN\nTVV',
       ]);
       expect(sheet.getCell('D50').numFmt).toBe('@');
 
       const rows: unknown[][] = [];
       sheet.eachRow((row, number) => {
-        if (number > 2)
+        if (number > 1)
           rows.push(
             headers.map((_, index) => row.getCell(index + 1).value ?? null),
           );
       });
-      // TENANT-5: a product cell naming a catalogue product (any case, no marks) links to it
-      const productColumn = headers.indexOf('SẢN PHẨM');
-      expect(productColumn).toBeGreaterThan(-1);
-      rows[0][productColumn] = 'an tam song hanh';
+      // The older layout's columns are still read from a file that has them. TENANT-5: a product
+      // cell naming a catalogue product (any case, no marks) links to it
+      headers.push('SẢN PHẨM', 'ĐỒNG Ý LIÊN HỆ');
+      rows[0].push('an tam song hanh', 'Có');
+      rows[1].push(null, null);
       const other = await as('admin', 2);
       const { id, sheets } = (
         await other
@@ -1715,7 +1722,11 @@ describe('Leads (e2e)', () => {
       ]);
       expect(listed[0].messageVi).toContain('"123"');
       await marketing.post(`${API}/imports/${id}/commit`).expect(200);
-      expect((await byPhone(restored)).lead.phone).toBe(restored);
+      // The director sees the restored number masked; the database holds it whole
+      expect((await byPhone(restored)).lead.phone).toBe('**********');
+      expect(
+        await connection.collection('leads').findOne({ phone: restored }),
+      ).toBeTruthy();
     });
 
     it('IMP-23: a person can map columns by hand; banned columns are never read', async () => {

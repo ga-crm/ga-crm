@@ -53,7 +53,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:13`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:14`
 
-Đã trích dẫn trong: `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/parsing/lead-cells.rules.ts`, `backend/src/modules/imports/parsing/success-cells.rules.ts`, `backend/src/modules/imports/shared/import-workbook.util.ts`, `backend/src/modules/imports/templates/sheet-template.types.ts`, `backend/src/modules/imports/test/e2e/templates.e2e-spec.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `backend/src/modules/products/shared/product.constants.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/parsing/lead-cells.rules.ts`, `backend/src/modules/imports/parsing/success-cells.rules.ts`, `backend/src/modules/imports/shared/import-workbook.util.ts`, `backend/src/modules/imports/templates/sheet-template.types.ts`, `backend/src/modules/imports/test/e2e/templates.e2e-spec.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/export/lead-export.util.ts`, `backend/src/modules/leads/export/lead-file.constants.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `backend/src/modules/products/shared/product.constants.ts`
 
 - **IMP-6** Khóa là text; khóa bị Excel đổi thành số mất số 0 đầu được thêm lại theo độ dài mẫu (khách hàng 10, hợp đồng 9) kèm cảnh báo `padded_key`. Định dạng khóa: khách hàng = 10 chữ số, hợp đồng = 9 chữ số, đại lý = chữ số, hồ sơ = 4-20 chữ và số.
 
@@ -93,7 +93,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:18`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:19`
 
-Đã trích dẫn trong: `backend/src/modules/imports/shared/import-workbook.util.ts`, `backend/src/modules/imports/templates/agent-sheet.data.ts`, `backend/src/modules/imports/templates/import-templates.controller.ts`, `backend/src/modules/imports/templates/import-templates.service.ts`, `backend/src/modules/imports/templates/template-files.constants.ts`, `backend/src/modules/imports/test/e2e/templates.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/contracts/contract.controller.ts`, `backend/src/modules/clients/contracts/contract.service.ts`, `backend/src/modules/imports/shared/import-workbook.util.ts`, `backend/src/modules/imports/templates/agent-sheet.data.ts`, `backend/src/modules/imports/templates/import-templates.controller.ts`, `backend/src/modules/imports/templates/import-templates.service.ts`, `backend/src/modules/imports/templates/template-files.constants.ts`, `backend/src/modules/imports/test/e2e/templates.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **IMP-11** Mỗi màn hình nhập có "Tải file mẫu (Excel)" sinh từ chính định nghĩa cột.
 
@@ -133,7 +133,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:36`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:37`
 
-Đã trích dẫn trong: `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766937600000-import-agent-file.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/sessions/import-session.dto.ts`, `backend/src/modules/imports/shared/import.entities.ts`
 
 - **IMP-16** Dữ liệu GA (nhập toàn GA) có thể liệt kê mọi đại lý của hợp đồng, mỗi đại lý một dòng. Tổng tỉ lệ các dòng của một hợp đồng phải là 100% (một dòng 100% hoặc không ghi tỉ lệ là đủ); nếu không, mọi dòng của hợp đồng bị từ chối `split_total`. Với mọi người, hợp đồng có tổng vượt 100% bị từ chối.
 

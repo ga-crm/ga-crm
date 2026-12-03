@@ -11,7 +11,7 @@ import {
 export function clientListRow(
   client: Client,
   input: {
-    /** Decided 27/11/2026: masked unless the viewer looks after the client or directs the GA. */
+    /** PDP-3 (03/12/2026): masked unless the viewer looks after the client. */
     phone: string | null;
     policies: readonly Policy[];
     agentNames: ReadonlyMap<string, string>;
@@ -37,6 +37,8 @@ export function clientListRow(
   return {
     id: client.id,
     name: client.name,
+    // Decided 03/12/2026: "Mã Khách Hàng" shows to whoever sees the client
+    successCode: client.successCode,
     phone: input.phone,
     tier: client.tier,
     // The policies the client is on and in which role, shown under the name

@@ -69,6 +69,11 @@ export interface LeadRow {
   releaseReason: LeadReleaseReason | null
   source: string
   phoneSource: string | null
+  /** Decided 03/12/2026: the lead file's "KHU VỰC KHÁCH HÀNG" (the province) and "TIẾN ĐỘ TƯ VẤN TVV". */
+  province: string | null
+  progressNote: string | null
+  /** The lead file's "NGÀY CẬP NHẬT LEAD": when the lead last changed. */
+  updatedAt: string
   leadDate: string
   stage: LeadStage
   interest: string | null
@@ -563,11 +568,68 @@ export interface ClientReferral {
 }
 
 /** CUS-15: the client page. */
+/** Decided 03/12/2026: a policy's own columns in the contract list (1-12 of the client file). */
+export interface ContractPolicy {
+  policyNo: string
+  insuredName: string | null
+  status: string | null
+  effectiveDate: string | null
+  maturityDate: string | null
+  splitPercent: number | null
+  premiumFrequency: string | null
+  plannedPremiumVnd: number | null
+  basePremiumVnd: number | null
+  hasBeneficiary: boolean | null
+}
+
+/** The policy owner's columns in the contract list (13-28 of the client file). */
+export interface ContractHolder {
+  successCode: string | null
+  /** PDP-3: masked unless the viewer looks after the client. */
+  phone: string | null
+  email: string | null
+  homePhone: string | null
+  address: string | null
+  tier: string | null
+  activePolicies: number | null
+  lapsedPolicies: number | null
+  dob: string | null
+  gender: string | null
+  maritalStatus: string | null
+  usesDconnect: boolean | null
+  dconnectLastLoginAt: string | null
+  ekycRegistered: boolean | null
+  ekycRegisteredAt: string | null
+  careInfo: string | null
+}
+
+/** Decided 04/12/2026: one row of the contract list, a policy owner (bên mua) and their policies. */
+export interface ContractGroup {
+  key: string
+  /** Null when the viewer has no client record to open for the policy owner. */
+  holderClientId: string | null
+  holderName: string | null
+  /** How many of the listed policies the owner holds. */
+  policyCount: number
+  holder: ContractHolder | null
+  policies: ContractPolicy[]
+}
+
 export interface ClientDetail {
   client: {
     id: string
     name: string
+    /** Decided 03/12/2026: "Mã Khách Hàng" (Success). */
+    successCode: string | null
+    /** PDP-3 (03/12/2026): contact data, masked unless the viewer looks after the client. */
     phone: string | null
+    email: string | null
+    homePhone: string | null
+    address: string | null
+    /** "thông tin chăm sóc"; never sent to the assistant. */
+    careInfo: string | null
+    usesDconnect: boolean | null
+    dconnectLastLoginAt: string | null
     tier: string | null
     activePolicies: number | null
     lapsedPolicies: number | null
