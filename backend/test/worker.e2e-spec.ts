@@ -10,6 +10,7 @@ import request from 'supertest';
 import { configureApp } from '../src/configure-app.js';
 import { outboxJobId } from '../src/core/outbox/outbox-relay.job.js';
 import { QueueService } from '../src/core/queue/queue.service.js';
+import { TenantDb } from '../src/core/tenancy/tenant-db.js';
 import { SCHEDULE_TZ, servedQueues } from '../src/core/queue/queues.js';
 import type { QueueName } from '../src/core/queue/queues.js';
 import { importJobId } from '../src/modules/imports/shared/import.constants.js';
@@ -196,6 +197,9 @@ describe('Worker process (e2e)', () => {
       { key: 'ai-automation', pattern: '* * * * *', tz: SCHEDULE_TZ },
     ]);
     expect(await schedulers('maintenance')).toEqual([
+      { key: 'activity-snapshot', pattern: '0 * * * *', tz: SCHEDULE_TZ },
+      { key: 'lead-purge', pattern: '15 3 * * *', tz: SCHEDULE_TZ },
+      { key: 'notification-retention', pattern: '45 2 * * *', tz: SCHEDULE_TZ },
       { key: 'outbox-cleanup', pattern: '30 2 * * *', tz: SCHEDULE_TZ },
       { key: 'stalled-imports', pattern: '*/5 * * * *', tz: SCHEDULE_TZ },
     ]);
@@ -216,6 +220,16 @@ describe('Worker process (e2e)', () => {
     await expect(unknown.result).rejects.toThrow(/no processor for not-a-round/);
     const failed = await queue('reminders').getJob(unknown.job.id!);
     expect(failed?.attemptsMade).toBe(1);
+  });
+
+  it('G7 stage 5: the maintenance rounds run as jobs in the worker', async () => {
+    await expect((await run('maintenance', 'notification-retention')).result).resolves.toEqual({
+      notifications: 0,
+      noticeKeys: 0,
+    });
+    await expect((await run('maintenance', 'lead-purge')).result).resolves.toBe(0);
+    // The hourly copy of daily active users: no result (BullMQ keeps null), it just must not fail
+    await expect((await run('maintenance', 'activity-snapshot')).result).resolves.toBeNull();
   });
 
   it('NTF-1: a notification the worker makes reaches its recipient through the API socket, and nobody else (TEN-7)', async () => {
@@ -283,6 +297,73 @@ describe('Worker process (e2e)', () => {
     );
     expect(made.rows).toHaveLength(1);
   });
+
+  it('section 8.2 (G7 stage 5): a job failing on its last attempt leaves one job_failures row without personal data; earlier attempts leave none (TEN-7)', async () => {
+    const tenantOf = async (ga: number) =>
+      (
+        await ownerDb().query<{ tenant_id: string }>(`SELECT tenant_id FROM users WHERE email = $1`, [
+          demoEmail(ga, 'fc'),
+        ])
+      ).rows[0].tenant_id;
+    const [ga1, ga2] = [await tenantOf(1), await tenantOf(2)];
+    const failures = async () =>
+      (
+        await ownerDb().query(
+          `SELECT queue, job_name, job_id, scheduled, tenant_id, attempts, failures, error_class, message
+             FROM job_failures WHERE job_name = 'test-always-fails'`,
+        )
+      ).rows;
+    const queues = worker.get(QueueService);
+    let calls = 0;
+    queues.process('maintenance', 'test-always-fails', () => {
+      calls += 1;
+      return Promise.reject(
+        new Error(`Lead Nguyễn Văn Bình 0934777999 an.test@example.vn failed on try ${calls}`),
+      );
+    });
+    queue('maintenance');
+    await events.get('maintenance')!.waitUntilReady();
+
+    // Section 8.1: maintenance tries a job 3 times, 2 s then 4 s apart
+    await queues.add('maintenance', 'test-always-fails', { tenantId: ga1, payload: { phone: '0934777999' } }, 'test-fails-1');
+    const job = (await queue('maintenance').getJob('test-fails-1'))!;
+    while (calls < 1) await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await job.getState()).toBe('delayed');
+    expect(await failures()).toEqual([]);
+
+    await expect(job.waitUntilFinished(events.get('maintenance')!, 20_000)).rejects.toThrow(/failed on try 3/);
+    // The row is written right after BullMQ moves the job to failed
+    for (let wait = 0; wait < 50 && (await failures()).length === 0; wait++)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    const rows = await failures();
+    expect(rows).toEqual([
+      {
+        queue: 'maintenance',
+        job_name: 'test-always-fails',
+        job_id: 'test-fails-1',
+        scheduled: false,
+        tenant_id: ga1,
+        attempts: 3,
+        failures: 1,
+        error_class: 'Error',
+        message: 'Lead <text> <number> <email> failed on try 3',
+      },
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/0934777999|Nguyễn|Bình|example\.vn/);
+
+    // TEN-7: no GA reaches the table; only the platform role does
+    for (const tenantId of [ga1, ga2])
+      await expect(
+        app.get(TenantDb).run({ tenantId }, (db) => db.query(`SELECT * FROM job_failures`)),
+      ).rejects.toThrow(/permission denied/);
+    // A job of another GA never shows under GA-1, and the earlier failed round has its own row
+    expect(rows.some((row) => row.tenant_id === ga2)).toBe(false);
+    const { rows: unknown } = await ownerDb().query(
+      `SELECT job_name, tenant_id, attempts FROM job_failures WHERE queue = 'reminders'`,
+    );
+    expect(unknown).toEqual([{ job_name: 'not-a-round', tenant_id: null, attempts: 1 }]);
+  }, 30_000);
 
   it('G7 stage 3: a large import is written by worker-heavy (--queues=imports) as job import-<id>, and its uploader sees the progress', async () => {
     // The worker above serves the worker queues only; worker-heavy is a second process

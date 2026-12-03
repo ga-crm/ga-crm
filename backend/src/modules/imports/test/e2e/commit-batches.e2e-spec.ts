@@ -7,6 +7,7 @@ import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 import { OutboxRelayJob } from '../../../../core/outbox/outbox-relay.job.js';
 import type { OutboxMessageData } from '../../../../core/outbox/outbox.queries.js';
+import { QueueService } from '../../../../core/queue/queue.service.js';
 import { ImportCommitJob } from '../../commit/import-commit.job.js';
 import { StalledImportsJob } from '../../commit/stalled-imports.job.js';
 import { BATCH_THRESHOLD, IMPORT_COMMIT_REQUESTED, importJobId } from '../../shared/import.constants.js';
@@ -380,6 +381,63 @@ describe('Importing a large file in batches (e2e)', () => {
 
     await expect(job.run(payload)).resolves.toBe('finished');
     expect(await stored(list)).toBe(2_000);
+  });
+
+  it('section 8.2 (G7 stage 5): a write whose job fails on its last attempt is closed at once; job_failures keeps one row without data', async () => {
+    const list = codes(50_000, BATCH_THRESHOLD);
+    const id = await validated(list);
+    await head.post(`${API}/imports/${id}/commit`).expect(200);
+    const messages: OutboxMessageData[] = [];
+    await app.get(OutboxRelayJob).relay(async (message) => {
+      messages.push(message);
+    });
+    const message = messages.find((item) => item.payload.importId === id)!;
+    const payload = message.payload as { importId: string; actorId: string };
+    // Someone else as the uploader: refused for good, nothing written
+    const error: unknown = await app
+      .get(ImportCommitJob)
+      .run({ ...payload, actorId: await userId('fc') })
+      .catch((failed: unknown) => failed);
+    expect(error).toMatchObject({ name: 'UnrecoverableError' });
+    const job = { id: importJobId(id), name: IMPORT_COMMIT_REQUESTED, data: message, attemptsMade: 1 };
+    const failures = async () =>
+      (
+        await ownerDb().query(
+          `SELECT queue, job_name, job_id, scheduled, tenant_id, attempts, failures, error_class, error_code, message
+             FROM job_failures WHERE job_id = $1`,
+          [importJobId(id)],
+        )
+      ).rows;
+    const queues = app.get(QueueService);
+
+    // An attempt BullMQ will try again: nothing recorded, the write stays open
+    await queues.failedForGood('imports', job, error);
+    expect(await failures()).toEqual([]);
+    expect((await detail(id)).status).toBe('COMMITTING');
+
+    // The last attempt (BullMQ set finishedOn): closed now, not ten minutes later
+    await queues.failedForGood('imports', { ...job, finishedOn: Date.now() }, error);
+    expect((await detail(id)).status).toBe('COMMITTED');
+    const { body } = await head.get(`${API}/imports/${id}/errors`).expect(200);
+    expect(body.items).toEqual([expect.objectContaining({ code: 'import_interrupted', row: 1 })]);
+    expect(await stored(list)).toBe(0);
+    const rows = await failures();
+    expect(rows).toEqual([
+      {
+        queue: 'imports',
+        job_name: IMPORT_COMMIT_REQUESTED,
+        job_id: importJobId(id),
+        scheduled: false,
+        tenant_id: message.tenantId,
+        attempts: 1,
+        failures: 1,
+        error_class: 'UnrecoverableError',
+        error_code: null,
+        message: `Import ${id}: refused (404)`,
+      },
+    ]);
+    // Nothing of the file or the people: no agent code, no name, no actor
+    expect(JSON.stringify(rows)).not.toMatch(new RegExp(`${list[0]}|Tư vấn|${payload.actorId}`));
   });
 
   it('open question I: the stalled sweep leaves a write whose job is on its way or in the queue, and closes it once the job is gone', async () => {

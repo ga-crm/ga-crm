@@ -447,6 +447,8 @@ modules/leads/
     lead-merge.service.ts        104   gộp hai lead
     lead-merge.rules.ts           57   lead giữ lại lấy gì từ lead bị gộp
     lead-removal.queries.ts      201
+    lead-purge.job.ts             41   (G7 bước 5) LeadPurgeJob: 03:15 mỗi đêm, queue `maintenance`, dọn thùng
+                                       rác của mọi GA đang hoạt động (LEAD-40, gọi `purge`)
 
   options/                             DANH MỤC LEAD
     lead-options.controller.ts   127   /lead-options
@@ -1135,8 +1137,10 @@ modules/presence/
 
   activity/                          NGƯỜI DÙNG HOẠT ĐỘNG (DAU / WAU / MAU)
     activity.controller.ts      29   ActivityController: GET /presence/activity (users.manage)
-    activity.service.ts        193   số liệu 30 ngày; mỗi giờ chép bitmap ngày sang `activity_days`, lấy lại khi
-                                     Redis mất
+    activity.service.ts        165   số liệu 30 ngày; chép bitmap ngày sang `activity_days` (`snapshot`), lấy lại
+                                     khi Redis mất
+    activity-snapshot.job.ts    28   (G7 bước 5) ActivitySnapshotJob: đầu mỗi giờ, queue `maintenance`, gọi
+                                     `snapshot` (trước là hẹn giờ trong mọi tiến trình)
     activity.queries.ts         31   SQL trên `activity_days`; GA đang hoạt động, số tài khoản (đọc `tenants`, `users`, G6)
 
   shared/
@@ -1324,10 +1328,10 @@ modules/work/
     ics.util.ts                 73   dựng iCalendar (RFC 5545; trước là `ics.ts`)
 
   reminders/                         VÒNG NHẮC VIỆC
-    reminders.job.ts           112   RemindersJob: mỗi phút, giữ khóa `reminders`; mỗi GA: phần mỗi phút, rồi phần
+    reminders.job.ts           106   RemindersJob: mỗi phút, giữ khóa `reminders`; mỗi GA: phần mỗi phút, rồi phần
                                      buổi sáng một lần mỗi ngày sau giờ yên lặng (NTF-3): việc trễ, lead trễ của tuyến,
-                                     tín hiệu chăm sóc, dọn thùng rác lead (LEAD-40, LeadRemovalService.purge),
-                                     trả lead không được chăm về kho
+                                     tín hiệu chăm sóc, trả lead không được chăm về kho. Dọn thùng rác lead chuyển
+                                     sang `leads/removal/lead-purge.job.ts` (G7 bước 5)
     task-reminders.service.ts   80   việc tới hạn (TASK-7), việc còn mở từ hôm trước
     lead-reminders.service.ts  109   cuộc hẹn trong 15 phút, lead sắp quá hạn liên hệ (LEAD-29), số lead trễ cho
                                      quản lý (NTF-2)
@@ -1498,6 +1502,11 @@ modules/notifications/
     notification-requests.job.ts 23  (G7 bước 2) khai báo topic outbox `notification.requested` → queue
                                      `notifications`; worker tạo thông báo request đã yêu cầu (`notifyLater`)
     delivery.constants.ts       10   (G7 bước 2) tên topic, khóa chống trùng `outbox:<id>`
+
+  retention/                         DỌN THÔNG BÁO CŨ (G7 bước 5, mục 4.4 của thiết kế)
+    notification-retention.job.ts 80 NotificationRetentionJob: 02:45 mỗi đêm, queue `maintenance`: thông báo quá
+                                     180 ngày (mục 18.7), khóa `notice_keys` quá 60 ngày, mỗi lần 5.000 dòng
+    notification-retention.queries.ts 47 xóa theo tuổi trên mọi GA (kết nối platform, lý do `maintenance`)
 
   inbox/                             CHUÔNG, DANH SÁCH, ĐÃ ĐỌC (mục 17.12)
     notifications.controller.ts 59   NotificationsController: GET /notifications, /unread, POST /read
@@ -1710,6 +1719,7 @@ Ngoài công cụ:
 | `geo` | `provinces`, `wards` |
 | `platform` | `platform_settings` |
 | `core/persistence` | `outbox`, `idempotency_keys`, `job_locks` |
+| `core/queue` | `job_failures` (job hỏng ở lần thử cuối, mọi queue; G7 bước 5) |
 | **Chưa có chủ rõ** | `interactions` (ghi chú, liên hệ) và `comments` (góp ý): `leads` và `clients` cùng ghi. Xem câu C2 ở mục 14 |
 
 Cột công bố (mục 6.3, quy tắc 2; `PUBLISHED_COLUMNS` trong `backend/test/architecture/ownership.ts`): module khác chỉ được đọc các cột này, qua bí danh bảng, trong câu SQL của mình. Bảng không có trong danh sách thì đọc qua `api.ts` của chủ bảng.
@@ -1741,7 +1751,7 @@ Quy tắc cho mọi PR tái cấu trúc:
 | **G4. Các module còn lại** (**xong 02/12/2026**) | 17 module trong 6 đợt, đợt đầu cắt hai vòng phụ thuộc lớn | Kết quả ở mục 12.3 | Đã làm |
 | **G5. Chia hàm dài** (**xong 02/12/2026**) | 7 hàm còn trên 100 dòng sau G4, tất cả ở `leads` và `clients`, và file `success-plan.rules.ts` (595 dòng) | Kết quả ở mục 12.4 | Đã làm |
 | **G6. Sở hữu bảng** (**xong 03/12/2026**) | Thay SQL đọc / ghi chéo bảng (`users`, `leads`, `clients`, `agents`...) bằng hàm của module sở hữu, cột công bố, điểm móc; đo tốc độ truy vấn trước và sau ở các màn hình danh sách; xóa các service mặt tiền chuyển tiếp | Kết quả ở mục 12.5: danh sách nợ rỗng, đã xóa thư mục `debt/` | Đã làm |
-| **G7. Tách tiến trình** (giai đoạn 3-4 của hạ tầng; **bước 1, 2, 3 và 4 trong 5 xong 03/12/2026**) | Năm bước: (1) tiến trình worker và nền BullMQ (`core/queue/`, `src/worker.ts`, bốn `.job.ts` thành Job Scheduler), (2) outbox và relay (`core/outbox/`: relay mỗi giây, định tuyến topic do module khai báo; thông báo do request sinh ra đi qua outbox, worker tạo), (3) worker-heavy và nhập file (`worker.js --queues=imports`; file từ 2.000 dòng ghi bằng job `imports/commit/import-commit.job.ts`, có điểm dừng mỗi lô, bảng `import_checkpoints`), (4) tiến trình realtime (`realtime.ts`: chỉ Socket.IO, không REST; API không giữ socket khi `REALTIME_IN_API=false`, mặc định ở production), (5) các queue còn lại. Worker và realtime nạp mọi module (job gọi service của gần hết các module; cổng socket cần điểm móc của `auth`, `presence`, `chat`, `platform`), worker không có HTTP server, realtime bỏ hết controller | Theo `docs/thiet-ke-he-thong.md`; tiến độ và chỗ khác thiết kế ở mục 13.1 của tài liệu đó (bước 4: "Bước 4. Tiến trình realtime") | Bước 1-4 đã làm; bước 5 còn lại |
+| **G7. Tách tiến trình** (giai đoạn 3-4 của hạ tầng; **xong cả 5 bước 03/12/2026**) | Năm bước: (1) tiến trình worker và nền BullMQ (`core/queue/`, `src/worker.ts`, bốn `.job.ts` thành Job Scheduler), (2) outbox và relay (`core/outbox/`: relay mỗi giây, định tuyến topic do module khai báo; thông báo do request sinh ra đi qua outbox, worker tạo), (3) worker-heavy và nhập file (`worker.js --queues=imports`; file từ 2.000 dòng ghi bằng job `imports/commit/import-commit.job.ts`, có điểm dừng mỗi lô, bảng `import_checkpoints`), (4) tiến trình realtime (`realtime.ts`: chỉ Socket.IO, không REST; API không giữ socket khi `REALTIME_IN_API=false`, mặc định ở production), (5) các queue còn lại: bảng `job_failures` (`core/queue`, ghi ở lần thử cuối của mọi queue, không có dữ liệu cá nhân; lần nhập có job hỏng hẳn được đóng ngay qua điểm móc `QueueService.onFailure` mà `imports` đăng ký), queue `maintenance` thêm dọn thông báo quá 180 ngày và khóa chống trùng quá 60 ngày (`notifications/retention/`), dọn thùng rác lead quá 30 ngày (`leads/removal/lead-purge.job.ts`) và ảnh chụp DAU mỗi giờ (`presence/activity/activity-snapshot.job.ts`); tín hiệu chăm sóc vẫn ở vòng buổi sáng của `reminders` nên không có queue `signals`. Worker và realtime nạp mọi module (job gọi service của gần hết các module; cổng socket cần điểm móc của `auth`, `presence`, `chat`, `platform`), worker không có HTTP server, realtime bỏ hết controller. Niêm phong audit (`audit-seal`, mục 5.6 của thiết kế) không thuộc G7: chờ Product Owner và pháp chế | Theo `docs/thiet-ke-he-thong.md`; tiến độ và chỗ khác thiết kế ở mục 13.1 của tài liệu đó (bước 5: "Bước 5. Các queue còn lại") | Đã làm cả 5 bước. Còn: màn hình Platform Admin xem / chạy lại job hỏng (việc giao diện), `audit-seal` |
 
 ### 12.1 Kết quả G1 và việc chuyển sang bước sau
 

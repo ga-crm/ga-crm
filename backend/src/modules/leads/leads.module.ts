@@ -25,6 +25,7 @@ import { LeadDetailService } from './pipeline/lead-detail.service.js';
 import { LeadUpdateService } from './pipeline/lead-update.service.js';
 import { LeadsController } from './pipeline/leads.controller.js';
 import { LeadMergeService } from './removal/lead-merge.service.js';
+import { LeadPurgeJob } from './removal/lead-purge.job.js';
 import { LeadRemovalController } from './removal/lead-removal.controller.js';
 import { LeadRemovalService } from './removal/lead-removal.service.js';
 import { LeadAccess } from './shared/lead.access.js';
@@ -88,6 +89,7 @@ const EXPORTED = [
     LeadSupportersService,
     SupportRequestsService,
     LeadMergeService,
+    LeadPurgeJob,
     LeadOptionsEditorService,
   ],
   exports: EXPORTED,

@@ -19,7 +19,12 @@ export const QUEUES = {
   reminders: { process: 'worker', concurrency: 1, attempts: 1 },
   /** What the assistant does on its own. One at a time until provider limits are measured. */
   ai: { process: 'worker', concurrency: 1, attempts: 3 },
-  /** Clean-up: batched imports that stopped moving, outbox rows relayed a week ago. */
+  /**
+   * Clean-up and housekeeping: batched imports that stopped moving, outbox rows relayed a week
+   * ago, old notifications and de-duplication keys, the lead bin (LEAD-40), the hourly copy of
+   * daily active users. The care signals of section 8.1's `signals` queue stay in the morning
+   * reminder round, which tells them at each GA's hour (G7 stage 5).
+   */
   maintenance: { process: 'worker', concurrency: 1, attempts: 3 },
   /**
    * Large import files written batch by batch (open question I), on the worker-heavy process so a

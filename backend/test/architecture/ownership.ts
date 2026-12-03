@@ -83,6 +83,8 @@ export const TABLE_OWNERS: Record<string, string | readonly string[]> = {
   outbox: 'core',
   idempotency_keys: 'core',
   job_locks: 'core',
+  // Section 8.2: the jobs whose last attempt failed, written by core/queue for every queue
+  job_failures: 'core',
 };
 
 /**

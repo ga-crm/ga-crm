@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { Queue, UnrecoverableError, WaitingError, Worker } from 'bullmq';
 import type { Job, JobState, KeepJobs, RedisOptions } from 'bullmq';
 import type { Env } from '../../config/env.validation.js';
+import { PlatformDb } from '../tenancy/platform-db.js';
+import { jobFailureOf } from './job-failures.js';
+import type { FailedJobInfo } from './job-failures.js';
+import { recordJobFailure } from './job-failures.queries.js';
 import { QUEUES, SCHEDULE_TZ, queueRedisUrl } from './queues.js';
 import type { QueueName } from './queues.js';
 
@@ -19,6 +23,12 @@ export interface JobControl {
 
 /** Runs one job; what it returns is kept as the job's result. */
 export type JobHandler = (job: Job, control: JobControl) => Promise<unknown>;
+
+/**
+ * Told when a job of one name failed on its last attempt, after `job_failures` has its row, so the
+ * module that owns the job can settle what the job left half done at once (section 8.2).
+ */
+export type FailureHook = (job: FailedJobInfo) => Promise<void>;
 
 /** States in which a job is still going to run: waiting, running, or between attempts. */
 const LIVE_STATES: ReadonlySet<JobState | 'unknown'> = new Set([
@@ -62,11 +72,15 @@ const KEEP_FAILED: KeepJobs = { count: 1000, age: 7 * 24 * 3600 };
  * processors and schedulers when they start (`schedule`, `process`): a declaration only records
  * a handler. Nothing touches Redis until a worker process calls `start` (src/worker.ts), so the
  * API and the tests never run a scheduler or a processor; tests call the job's own round instead.
+ * A job whose last attempt fails is recorded in `job_failures` (`failedForGood`).
  */
 @Injectable()
 export class QueueService implements OnModuleDestroy {
   private readonly logger = new Logger(QueueService.name);
   private readonly handlers = new Map<QueueName, Map<string, JobHandler>>();
+  private readonly failureHooks = new Map<string, FailureHook[]>();
+  /** Failures being recorded, so a shutdown waits for them before the database closes. */
+  private readonly recording = new Set<Promise<void>>();
   private readonly schedules: {
     queue: QueueName;
     name: string;
@@ -78,7 +92,10 @@ export class QueueService implements OnModuleDestroy {
   private stopping = false;
   private closing?: Promise<void>;
 
-  constructor(private readonly config: ConfigService<Env, true>) {}
+  constructor(
+    private readonly config: ConfigService<Env, true>,
+    private readonly platformDb: PlatformDb,
+  ) {}
 
   /** Declares a recurring job; the worker serving its queue keeps the scheduler in Redis. */
   schedule(item: Schedule): void {
@@ -100,6 +117,46 @@ export class QueueService implements OnModuleDestroy {
       throw new Error(`Queue ${queue}: job ${name} is declared twice`);
     byName.set(name, handler);
     this.handlers.set(queue, byName);
+  }
+
+  /**
+   * Declares what to do when a job of this name fails on its last attempt. Core knows no module,
+   * so the module that owns the job registers it when it starts, as it declares its processor.
+   */
+  onFailure(queue: QueueName, name: string, hook: FailureHook): void {
+    const key = `${queue}/${name}`;
+    this.failureHooks.set(key, [...(this.failureHooks.get(key) ?? []), hook]);
+  }
+
+  /**
+   * Section 8.2: a job failed on its last attempt (or for good with UnrecoverableError). Writes one
+   * row in `job_failures`, without personal data, then runs the job's failure hooks. A job BullMQ
+   * will try again is ignored. The worker calls it on every failure; tests call it with a job of
+   * their own. Never throws: a failure that cannot be recorded is logged.
+   */
+  async failedForGood(
+    queue: QueueName,
+    job: FailedJobInfo,
+    error: unknown,
+    now = new Date(),
+  ): Promise<void> {
+    const failure = jobFailureOf(queue, job, error);
+    if (!failure) return;
+    try {
+      await this.platformDb.run('job-failures', (db) =>
+        recordJobFailure(db, failure, now),
+      );
+    } catch (failed) {
+      this.logger.error(
+        `Job ${queue}/${failure.jobName} failed for good and was not recorded: ${String(failed)}`,
+      );
+    }
+    for (const hook of this.failureHooks.get(`${queue}/${job.name}`) ?? [])
+      await hook(job).catch((failed: unknown) =>
+        this.logger.error(
+          `Job ${queue}/${failure.jobName}: failure hook failed: ${String(failed)}`,
+        ),
+      );
   }
 
   /**
@@ -165,11 +222,15 @@ export class QueueService implements OnModuleDestroy {
           concurrency: QUEUES[name].concurrency,
         },
       );
-      worker.on('failed', (job, error) =>
+      worker.on('failed', (job, error) => {
         this.logger.warn(
           `Job ${name}/${job?.name ?? '?'} failed: ${error.message}`,
-        ),
-      );
+        );
+        if (!job) return;
+        const recorded = this.failedForGood(name, job, error);
+        this.recording.add(recorded);
+        void recorded.finally(() => this.recording.delete(recorded));
+      });
       worker.on('error', (error) =>
         this.logger.warn(`Queue ${name}: ${error.message}`),
       );
@@ -184,6 +245,7 @@ export class QueueService implements OnModuleDestroy {
     this.closing ??= (async () => {
       this.stopping = true;
       await Promise.allSettled(this.workers.map((worker) => worker.close()));
+      await Promise.allSettled([...this.recording]);
       await Promise.allSettled(
         [...this.queues.values()].map((queue) => queue.close()),
       );

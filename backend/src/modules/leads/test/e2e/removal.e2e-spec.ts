@@ -2,6 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { connection } from '../../../../../test/support/collections.js';
+import { ownerDb } from '../../../../../test/support/owner-db.js';
+import { LeadPurgeJob } from '../../removal/lead-purge.job.js';
 import { LeadRemovalService } from '../../removal/lead-removal.service.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
@@ -159,6 +161,72 @@ describe('Deleting and merging leads (e2e)', () => {
         .collection('auditEvents')
         .countDocuments({ entity: 'lead', 'meta.purged': 1 }),
     ).toBe(1);
+  });
+
+  it("LEAD-40 (G7 stage 5): the nightly purge job empties every active GA's bin of leads deleted over 30 days ago and keeps the rest", async () => {
+    const old = await create('Lead Thùng Rác Cũ', '0936000011');
+    const recent = await create('Lead Thùng Rác Mới', '0936000012');
+    const otherGa = (
+      await head2
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Lead GA2 Thùng Rác',
+          phone: '0936000013',
+          source: 'Facebook',
+          consent: true,
+          assignedAgentCode: '00200004',
+        })
+        .expect(201)
+    ).body.id as string;
+    for (const [agent, id] of [
+      [head, old],
+      [head, recent],
+      [head2, otherGa],
+    ] as const)
+      await agent
+        .delete(`${API}/leads/${id}`)
+        .send({ reason: 'Tạo nhầm', mode: 'SOFT' })
+        .expect(204);
+    const now = new Date();
+    const daysAgo = (days: number) =>
+      new Date(now.getTime() - days * 86_400_000);
+    await ownerDb().query(
+      `UPDATE leads SET deleted_at = $2 WHERE id = ANY($1::uuid[])`,
+      [[old, otherGa], daysAgo(31)],
+    );
+    await ownerDb().query(`UPDATE leads SET deleted_at = $2 WHERE id = $1`, [
+      recent,
+      daysAgo(29),
+    ]);
+    const left = async () =>
+      (
+        await ownerDb().query<{ id: string }>(
+          `SELECT id FROM leads WHERE id = ANY($1::uuid[]) ORDER BY id`,
+          [[old, recent, otherGa]],
+        )
+      ).rows.map((row) => row.id);
+
+    const purgeAudits = async () =>
+      (
+        await ownerDb().query<{ tenant_id: string }>(
+          `SELECT tenant_id FROM audit_events
+            WHERE entity = 'lead' AND action = 'DELETE' AND meta ->> 'purged' IS NOT NULL`,
+        )
+      ).rows.map((row) => row.tenant_id);
+    const before = await purgeAudits();
+
+    const job = app.get(LeadPurgeJob);
+    expect(await job.tick(now)).toBe(2);
+    expect(await left()).toEqual([recent]);
+    // One audit row per GA, as when the morning round purged
+    const after = await purgeAudits();
+    const count = (list: string[], tenant: string) =>
+      list.filter((item) => item === tenant).length;
+    expect(after).toHaveLength(before.length + 2);
+    expect(count(after, tenantId)).toBe(count(before, tenantId) + 1);
+    // Idempotent: a second run finds nothing; the recent one still comes back
+    expect(await job.tick(now)).toBe(0);
+    await head.post(`${API}/leads/${recent}/restore`).expect(204);
   });
 
   it('PDP-6: erasing on request removes personal data for good and keeps the statistics', async () => {

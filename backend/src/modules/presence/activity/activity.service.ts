@@ -1,13 +1,6 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Injectable } from '@nestjs/common';
 import { forbidden } from '../../../common/errors.js';
 import type { Actor } from '../../../common/rbac.js';
-import type { Env } from '../../../config/env.validation.js';
 import { RedisService } from '../../../core/redis/redis.service.js';
 import { PlatformDb } from '../../../core/tenancy/platform-db.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
@@ -39,37 +32,16 @@ export interface ActivitySummary {
 /**
  * Daily, weekly and monthly active users of a GA, from the day bitmaps PresenceService sets
  * (docs/thiet-ke-chat-realtime.md section 6.3). Redis is the working copy; every hour each
- * bitmap is merged into `activity_days`, and a day Redis lost is put back from there.
+ * bitmap is merged into `activity_days` (ActivitySnapshotJob, in the worker), and a day Redis lost
+ * is put back from there.
  */
 @Injectable()
-export class ActivityService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(ActivityService.name);
-  private timer?: NodeJS.Timeout;
-
+export class ActivityService {
   constructor(
     private readonly redis: RedisService,
     private readonly tenantDb: TenantDb,
     private readonly platformDb: PlatformDb,
-    private readonly config: ConfigService<Env, true>,
   ) {}
-
-  onModuleInit(): void {
-    if (
-      !this.redis.client ||
-      this.config.get('NODE_ENV', { infer: true }) === 'test'
-    )
-      return;
-    const run = () =>
-      this.snapshot(Date.now()).catch((error: unknown) =>
-        this.logger.warn(`Activity snapshot failed: ${String(error)}`),
-      );
-    this.timer = setInterval(run, HOUR_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    clearInterval(this.timer);
-  }
 
   /**
    * Copies today's and yesterday's bitmap of every active GA into PostgreSQL. One instance per

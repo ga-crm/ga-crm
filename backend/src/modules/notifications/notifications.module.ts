@@ -6,11 +6,13 @@ import { NotificationsController } from './inbox/notifications.controller.js';
 import { NotificationInboxService } from './inbox/inbox.service.js';
 import { NotificationPrefsController } from './preferences/notification-prefs.controller.js';
 import { NotificationPrefsService } from './preferences/notification-prefs.service.js';
+import { NotificationRetentionJob } from './retention/notification-retention.job.js';
 import { NotificationUsersService } from './shared/notification-users.service.js';
 
 /**
  * Chapter 15 (NTF). Other modules call NotificationsService inside their own transactions; what a
- * request asks for goes through the outbox (NotificationRequestsJob).
+ * request asks for goes through the outbox (NotificationRequestsJob). Old notifications and
+ * de-duplication keys go nightly (NotificationRetentionJob).
  */
 @Module({
   imports: [TenantsModule],
@@ -18,6 +20,7 @@ import { NotificationUsersService } from './shared/notification-users.service.js
   providers: [
     NotificationsService,
     NotificationRequestsJob,
+    NotificationRetentionJob,
     NotificationInboxService,
     NotificationPrefsService,
     NotificationUsersService,

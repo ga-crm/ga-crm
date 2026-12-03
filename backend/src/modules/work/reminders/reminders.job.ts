@@ -12,10 +12,7 @@ import {
   quietHoursOf,
 } from '../../tenants/tenants.api.js';
 import { NotificationsService } from '../../notifications/notifications.api.js';
-import {
-  LeadReleaseService,
-  LeadRemovalService,
-} from '../../leads/leads.api.js';
+import { LeadReleaseService } from '../../leads/leads.api.js';
 import { vietnamDay } from '../shared/work.rules.js';
 import { CareSignalsService } from './care-signals.service.js';
 import { LeadRemindersService } from './lead-reminders.service.js';
@@ -27,8 +24,10 @@ const LOCK = 'reminders';
 /**
  * TASK-7, SIG-2 and the timed events of NTF-2. Every minute: tasks coming due, appointments in 15
  * minutes, leads close to their contact deadline. Once a day, when the GA's quiet hours end: overdue
- * tasks, the line's overdue leads for managers, new care signals, the lead bin emptied of what was
- * deleted 30 days ago (LEAD-40) and idle leads back to the pool. A BullMQ scheduler on the
+ * tasks, the line's overdue leads for managers, new care signals and idle leads back to the pool.
+ * The care signals stay here rather than on a nightly `signals` queue because they are told in
+ * this morning round, at each GA's own hour (decided 11/11/2026); the lead bin is emptied nightly
+ * on `maintenance` (leads/removal/lead-purge.job.ts, G7 stage 5). A BullMQ scheduler on the
  * `reminders` queue starts each round in the worker process (section 8); the lease in `job_locks`
  * stays so two rounds never start within the same minute (a second worker, or the API of the
  * previous release during a deploy). `notice_keys` makes each reminder go out once.
@@ -40,7 +39,6 @@ export class RemindersJob implements OnModuleInit {
   constructor(
     private readonly platformDb: PlatformDb,
     private readonly leadReleases: LeadReleaseService,
-    private readonly removal: LeadRemovalService,
     private readonly tenantRegistry: TenantRegistryService,
     private readonly tenantSettings: TenantSettingsService,
     private readonly notifications: NotificationsService,
@@ -102,8 +100,6 @@ export class RemindersJob implements OnModuleInit {
     await this.taskReminders.overdueTasks(scope, today);
     await this.leadReminders.teamOverdue(scope, settings.grants, now);
     await this.careSignals.careSignals(scope, today);
-    // LEAD-40: leads deleted more than 30 days ago go for good
-    await this.removal.purge(scope, now);
     // Decided 27/11/2026: leads left without care go back to the GA's pool
     await this.leadReleases.releaseIdle(scope, now);
   }

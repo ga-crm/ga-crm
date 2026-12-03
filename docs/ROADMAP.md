@@ -206,6 +206,8 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | G3-G4 | Cả 21 module chia thư mục theo nghiệp vụ, bộ test vào từng module, hết vòng phụ thuộc | Xong 02/12/2026 |
 | G5 | Không hàm nào trên 100 dòng, không file nào vượt trần | Xong 02/12/2026 |
 | G6 | Chỉ module sở hữu được ghi bảng; đọc chéo qua `api.ts`, cột công khai hoặc ba file đọc chéo có tên; bỏ danh sách nợ | Xong 03/12/2026 |
-| G7 | Tách tiến trình: worker và BullMQ (bước 1), outbox và relay cho thông báo (bước 2) | Bước 1-2 xong 03/12/2026 |
-| G7 | worker-heavy cho nhập file (bước 3), tiến trình realtime riêng (bước 4), hàng đợi tín hiệu / dọn dẹp / job lỗi (bước 5) | Đang làm |
+| G7 | Tách tiến trình: worker và BullMQ (bước 1), outbox và relay cho thông báo (bước 2) | Xong 03/12/2026 |
+| G7 | worker-heavy cho nhập file (bước 3), tiến trình realtime riêng (bước 4) | Xong 03/12/2026 |
+| G7 | Bước 5: bảng `job_failures` (job hỏng ở lần thử cuối, lần nhập lớn có job hỏng được đóng ngay); `maintenance` dọn thông báo quá 180 ngày, khóa chống trùng quá 60 ngày, thùng rác lead quá 30 ngày, ảnh chụp DAU mỗi giờ. Tín hiệu chăm sóc giữ ở vòng buổi sáng (không có queue `signals`) | Xong 03/12/2026 |
+| G7 | Màn hình Platform Admin xem / chạy lại job hỏng (API đề xuất ở thiet-ke-he-thong.md mục 13.1, bước 5); thời gian giữ `job_failures` | Chưa làm; thời gian giữ chờ chủ dự án |
 | G7 | Niêm phong audit bằng worker (`audit-seal`) | Chờ Product Owner và pháp chế (thiet-ke-he-thong.md mục 5.6) |

@@ -46,8 +46,14 @@ export const wantsInApp = (
   type: NotificationType,
 ): boolean => prefs?.[type]?.inApp !== false;
 
-/** Section 18.7: notifications are kept 180 days. */
+/** Section 18.7: notifications are kept 180 days, then the nightly clean-up deletes them. */
 export const RETENTION_DAYS = 180;
+/**
+ * Decided 11/11/2026 (slice 6d): a de-duplication key in `notice_keys` is kept 60 days. The
+ * longest window a key guards is 8 days (a premium due within 7 days, SIG-2); the others are hours
+ * or one day, and an `outbox:<id>` key only has to outlive the job's retries.
+ */
+export const NOTICE_KEY_DAYS = 60;
 /** TASK-7: a due task is still reminded if the server was down up to this long. */
 export const DUE_LOOKBACK_MS = 2 * 3_600_000;
 /** TASK-7: 15 minutes before an appointment. */

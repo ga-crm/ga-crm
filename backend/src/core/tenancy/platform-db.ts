@@ -17,6 +17,10 @@ export type CrossTenantReason =
   | 'calendar-feed'
   /** TASK-7: the reminder rounds visit every active GA and hold one lease. */
   | 'scheduler'
+  /** Section 8.2: a job that failed for good is recorded in job_failures, which has no tenant. */
+  | 'job-failures'
+  /** Section 4.4: the nightly clean-up deletes rows past their keep time in every GA, by age only. */
+  | 'maintenance'
   /** Development only (DEV_ACCOUNT_SWITCHER): list every account and sign in as one. */
   | 'dev-switcher'
   /** Which audit actors are DLVN staff, shown by role and never by name (TEN-3). */
