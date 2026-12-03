@@ -151,6 +151,10 @@ export class LeadUpdateService {
       }
     }
     if (dto.addressLine !== undefined) change('addressLine', dto.addressLine);
+    // Decided 03/12/2026: the two columns of the GA's lead file that only an import could set
+    if (dto.phoneSource !== undefined) change('phoneSource', dto.phoneSource);
+    if (dto.progressNote !== undefined)
+      change('progressNote', dto.progressNote);
   }
 
   /** The product of interest, the consent, and where the lead came from. */

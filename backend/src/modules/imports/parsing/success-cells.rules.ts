@@ -79,9 +79,12 @@ export function parsePercent(cell: Cell | undefined): number | null {
 
 /**
  * IMP-8: `dd/mm/yyyy hh:mm` in Vietnam time, or an ISO timestamp with its zone. Returns an ISO
- * string, so staged rows stay plain JSON.
+ * string, so staged rows stay plain JSON. Decided 03/12/2026: a date alone (`dd/mm/yyyy`, as the
+ * client file writes "Thời gian đăng ký eKYC") is that day at 00:00.
  */
 export function parseDateTime(value: string): string | null {
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(value.trim()))
+    return parseDateTime(`${value.trim()} 00:00`);
   const local =
     /^(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(
       value.trim(),

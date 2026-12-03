@@ -10,7 +10,8 @@ import { hasPermission, hasRole } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import { TierBadge } from '../components/TierBadge'
-import { Alert, Badge, Button, Card, Container, Dialog, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Select, Spinner, TabBar, LinkButton } from '../components/ui'
+import { ContractList } from '../components/ContractList'
+import { Alert, Badge, Button, Card, Container, Dialog, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Segmented, Select, Spinner, TabBar, LinkButton } from '../components/ui'
 import { t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { canImport } from '../lib/nav'
@@ -104,10 +105,13 @@ export function ClientsPage() {
   const agents = canPickAgents ? url.get('agents') : ''
 
   const signal = url.oneOf('signal', LIST_SIGNALS)
+  // Decided 03/12/2026 (owner): the page opens on the client file's layout, a policy per row. The
+  // list by client stays one click away: the signal tabs and client assignment work on clients
+  const byClient = url.oneOf('view', ['clients']) === 'clients'
   const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agents: agents || undefined, signal: signal || undefined }
-  const clients = useQuery(queries.clients(params))
+  const clients = useQuery({ ...queries.clients(params), enabled: byClient })
   // SIG-1: the tabs count the same "Khách hàng của" as the list
-  const counts = useQuery(queries.clientCounts(agents || undefined))
+  const counts = useQuery({ ...queries.clientCounts(agents || undefined), enabled: byClient })
   usePrefetchNextPage(queries.clients, params, clients.data)
   useLeaveEmptyPage(url, clients.data?.items.length)
 
@@ -158,6 +162,23 @@ export function ClientsPage() {
           </span>
         }
       />
+      <Container className="flex-none pb-3">
+        <Segmented
+          label={t('contracts.view')}
+          value={byClient ? 'clients' : 'contracts'}
+          options={[
+            { value: 'contracts', label: t('contracts.viewContracts') },
+            { value: 'clients', label: t('contracts.viewClients') },
+          ]}
+          onValueChange={(next) => {
+            setSelected(new Set())
+            url.set({ view: next === 'clients' ? 'clients' : null, page: null, q: null, tier: null, agents: null, agent: null, signal: null })
+          }}
+        />
+      </Container>
+      {!byClient && <ContractList />}
+      {byClient && (
+        <>
       <Container className="flex-none">
         <TabBar
           label={t('clients.title')}
@@ -280,6 +301,8 @@ export function ClientsPage() {
             {selected.size > MAX_ASSIGN && <span className="text-caption text-alert">{t('clients.tooMany')}</span>}
           </Container>
         </div>
+      )}
+        </>
       )}
       <ClientAssignDialog
         clientIds={[...selected]}

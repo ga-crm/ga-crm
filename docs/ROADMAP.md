@@ -19,6 +19,22 @@ Việc chưa làm, xếp theo thứ tự ưu tiên: [viec-con-lai.md](viec-con-l
 | 7 | AI: provider, khóa, router, trợ lý, kho kiến thức, luyện tập | Một phần: xong 7a, 7b |
 | 8 | Gói dịch vụ / giới hạn, console nền tảng, yêu cầu chủ thể dữ liệu, gia cố, kiểm thử tải, ra mắt | Một phần: xong 8a |
 
+## Hai file mẫu khách chốt (03/12/2026)
+
+Nhánh `feature/lead-client-excel`. Quyết định ở `docs/decisions.md` mục 2026-12-03.
+
+| Lát | Nội dung | Trạng thái |
+|---|---|---|
+| 0 | Chỉ FC phụ trách thấy liên hệ của lead / khách (Giám đốc GA và Admin thấy che) | Xong |
+| 1 | Lead: mẫu 11 cột, bảng theo mẫu, lọc Nguồn SĐT, sửa Nguồn SĐT / Tiến độ tư vấn, tải về | Xong |
+| 2 | Khách: email, điện thoại nhà, địa chỉ, thông tin chăm sóc, D-Connect, hiện Mã Khách Hàng; file chỉ điền liên hệ khi trống | Xong |
+| 3 | Nhập thẳng file "Danh sách hợp đồng còn hiệu lực cá nhân" | Xong |
+| 4 | Bảng hợp đồng 28 cột trên trang Khách hàng, tải về đúng bố cục, file mẫu | Xong |
+| 5 (04/12) | Bảng hợp đồng gom theo bên mua: mỗi dòng một bên mua, "Số HĐ sở hữu", mở ra thấy hợp đồng, phân trang theo bên mua | Xong |
+| 6 (04/12) | Đóng 5 chỗ hở liên hệ (email / địa chỉ lead và lịch sử, thùng rác lead, tìm khách theo số khi liên kết lead, mã lead khi trùng số); form sửa lead không gửi lại giá trị bị che | Xong |
+| 7 (04/12) | Giao diện: form Thêm lead bỏ Xã / phường; bảng lead cố định Tên khách hàng; bảng hợp đồng cố định STT, Bên mua BH; cột số điện thoại hiện số trơn; tooltip cho chữ bị cắt; cột cố định chỉ trên desktop (từ 1024 px); nút "Xem các cột" của file mẫu | Xong |
+| Còn lại | Commit, PR và CI cho nhánh; dạng thẻ cho bảng hợp đồng trên điện thoại; hạn đóng phí cho hợp đồng từ file này (file không có cột đó); bộ ẩn danh AI chưa xóa địa chỉ trong ghi chú | Chưa làm |
+
 ## Việc phát sinh từ câu trả lời 14/11/2026
 
 | Việc | Từ câu | Trạng thái |

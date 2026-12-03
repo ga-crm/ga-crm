@@ -187,7 +187,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
       });
       expect(body.canEdit).toBe(true);
       // No response carries a client code
-      expect(JSON.stringify(body)).not.toMatch(/clientCode|successCode/);
+      expect(JSON.stringify(body)).not.toMatch(/clientCode/);
     });
 
     it('a family shares one policy number: holder, insured and beneficiary; the number lists them all', async () => {

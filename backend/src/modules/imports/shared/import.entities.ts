@@ -62,6 +62,8 @@ export class Import {
   @Column({ type: 'text' }) kind: ImportKind;
   /** Decided 30/11/2026: null for lead files and for imports made before scopes existed. */
   @Column({ type: 'text', nullable: true }) scope: ImportScope | null;
+  /** Decided 03/12/2026: the agent whose contract list this is (IMP-16 as an agent's file). */
+  @text() agentFile: string | null;
   @Column({ type: 'text' }) fileName: string;
   @Column({ type: 'date' }) snapshotDate: string;
   @Column({ type: 'text' }) status: ImportStatus;

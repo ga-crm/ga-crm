@@ -54,9 +54,13 @@ export async function buildTemplate(
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   // Decided 27/11/2026: a template for one screen holds only that screen's sheets
-  const templates = TEMPLATES_BY_KIND[kind].filter(
-    (sheet) => !only || only.includes(sheet.name),
-  );
+  const templates = TEMPLATES_BY_KIND[kind]
+    .filter((sheet) => !only || only.includes(sheet.name))
+    // Decided 03/12/2026: a column a file may still carry, but the template no longer offers
+    .map((sheet) => ({
+      ...sheet,
+      columns: sheet.columns.filter((column) => !column.uploadOnly),
+    }));
   const lookupValues = kind === 'LEADS' ? LEAD_LOOKUPS : LOOKUPS;
 
   addReadme(workbook, templates);

@@ -33,7 +33,7 @@ import type { LeadOption, LeadOptionKind } from '../lib/types'
 import type { LeadDetail, LeadTask } from '../lib/types'
 import { useSelectedTabInView } from '../lib/useSelectedTabInView'
 import { useUrlState } from '../lib/useUrlState'
-import { optionalBirthDate, optionalEmail, optionalText, phoneField, requiredText } from '../lib/validation'
+import { CONTACT_HIDDEN, optionalBirthDate, optionalEmail, optionalText, phoneField, requiredText } from '../lib/validation'
 import { OptionLabel } from '../components/OptionIcon'
 
 function useRefresh(id: string) {
@@ -88,18 +88,22 @@ function DetailPanel({ title, action, children }: { title: string; action?: Reac
 
 const editSchema = z.object({
   fullName: requiredText(200),
-  phone: phoneField,
+  // PDP-3: someone who does not look after the lead sees its contact data masked and cannot change it
+  phone: phoneField.or(z.literal(CONTACT_HIDDEN)),
   dob: optionalBirthDate,
   // Decided 26/11/2026: the province and commune after 1/7/2025, and the street address
   provinceCode: z.string(),
   wardCode: z.string(),
   addressLine: optionalText(300),
-  email: optionalEmail,
+  email: optionalEmail.or(z.literal(CONTACT_HIDDEN)),
   // OPT-3: a typed value may become a catalogue label; an older, longer one is only sent back unchanged
   source: requiredText(200),
   campaignId: z.string(),
   // TENANT-5: a shown product of the catalogue, or the one the lead already has
   productCode: z.string(),
+  // Decided 03/12/2026: the lead file's "NGUỒN SĐT" and "TIẾN ĐỘ TƯ VẤN TVV"
+  phoneSource: optionalText(200),
+  progressNote: optionalText(4000),
 })
 type EditValues = z.infer<typeof editSchema>
 const EDIT_ERRORS = { invalid_phone: 'phone', phone_exists: 'phone', unknown_option: 'source', unknown_product: 'productCode', unknown_place: 'wardCode' } as const
@@ -126,21 +130,29 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
       source: catalogue.label('source', lead.source),
       campaignId: lead.campaignId ?? '',
       productCode: lead.productCode ?? '',
+      phoneSource: lead.phoneSource ?? '',
+      progressNote: lead.progressNote ?? '',
     },
   })
   const { errors, dirtyFields } = form.formState
   const sourceChanged = !!dirtyFields.source
+  // PDP-3 (03/12/2026): only the lead's agent sees its contact data; for anyone else it is read only
+  const hidden = { phone: lead.phone === CONTACT_HIDDEN, email: lead.email === CONTACT_HIDDEN, address: lead.addressLine === CONTACT_HIDDEN }
   const save = useMutation({
-    mutationFn: ({ dob, provinceCode, wardCode, addressLine, email, source, campaignId, productCode, ...rest }: EditValues) =>
+    mutationFn: ({ phone, dob, provinceCode, wardCode, addressLine, email, source, campaignId, productCode, phoneSource, progressNote, ...rest }: EditValues) =>
       api.patch(`/leads/${lead.id}`, {
         ...rest,
+        // Contact data goes back only when changed, so a masked value is never saved over the real one
+        ...(dirtyFields.phone && { phone }),
         dob: dob || null,
         // Sent only when changed, so an older typed province stays until a province is chosen
         ...((dirtyFields.provinceCode || dirtyFields.wardCode) && { provinceCode: provinceCode || null, wardCode: wardCode || null }),
         ...(dirtyFields.addressLine && { addressLine: addressLine || null }),
-        email: email || null,
+        ...(dirtyFields.email && { email: email || null }),
         // Sent only when changed; null clears it
         ...(dirtyFields.productCode && { productCode: productCode || null }),
+        ...(dirtyFields.phoneSource && { phoneSource: phoneSource || null }),
+        ...(dirtyFields.progressNote && { progressNote: progressNote || null }),
         // An untouched source is left out, so a lead keeps one the GA has since hidden (OPT-8)
         ...(canManage && { ...(sourceChanged && { source }), campaignId: campaignId || null }),
       }),
@@ -161,16 +173,16 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
         <Field label={t('leads.fullName')} htmlFor="edit-name" required error={errors.fullName?.message}>
           <Input id="edit-name" placeholder={t('placeholder.name')} aria-invalid={!!errors.fullName} {...form.register('fullName')} />
         </Field>
-        <Field label={t('leads.phone')} htmlFor="edit-phone" required error={errors.phone?.message}>
-          <Input id="edit-phone" placeholder={t('agents.phonePlaceholder')} aria-invalid={!!errors.phone} {...form.register('phone')} />
+        <Field label={t('leads.phone')} htmlFor="edit-phone" required error={errors.phone?.message} hint={hidden.phone ? t('leads.contactHidden') : undefined}>
+          <Input id="edit-phone" placeholder={t('agents.phonePlaceholder')} readOnly={hidden.phone} aria-invalid={!!errors.phone} {...form.register('phone')} />
         </Field>
-        <Field label={t('leads.email')} htmlFor="edit-email" error={errors.email?.message}>
-          <Input id="edit-email" type="email" placeholder={t('placeholder.email')} aria-invalid={!!errors.email} {...form.register('email')} />
+        <Field label={t('leads.email')} htmlFor="edit-email" error={errors.email?.message} hint={hidden.email ? t('leads.contactHidden') : undefined}>
+          <Input id="edit-email" type={hidden.email ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={hidden.email} aria-invalid={!!errors.email} {...form.register('email')} />
         </Field>
         <Field label={t('leads.dob')} htmlFor="edit-dob" error={errors.dob?.message}>
           <Input id="edit-dob" type="date" min="1900-01-01" aria-invalid={!!errors.dob} {...form.register('dob')} />
         </Field>
-        <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="edit" />
+        <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="edit" addressHidden={hidden.address} />
         <Field label={t('leads.productInterest')} htmlFor="edit-product" error={errors.productCode?.message}>
           <Controller
             control={form.control}
@@ -187,6 +199,15 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
                 invalid={fieldState.invalid}
                 kept={lead.productCode ? { code: lead.productCode, name: lead.productName ?? lead.productCode } : null}
               />
+            )}
+          />
+        </Field>
+        <Field label={t('leads.file.phoneSource')} htmlFor="edit-phone-source" error={errors.phoneSource?.message}>
+          <Controller
+            control={form.control}
+            name="phoneSource"
+            render={({ field, fieldState }) => (
+              <OptionPicker ref={field.ref} kind="phone_source" id="edit-phone-source" label={t('leads.file.phoneSource')} maxLength={200} placeholder={t('placeholder.phoneSource')} emptyLabel={t('leads.noPhoneSource')} value={field.value ?? ''} onChange={(next) => field.onChange(next)} onBlur={field.onBlur} invalid={fieldState.invalid} />
             )}
           />
         </Field>
@@ -213,6 +234,11 @@ function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => 
             </Field>
           </>
         )}
+        <div className="sm:col-span-2 md:col-span-3">
+          <Field label={t('leads.file.progress')} htmlFor="edit-progress" error={errors.progressNote?.message}>
+            <Textarea id="edit-progress" rows={4} maxLength={4000} placeholder={t('placeholder.progressNote')} aria-invalid={!!errors.progressNote} {...form.register('progressNote')} />
+          </Field>
+        </div>
       </div>
     </DialogForm>
   )
@@ -513,9 +539,10 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
           </FactGroup>
           <FactGroup title={t('leads.infoOrigin')}>
             <Fact label={t('leads.source')} value={<OptionLabel label={lead.source} icon={catalogue.icon('source', lead.source)} />} />
-            <Fact label={t('leads.phoneSource')} value={lead.phoneSource} />
+            <Fact label={t('leads.file.phoneSource')} value={lead.phoneSource} />
             <Fact label={t('leads.campaign')} value={campaign?.name} />
             <Fact label={t('leads.leadDate')} value={showDate(lead.leadDate)} />
+            <Fact label={t('leads.file.progress')} value={lead.progressNote} />
           </FactGroup>
           <FactGroup title={t('leads.infoContacts')}>
             <Fact label={t('leads.firstContact')} value={lead.firstContactAt ? formatDateTime(lead.firstContactAt) : null} />

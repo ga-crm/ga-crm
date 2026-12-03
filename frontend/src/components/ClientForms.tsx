@@ -12,9 +12,9 @@ import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { CLIENT_TIERS, GENDERS, MARITAL_STATUSES, PREMIUM_FREQUENCIES, PRODUCT_ROLES } from '../lib/types'
 import type { ClientDetail, ClientPolicy, PolicyRole } from '../lib/types'
-import { optionalBirthDate, optionalDate, optionalText, requiredText } from '../lib/validation'
+import { optionalBirthDate, optionalDate, optionalEmail, optionalText, requiredText } from '../lib/validation'
 import { ProductPicker } from './ProductPicker'
-import { Button, DialogForm, Field, IconButton, Input, Select, WIDE_FORM_GRID } from './ui'
+import { Button, DialogForm, Field, IconButton, Input, Select, Textarea, WIDE_FORM_GRID } from './ui'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 
 const money = z.string().trim().regex(/^\d*$/, t('validation.money'))
@@ -65,6 +65,11 @@ type PolicyValues = z.infer<typeof policySchema>
 const clientSchema = z.object({
   name: requiredText(200),
   phone: optionalText(30),
+  // Decided 03/12/2026: the client file's contact data and care note
+  email: optionalEmail,
+  homePhone: optionalText(30),
+  address: optionalText(500),
+  careInfo: optionalText(4000),
   tier: z.string(),
   dob: optionalBirthDate,
   gender: z.string(),
@@ -120,6 +125,10 @@ const emptyPolicy = (): PolicyValues => ({
 const emptyClient = (): ClientValues => ({
   name: '',
   phone: '',
+  email: '',
+  homePhone: '',
+  address: '',
+  careInfo: '',
   tier: '',
   dob: '',
   gender: '',
@@ -185,7 +194,11 @@ function YesNoSelect({ id, label, register }: { id: string; label: string; regis
 /** A stored gender the form does not offer, such as free text from an old Success file. */
 const oddGender = (value: string | null | undefined): string | null => (value && !(GENDERS as readonly string[]).includes(value) ? value : null)
 
-function ClientFields({ register, errors, prefix = 'client', storedGender }: { register: UseFormRegister<ClientValues>; errors: FieldErrors<ClientValues>; prefix?: string; storedGender?: string | null }) {
+const CONTACT_FIELDS = ['phone', 'email', 'homePhone', 'address'] as const
+/** How the API writes contact data the viewer may not see (PDP-3). */
+const MASKED = '**********'
+
+function ClientFields({ register, errors, prefix = 'client', storedGender, masked = [] }: { register: UseFormRegister<ClientValues>; errors: FieldErrors<ClientValues>; prefix?: string; storedGender?: string | null; /** Contact fields shown masked: read only (PDP-3). */ masked?: readonly (typeof CONTACT_FIELDS)[number][] }) {
   const extraGender = oddGender(storedGender)
   const reg = register as unknown as UseFormRegister<Record<string, string>>
   return (
@@ -193,8 +206,14 @@ function ClientFields({ register, errors, prefix = 'client', storedGender }: { r
       <Field label={t('clients.name')} htmlFor={`${prefix}-name`} required error={errors.name?.message}>
         <Input id={`${prefix}-name`} placeholder={t('placeholder.name')} aria-invalid={!!errors.name} {...register('name')} />
       </Field>
-      <Field label={t('clients.phone')} htmlFor={`${prefix}-phone`} error={errors.phone?.message} hint={t('clients.phoneKept')}>
-        <Input id={`${prefix}-phone`} placeholder={t('agents.phonePlaceholder')} inputMode="tel" aria-invalid={!!errors.phone} {...register('phone')} />
+      <Field label={t('clients.phone')} htmlFor={`${prefix}-phone`} error={errors.phone?.message} hint={masked.includes('phone') ? t('clients.contactHidden') : t('clients.phoneKept')}>
+        <Input id={`${prefix}-phone`} placeholder={t('agents.phonePlaceholder')} inputMode="tel" readOnly={masked.includes('phone')} aria-invalid={!!errors.phone} {...register('phone')} />
+      </Field>
+      <Field label={t('clients.email')} htmlFor={`${prefix}-email`} error={errors.email?.message} hint={masked.includes('email') ? t('clients.contactHidden') : undefined}>
+        <Input id={`${prefix}-email`} type={masked.includes('email') ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={masked.includes('email')} aria-invalid={!!errors.email} {...register('email')} />
+      </Field>
+      <Field label={t('clients.homePhone')} htmlFor={`${prefix}-home-phone`} error={errors.homePhone?.message} hint={masked.includes('homePhone') ? t('clients.contactHidden') : undefined}>
+        <Input id={`${prefix}-home-phone`} placeholder={t('placeholder.homePhone')} inputMode="tel" readOnly={masked.includes('homePhone')} aria-invalid={!!errors.homePhone} {...register('homePhone')} />
       </Field>
       <Field label={t('clients.tier')} htmlFor={`${prefix}-tier`}>
         <Select id={`${prefix}-tier`} {...register('tier')}>
@@ -239,6 +258,16 @@ function ClientFields({ register, errors, prefix = 'client', storedGender }: { r
           <YesNoSelect id={`${prefix}-id`} label={t('clients.idUpdated')} register={reg('idUpdated')} />
         </Field>
       )}
+      <div className="sm:col-span-2 md:col-span-3">
+        <Field label={t('clients.address')} htmlFor={`${prefix}-address`} error={errors.address?.message} hint={masked.includes('address') ? t('clients.contactHidden') : undefined}>
+          <Input id={`${prefix}-address`} placeholder={t('placeholder.address')} readOnly={masked.includes('address')} aria-invalid={!!errors.address} {...register('address')} />
+        </Field>
+      </div>
+      <div className="sm:col-span-2 md:col-span-3">
+        <Field label={t('clients.careInfo')} htmlFor={`${prefix}-care-info`} error={errors.careInfo?.message} hint={t('clients.careInfoHint')}>
+          <Textarea id={`${prefix}-care-info`} rows={3} maxLength={4000} placeholder={t('placeholder.careInfo')} aria-invalid={!!errors.careInfo} {...register('careInfo')} />
+        </Field>
+      </div>
     </div>
   )
 }
@@ -511,6 +540,10 @@ function clientBody(values: ClientValues, editing: boolean) {
   return {
     name: values.name.trim(),
     phone: clear(text(values.phone)),
+    email: clear(text(values.email)),
+    homePhone: clear(text(values.homePhone)),
+    address: clear(text(values.address)),
+    careInfo: clear(text(values.careInfo)),
     tier: clear(text(values.tier)),
     dob: clear(text(values.dob)),
     gender: clear(text(values.gender)),
@@ -534,6 +567,10 @@ export function EditClientForm({ detail, onClose }: { detail: ClientDetail; onCl
     defaultValues: {
       name: client.name,
       phone: client.phone ?? '',
+      email: client.email ?? '',
+      homePhone: client.homePhone ?? '',
+      address: client.address ?? '',
+      careInfo: client.careInfo ?? '',
       tier: client.tier ?? '',
       dob: client.dob ?? '',
       gender: client.gender ?? '',
@@ -546,6 +583,9 @@ export function EditClientForm({ detail, onClose }: { detail: ClientDetail; onCl
   const save = useMutation({
     mutationFn: (values: ClientValues) => {
       const body: Partial<ReturnType<typeof clientBody>> = clientBody(values, true)
+      // PDP-3 (03/12/2026): contact data goes back only when the person changed it, so a masked
+      // value someone else sees (the director edits clients too) never overwrites the real one
+      for (const field of CONTACT_FIELDS) if (!form.formState.dirtyFields[field]) delete body[field]
       // The API takes only Nam or Nữ; an odd stored value left as it was is not sent, so it never blocks saving the rest
       const stored = oddGender(client.gender)
       if (stored && values.gender === stored) delete body.gender
@@ -561,7 +601,7 @@ export function EditClientForm({ detail, onClose }: { detail: ClientDetail; onCl
   return (
     <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !(save.error instanceof ApiError && save.error.code === 'invalid_phone') ? errorMessage(save.error) : undefined}>
       <p className="mb-3 text-caption text-ink-meta">{t('clients.editHint')}</p>
-      <ClientFields register={form.register} errors={form.formState.errors} prefix="edit-client" storedGender={client.gender} />
+      <ClientFields register={form.register} errors={form.formState.errors} prefix="edit-client" storedGender={client.gender} masked={CONTACT_FIELDS.filter((field) => client[field] === MASKED)} />
     </DialogForm>
   )
 }

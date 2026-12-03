@@ -2,14 +2,15 @@ import { Role } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 
 /**
- * Decided 27/11/2026: a customer's phone (lead or client) is for whoever looks after the customer
- * and for the GA director, nobody else; everyone else gets it masked from the API.
+ * PDP-3, changed 03/12/2026 (owner): a customer's contact data (phone, email, home phone, address;
+ * lead or client) is only for the agent who looks after that customer. Everyone in the CRM sells,
+ * so nobody sees another seller's customers' numbers: the GA director, line managers, Admin and
+ * other agents all get them masked from the API, in files and in search.
  */
 export function seesPhoneOf(
   actor: Pick<Actor, 'roles' | 'agentCode'>,
   ownerCodes: readonly (string | null | undefined)[],
 ): boolean {
-  if (actor.roles.includes(Role.GAD)) return true;
   return !!actor.agentCode && ownerCodes.includes(actor.agentCode);
 }
 

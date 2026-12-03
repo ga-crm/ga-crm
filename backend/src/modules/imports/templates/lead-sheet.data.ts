@@ -1,15 +1,29 @@
 import type { SheetTemplate } from './sheet-template.types.js';
 
-/** Section 19.7 and 19.8: the sheet name in a GA's own file is free, so columns are mapped on screen. */
+/**
+ * Section 19.7 and 19.8: the sheet name in a GA's own file is free, so columns are mapped on screen.
+ * Decided 03/12/2026 (owner): the customer's "Mẫu danh sách lead" is the format. Its 11 columns come
+ * first, with its own header text (line breaks included) and in its order: they are what the
+ * template holds and what the lead export writes (`LEAD_FILE_HEADERS` in the leads module). The
+ * columns after them (`uploadOnly`) are those of the older "Chia Lead" layout: still read from a
+ * file that has them, no longer written.
+ */
 export const LEADS_SHEET: SheetTemplate = {
   name: '13_Leads',
   columns: [
     {
-      header: 'TÊN TVV',
+      header: 'Tên FC',
       field: 'agentValue',
       type: 'text',
       requiredColumn: false,
-      aliases: ['Mã đại lý', 'TƯ VẤN TÀI CHÍNH', 'TƯ VẤN', 'FC', 'Mã TVV'],
+      aliases: [
+        'TÊN TVV',
+        'Mã đại lý',
+        'TƯ VẤN TÀI CHÍNH',
+        'TƯ VẤN',
+        'FC',
+        'Mã TVV',
+      ],
       note: 'Tên hoặc mã đại lý của tư vấn viên. Không bắt buộc; để trống nếu chưa phân công.',
     },
     {
@@ -42,7 +56,17 @@ export const LEADS_SHEET: SheetTemplate = {
       field: 'phoneSource',
       type: 'text',
       requiredColumn: false,
-      note: 'Không bắt buộc.',
+      maxLength: 200,
+      note: 'Ví dụ Xin số, Khách để lại. Không bắt buộc; giá trị mới được thêm vào danh sách Nguồn SĐT của GA.',
+    },
+    {
+      header: 'KHU VỰC\nKHÁCH HÀNG',
+      field: 'province',
+      type: 'text',
+      requiredColumn: false,
+      // Decided 26/11/2026: "Khu vực" is gone; the file names the lead's province there
+      aliases: ['TỈNH/TP', 'KHU VỰC'],
+      note: 'Tỉnh / thành phố của khách, ví dụ Hà Nội. Không bắt buộc.',
     },
     {
       header: 'Nguồn',
@@ -53,7 +77,7 @@ export const LEADS_SHEET: SheetTemplate = {
       note: 'Ví dụ Page BHN, Facebook, Giới thiệu. Không bắt buộc; để trống thì ghi "Chưa rõ nguồn".',
     },
     {
-      header: 'Tình Trạng TVV',
+      header: 'Tình Trạng\nTVV',
       field: 'interest',
       type: 'interest',
       requiredColumn: false,
@@ -62,7 +86,7 @@ export const LEADS_SHEET: SheetTemplate = {
       note: 'Chưa nghe máy, Chưa xác định, Không quan tâm, Quan tâm nhân thọ hoặc Quan tâm thẻ rời.',
     },
     {
-      header: 'Trạng Thái Hiện Tại TVV',
+      header: 'Trạng Thái Hiện Tại\nTVV',
       field: 'careStatus',
       type: 'care',
       requiredColumn: false,
@@ -79,7 +103,7 @@ export const LEADS_SHEET: SheetTemplate = {
       note: 'Chiến dịch chưa có sẽ được tạo mới theo tên.',
     },
     {
-      header: 'TIẾN ĐỘ TƯ VẤN TVV',
+      header: 'TIẾN ĐỘ TƯ VẤN\nTVV',
       field: 'progressNote',
       type: 'text',
       maxLength: 4000,
@@ -90,6 +114,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'TRẠNG THÁI GỬI TIN NHẮN',
       field: 'messageStatus',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       note: 'Không bắt buộc.',
@@ -97,6 +122,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'LÝ DO CHỐT XỊT/ DỪNG TÌM HIỂU',
       field: 'lostReason',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       aliases: ['LÝ DO DỪNG TƯ VẤN'],
@@ -105,36 +131,37 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'XỬ LÝ SAU 10 NGÀY',
       field: 'followUp10d',
+      uploadOnly: true,
       type: 'text',
       maxLength: 2000,
       requiredColumn: false,
       aliases: ['10 NGÀY'],
-      subHeader: '10 NGÀY',
       note: 'Việc đã làm sau 10 ngày. Không bắt buộc.',
     },
     {
       header: 'XỬ LÝ SAU 15 NGÀY',
       field: 'followUp15d',
+      uploadOnly: true,
       type: 'text',
       maxLength: 2000,
       requiredColumn: false,
       aliases: ['15 NGÀY'],
-      subHeader: '15 NGÀY',
       note: 'Việc đã làm sau 15 ngày. Không bắt buộc.',
     },
     {
       header: 'XỬ LÝ SAU 20 NGÀY',
       field: 'followUp20d',
+      uploadOnly: true,
       type: 'text',
       maxLength: 2000,
       requiredColumn: false,
       aliases: ['20 NGÀY'],
-      subHeader: '20 NGÀY',
       note: 'Việc đã làm sau 20 ngày. Không bắt buộc.',
     },
     {
       header: 'GHI CHÚ XỬ LÝ',
       field: 'handlingNote',
+      uploadOnly: true,
       type: 'text',
       maxLength: 4000,
       requiredColumn: false,
@@ -143,6 +170,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'NGÀY ĐĂNG KÝ',
       field: 'registeredAt',
+      uploadOnly: true,
       type: 'date',
       requiredColumn: false,
       note: 'Định dạng dd/mm/yyyy.',
@@ -150,6 +178,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'GIỚI TÍNH',
       field: 'gender',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       maxLength: 50,
@@ -158,6 +187,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'EMAIL',
       field: 'email',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       maxLength: 254,
@@ -166,22 +196,15 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'TUỔI',
       field: 'age',
+      uploadOnly: true,
       type: 'int',
       requiredColumn: false,
       note: 'Số nguyên.',
     },
     {
-      header: 'TỈNH/TP',
-      field: 'province',
-      type: 'text',
-      requiredColumn: false,
-      // Decided 26/11/2026: "Khu vực" is gone; a GA's "Chia Lead" file names the province there
-      aliases: ['KHU VỰC KHÁCH HÀNG', 'KHU VỰC'],
-      note: 'Không bắt buộc.',
-    },
-    {
       header: 'GIÁ TRỊ',
       field: 'valueVnd',
+      uploadOnly: true,
       type: 'int',
       requiredColumn: false,
       note: 'Số tiền, chấp nhận 13000000 hoặc 13.000.000.',
@@ -189,6 +212,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'THÔNG TIN THÊM',
       field: 'extraInfo',
+      uploadOnly: true,
       type: 'text',
       maxLength: 2000,
       requiredColumn: false,
@@ -197,6 +221,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'LINK THAM KHẢO',
       field: 'refLink',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       note: 'Không bắt buộc.',
@@ -204,6 +229,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'SẢN PHẨM',
       field: 'productInterest',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       note: 'Không bắt buộc.',
@@ -211,6 +237,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'SẢN PHẨM PHỤ',
       field: 'productSecondary',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       note: 'Không bắt buộc.',
@@ -218,6 +245,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'CDYT - THỐNG KÊ',
       field: 'cdytStats',
+      uploadOnly: true,
       type: 'text',
       maxLength: 2000,
       requiredColumn: false,
@@ -226,6 +254,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'CDYT - TRANG CÁ NHÂN',
       field: 'cdytProfile',
+      uploadOnly: true,
       type: 'text',
       maxLength: 2000,
       requiredColumn: false,
@@ -234,6 +263,7 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'ĐỒNG Ý LIÊN HỆ',
       field: 'consent',
+      uploadOnly: true,
       type: 'yesNo',
       requiredColumn: false,
       note: 'Có hoặc Chưa. File chỉ cấp thêm, không hủy sự đồng ý đã có.',
@@ -241,98 +271,39 @@ export const LEADS_SHEET: SheetTemplate = {
     {
       header: 'LEAD ID',
       field: 'externalId',
+      uploadOnly: true,
       type: 'text',
       requiredColumn: false,
       note: 'Mã lead của GA. Không bắt buộc.',
     },
   ],
-  groups: [
-    {
-      title: 'XỬ LÝ SAU',
-      fields: ['followUp10d', 'followUp15d', 'followUp20d', 'handlingNote'],
-    },
-    {
-      title: 'THÔNG TIN THÊM',
-      fields: [
-        'registeredAt',
-        'gender',
-        'email',
-        'age',
-        'province',
-        'valueVnd',
-        'extraInfo',
-        'refLink',
-        'productInterest',
-        'productSecondary',
-        'cdytStats',
-        'cdytProfile',
-      ],
-    },
-  ],
   examples: [
     [
+      // "Tên FC" stays blank: the template imports into any GA with no warning (section 19.1)
       '',
       '01/11/2026',
       'Nguyễn Văn Mẫu',
       '0900000101',
-      'Quảng cáo',
+      'Xin số',
+      'Hà Nội',
       'Facebook',
       'Chưa xác định',
       'Đang chăm sóc',
       'Chiến dịch mẫu',
       'Đã gọi lần đầu, hẹn gọi lại.',
-      '',
-      '',
-      'Đã gọi nhắc lần 2.',
-      '',
-      '',
-      'Khách hẹn tuần sau.',
-      '01/11/2026',
-      'Nam',
-      'mau@example.com',
-      '35',
-      'Hà Nội',
-      '13.000.000',
-      '',
-      '',
-      'Nhân thọ',
-      '',
-      '',
-      '',
-      'Có',
-      'L-001',
     ],
     [
       '',
       '02/11/2026',
       'Trần Thị Mẫu',
       '0900000102',
-      'Giới thiệu',
-      'Giới thiệu',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'Nữ',
-      '',
-      '',
+      'Khách để lại',
       'TP.HCM',
+      'Giới thiệu',
       '',
       '',
       '',
       '',
-      '',
-      '',
-      '',
-      'Chưa',
-      'L-002',
     ],
   ],
 };

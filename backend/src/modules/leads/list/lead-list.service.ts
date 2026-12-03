@@ -190,6 +190,10 @@ export class LeadListService {
       supporting: supported.has(lead.id),
       source: lead.source,
       phoneSource: lead.phoneSource,
+      // Decided 03/12/2026: the list follows the GA's lead file, which also has these three
+      province: lead.province,
+      progressNote: lead.progressNote,
+      updatedAt: lead.updatedAt,
       leadDate: lead.leadDate,
       stage: lead.stage,
       interest: lead.interest,

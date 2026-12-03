@@ -43,6 +43,8 @@ import { AiAutomations1766505600000 } from './1766505600000-ai-automations.js';
 import { ImportCheckpoints1766592000000 } from './1766592000000-import-checkpoints.js';
 import { JobFailures1766678400000 } from './1766678400000-job-failures.js';
 import { JobFailureRetries1766764800000 } from './1766764800000-job-failure-retries.js';
+import { ClientsFileFields1766851200000 } from './1766851200000-clients-file-fields.js';
+import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
 
 /** In order. Listed rather than globbed, so the ESM build loads them without file scanning. */
@@ -93,4 +95,6 @@ export const MIGRATIONS = [
   ImportCheckpoints1766592000000,
   JobFailures1766678400000,
   JobFailureRetries1766764800000,
+  ClientsFileFields1766851200000,
+  ImportAgentFile1766937600000,
 ];

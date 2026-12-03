@@ -6,13 +6,32 @@ export const CLIENT_TIERS = ['Thân thiết', 'Bạc', 'Vàng', 'Kim Cương'] a
 export const MARITAL_STATUSES = ['Độc thân', 'Đã kết hôn', 'Ly hôn'] as const;
 /** MAN-2 */
 export const GENDERS = ['Nam', 'Nữ'] as const;
+
+/**
+ * PDP-3 + CUS-3, changed 03/12/2026: a client's contact data. Only the agent who looks after the
+ * client sees it; a file fills a field only while it is empty, so what the GA typed stays.
+ */
+export const CLIENT_CONTACT_FIELDS = [
+  'phone',
+  'email',
+  'homePhone',
+  'address',
+] as const;
+export type ClientContactField = (typeof CLIENT_CONTACT_FIELDS)[number];
 /** CUS-10 */
 export const PREMIUM_FREQUENCIES = ['Năm', 'Nửa năm', 'Quý', 'Tháng'] as const;
 /**
  * Personal data kept on a policy (decided 25/11/2026): the change history records that it
- * changed, never its value, and the API returns it only through an audited reveal.
+ * changed, never its value, and the API returns it only through an audited reveal. Since
+ * 03/12/2026 the same holds for a client's contact data a file brings (PDP-9).
  */
-export const HIDDEN_FIELDS: ReadonlySet<string> = new Set(['contactAddress']);
+export const HIDDEN_FIELDS: ReadonlySet<string> = new Set([
+  'contactAddress',
+  'phone',
+  'email',
+  'homePhone',
+  'address',
+]);
 /**
  * Decided 26/11/2026: what a GA records about caring for a client. A claim says when and where,
  * never why (PDP-1); a seminar or health check is one the client attended; a gift or visit is care

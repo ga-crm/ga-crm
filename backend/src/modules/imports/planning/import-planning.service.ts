@@ -111,6 +111,7 @@ export class ImportPlanningService {
         },
         new Set(planned.agents?.seen ?? []),
         db,
+        current.agentFile ?? undefined,
       );
       for (const [sheet, result] of Object.entries(planned.success.sheets))
         planned.results.set(sheet, result);

@@ -136,8 +136,8 @@ export class LeadAccess {
   }
 
   /**
-   * PDP-3, changed 27/11/2026: only whoever the lead is assigned to, and the GA director, see its
-   * phone. A lead manager (Admin), a line manager and a supporter get it masked.
+   * PDP-3, changed 03/12/2026: only whoever the lead is assigned to sees its phone. The GA
+   * director, a lead manager (Admin), a line manager and a supporter get it masked.
    */
   seesPhone(actor: Actor, lead: Pick<Lead, 'assignedAgentCode'>): boolean {
     return seesPhoneOf(actor, [lead.assignedAgentCode]);
@@ -148,6 +148,15 @@ export class LeadAccess {
     lead: Pick<Lead, 'assignedAgentCode' | 'phone'>,
   ): string {
     return this.seesPhone(actor, lead) ? lead.phone : maskPhone(lead.phone);
+  }
+
+  /** PDP-3 (03/12/2026): any other contact field of the lead (email, street address), the same way. */
+  contactFor(
+    actor: Actor,
+    lead: Pick<Lead, 'assignedAgentCode'>,
+    value: string | null,
+  ): string | null {
+    return value && !this.seesPhone(actor, lead) ? maskPhone(value) : value;
   }
 
   async requireVisible(
@@ -237,7 +246,11 @@ export class LeadAccess {
     return (await this.supportedBy(other.id, [lead.id], db)).has(lead.id);
   }
 
-  /** LEAD-1: one lead per phone; the conflict names the lead only to someone who may open it. */
+  /**
+   * LEAD-1: one lead per phone. Decided 04/12/2026 (PDP-3): the conflict names the lead only to the
+   * agent who looks after it. Naming it to the GA director or Admin, who open every lead, would let
+   * them find whose customer a number is by typing it.
+   */
   async phoneConflict(
     actor: Actor,
     scope: Scope,
@@ -246,12 +259,7 @@ export class LeadAccess {
   ): Promise<ApiException | null> {
     const existing = await phoneHolder(db, scope.tenantId, phone);
     if (!existing) return null;
-    // LEAD-1: the id is only for someone who may open that lead
-    const codes = await this.access.leadAgentCodes(actor, db);
-    const visible =
-      codes === null ||
-      (!!existing.assigned_agent_code &&
-        codes.includes(existing.assigned_agent_code));
+    const visible = seesPhoneOf(actor, [existing.assigned_agent_code]);
     return new ApiException(
       HttpStatus.CONFLICT,
       ErrorCode.PhoneExists,

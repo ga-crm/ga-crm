@@ -72,8 +72,8 @@ export interface PolicyProduct {
 
 /**
  * Section 18.5. A client is identified by its id (decided 25/11/2026). `successCode` is the
- * insurer's 10-digit client code (DATA-1), kept only so a Success import finds the same person
- * again; no API response or screen carries it.
+ * insurer's 10-digit client code (DATA-1) a Success import finds the same person by. Decided
+ * 03/12/2026 (owner): it shows as "Mã Khách Hàng" to whoever sees the client, and files carry it.
  */
 @Entity('clients')
 export class Client {
@@ -84,6 +84,15 @@ export class Client {
   @Column({ type: 'text' }) nameNorm: string;
   /** CUS-3 */
   @text() phone: string | null;
+  /** Decided 03/12/2026: contact data like the phone (PDP-3); a file only fills it while empty. */
+  @text() email: string | null;
+  @text() homePhone: string | null;
+  @text() address: string | null;
+  /** "thông tin chăm sóc": a free note; may hold health details, so the assistant never reads it. */
+  @text() careInfo: string | null;
+  /** Back on 03/12/2026 (the client file has them), after the decision of 29/11/2026. */
+  @flag() usesDconnect: boolean | null;
+  @time() dconnectLastLoginAt: Date | null;
   // CUS-2: the fields Success sends
   @text() tier: string | null;
   @int() activePolicies: number | null;

@@ -93,6 +93,18 @@ export const PHONE_HIDDEN = '**********';
 export const maskPhone = (_phone: string): string => PHONE_HIDDEN;
 
 /**
+ * PDP-3: history fields that hold a customer's contact data, masked for whoever does not look
+ * after the lead. A merge row keeps the merged lead's number. Decided 04/12/2026: email and street
+ * address too, so nobody reads another seller's customer through the history.
+ */
+export const CONTACT_HISTORY_FIELDS: readonly string[] = [
+  'phone',
+  'merge',
+  'email',
+  'addressLine',
+];
+
+/**
  * IMP-32: the key that matches one customer between the CRM and Success, in the only shape Success
  * files carry phones (`0912***678`). It compares records inside the server and is never shown.
  */

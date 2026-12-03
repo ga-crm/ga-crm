@@ -224,6 +224,22 @@ export class UpdateLeadDto {
   @MaxLength(500)
   lostReason?: string | null;
 
+  /** Decided 03/12/2026: "NGUỒN SĐT" of the GA's lead file is edited on the lead too; null clears it. */
+  @ApiPropertyOptional({ nullable: true, example: 'Xin số' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  phoneSource?: string | null;
+
+  /** Decided 03/12/2026: "TIẾN ĐỘ TƯ VẤN TVV" of the GA's lead file; null clears it. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(4000)
+  progressNote?: string | null;
+
   @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' })
   @IsOptional()
   @Type(() => Date)

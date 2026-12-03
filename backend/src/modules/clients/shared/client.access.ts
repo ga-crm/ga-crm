@@ -47,7 +47,7 @@ export class ClientAccess {
     return { all: false, codes: [actor.agentCode] };
   }
 
-  /** Decided 27/11/2026: a client's phone is for whoever looks after them and the GA director. */
+  /** PDP-3, changed 03/12/2026: a client's phone is only for whoever looks after them. */
   phoneOf(
     actor: Actor,
     client: { phone: string | null; ownerAgentCodes: readonly string[] },
@@ -56,6 +56,25 @@ export class ClientAccess {
     return seesPhoneOf(actor, client.ownerAgentCodes)
       ? client.phone
       : maskPhone(client.phone);
+  }
+
+  /** PDP-3, changed 03/12/2026: the client's contact data as this person may see it. */
+  contactOf(
+    actor: Actor,
+    client: Pick<
+      Client,
+      'phone' | 'email' | 'homePhone' | 'address' | 'ownerAgentCodes'
+    >,
+  ): Pick<Client, 'phone' | 'email' | 'homePhone' | 'address'> {
+    const sees = seesPhoneOf(actor, client.ownerAgentCodes);
+    const shown = (value: string | null) =>
+      value && !sees ? maskPhone(value) : value;
+    return {
+      phone: shown(client.phone),
+      email: shown(client.email),
+      homePhone: shown(client.homePhone),
+      address: shown(client.address),
+    };
   }
 
   /** CMT-5: whether someone (the actor or a user being mentioned) sees this client (CUS-5). */

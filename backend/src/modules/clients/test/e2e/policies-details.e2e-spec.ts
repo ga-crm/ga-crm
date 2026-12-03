@@ -110,23 +110,22 @@ describe('Policy details (e2e)', () => {
     });
   });
 
-  it('reveals the contact address to who sees the client, and audits every reveal (CUS-5, TEN-7)', async () => {
+  it('reveals the contact address to the agent of the client only, and audits every reveal (PDP-3, TEN-7)', async () => {
     const url = `${API}/clients/${clientId}/policies/${POLICY}/contact-address`;
     expect((await fc.get(url).expect(200)).body).toEqual({
       contactAddress: ADDRESS,
     });
-    expect((await head.get(url).expect(200)).body.contactAddress).toBe(
-      ADDRESS,
-    );
     expect(
       await connection.collection('auditEvents').countDocuments({
         action: 'VIEW_CLIENT',
         entity: 'policy',
         entityId: POLICY,
       }),
-    ).toBe(2);
+    ).toBe(1);
 
-    // Admin sees the client but not its contact data (27/11/2026); another GA does not see it
+    // PDP-3 (03/12/2026): the director and Admin see the client but not its contact data;
+    // another GA does not see it at all
+    await head.get(url).expect(403);
     await marketing.get(url).expect(403);
     await head2.get(url).expect(404);
 

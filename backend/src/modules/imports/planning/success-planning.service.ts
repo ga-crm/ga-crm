@@ -47,6 +47,7 @@ interface SuccessInput {
   codeOf: Map<string, string>;
   knownAgents: Set<string>;
   uploader: Awaited<ReturnType<SuccessPlanningService['uploader']>>;
+  agentFile?: string;
   now: Date;
 }
 
@@ -97,6 +98,7 @@ export class SuccessPlanningService {
     rows: SuccessRows,
     fileAgents: ReadonlySet<string>,
     db: EntityManager,
+    agentFile?: string,
   ): Promise<SuccessPlan> {
     const { clients, policies, products, applications } = parsedRows(rows);
     const policyNos = [
@@ -146,6 +148,7 @@ export class SuccessPlanningService {
       codeOf,
       knownAgents,
       uploader,
+      agentFile,
       now: new Date(),
     };
 
@@ -249,6 +252,7 @@ export class SuccessPlanningService {
       ),
       knownAgents: input.knownAgents,
       uploader: input.uploader,
+      agentFile: input.agentFile,
       now: input.now,
     });
   }

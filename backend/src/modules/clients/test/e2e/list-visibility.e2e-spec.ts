@@ -85,6 +85,7 @@ describe('Clients from Success files (e2e)', () => {
     agent: Agent,
     sheets: SheetInput[],
     commit = true,
+    agentFile?: string,
   ) => {
     const { id } = (
       await agent
@@ -100,6 +101,7 @@ describe('Clients from Success files (e2e)', () => {
               : sheets[0]?.name === '07_Activities'
                 ? 'ACTIVITIES'
                 : 'CLIENTS',
+          agentFile,
           sheets: sheets.map(({ name, headers }) => ({ name, headers })),
         })
         .expect(201)
@@ -240,9 +242,10 @@ describe('Clients from Success files (e2e)', () => {
     });
 
     const { body } = await open(head2, '0000000001');
-    expect(JSON.stringify(body)).not.toMatch(/clientCode|successCode/);
+    // Decided 03/12/2026: "Mã Khách Hàng" shows to whoever sees the client
     expect(body.client).toMatchObject({
       id: await clientIdOf('0000000001'),
+      successCode: '0000000001',
       name: 'Nguyễn Văn Khách',
       tier: 'Vàng',
       dob: '1985-05-12',
@@ -250,8 +253,15 @@ describe('Clients from Success files (e2e)', () => {
       birthDayMonth: '12/05',
       manual: false,
     });
-    // Decided 29/11/2026: nothing about D-Connect, DLVN's own app
-    expect(JSON.stringify(body)).not.toMatch(/dconnect/i);
+    // Decided 03/12/2026: the client file's columns are back, D-Connect included; the template's
+    // contact data is masked for the director, who does not look after the client (PDP-3)
+    expect(body.client).toMatchObject({
+      usesDconnect: true,
+      careInfo: 'Khách thích được gọi buổi tối.',
+      phone: '**********',
+      email: '**********',
+      address: '**********',
+    });
     expect(body.policies).toHaveLength(1);
     expect(body.policies[0]).toMatchObject({
       policyNo: '000000001',
@@ -533,5 +543,289 @@ describe('Clients from Success files (e2e)', () => {
     expect(await codesOf(await list(head, { agents: 'ALL', tier: 'Bạc' }))).toEqual(['1000000001']);
     await head.get(`${API}/clients`).query({ tier: 'Đồng' }).expect(400);
     await head.get(`${API}/clients`).query({ agents: 'abc' }).expect(400);
+  });
+
+  describe('the client file (decided 03/12/2026)', () => {
+    const CONTACT_HEADERS = [
+      'Mã Khách Hàng',
+      'Bên Mua BH',
+      'Điện thoại di động',
+      'Email',
+      'Điện Thoại Nhà',
+      'Địa Chỉ',
+      'thông tin chăm sóc',
+      'Thời gian đăng ký eKYC',
+    ];
+
+    it('CUS-3 (changed 03/12/2026): a file fills the contact data a client lacks and never replaces it', async () => {
+      const first = await importFile(fc, [
+        {
+          name: '02_Clients',
+          headers: CONTACT_HEADERS,
+          rows: [
+            [
+              '3000000001',
+              'Khách Có Liên Hệ',
+              '0912300001',
+              'dau@example.com',
+              '',
+              'Số 1 Hà Nội',
+              'Gọi buổi tối',
+              // A9: a date alone is a date-time at 00:00
+              '02/12/2026',
+            ],
+          ],
+        },
+        {
+          name: '03_Policies',
+          headers: POLICY_HEADERS,
+          rows: [policy('300000001', '3000000001', FC)],
+        },
+      ]);
+      expect(first.preview.errorsTotal).toBe(0);
+      const id = await clientIdOf('3000000001');
+      expect(
+        (await fc.get(`${API}/clients/${id}`).expect(200)).body.client,
+      ).toMatchObject({
+        phone: '0912300001',
+        email: 'dau@example.com',
+        address: 'Số 1 Hà Nội',
+      });
+      // The agent types a new number and email; a later file brings other ones and a home phone
+      await fc
+        .patch(`${API}/clients/${id}`)
+        .send({ phone: '0912300002', email: 'tay@example.com' })
+        .expect(204);
+      await importFile(fc, [
+        {
+          name: '02_Clients',
+          headers: CONTACT_HEADERS,
+          rows: [
+            [
+              '3000000001',
+              'Khách Có Liên Hệ',
+              '0912300009',
+              'sau@example.com',
+              '02438000001',
+              'Số 9 Hà Nội',
+              'Gọi buổi sáng',
+              '',
+            ],
+          ],
+        },
+      ]);
+      const { body } = await fc.get(`${API}/clients/${id}`).expect(200);
+      expect(body.client).toMatchObject({
+        phone: '0912300002',
+        email: 'tay@example.com',
+        homePhone: '02438000001',
+        address: 'Số 1 Hà Nội',
+        // Not contact data: the newer file wins, as for every other column
+        careInfo: 'Gọi buổi sáng',
+        successCode: '3000000001',
+      });
+      expect(body.client.ekycRegisteredAt).toBe('2026-12-01T17:00:00.000Z');
+    });
+
+    it('PDP-3 (changed 03/12/2026): only the agent of the client sees its contact data; the history is masked', async () => {
+      const id = await clientIdOf('3000000001');
+      for (const viewer of [head, await as('admin')]) {
+        const { body } = await viewer.get(`${API}/clients/${id}`).expect(200);
+        expect(body.client).toMatchObject({
+          phone: '**********',
+          email: '**********',
+          homePhone: '**********',
+          address: '**********',
+          successCode: '3000000001',
+        });
+        expect(JSON.stringify(body)).not.toMatch(/0912300002|tay@example/);
+      }
+      // PDP-9: the history of a contact field never holds the value in clear
+      const { rows } = await ownerDb().query<{
+        old_value: string | null;
+        new_value: string | null;
+      }>(
+        `SELECT old_value, new_value FROM record_changes
+          WHERE entity_key IN ($1, '3000000001') AND field IN ('phone', 'email', 'homePhone', 'address')`,
+        [id],
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows)
+        for (const value of [row.old_value, row.new_value])
+          // A file's change is '***', a change by hand the masked phone
+          expect([null, '***', '**********']).toContain(value);
+    });
+
+    it('the contract list goes in as the 02_Clients and 03_Policies the import screen builds from it', async () => {
+      // frontend/src/lib/contractFile.ts: the owner's part once per client, a policy per row with
+      // the FC of the file as its agent; the Excel row numbers of the file are kept
+      const { preview, problems, sheetOf } = await importFile(fc, [
+        {
+          name: '02_Clients',
+          headers: [
+            'Mã Khách Hàng',
+            'Bên Mua BH',
+            'Điện thoại di động',
+            'Nhóm Khách Hàng',
+            'Tổng HĐ còn hiệu lực',
+            'Tổng HĐ mất hiệu lực',
+            'Ngày Sinh',
+            'Giới Tính',
+            'Tình Trạng Hôn Nhân',
+            'Email',
+            'Điện Thoại Nhà',
+            'Địa Chỉ',
+            'Sử dụng D-Connect',
+            'Thời gian đăng nhập D-Connect gần nhất',
+            'Đăng ký eKYC',
+            'Thời gian đăng ký eKYC',
+            'thông tin chăm sóc',
+          ],
+          rows: [
+            [
+              '4000000001',
+              'NGUYỄN THỊ MẪU',
+              '0912400001',
+              'Vàng',
+              2,
+              0,
+              '12/05/1985',
+              'Nữ',
+              'Đã kết hôn',
+              'mau@example.com',
+              '',
+              'Hà Nội',
+              'Có',
+              '01/12/2026',
+              'Có',
+              '02/12/2026',
+              'Thích gọi buổi tối',
+            ],
+          ],
+        },
+        {
+          name: '03_Policies',
+          headers: [
+            'Số HĐBH',
+            'Mã KH BMBH',
+            'Bên mua BH',
+            'NĐBH chính',
+            'Tình trạng',
+            'Ngày hiệu lực',
+            'Ngày đáo hạn',
+            'Tỉ lệ chia',
+            'Định kỳ đóng phí',
+            'Phí dự tính định kỳ',
+            'Phí định kỳ/cơ bản định kỳ',
+            'Đã có người thụ hưởng',
+            'Mã đại lý',
+          ],
+          rows: [
+            [
+              // IMP-6: Excel kept the number of the file without its leading zeros
+              8305501,
+              '4000000001',
+              'NGUYỄN THỊ MẪU',
+              'Nguyễn Thị Mẫu',
+              'Đang hiệu lực',
+              '29/09/2026',
+              '29/09/2095',
+              '100%',
+              'Năm',
+              22252000,
+              22252000,
+              'Có',
+              FC,
+            ],
+            [
+              '400000002',
+              '4000000001',
+              'NGUYỄN THỊ MẪU',
+              'Con Mẫu',
+              'Đang hiệu lực',
+              '01/01/2026',
+              '01/01/2046',
+              '100%',
+              'Năm',
+              5000000,
+              5000000,
+              '',
+              FC,
+            ],
+          ],
+        },
+      ]);
+      expect(preview.errorsTotal).toBe(0);
+      expect(problems).toContainEqual(
+        expect.objectContaining({ code: 'padded_key', severity: 'warning' }),
+      );
+      expect(sheetOf('02_Clients')).toMatchObject({ inserted: 1 });
+      expect(sheetOf('03_Policies')).toMatchObject({ inserted: 2 });
+      const id = await clientIdOf('4000000001');
+      const { body } = await fc.get(`${API}/clients/${id}`).expect(200);
+      expect(body.client).toMatchObject({
+        successCode: '4000000001',
+        phone: '0912400001',
+        email: 'mau@example.com',
+        address: 'Hà Nội',
+        careInfo: 'Thích gọi buổi tối',
+        usesDconnect: true,
+        tier: 'Vàng',
+      });
+      expect(
+        body.policies.map((item: { policyNo: string }) => item.policyNo).sort(),
+      ).toEqual(['008305501', '400000002']);
+    });
+
+    it("IMP-16 (decided 03/12/2026): a contract list is one agent's file even when the director uploads it", async () => {
+      // A GA file sets the full split of a shared policy
+      const full = await importFile(head, [
+        {
+          name: '03_Policies',
+          headers: POLICY_HEADERS,
+          rows: [
+            policy('300000051', '3000000051', FC, { split: '60%' }),
+            policy('300000051', '3000000051', PEER, { split: '40%' }),
+          ],
+        },
+      ]);
+      expect(full.preview.errorsTotal).toBe(0);
+
+      // The FC's contract list holds only their share; as a GA file it would be refused
+      const own = [
+        policy('300000051', '3000000051', FC, { split: '60%' }),
+        policy('300000052', '3000000052', FC, { split: '50%' }),
+      ];
+      const asGaFile = await importFile(
+        head,
+        [{ name: '03_Policies', headers: POLICY_HEADERS, rows: own }],
+        false,
+      );
+      expect(asGaFile.problems).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ code: 'split_total' }),
+        ]),
+      );
+      const asList = await importFile(
+        head,
+        [{ name: '03_Policies', headers: POLICY_HEADERS, rows: own }],
+        true,
+        FC,
+      );
+      expect(asList.problems).toEqual([]);
+      expect(asList.sheetOf('03_Policies')).toMatchObject({ inserted: 1 });
+
+      // The other agent of the shared policy stays (IMP-17 ends agents only for a full set)
+      const shared = await connection
+        .collection('policies')
+        .findOne({ policyNo: '300000051' });
+      expect([...(shared?.currentAgentCodes ?? [])].sort()).toEqual(
+        [FC, PEER].sort(),
+      );
+      const half = await connection
+        .collection('policies')
+        .findOne({ policyNo: '300000052' });
+      expect(half?.currentAgentCodes).toEqual([FC]);
+    });
   });
 });

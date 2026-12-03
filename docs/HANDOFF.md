@@ -2,9 +2,19 @@
 
 Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, không ghi nhật ký.
 
-**Cập nhật lần cuối:** 03/12/2026
+**Cập nhật lần cuối:** 04/12/2026
 
 ## Trạng thái hiện tại
+
+- **Nhánh `feature/lead-client-excel` chưa commit gì (04/12/2026).** Mọi thay đổi của ngày 03/12 và 04/12 nằm chưa commit trong worktree `.claude/worktrees/lead-client-excel`, lẫn cả phần của phiên "Thiết kế lại UI khung chat Trợ lý AI". Lần chạy cuối (04/12): integration 552/552, unit 358/358, frontend 181/181, typecheck và lint sạch (backend còn 3 cảnh báo cũ). `main` vẫn chạy quy tắc cũ (Giám đốc GA thấy số, mã khách Success ẩn) cho tới khi nhánh này được merge. App của nhánh chạy ở cổng 4201 / 5174 trên bản sao database `ga_crm_check` (`.claude/launch.json`: `api-check`, `web-api-check`).
+- **Hai file mẫu khách chốt (03/12/2026, nhánh `feature/lead-client-excel`, chưa merge):** bảng Lead và bảng Khách hàng theo đúng `Mẫu danh sách lead.xlsx` (11 cột) và "Danh sách hợp đồng còn hiệu lực cá nhân" (28 cột, mỗi dòng một hợp đồng). Chi tiết ở `docs/decisions.md` mục 2026-12-03. Điểm cần nhớ:
+  - **Chỉ FC phụ trách thấy liên hệ** (số điện thoại, email, điện thoại nhà, địa chỉ) của lead / khách; Giám đốc GA và Admin thấy che (`access/privacy/contact-privacy.rules.ts`, `ClientAccess.contactOf`, `LeadAccess.phoneFor`, `LeadAccess.contactFor`). Ngày 04/12 rà cả API và đóng thêm: email / địa chỉ trên trang lead và trong lịch sử (`CONTACT_HISTORY_FIELDS` ở `lead.rules.ts`), thùng rác lead, tìm khách theo số khi liên kết lead (`lead-link.queries.ts`, Giám đốc GA cũng chỉ ra khách mình phụ trách), `phone_exists` chỉ kèm `leadId` cho FC phụ trách lead đó. Form sửa lead và sửa khách để chỉ đọc ô bị che và chỉ gửi ô đã đổi (`CONTACT_HIDDEN` ở `lib/validation.ts`), để `**********` không ghi đè dữ liệu thật. Test tổng ở `test/sales-privacy.e2e-spec.ts`. Test nào cần mở lead theo số thì tìm trong database rồi mở, như `byPhone` ở `leads/test/e2e/pipeline.e2e-spec.ts`.
+  - **Mã Khách Hàng (`successCode`) nay được trả ra và hiện**; D-Connect lưu lại.
+  - Lead: mẫu 11 cột ở `imports/templates/lead-sheet.data.ts` (cột cũ là `uploadOnly`), tiêu đề chuẩn ở `leads/export/lead-file.constants.ts`, tải về `GET /leads/export.xlsx` (`leads/export/`), sửa được `phoneSource`, `progressNote`.
+  - Khách: `clients` có `email`, `home_phone`, `address`, `care_info`, D-Connect; file chỉ điền liên hệ khi trống (`success-plan.rules.ts`); bảng hợp đồng `GET /clients/contracts`, tải về và file mẫu ở `clients/contracts/`; trang Khách hàng mở ở "Theo hợp đồng" (`components/ContractList.tsx`), chuyển được sang "Theo khách hàng". Từ 04/12/2026 bảng này gom theo bên mua: mỗi dòng một bên mua với "Số HĐ sở hữu", mở ra thấy các hợp đồng; phân trang theo bên mua (`holderPage` trong `contract.queries.ts`); file tải về vẫn mỗi dòng một hợp đồng. Bảng lồng trong dòng mở ra cần quy tắc CSS riêng trong `index.css` (`.data-grid.is-fill .data-grid:not(.is-fill)`), nếu không nó bị ép cao 0.
+  - Nhập file danh sách hợp đồng: trình duyệt đọc và tách thành `02_Clients` + `03_Policies` (`frontend/src/lib/contractFile.ts`), backend không có định dạng nhập mới.
+  - Hàm tải file dùng chung: `common/xlsx.ts` (backend), `api.download` (frontend).
+  - Giao diện 04/12: cột cố định chỉ từ 1024 px, xử lý chung trong `DataTable` (bỏ `fixed` của cột, cột chọn dòng, cột mở dòng khi `useIsMobile`); chữ bị cắt dùng `TruncatedText` (tooltip chỉ hiện khi chữ thật sự bị cắt); `PhoneLine label={false}` cho cột số điện thoại; `PlaceFields ward={false}` cho form Thêm lead; nút "Xem các cột" (`components/TemplatePreview.tsx`, `lib/templatePreview.ts`) đọc chính file mẫu trong trình duyệt, không có API riêng.
 
 - **Đặc tả là v2.1** (`requirement/`, 28 file theo chủ đề). Bản 2.0 và bản sao `spec-v2.1-vi/` đã xóa ngày 14/11/2026. Mã quy tắc và số mục trong code, test và `docs/` đã đổi theo v2.1; đánh số khác bản 2.0 ở LEAD từ 15, USER từ 6, TENANT từ 5, PERM-3 → PERM-4.
 - API `backend` (NestJS 12 + TypeORM 1.x + PostgreSQL 18 trong Docker, cổng 4200, Postgres ở 5433) và frontend React + Vite (cổng 5173) đều chạy được. Frontend và mọi lệnh ở thư mục gốc dùng `backend/`. Cấu trúc thư mục: `backend/` (API, trước 16/11/2026 tên là `backend`), `frontend/`, `infra/`, `scripts/`, `docs/`, `requirement/`. Bản cũ trên MongoDB đã xóa ngày 16/11/2026 (chuyển vào Thùng rác của máy dev, tên `GA-CRM-backend-2026-11-16`), cùng container và volume MongoDB.
@@ -81,6 +91,14 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 - "Người hỗ trợ" của lead (26/11/2026, nhánh `feature/products`, chưa commit): bảng `lead_supporters` (migration `LeadSupporters1764777600000`), `lead-supporters.service.ts`, thẻ "Người hỗ trợ" trên trang lead (`LeadSupporters.tsx`). Người hỗ trợ thấy lead qua `LeadsService.visible` nhưng không làm việc được trên lead nên số điện thoại luôn bị che ở API (PDP-3). Người hỗ trợ cùng làm với người được giao: ghi chú, việc cần làm, góp ý (`requireContributor`, `canContribute`); không sửa lead, không ghi liên hệ. Chủ dự án đã chốt: người hỗ trợ không ghi liên hệ. Cũng trong ngày: huy hiệu hạng khách hàng (`TierBadge.tsx`, token `tier-*`).
 
 ## Việc kế tiếp
+
+**Nhánh `feature/lead-client-excel` (04/12/2026), làm trước:**
+
+1. Commit (tách phần của phiên trợ lý AI nếu cần), chạy `npm run check`, mở PR vào `main`, chờ CI xanh. Merge xong thì `main` mới có quy tắc "chỉ FC phụ trách thấy liên hệ".
+2. Bộ ẩn danh AI (`ai/privacy/pseudonymizer.rules.ts`, `scrub()`) chưa xóa địa chỉ nhà trong ghi chú tự do, dù đầu file nói có.
+3. File danh sách hợp đồng không có ngày đến hạn đóng phí: hợp đồng nhập từ file này không hiện tín hiệu "Đến hạn phí". Hỏi chủ dự án lấy cột này ở đâu.
+4. Đối chiếu 9 cột mới của 03_Policies với file Success thật; hỏi "Phí bảo hiểm cơ bản" có khác "Phí định kỳ/cơ bản định kỳ" không.
+5. Dạng thẻ cho bảng hợp đồng trên điện thoại.
 
 **Trợ lý AI (30/11/2026):**
 

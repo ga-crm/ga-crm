@@ -366,6 +366,7 @@ Trước G3: 12 file nằm ngang hàng (6.199 dòng), `leads.service.ts` 2.789 d
 | `removal/` | Thùng rác, xóa theo PDP-6, khôi phục, gộp lead, dọn sau 30 ngày | LEAD-40, LEAD-41, PDP-6 |
 | `options/` | Danh mục lead (nhu cầu, trạng thái, nguồn...) | OPT-2 đến OPT-5, OPT-8 đến OPT-10, OPT-12, OPT-13 |
 | `import/` | Kế hoạch và ghi lead từ file | IMP-24 đến IMP-29, NOTE-7, mục 12.4 |
+| `export/` | Tải danh sách lead theo bộ lọc thành file 11 cột của mẫu (03/12/2026) | PDP-3, PDP-8, quyết định 03/12/2026 |
 
 Từng file và việc của nó (số dòng ngày 02/12/2026):
 
@@ -501,6 +502,7 @@ Trước bước này: 22 file nằm ngang hàng và một thư mục `infrastru
 |---|---|---|
 | `shared/` | Entity; ai thấy khách, ai thấy số điện thoại, ai sửa được, khách thành của ai khi nhập tay; tính lại liên kết đại lý; mã và danh sách; mặt tiền dạng service cho module khác | CUS-4 đến CUS-6, CUS-8, MAN-3, POL-2, DATA-2 |
 | `list/` | Danh sách khách, tab tín hiệu và số trên tab | CUS-7, CUS-14, SIG-1 |
+| `contracts/` | Bảng hợp đồng (mỗi dòng một hợp đồng, 28 cột của file mẫu), tải về và file mẫu (03/12/2026) | CUS-8, PDP-3, PDP-8, quyết định 03/12/2026 |
 | `profile/` | Thêm khách bằng tay trên một hợp đồng, sửa khách, trang chi tiết khách | MAN-1 đến MAN-8, CUS-9, CUS-15 |
 | `policies/` | Hợp đồng nhập tay: thêm, sửa, xóa; xem địa chỉ liên hệ (có audit); hợp đồng trên trang sản phẩm | POL-1 đến POL-7, PRD-1 đến PRD-4, TENANT-5 |
 | `assignment/` | Phân công khách hàng, yêu cầu Chủ GA duyệt | ASG-1 đến ASG-7, NTF-2 |

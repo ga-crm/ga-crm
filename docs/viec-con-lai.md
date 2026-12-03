@@ -10,8 +10,8 @@ Làm xong việc nào thì xóa dòng đó ở đây và ghi "Xong" ở [ROADMAP
 |---|---|---|---|
 | 1 | Lát 8b: yêu cầu của chủ thể dữ liệu (PDP-6) | Ghi nhận yêu cầu xuất / xóa của một lead hoặc khách; xuất mọi dữ liệu về người đó (JSON, có audit); xóa lead dùng lại `mode: PDP` của lát 3b | Xóa khách nhập từ Success cần hỏi Product Owner trước, vì file Success sau có thể nhập lại khách đó |
 | 2 | Lát 8c: danh mục sản phẩm và xuất dữ liệu GA | Nạp danh mục 11_Products (TENANT-5, `GET/POST /platform/products`); gợi ý chương trình bảo hiểm (câu 12c); xuất toàn bộ dữ liệu khi GA rời nền tảng (TENANT-6) | Quy trình duyệt quy tắc phù hợp sản phẩm còn chờ (mục 26, câu 3) |
-| 3 | Lát 8d: gia cố | Correlation id trong log, `Idempotency-Key`, kiểm thử tải (k6), CI, Playwright | CI cần biến thư mục thành git repo (hiện chưa có commit nào) |
-| 4 | Hạ tầng giai đoạn 3: việc chạy nền | BullMQ + worker cho vòng nhắc việc, nhập / xuất file, dọn `form_hits` và `import_rows`; chạy tiếp lần nhập lớn bị ngắt (hiện chỉ đóng lại); thông báo trong chuông khi nhập xong (NTF-2) | Ghi theo lô hiện chạy trong tiến trình API (decisions.md, mục "Nhập file lớn theo lô") |
+| 3 | Lát 8d: gia cố | Correlation id trong log, `Idempotency-Key`, kiểm thử tải (k6), CI, Playwright | CI đã có (`.github/workflows/ci.yml`, ghi chú cập nhật 04/12/2026); `Idempotency-Key` đã có bảng (`core/persistence/idempotency-key.entity.ts`), cần rà xem đã phủ những route nào. Còn correlation id, k6, Playwright |
+| 4 | Hạ tầng giai đoạn 3: việc chạy nền | BullMQ + worker cho vòng nhắc việc, nhập / xuất file, dọn `form_hits` và `import_rows`; chạy tiếp lần nhập lớn bị ngắt (hiện chỉ đóng lại); thông báo trong chuông khi nhập xong (NTF-2) | BullMQ, worker và worker-heavy cho nhập file đã làm ở G7 (03/12/2026, ROADMAP mục "Tái cấu trúc backend"); cần rà lại dòng này để bỏ phần đã xong |
 | 5 | Test bắt buộc số 1 (mục 23.2) | Chứng minh GA-1 nhận 404 với mọi tài nguyên của GA-2, không chỉ người dùng | Nhiều module đã có test TEN-7 riêng; cần một bộ quét đủ mọi đường dẫn |
 
 ## 1b. Lỗi tìm thấy khi audit mã nguồn 17/11/2026
@@ -20,12 +20,23 @@ Ba lỗi mức cao và 11 lỗi mức trung bình đã sửa ngày 17/11/2026 (d
 
 | Mức | Chỗ | Lỗi | Hướng sửa |
 |---|---|---|---|
-| Trung bình | `leads/leads.service.ts` lỗi trùng số | Trả `leadId` khi trùng số, quản lý tuyến dò được số đã che | Product Owner quyết: LEAD-1 yêu cầu trả, PDP-3 yêu cầu che |
+| ~~Trung bình~~ | `leads/shared/lead.access.ts` lỗi trùng số | Trả `leadId` khi trùng số, người không phụ trách dò được số đã che | **Đã quyết và sửa 04/12/2026:** `phone_exists` chỉ kèm `leadId` cho FC phụ trách lead đó (nhánh `feature/lead-client-excel`) |
 | Trung bình | `auth/login-guard.service.ts` | 5 lần sai mỗi phút chặn cả mật khẩu đúng, nên ai có khoảng 30 địa chỉ IPv4 giữ được một email bị khóa liên tục (đã ghi nhận ngày 05/11 là chấp nhận) | Cân nhắc khi có Redis: giới hạn theo tài khoản chỉ đếm IP chưa từng đăng nhập thành công |
 | Thấp | Frontend `lib/spreadsheet.ts` | Đọc file vẫn chạy trên luồng chính; file 20.000 dòng hợp lệ làm tab khựng vài giây | Chuyển sang Web Worker |
 | Thấp | Nhiều chỗ | Quyền `crm_platform` trên mọi bảng; file chat 50 MB nạp trước khi kiểm tra thành viên; không giới hạn bắt tay socket; công việc không đi theo lead khi phân công lại; `import_errors` không giới hạn; nhãn audit còn mã nội bộ; URL lịch sai ngày làm vỡ trang; id chưa mã hóa trong đường dẫn API; `uuid` cũ trong `exceljs` | Gom vào lát 8d |
 
-Cần Product Owner quyết: Admin có được đặt lại MFA của Chủ GA không (`test/mfa.e2e-spec.ts` hiện khẳng định là được); có trả `leadId` khi trùng số không.
+Cần Product Owner quyết: Admin có được đặt lại MFA của Giám đốc GA không (`test/mfa.e2e-spec.ts` hiện khẳng định là được).
+
+## 1c. Phát sinh ngày 04/12/2026 (nhánh `feature/lead-client-excel`)
+
+| Việc | Nội dung | Ghi chú |
+|---|---|---|
+| Commit nhánh | Mọi thay đổi 03-04/12 chưa commit, lẫn phần của phiên trợ lý AI; commit, `npm run check`, PR, CI | `main` chạy quy tắc liên hệ cũ cho tới khi merge |
+| Ẩn danh AI | `scrub()` trong `ai/privacy/pseudonymizer.rules.ts` chưa xóa địa chỉ nhà trong ghi chú tự do | Đầu file nói có xóa địa chỉ |
+| Hạn đóng phí | File danh sách hợp đồng không có ngày đến hạn đóng phí, nên hợp đồng từ file này không có tín hiệu "Đến hạn phí" | Hỏi chủ dự án nguồn của cột này |
+| Cột 03_Policies | 9 cột thêm ngày 25/11 chưa đối chiếu file Success thật; "Phí bảo hiểm cơ bản" có khác "Phí định kỳ/cơ bản định kỳ" không | Câu hỏi mở I2 |
+| Điện thoại | Bảng hợp đồng trên điện thoại vẫn cuộn ngang, chưa có dạng thẻ | |
+| Chấp nhận | Lỗi `phone_exists` vẫn cho biết số đã là lead của ai đó (không nói của ai); gợi ý liên kết báo "trùng số" không hiện số; cảnh báo khi nhập file lead | Hệ quả của LEAD-1 (mỗi số một lead) |
 
 ## 2. Việc nhỏ còn sót
 

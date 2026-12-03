@@ -29,6 +29,10 @@ import {
   updateClientRow,
 } from './client-profile.queries.js';
 import { placeOnPolicy } from './client-profile.rules.js';
+import { CLIENT_CONTACT_FIELDS } from '../shared/client.constants.js';
+
+const isContact = (field: string): boolean =>
+  (CLIENT_CONTACT_FIELDS as readonly string[]).includes(field);
 
 /** The client fields a person enters; everything else is worked out or comes from Success. */
 const CLIENT_FIELDS = [
@@ -42,6 +46,11 @@ const CLIENT_FIELDS = [
   'ekycRegistered',
   'ekycRegisteredAt',
   'idUpdated',
+  // Decided 03/12/2026: the client file's contact data and care note
+  'email',
+  'homePhone',
+  'address',
+  'careInfo',
 ] as const;
 
 /** Sections 10.5 and 10.6: clients entered and edited by hand. */
@@ -264,14 +273,14 @@ export class ClientProfileService {
           entity: 'client',
           entityKey: client.id,
           field,
-          // PDP-9: never a phone number in clear in the history either
+          // PDP-9: never contact data in clear in the history either (03/12/2026: all of it)
           oldValue:
-            field === 'phone' && record.phone
-              ? maskPhone(record.phone as string)
+            isContact(field) && record[field]
+              ? maskPhone(record[field] as string)
               : fieldText(record[field]),
           newValue:
-            field === 'phone' && set.phone
-              ? maskPhone(set.phone as string)
+            isContact(field) && set[field]
+              ? maskPhone(set[field] as string)
               : fieldText(set[field]),
         }));
       if (changes.length === 0) return;

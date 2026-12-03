@@ -176,7 +176,7 @@ describe('Lead supporters (e2e)', () => {
     );
   });
 
-  it('PDP-3: a supporter sees every field but the phone, wherever the lead is returned', async () => {
+  it('PDP-3: a supporter sees every field but the contact data (phone, email, address), wherever the lead is returned', async () => {
     // The assignee and a lead manager see the number
     expect(
       (await um.get(`${API}/leads/${leadId}`).expect(200)).body.lead.phone,
@@ -186,7 +186,8 @@ describe('Lead supporters (e2e)', () => {
     expect(detail.lead).toMatchObject({
       fullName: 'Khách Cần Hỗ Trợ',
       phone: MASKED,
-      email: 'khach@example.com',
+      // Decided 04/12/2026: the email is contact data like the phone
+      email: MASKED,
       assignedAgentCode: UM,
     });
     expect(detail).toMatchObject({

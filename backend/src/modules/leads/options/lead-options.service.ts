@@ -16,6 +16,8 @@ import {
   findOption,
   insertOptionsOnce,
   isShown,
+  labelNorms,
+  lastSortOrder,
   saveOptions,
   sourceOptions,
   usedSources,
@@ -252,6 +254,57 @@ export class LeadOptionsService {
         );
     }
     return codes;
+  }
+
+  /**
+   * Decided 03/12/2026: the phone sources ("NGUỒN SĐT") a file carries join the GA's list, so the
+   * lead form and the list filter offer them. The lead keeps the text as written; a label the GA
+   * already has (any case or marks) is not added twice.
+   */
+  async registerPhoneSources(
+    scope: Scope,
+    userId: string | null,
+    labels: readonly string[],
+    db: EntityManager,
+  ): Promise<void> {
+    const known = new Set(await labelNorms(db, scope, 'phone_source'));
+    let sortOrder = (await lastSortOrder(db, scope, 'phone_source')) ?? 0;
+    const added: Partial<LeadOption>[] = [];
+    for (const raw of labels) {
+      const label = raw.trim();
+      const norm = normalizeName(label);
+      if (!label || known.has(norm)) continue;
+      known.add(norm);
+      added.push({
+        tenantId: scope.tenantId,
+        kind: 'phone_source',
+        code: label,
+        label,
+        labelNorm: norm,
+        isOpportunity: false,
+        isFinal: false,
+        active: true,
+        sortOrder: ++sortOrder,
+        builtIn: false,
+      });
+    }
+    if (added.length === 0) return;
+    for (const option of await saveOptions(db, added))
+      await this.audit.record(
+        {
+          tenantId: scope.tenantId,
+          userId,
+          action: AuditAction.Create,
+          entity: 'lead_option',
+          entityId: option.id,
+          meta: {
+            kind: 'phone_source',
+            code: option.code,
+            label: option.label,
+          },
+        },
+        db,
+      );
   }
 
   /** IMP-25 + OPT-10: the active interest and care labels a GA writes in its files, by code. */

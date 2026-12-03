@@ -152,6 +152,15 @@ export class CreateImportDto {
   @ValidateNested()
   @Type(() => LeadMappingDto)
   mapping?: LeadMappingDto;
+
+  @ApiPropertyOptional({
+    example: '00100004',
+    description:
+      'SUCCESS / CLIENTS: mã FC của file "Danh sách hợp đồng còn hiệu lực cá nhân" (dòng "FC: mã - tên"). Tỉ lệ chia được kiểm tra như file của một FC (IMP-16).',
+  })
+  @IsOptional()
+  @Matches(/^\d{1,20}$/)
+  agentFile?: string;
 }
 
 class ImportRowDto {

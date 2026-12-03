@@ -3,6 +3,7 @@ import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import { ownerDb } from '../../../../../test/support/owner-db.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -83,8 +84,17 @@ describe('Lead address (e2e)', () => {
       province: 'Hà Nội',
       wardCode: '00004',
       wardName: 'Ba Đình',
-      addressLine: '12 Phố Mẫu',
+      // PDP-3 (04/12/2026): the street address is contact data; Admin does not look after the lead
+      addressLine: '**********',
     });
+    const stored = async () =>
+      (
+        await ownerDb().query<{ address_line: string | null }>(
+          'SELECT address_line FROM leads WHERE id = $1',
+          [id],
+        )
+      ).rows[0]?.address_line;
+    expect(await stored()).toBe('12 Phố Mẫu');
 
     const refused = async (body: Record<string, unknown>, path: string) => {
       const res = await create(marketing, body).expect(400);
@@ -107,8 +117,9 @@ describe('Lead address (e2e)', () => {
       provinceCode: '79',
       provinceName: 'Hồ Chí Minh',
       wardCode: null,
-      addressLine: '12 Phố Mẫu',
+      addressLine: '**********',
     });
+    expect(await stored()).toBe('12 Phố Mẫu');
     const history = (await marketing.get(`${API}/leads/${id}`).expect(200))
       .body.history as { field: string; oldValue: string; newValue: string }[];
     expect(history).toContainEqual(

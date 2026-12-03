@@ -18,6 +18,7 @@ import {
 import type { LeadTask } from '../activity/lead-task.types.js';
 import {
   canLinkLead,
+  CONTACT_HISTORY_FIELDS,
   hasNewComment,
   isOverdue,
   maskPhone,
@@ -212,7 +213,8 @@ export class LeadDetailService {
       id: lead.id,
       fullName: lead.fullName,
       phone: this.leadAccess.phoneFor(actor, lead),
-      email: lead.email,
+      // PDP-3 (03/12/2026): email and street address are contact data like the phone
+      email: this.leadAccess.contactFor(actor, lead, lead.email),
       gender: lead.gender,
       dob: lead.dob,
       age: lead.age,
@@ -238,7 +240,7 @@ export class LeadDetailService {
       provinceName: this.geo.province(lead.provinceCode)?.name ?? null,
       wardCode: lead.wardCode,
       wardName: this.geo.ward(lead.wardCode)?.name ?? null,
-      addressLine: lead.addressLine,
+      addressLine: this.leadAccess.contactFor(actor, lead, lead.addressLine),
       followUp10d: lead.followUp10d,
       followUp15d: lead.followUp15d,
       followUp20d: lead.followUp20d,
@@ -307,12 +309,13 @@ export class LeadDetailService {
         doneBy: item.doneBy,
       })),
       history: history.map((item) => {
-        // LEAD-20 + PDP-3: a merge row keeps the merged lead's number, so it is masked too.
+        // LEAD-20 + PDP-3: a merge row keeps the merged lead's number, so it is masked too, as are
+        // the old and new email and street address (decided 04/12/2026).
         // CUS-5 + PDP-4: the linked client's name only for someone who sees client pages
         const mask = (value: string | null) =>
           !value
             ? value
-            : (item.field === 'phone' || item.field === 'merge') &&
+            : CONTACT_HISTORY_FIELDS.includes(item.field) &&
                 !this.leadAccess.seesPhone(actor, lead)
               ? maskPhone(value)
               : item.field === 'client' && !seesClients
