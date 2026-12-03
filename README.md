@@ -76,7 +76,7 @@ Cần cài sẵn:
 | Node.js        | 22 trở lên      | `node -v`          |
 | Docker Desktop | Đang mở và chạy | `docker -v`        |
 
-Các cổng `4200`, `5173`, `5433`, `6380` và `9100` phải đang trống.
+Các cổng `4200`, `5173`, `5433`, `6380`, `6381` và `9100` phải đang trống.
 
 Mở terminal và vào thư mục dự án:
 
@@ -94,7 +94,7 @@ npm run setup
 
 ### Bước 3: Bật database
 
-Lệnh này chạy PostgreSQL 18, Valkey (Redis) và MinIO (kho file chuẩn S3, cổng 9100, cho file gửi trong chat) trong Docker và chờ tới khi sẵn sàng. PostgreSQL dùng cổng 5433, để không đụng PostgreSQL khác có thể đang chạy ở 5432; Valkey dùng cổng 6380 và chuyển sự kiện realtime (chuông thông báo cập nhật ngay).
+Lệnh này chạy PostgreSQL 18, Valkey (Redis) và MinIO (kho file chuẩn S3, cổng 9100, cho file gửi trong chat) trong Docker và chờ tới khi sẵn sàng. PostgreSQL dùng cổng 5433, để không đụng PostgreSQL khác có thể đang chạy ở 5432; Valkey dùng cổng 6380 và chuyển sự kiện realtime (chuông thông báo cập nhật ngay); Valkey thứ hai ở cổng 6381 giữ hàng đợi việc nền của worker.
 
 ```bash
 npm run db:up
@@ -125,6 +125,14 @@ Terminal thứ hai chạy frontend:
 ```bash
 npm run dev:web
 ```
+
+Nếu cần việc nền (nhắc việc, thông báo tin nhắn chưa đọc, việc AI tự làm) và **mọi thông báo trên chuông** (giao lead, bình luận, @nhắc tên, lời mời được nhận...), mở thêm terminal thứ ba chạy worker. Không chạy worker thì app vẫn dùng được, chỉ là các việc nền không xảy ra và chuông không có thông báo mới (yêu cầu thông báo nằm chờ trong bảng `outbox`, worker chạy lên sẽ gửi bù):
+
+```bash
+npm run dev:worker
+```
+
+Thông báo tức thời, trạng thái trực tuyến và "đang gõ" đi qua WebSocket. Trên máy dev, `npm run dev:api` tự giữ WebSocket nên không cần thêm gì. Production chạy WebSocket ở một tiến trình riêng (realtime); muốn thử như vậy trên máy dev, thêm `REALTIME_IN_API=false` vào `.env`, khởi động lại hai terminal trên, rồi mở thêm một terminal chạy `npm run dev:realtime`.
 
 ### Bước 6: Mở trình duyệt và đăng nhập
 

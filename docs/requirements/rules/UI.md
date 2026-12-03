@@ -24,7 +24,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:58`
 
 Nguồn: `requirement/03-quy-tac-chung.md:59`
 
-Đã trích dẫn trong: `backend/src/modules/audit/audit.service.ts`, `backend/test/auth.e2e-spec.ts`, `frontend/src/pages/AuditPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/audit/test/e2e/viewer.e2e-spec.ts`, `backend/src/modules/audit/viewer/audit-event.view.ts`, `backend/src/modules/audit/viewer/audit-people.service.ts`, `backend/src/modules/audit/viewer/audit-viewer.service.ts`, `backend/src/modules/users/shared/user-hooks.queries.ts`, `frontend/src/pages/AuditPage.tsx`
 
 - **UI-3** Mọi dòng lịch sử, ghi chú, góp ý, thay đổi đều hiện ai làm và khi nào.
 

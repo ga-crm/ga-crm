@@ -1,23 +1,16 @@
 import { Global, Module } from '@nestjs/common';
-import { AuthModule } from '../auth/auth.module.js';
-import { ChatModule } from '../chat/chat.module.js';
-import { RealtimeGateway } from './realtime.gateway.js';
-import { RealtimeService } from './realtime.service.js';
+import { RealtimeGateway } from './gateway/realtime.gateway.js';
+import { SocketHooksService } from './gateway/socket-hooks.service.js';
+import { RealtimeService } from './publisher/realtime.service.js';
 
 /**
  * Section 9: pushes events to browsers. Global, because any module may announce a committed
- * change, including AuthModule, which the gateway itself needs for the handshake.
+ * change. The gateway depends on nothing but this module: auth, presence and chat register what it
+ * asks of them through SocketHooksService.
  */
 @Global()
 @Module({
-  providers: [RealtimeService],
-  exports: [RealtimeService],
+  providers: [RealtimeService, SocketHooksService, RealtimeGateway],
+  exports: [RealtimeService, SocketHooksService],
 })
 export class RealtimeModule {}
-
-/** The Socket.IO gateway; separate so RealtimeModule depends on nothing but the database. PresenceModule is global. */
-@Module({
-  imports: [AuthModule, ChatModule],
-  providers: [RealtimeGateway],
-})
-export class RealtimeGatewayModule {}

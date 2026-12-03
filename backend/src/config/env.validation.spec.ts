@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
-import { validateEnv } from './env.validation.js';
+import { socketsInApi, validateEnv } from './env.validation.js';
 
 const BASE = {
   NODE_ENV: 'development',
@@ -76,5 +76,27 @@ describe('Environment', () => {
     ).toThrow(/REDIS_URL/);
     expect(validateEnv({ ...BASE, REDIS_URL: '' }).REDIS_URL).toBeUndefined();
     expect(() => validateEnv({ ...BASE, REDIS_URL: 'http://x' })).toThrow(/REDIS_URL/);
+  });
+
+  it('stage 4: the API keeps the sockets outside production unless told otherwise', () => {
+    const env = (extra: Record<string, string>) =>
+      validateEnv({ ...BASE, ...SECRETS, ...extra });
+    expect(socketsInApi(env({}))).toBe(true);
+    expect(socketsInApi(env({ NODE_ENV: 'test' }))).toBe(true);
+    expect(socketsInApi(env({ NODE_ENV: 'production' }))).toBe(false);
+    expect(socketsInApi(env({ REALTIME_IN_API: '' }))).toBe(true);
+    expect(socketsInApi(env({ REALTIME_IN_API: 'false' }))).toBe(false);
+    expect(
+      socketsInApi(env({ NODE_ENV: 'production', REALTIME_IN_API: 'true' })),
+    ).toBe(true);
+    expect(env({}).REALTIME_PORT).toBe(4201);
+    expect(env({ REALTIME_PORT: '4300' }).REALTIME_PORT).toBe(4300);
+    expect(() => env({ REALTIME_IN_API: 'yes' })).toThrow(/REALTIME_IN_API/);
+  });
+
+  it('stage 4: sockets in another process need Redis to reach them', () => {
+    expect(() =>
+      validateEnv({ ...BASE, REDIS_URL: '', REALTIME_IN_API: 'false' }),
+    ).toThrow(/REALTIME_IN_API=false needs REDIS_URL/);
   });
 });

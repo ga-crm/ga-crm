@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:60`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/test/manual-clients.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/policies/client-policies.controller.ts`, `backend/src/modules/clients/policies/policy-create.service.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
 
 - **POL-1** "Thêm hợp đồng" (trên form thêm khách hàng và trên trang khách hàng): chỉ người sở hữu khách (CUS-6). Quản lý thấy khách tuyến dưới nhưng không thêm hợp đồng được → `403 client_not_yours`; khách ngoài scope → `404`.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:60`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:61`
 
-Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/test/manual-clients.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/policies/policy-create.service.ts`, `backend/src/modules/clients/policies/policy.dto.ts`, `backend/src/modules/clients/policies/policy.queries.ts`, `backend/src/modules/clients/policies/policy.rules.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/shared/client.access.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
 
 - **POL-2** Trường hợp đồng: Số HĐBH (**đúng 9 chữ số**, chưa có trong GA → `409 policy_exists`), trạng thái hiệu lực (bắt buộc), ngày hiệu lực, ngày đáo hạn, định kỳ đóng phí (Năm, Nửa năm, Quý, Tháng), phí định kỳ / cơ bản (bắt buộc), ngày đến hạn đóng phí, phí dự tính, phí chưa đóng, nợ APL, đã có người thụ hưởng, mã + tên người được bảo hiểm chính (để trống = chính khách hàng), đại lý phục vụ (phải trong scope; để trống = người nhập hoặc đại lý của khách → `400 agent_required` / `agent_not_found`), các chương trình (tối đa 20, 10.7).
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:61`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:62`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-rules.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/policies/client-policies.controller.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/policies/policy-create.service.ts`, `backend/src/modules/clients/policies/policy.rules.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`
 
 - **POL-3** Một hợp đồng nhập tay ghi: hợp đồng; một đại lý với **100%, là đại lý phục vụ**; liên kết PO (khách hàng) và LI (người được bảo hiểm chính); một dòng sản phẩm cho mỗi chương trình; chương trình bảo hiểm cho người khác có mã khách thì thêm liên kết LI nguồn PRODUCT. Hợp đồng đưa khách vào sổ của đại lý phục vụ (CUS-4).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:62`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:63`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/test/manual-clients.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/policies/client-policies.controller.ts`, `backend/src/modules/clients/policies/policy-update.service.ts`, `backend/src/modules/clients/policies/policy.queries.ts`, `backend/src/modules/clients/policies/policy.rules.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `frontend/src/components/ClientForms.tsx`
 
 - **POL-4** "Sửa hợp đồng": sửa các cột của hợp đồng; **các dòng chương trình bị thay toàn bộ** bằng các dòng form đang hiện (đây là cách sửa thẻ "Quyền lợi bảo hiểm", vì thẻ được tính từ số tiền bảo hiểm của các chương trình, không lưu riêng); liên kết PO / LI được ghi lại (phòng khi đổi người được bảo hiểm). **Không sửa được** Số HĐBH (khóa) và đại lý phục vụ (đại lý của hợp đồng do Success quyết). Hợp đồng phải thuộc đúng khách đang xem → nếu không `404`.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:63`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:64`
 
-Đã trích dẫn trong: `backend/src/modules/imports/success-plan.spec.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
 
 - **POL-5** Lần nhập 03_Policies / 04_Policy_Products sau cập nhật đúng hợp đồng theo Số HĐBH và ghi đè các cột sheet có; các trường GA tự quản lý trên dòng chương trình không bị ghi đè (10.7).
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:64`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:65`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/policies/policy-create.service.ts`
 
 - **POL-6** Có audit (`CREATE` / `UPDATE policy`).
 
@@ -56,6 +56,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:65`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:66`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/clients/client-rules.spec.ts`, `backend/src/modules/clients/client-rules.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/test/client-assign.e2e-spec.ts`, `backend/test/policy-delete.e2e-spec.ts`, `frontend/src/components/PolicyDetail.tsx`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/modules/clients/policies/client-policies.controller.ts`, `backend/src/modules/clients/policies/policy-update.service.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/policies-delete.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `frontend/src/components/PolicyDetail.tsx`, `frontend/src/lib/types.ts`, `frontend/src/pages/ClientDetailPage.tsx`
 
 - **POL-7** **OPEN**: có cho xóa hợp đồng nhập tay sai không (đề xuất: chỉ khi chưa có lần nhập nào chạm vào, có audit; hợp đồng đã khớp với Success không xóa được).

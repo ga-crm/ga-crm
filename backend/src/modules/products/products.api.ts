@@ -1,0 +1,10 @@
+/**
+ * The face of the products module (docs/kien-truc-backend.md, section 6.1): what other modules may
+ * use. Import from here, never from a file inside the module.
+ */
+export { ProductCatalogService } from './catalog/product-catalog.service.js';
+export type { ProductPageReader } from './catalog/product-catalog.service.js';
+export { toProductView } from './catalog/product.view.js';
+export { ProductsService } from './catalog/products.service.js';
+export { PRODUCT_KEY, PRODUCT_ROLES } from './shared/product.constants.js';
+export { ProductsModule } from './products.module.js';

@@ -1,0 +1,39 @@
+# systemd unit of the worker (background jobs: BullMQ processors and schedulers, docs/thiet-ke-he-thong.md
+# section 8), installed by setup-server.sh as /etc/systemd/system/ga-crm-worker.service.
+[Unit]
+Description=GA CRM worker
+# PostgreSQL and both Valkeys run in Docker; until they answer, the worker waits or is restarted
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The same user as the API: reads /opt/ga-crm/.env through its group, never in the docker group
+User=gacrm-api
+Group=gacrm
+WorkingDirectory=/opt/ga-crm/current/backend
+Environment=NODE_ENV=production
+# Every queue of the worker process (src/core/queue/queues.ts); no HTTP port
+ExecStart=/usr/bin/node dist/worker.js
+Restart=always
+RestartSec=5
+# Section 8.2: on SIGTERM running jobs finish before the connections close. An AI round can take
+# minutes; one cut off by the timeout is picked up again (BullMQ stalled jobs, notice_keys).
+KillSignal=SIGTERM
+TimeoutStopSec=90
+
+# Sandbox: the worker writes nothing to disk either
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0027
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target

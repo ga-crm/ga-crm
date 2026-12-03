@@ -1,0 +1,114 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { MAX_FILES } from '../files/chat-files.rules.js';
+import { BODY_MAX } from '../shared/chat.rules.js';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class SendMessageDto {
+  @ApiProperty({
+    description: 'Do trình duyệt tạo; gửi lại cùng giá trị thì vẫn là một tin',
+  })
+  @IsUUID()
+  clientMsgId: string;
+
+  @ApiPropertyOptional({
+    maxLength: BODY_MAX,
+    description: 'Có thể trống khi tin chỉ gồm file',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(BODY_MAX)
+  body?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'File đã tải lên cuộc trò chuyện này (POST .../files), tối đa 5',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_FILES)
+  @IsUUID(undefined, { each: true })
+  fileIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Người được @nhắc tên (chỉ trong nhóm)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  mentions?: string[];
+}
+
+export class EditMessageDto {
+  @ApiProperty({ maxLength: BODY_MAX })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(BODY_MAX)
+  body: string;
+}
+
+export class MarkReadDto {
+  @ApiProperty({ description: 'Đã đọc tới tin số này' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  seq: number;
+}
+
+export class MessagesQueryDto {
+  @ApiPropertyOptional({ description: 'Các tin trước tin số này (cuộn lên)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  before?: number;
+
+  @ApiPropertyOptional({
+    description: 'Các tin sau tin số này (lấy bù khi kết nối lại)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  after?: number;
+
+  @ApiPropertyOptional({ default: 50, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 50;
+}
+
+export class SearchQueryDto {
+  @ApiProperty({
+    minLength: 2,
+    description: 'Từ cần tìm; không phân biệt dấu và hoa thường',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  q: string;
+}

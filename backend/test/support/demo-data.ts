@@ -3,17 +3,17 @@ import { Role } from '../../src/common/rbac.js';
 import { normalizeName } from '../../src/common/normalize.js';
 import { PlatformDb } from '../../src/core/tenancy/platform-db.js';
 import { TenantDb } from '../../src/core/tenancy/tenant-db.js';
-import { LeadOptionsService } from '../../src/modules/leads/lead-options.service.js';
-import { Product } from '../../src/modules/products/product.entity.js';
-import { AgentsService } from '../../src/modules/agents/agents.service.js';
+import { LeadOptionsService } from '../../src/modules/leads/options/lead-options.service.js';
+import { Product } from '../../src/modules/products/shared/product.entities.js';
+import { AgentTreeService } from '../../src/modules/agents/tree/agent-tree.service.js';
 import {
-  Agent,
   AGENT_STATUSES,
   type AgentRank,
-} from '../../src/modules/agents/infrastructure/agent.entity.js';
-import { Tenant } from '../../src/modules/tenants/infrastructure/tenant.entity.js';
-import { TenantsService } from '../../src/modules/tenants/tenants.service.js';
-import { UsersService } from '../../src/modules/users/users.service.js';
+} from '../../src/modules/agents/shared/agent.constants.js';
+import { Agent } from '../../src/modules/agents/shared/agent.entities.js';
+import { Tenant } from '../../src/modules/tenants/shared/tenant.entities.js';
+import { TenantRegistryService } from '../../src/modules/tenants/tenants.api.js';
+import { UserLifecycleService } from '../../src/modules/users/lifecycle/user-lifecycle.service.js';
 
 const HIERARCHY: {
   key: string;
@@ -141,9 +141,9 @@ export async function seedDemoData(
   password: string,
   targets: readonly DemoGa[] = DEMO_TENANTS,
 ): Promise<string[]> {
-  const tenants = app.get(TenantsService);
-  const users = app.get(UsersService);
-  const agents = app.get(AgentsService);
+  const tenants = app.get(TenantRegistryService);
+  const users = app.get(UserLifecycleService);
+  const agents = app.get(AgentTreeService);
   const leadOptions = app.get(LeadOptionsService);
   const tenantDb = app.get(TenantDb);
   const platformDb = app.get(PlatformDb);

@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/15-thong-bao.md:3`
 
-Đã trích dẫn trong: `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/notifications/notifications.controller.ts`, `backend/src/modules/notifications/notifications.service.ts`, `backend/test/realtime.e2e-spec.ts`, `frontend/src/components/AppShell.tsx`, `frontend/src/components/NotificationBell.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/realtimeStatus.ts`, `frontend/src/pages/NotificationSettingsPage.tsx`, `frontend/src/pages/NotificationsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/inbox/inbox.service.ts`, `backend/src/modules/notifications/inbox/notifications.controller.ts`, `backend/src/modules/notifications/shared/notification.rules.ts`, `backend/src/modules/notifications/test/e2e/inbox.e2e-spec.ts`, `backend/src/modules/realtime/test/e2e/gateway.e2e-spec.ts`, `backend/test/realtime-process.e2e-spec.ts`, `backend/test/worker.e2e-spec.ts`, `frontend/src/components/AppShell.tsx`, `frontend/src/components/NotificationBell.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/realtimeStatus.ts`, `frontend/src/pages/NotificationSettingsPage.tsx`, `frontend/src/pages/NotificationsPage.tsx`
 
 - **NTF-1** Kênh: trong app (chuông có số chưa đọc và danh sách), web push (PWA, bật theo thiết bị), email tóm tắt (hằng ngày, tùy chọn). Zalo OA: sau này.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/15-thong-bao.md:3`
 
 Nguồn: `requirement/15-thong-bao.md:4`
 
-Đã trích dẫn trong: `backend/src/modules/auth/auth.service.ts`, `backend/src/modules/clients/client-editor.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/test/notifications.e2e-spec.ts`, `frontend/src/lib/notificationLabels.ts`
+Đã trích dẫn trong: `backend/src/modules/auth/invitations/invitations.service.ts`, `backend/src/modules/clients/assignment/client-assignment.service.ts`, `backend/src/modules/leads/activity/lead-comments.service.ts`, `backend/src/modules/leads/assignment/lead-assignment.rules.ts`, `backend/src/modules/leads/assignment/lead-assignment.service.ts`, `backend/src/modules/leads/import/lead-import-rows.rules.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/list/lead-counts.service.ts`, `backend/src/modules/notifications/shared/notification.rules.ts`, `backend/src/modules/notifications/test/e2e/delivery.e2e-spec.ts`, `backend/src/modules/work/reminders/lead-reminders.service.ts`, `backend/src/modules/work/reminders/reminders.job.ts`, `frontend/src/lib/notificationLabels.ts`
 
 - **NTF-2** Sự kiện: được giao lead (một hoặc "n lead"), được phân công khách hàng (ASG), góp ý mới trên lead của tôi, được @nhắc tên, việc đến hạn / quá hạn, lead sắp quá hạn 48 giờ (cho người được giao) và tóm tắt hằng ngày (cho quản lý), tín hiệu khách hàng (phí đến hạn trong 7 ngày, sinh nhật trong 3 ngày), nhập file xong (kèm số lỗi), ngân sách AI ở 80% / 100% (Chủ GA), lời mời được chấp nhận (người mời).
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/15-thong-bao.md:4`
 
 Nguồn: `requirement/15-thong-bao.md:5`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-automation-rules.ts`, `backend/src/modules/ai/ai-automation.service.ts`, `backend/src/modules/notifications/notification-rules.spec.ts`, `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/notifications/notifications.controller.ts`, `backend/src/modules/notifications/notifications.dto.ts`, `backend/src/modules/notifications/notifications.service.ts`, `backend/src/modules/tenants/settings.dto.ts`, `backend/src/modules/tenants/tenants.service.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/test/ai-automation.e2e-spec.ts`, `backend/test/notifications.e2e-spec.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/GaSettingsPage.tsx`, `frontend/src/pages/NotificationSettingsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/ai/automation/ai-automation.job.ts`, `backend/src/modules/ai/automation/ai-automation.rules.ts`, `backend/src/modules/ai/test/e2e/automation.e2e-spec.ts`, `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/notifications.api.ts`, `backend/src/modules/notifications/preferences/notification-prefs.controller.ts`, `backend/src/modules/notifications/preferences/notification-prefs.dto.ts`, `backend/src/modules/notifications/preferences/notification-prefs.service.ts`, `backend/src/modules/notifications/shared/notification-users.service.ts`, `backend/src/modules/notifications/shared/notification.rules.ts`, `backend/src/modules/notifications/test/e2e/delivery.e2e-spec.ts`, `backend/src/modules/notifications/test/e2e/preferences.e2e-spec.ts`, `backend/src/modules/notifications/test/unit/notification-rules.spec.ts`, `backend/src/modules/tenants/settings/quiet-hours.rules.ts`, `backend/src/modules/tenants/settings/settings.dto.ts`, `backend/src/modules/tenants/settings/tenant-settings.service.ts`, `backend/src/modules/tenants/test/unit/quiet-hours.spec.ts`, `backend/src/modules/users/shared/user-hooks.queries.ts`, `backend/src/modules/work/reminders/reminders.job.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/GaSettingsPage.tsx`, `frontend/src/pages/NotificationSettingsPage.tsx`
 
 - **NTF-3** Tùy chọn theo người dùng cho từng sự kiện và kênh; giờ yên lặng của tenant (mặc định không push từ 21:00 đến 07:30 giờ Việt Nam).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/15-thong-bao.md:5`
 
 Nguồn: `requirement/15-thong-bao.md:6`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/ai/ai-automation.service.ts`, `backend/src/modules/notifications/infrastructure/notification.entities.ts`, `backend/src/modules/notifications/notifications.service.ts`, `backend/test/notifications.e2e-spec.ts`, `frontend/src/lib/notificationLabels.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/ai/automation/ai-automation.job.ts`, `backend/src/modules/notifications/delivery/delivery.constants.ts`, `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/inbox/inbox.queries.ts`, `backend/src/modules/notifications/inbox/notification.view.ts`, `backend/src/modules/notifications/shared/notification.entities.ts`, `backend/src/modules/notifications/test/e2e/delivery.e2e-spec.ts`, `frontend/src/lib/notificationLabels.ts`
 
 - **NTF-4** Thông báo không chứa số điện thoại khách; tên chỉ hiện trong app (push hiện "Bạn có 1 lead mới" không kèm tên, vì PDP trên màn hình khóa).
 
@@ -40,6 +40,6 @@ Nguồn: `requirement/15-thong-bao.md:6`
 
 Nguồn: `requirement/15-thong-bao.md:7`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-automation.service.ts`, `backend/src/modules/notifications/notifications.service.ts`, `backend/test/notifications.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/automation/ai-automation.job.ts`, `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/shared/notification-users.service.ts`, `backend/src/modules/notifications/test/e2e/delivery.e2e-spec.ts`, `backend/src/modules/users/shared/user-hooks.queries.ts`, `backend/test/outbox.e2e-spec.ts`
 
 - **NTF-5** Người dùng bị khóa / lưu trữ không nhận thông báo; đăng ký push của họ bị xóa cùng session (USER-10).

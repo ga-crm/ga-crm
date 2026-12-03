@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NAV_ITEMS } from '../src/lib/nav'
+import { NAV_ITEMS, QUICK_ACTIONS } from '../src/lib/nav'
 import type { Me } from '../src/lib/types'
 
 /** The sidebar as a person sees it: group label, then the rows under it, in order. */
@@ -22,7 +22,7 @@ describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () =
       ['nav.groupTeam', ['/agents', '/users', '/users/activity', '/permissions']],
       ['nav.groupData', ['/leads/import', '/clients/import', '/agents/import', '/activities/import', '/imports']],
       ['nav.groupOversight', ['/audit', '/chat/review']],
-      ['nav.groupSetup', ['/lead-sources', '/catalog', '/ai', '/ga-settings']],
+      ['nav.groupSetup', ['/lead-sources', '/catalog', '/product-catalog', '/ai', '/ga-settings']],
     ])
   })
 
@@ -41,7 +41,27 @@ describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () =
     const platform = person(['PLATFORM_ADMIN'], [], { tenant: null } as unknown as Partial<Me>)
     expect(sidebar(platform)).toEqual([
       [null, ['/']],
-      ['nav.groupPlatform', ['/platform/tenants', '/platform/products', '/platform/settings']],
+      ['nav.groupPlatform', ['/platform/tenants', '/platform/products', '/platform/job-failures', '/platform/settings']],
     ])
+  })
+})
+
+describe('quick adds in the header search (decided 03/12/2026)', () => {
+  const quick = (me: Me) => QUICK_ACTIONS.filter((action) => action.visible(me)).map((action) => action.to)
+
+  it('the GA director can add products and catalogue entries from the search', () => {
+    const head = person(['GAD'], ['leads.manage', 'campaigns.manage', 'agents.edit_tree'])
+    expect(quick(head)).toEqual(['/leads?create=1', '/clients?create=1', '/tasks?create=1', '/campaigns?create=1', '/agents?create=1', '/products?create=1', '/product-catalog?create=1'])
+  })
+
+  it('an agent only gets the adds of their own work, never the product catalogue', () => {
+    const fc = person(['FC'], [], { user: { id: 'u2', agentCode: '00100004' }, reach: 'SELF' } as unknown as Partial<Me>)
+    expect(quick(fc)).toEqual(['/leads?create=1', '/clients?create=1', '/tasks?create=1'])
+  })
+
+  it('a GA Admin does not keep the product catalogue', () => {
+    const admin = person(['ADMIN'], ['users.manage'])
+    expect(quick(admin)).not.toContain('/products?create=1')
+    expect(quick(admin)).not.toContain('/product-catalog?create=1')
   })
 })

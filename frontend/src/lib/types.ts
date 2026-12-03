@@ -307,6 +307,27 @@ export interface PlatformSettings {
   mfaEnforced: boolean
 }
 
+/** Section 8.2: a background job that failed for good, as the Platform Admin's console shows it. */
+export interface JobFailure {
+  id: string
+  queue: string
+  jobName: string
+  jobId: string
+  scheduled: boolean
+  tenant: { id: string; name: string; gaCode: string } | null
+  attempts: number
+  failures: number
+  errorClass: string
+  errorCode: string | null
+  message: string
+  firstFailedAt: string
+  lastFailedAt: string
+  canRetry: boolean
+  /** The error code a retry would get, when it cannot run again. */
+  retryRefusal: 'job_scheduled_round' | 'job_gone' | 'job_not_retryable' | 'job_already_retried' | null
+  retry: { status: 'PENDING' | 'RETRIED' | 'GONE' | 'FAILED_AGAIN'; requestedAt: string; doneAt: string | null } | null
+}
+
 export interface Page<T> {
   items: T[]
   page: number

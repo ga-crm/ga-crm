@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/03-quy-tac-chung.md:27`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/migrations/1764691200000-client-care-records.ts`, `backend/src/modules/clients/client-records.dto.ts`, `backend/src/modules/clients/client.constants.ts`, `backend/src/modules/clients/clients.dto.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`, `frontend/src/components/ClientCareRecords.tsx`, `frontend/src/components/ClientForms.tsx`, `frontend/src/pages/ClientDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/migrations/1764691200000-client-care-records.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/records/client-records.dto.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `frontend/src/components/ClientCareRecords.tsx`, `frontend/src/components/ClientForms.tsx`, `frontend/src/pages/ClientDetailPage.tsx`
 
 - **PDP-1** Không bao giờ lưu số CCCD / CMND / hộ chiếu, số tài khoản ngân hàng, hoặc (trong file Success) dữ liệu sức khỏe. Cột nhập có tiêu đề giống loại dữ liệu này không bao giờ được trình duyệt đọc hay gửi, được liệt kê là lỗi, và file gốc khi đó không được lưu.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:27`
 
 Nguồn: `requirement/03-quy-tac-chung.md:28`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/ai/ai-pseudonymizer.spec.ts`, `backend/src/modules/ai/ai-pseudonymizer.ts`, `backend/src/modules/imports/cells.spec.ts`, `backend/src/modules/imports/cells.ts`, `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`, `backend/src/modules/ai/test/unit/pseudonymizer.spec.ts`, `backend/src/modules/imports/parsing/cells.rules.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`
 
 - **PDP-2** Ngoại lệ (chủ sản phẩm, 10/2026): thông tin sức khỏe FC ghi về lead (tiến độ tư vấn, file lead) được lưu như đã ghi, theo từng lead. Không đưa vào ngữ cảnh AI (PDP-7).
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:28`
 
 Nguồn: `requirement/03-quy-tac-chung.md:29`
 
-Đã trích dẫn trong: `backend/src/migrations/1764777600000-lead-supporters.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/lead-rules.spec.ts`, `backend/src/modules/leads/lead-rules.ts`, `backend/src/modules/leads/lead-supporters.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-board.e2e-spec.ts`, `backend/test/lead-removal.e2e-spec.ts`, `backend/test/lead-supporters.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/components/LeadSupporters.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1764777600000-lead-supporters.ts`, `backend/src/modules/leads/list/lead-list.controller.ts`, `backend/src/modules/leads/list/lead-list.queries.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/supporters/lead-supporters.controller.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/test/e2e/list-board.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/supporters.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/components/LeadSupporters.tsx`
 
 - **PDP-3** Che số điện thoại lead: quản lý tuyến (không phải người được giao, không phải người quản lý lead) thấy `0912***678` (4 số đầu + `***` + 3 số cuối), không tìm theo số điện thoại được, lịch sử đổi số cũng bị che với họ.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:29`
 
 Nguồn: `requirement/03-quy-tac-chung.md:30`
 
-Đã trích dẫn trong: `backend/src/modules/leads/leads.service.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `frontend/src/components/LeadClientLink.tsx`, `frontend/src/lib/types.ts`
 
 - **PDP-4** Marketing chỉ xem dữ liệu Success qua view đã che: tên viết tắt (`L. T. K.`), mã khách hàng thành hash có salt theo tenant, không có ngày sinh / ngày-tháng sinh, không số điện thoại, không điểm thưởng, không cờ người thụ hưởng; giữ giới tính, nhóm tuổi, hạng, hôn nhân, sản phẩm, số tiền bảo hiểm, phí, định kỳ, trạng thái, ngày, mã đại lý. Lead và chiến dịch Marketing xem đầy đủ.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:30`
 
 Nguồn: `requirement/03-quy-tac-chung.md:31`
 
-Đã trích dẫn trong: `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **PDP-5** Đồng ý liên hệ của lead (`consentMarketing`) lưu kèm nguồn và thời điểm; file nhập chỉ cấp, không bao giờ rút đồng ý.
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:31`
 
 Nguồn: `requirement/03-quy-tac-chung.md:32`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764518400000-lead-follow-ups.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/lead-removal.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/reports/reports.service.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/geo.e2e-spec.ts`, `backend/test/lead-removal.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/components/LeadRemoval.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764518400000-lead-follow-ups.ts`, `backend/src/modules/geo/test/e2e/units.e2e-spec.ts`, `backend/src/modules/leads/activity/task-store.service.ts`, `backend/src/modules/leads/removal/lead-removal.controller.ts`, `backend/src/modules/leads/removal/lead-removal.dto.ts`, `backend/src/modules/leads/removal/lead-removal.queries.ts`, `backend/src/modules/leads/removal/lead-removal.service.ts`, `backend/src/modules/leads/shared/lead-lookups.queries.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.queries.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/reports/shared/report.constants.ts`, `backend/src/modules/work/shared/task-store.queries.ts`, `frontend/src/components/LeadRemoval.tsx`
 
 - **PDP-6** Yêu cầu của chủ thể dữ liệu: xóa lead theo yêu cầu = xóa cứng các trường cá nhân (tên, số điện thoại, email, ngày sinh, nội dung ghi chú), giữ thống kê ẩn danh, có audit. **NEW**: xuất dữ liệu của một lead / khách hàng theo yêu cầu (JSON + PDF), có audit.
 
@@ -56,7 +56,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:32`
 
 Nguồn: `requirement/03-quy-tac-chung.md:33`
 
-Đã trích dẫn trong: `backend/src/modules/ai/ai-pseudonymizer.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`
 
 - **PDP-7** AI không bao giờ nhận danh tính: tên → token, số điện thoại / email / dãy số dài bị bỏ, mã khách hàng và số hợp đồng thành token, câu nói về sức khỏe trong ghi chú bị ẩn (file 14).
 
@@ -64,7 +64,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:33`
 
 Nguồn: `requirement/03-quy-tac-chung.md:34`
 
-Đã trích dẫn trong: `backend/src/modules/audit/infrastructure/audit-event.entity.ts`
+Đã trích dẫn trong: `backend/src/modules/audit/shared/audit.entities.ts`
 
 - **PDP-8** Mở trang chi tiết khách hàng ghi `VIEW_CLIENT`; mỗi lần AI đọc lead / khách hàng ghi `AI_READ`; xuất dữ liệu ghi `EXPORT`.
 
@@ -72,7 +72,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:34`
 
 Nguồn: `requirement/03-quy-tac-chung.md:35`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-editor.service.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.service.ts`
 
 - **PDP-9** Số điện thoại khách hàng (trường GA tự quản lý, file 10) được che trong audit như số lead [Cooked].
 

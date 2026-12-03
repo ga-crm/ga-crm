@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/03-quy-tac-chung.md:39`
 
-Đã trích dẫn trong: `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/audit/audit.service.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/tenants/tenants.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/manual-clients.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1762876800000-foundation.ts`, `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/audit/log/audit-log.queries.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/programs.e2e-spec.ts`, `backend/src/modules/tenants/permissions/tenant-permissions.service.ts`
 
 - **AUD-1** Collection chỉ-ghi-thêm `auditEvents`: `{ tenantId|null, userId, action, entity, entityId, meta, ip, userAgent, at, prevHash, hash }`. User database của ứng dụng chỉ có quyền insert và find. `hash` = SHA-256 của sự kiện + `prevHash` theo tenant (chống sửa, **NEW**).
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:39`
 
 Nguồn: `requirement/03-quy-tac-chung.md:40`
 
-Đã trích dẫn trong: `backend/src/modules/audit/infrastructure/audit-event.entity.ts`
+Đã trích dẫn trong: `backend/src/modules/audit/shared/audit.entities.ts`
 
 - **AUD-2** Hành động: `LOGIN`, `LOGOUT`, `LOGIN_FAILED`, `CREATE`, `UPDATE`, `DELETE`, `ARCHIVE`, `ASSIGN`, `LINK`, `UNLINK`, `IMPORT`, `EXPORT`, `VIEW_CLIENT`, `CROSS_TENANT_READ`, `AI_READ`, `PERMISSION_CHANGE`, `SETTINGS_CHANGE`, `DSR`.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:40`
 
 Nguồn: `requirement/03-quy-tac-chung.md:41`
 
-Đã trích dẫn trong: `backend/src/modules/audit/audit.service.ts`, `backend/src/modules/imports/imports.service.ts`, `backend/src/modules/platform/platform.service.ts`, `backend/src/modules/users/users.service.ts`, `backend/test/user-agent-tree.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/imports/commit/import-finish.service.ts`, `backend/src/modules/platform/job-failures/job-failures.service.ts`, `backend/src/modules/platform/settings/platform-settings.service.ts`, `backend/src/modules/platform/test/e2e/job-failures.e2e-spec.ts`, `backend/src/modules/users/shared/user.access.ts`
 
 - **AUD-3** Ghi audit trong cùng transaction với thay đổi.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:41`
 
 Nguồn: `requirement/03-quy-tac-chung.md:42`
 
-Đã trích dẫn trong: `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/src/modules/clients/lead-link.service.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/imports.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/editing/agent-editing.service.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **AUD-4** `meta` không chứa bí mật (khóa API, mật khẩu, token); với khóa chỉ lưu 4 ký tự cuối; số điện thoại lưu dạng đã che.
 
@@ -40,6 +40,6 @@ Nguồn: `requirement/03-quy-tac-chung.md:42`
 
 Nguồn: `requirement/03-quy-tac-chung.md:43`
 
-Đã trích dẫn trong: `backend/src/modules/audit/audit.service.ts`, `backend/src/modules/audit/infrastructure/audit-event.entity.ts`, `backend/test/auth.e2e-spec.ts`, `frontend/src/pages/AuditPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/audit/test/e2e/viewer.e2e-spec.ts`, `backend/src/modules/audit/viewer/audit-people.service.ts`, `backend/src/modules/audit/viewer/audit-viewer.queries.ts`, `backend/src/modules/audit/viewer/audit-viewer.service.ts`, `backend/src/modules/users/shared/user-hooks.queries.ts`, `frontend/src/pages/AuditPage.tsx`
 
 - **AUD-5** Chủ GA xem và lọc audit của tenant (người dùng, hành động, thực thể, thời gian) và xuất (có audit). Thời gian lưu: **OPEN** (mặc định 5 năm).

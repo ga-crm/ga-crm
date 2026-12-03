@@ -1,0 +1,217 @@
+import { Injectable } from '@nestjs/common';
+import type { EntityManager, SelectQueryBuilder } from 'typeorm';
+import { forbidden } from '../../../common/errors.js';
+import type { Actor, Scope } from '../../../common/rbac.js';
+import { TenantDb } from '../../../core/tenancy/tenant-db.js';
+import { AccessService } from '../../access/access.api.js';
+import { AgentsService } from '../../agents/agents.api.js';
+import { MAX_ASSIGN } from '../assignment/lead-assignment.dto.js';
+import { LeadAccess } from '../shared/lead.access.js';
+import type { Lead } from '../shared/lead.entities.js';
+import { hasNewComment, isOverdue, LEAD_STAGES } from '../shared/lead.rules.js';
+import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
+import type { ListLeadsQueryDto } from './lead-list.dto.js';
+import {
+  countLeads,
+  filterLeads,
+  firstLeads,
+  leadIds,
+  leadPage,
+  leadsInStage,
+  orderLeads,
+} from './lead-list.queries.js';
+import { CampaignStoreService } from '../shared/campaign-store.service.js';
+
+/** Section 16 kanban: cards per column; the count says how many more there are. */
+const BOARD_CARDS = 50;
+
+/** Section 17.7: the lead list, the kanban board and "select all" (LEAD-24, LEAD-35 to LEAD-38). */
+@Injectable()
+export class LeadListService {
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly leadAccess: LeadAccess,
+    private readonly access: AccessService,
+    private readonly agents: AgentsService,
+    private readonly deadlines: LeadDeadlineService,
+    private readonly campaignStore: CampaignStoreService,
+  ) {}
+
+  /** LEAD-35 + LEAD-38: the filter and the order shared by the list, the board and "select all". */
+  private async listPlan(
+    actor: Actor,
+    query: ListLeadsQueryDto,
+    db: EntityManager,
+    options: { allStages?: boolean; reachOnly?: boolean } = {},
+  ) {
+    const scope = this.leadAccess.scopeOf(actor);
+    const now = new Date();
+    const deadline = (await this.deadlines.deadline(scope, db)).ms;
+    const filtered = async () =>
+      filterLeads(
+        await this.leadAccess.visibleLeads(actor, db, {
+          reachOnly: options.reachOnly,
+        }),
+        actor,
+        query,
+        now,
+        deadline,
+        { allStages: options.allStages },
+      );
+    const ordered = (builder: SelectQueryBuilder<Lead>) =>
+      orderLeads(builder, query, now, deadline);
+    return { scope, filtered, ordered, now, deadline };
+  }
+
+  /**
+   * LEAD-24: "Chọn tất cả theo bộ lọc". The ids of the leads the current filter shows, in list order,
+   * up to the 200 one assignment takes. Lead managers only, since only they assign.
+   */
+  async selectIds(actor: Actor, query: ListLeadsQueryDto) {
+    // LEAD-24 for whoever assigns; the list itself is already limited to what they see (LEAD-6)
+    if (
+      !this.leadAccess.manages(actor) &&
+      !this.leadAccess.assignsInLine(actor)
+    )
+      throw forbidden();
+    return this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
+      const { filtered, ordered } = await this.listPlan(actor, query, db, {
+        reachOnly: true,
+      });
+      const ids = await leadIds(ordered(await filtered()), MAX_ASSIGN);
+      const total = await countLeads(await filtered());
+      return { ids, total };
+    });
+  }
+
+  /**
+   * Section 16 "kanban" + LEAD-19: the leads of the current filter by stage, each column in list
+   * order (LEAD-38) with its total and up to 50 cards. `canWork` says which cards may move.
+   */
+  async board(actor: Actor, query: ListLeadsQueryDto) {
+    return this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
+      const { scope, filtered, ordered, now, deadline } = await this.listPlan(
+        actor,
+        query,
+        db,
+        { allStages: true },
+      );
+      const columns = [];
+      for (const stage of LEAD_STAGES) {
+        const inStage = async () => leadsInStage(await filtered(), stage);
+        const items = await firstLeads(ordered(await inStage()), BOARD_CARDS);
+        const total = await countLeads(await inStage());
+        columns.push({ stage, total, items });
+      }
+      const rows = await this.rows(
+        actor,
+        scope,
+        columns.flatMap((column) => column.items),
+        now,
+        deadline,
+        db,
+      );
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return {
+        columns: columns.map((column) => ({
+          stage: column.stage,
+          total: column.total,
+          items: column.items.map((lead) => ({
+            ...byId.get(lead.id)!,
+            canWork: this.leadAccess.canWork(actor, lead),
+          })),
+        })),
+      };
+    });
+  }
+
+  async list(actor: Actor, query: ListLeadsQueryDto) {
+    return this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
+      const { scope, filtered, ordered, now, deadline } = await this.listPlan(
+        actor,
+        query,
+        db,
+      );
+      const items = await leadPage(
+        ordered(await filtered()),
+        query.page,
+        query.pageSize,
+      );
+      const total = await countLeads(await filtered());
+      return {
+        items: await this.rows(actor, scope, items, now, deadline, db),
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+      };
+    });
+  }
+
+  /** LEAD-37: one row of the list (or card of the board). */
+  private async rows(
+    actor: Actor,
+    scope: Scope,
+    items: Lead[],
+    now: Date,
+    deadline: number,
+    db: EntityManager,
+  ) {
+    const agentNames = await this.agents.namesByCode(
+      scope,
+      items.flatMap((lead) => lead.assignedAgentCode ?? []),
+      db,
+    );
+    const campaigns = await this.campaignStore.get().campaignNames(
+      db,
+      scope,
+      items.flatMap((lead) => lead.campaignId ?? []),
+    );
+    // Decided 26/11/2026: leads the viewer sees only because they support them
+    const codes = await this.access.leadAgentCodes(actor, db);
+    const supported =
+      codes === null
+        ? new Set<string>()
+        : await this.leadAccess.supportedBy(
+            actor.id,
+            items
+              .filter(
+                (lead) =>
+                  !lead.assignedAgentCode ||
+                  !codes.includes(lead.assignedAgentCode),
+              )
+              .map((lead) => lead.id),
+            db,
+          );
+    return items.map((lead) => ({
+      id: lead.id,
+      fullName: lead.fullName,
+      // PDP-3: masked for whoever cannot work on the lead, a supporter included
+      phone: this.leadAccess.phoneFor(actor, lead),
+      supporting: supported.has(lead.id),
+      source: lead.source,
+      phoneSource: lead.phoneSource,
+      leadDate: lead.leadDate,
+      stage: lead.stage,
+      interest: lead.interest,
+      careStatus: lead.careStatus,
+      assignedAgentCode: lead.assignedAgentCode,
+      releaseReason: lead.releaseReason,
+      agentName: lead.assignedAgentCode
+        ? (agentNames.get(lead.assignedAgentCode) ?? null)
+        : null,
+      campaignId: lead.campaignId,
+      campaignName: lead.campaignId
+        ? (campaigns.get(lead.campaignId) ?? null)
+        : null,
+      assignedAt: lead.assignedAt,
+      firstContactAt: lead.firstContactAt,
+      lastContactAt: lead.lastContactAt,
+      nextActionAt: lead.nextActionAt,
+      consentMarketing: lead.consentMarketing,
+      origin: lead.origin,
+      isNew: !!lead.assignedAgentCode && !lead.assigneeSeenAt,
+      newComment: hasNewComment(actor, lead),
+      overdue: isOverdue(lead, now.getTime(), deadline),
+    }));
+  }
+}

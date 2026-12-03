@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:4`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/test/client-care.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/components/ClientCare.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-care.controller.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/clients/care/client-insights.view.ts`, `backend/src/modules/clients/care/client-notes.service.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/test/e2e/care-notes.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/ClientCare.tsx`
 
 - **NOTE-1** Lead và khách hàng có một dòng thời gian "Ghi chú": ghi chú thường và liên hệ cùng một danh sách, **cũ nhất ở trên** (câu chuyện của khách theo thứ tự).
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:4`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:5`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/client-care.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-care.controller.ts`, `backend/src/modules/clients/care/client-notes.service.ts`, `backend/src/modules/clients/test/e2e/care-notes.e2e-spec.ts`, `backend/src/modules/leads/activity/lead-notes.service.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **NOTE-2** Loại: `NOTE` (ghi chú thường), liên hệ `CALL` (Gọi điện), `ZALO`, `MEETING` (Gặp mặt). (`SEMINAR` đến từ điểm danh chiến dịch; `TASK` không phải ghi chú.) Mỗi mục: loại, nội dung (1-4000 ký tự), kết quả tùy chọn (≤ 200), thời điểm (mặc định hiện tại; ghi lùi được, không ghi tương lai), tác giả, mã đại lý (của tác giả, nếu không thì của người được giao lead).
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:6`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:7`
 
-Đã trích dẫn trong: `backend/src/modules/leads/lead-removal.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.service.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-notes.service.ts`, `backend/src/modules/leads/removal/lead-removal.queries.ts`
 
 - **NOTE-4** Ghi liên hệ trên lead: đặt `firstContactAt` (sớm nhất) và `lastContactAt` (muộn nhất), chuyển `NEW` → `CONTACTED` (có lịch sử), hoàn thành việc tự động "liên hệ trong 48 giờ" đang mở, được tính vào báo cáo hoạt động và "Lịch sử phụ trách".
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:7`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:8`
 
-Đã trích dẫn trong: `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/client-care.e2e-spec.ts`, `backend/test/work.e2e-spec.ts`, `frontend/src/components/ClientCare.tsx`, `frontend/src/components/NoteComposer.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/care/client-care.controller.ts`, `backend/src/modules/clients/care/client-notes.service.ts`, `backend/src/modules/clients/shared/client-lookups.queries.ts`, `backend/src/modules/clients/test/e2e/care-notes.e2e-spec.ts`, `backend/src/modules/work/shared/task-view.service.ts`, `backend/src/modules/work/tasks/tasks.service.ts`, `backend/src/modules/work/test/e2e/tasks.e2e-spec.ts`, `frontend/src/components/ClientCare.tsx`, `frontend/src/components/NoteComposer.tsx`
 
 - **NOTE-5** Ai thêm: trên lead, người làm việc với lead (LEAD-7); trên khách hàng, người "sở hữu" khách hàng (file 10, CUS-6) - gồm Chủ GA. Quản lý tuyến chỉ đọc; ô thêm bị ẩn kèm giải thích.
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:8`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:9`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **NOTE-6** Mỗi mục hiện: nhãn liên hệ có biểu tượng (với liên hệ), ngày giờ, "bởi {tên}", kết quả, nội dung. Ghi chú lúc tạo lead có nhãn "Ghi chú ban đầu".
 
@@ -56,7 +56,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:9`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:10`
 
-Đã trích dẫn trong: `backend/src/modules/imports/lead-plan.spec.ts`, `backend/src/modules/imports/lead-plan.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-import.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/import/lead-import-rows.rules.ts`, `backend/src/modules/leads/import/lead-import.queries.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`
 
 - **NOTE-7** Tiến độ tư vấn thay đổi trong file lead trở thành một mục NOTE mang ngày của dòng file (nguồn IMPORT).
 
@@ -64,6 +64,6 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:10`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:11`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/lead-board.e2e-spec.ts`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-activity.dto.ts`, `backend/src/modules/leads/activity/lead-notes.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/test/e2e/activity-notes.e2e-spec.ts`, `frontend/src/pages/LeadDetailPage.tsx`
 
 - **NOTE-8** **NEW**: sửa / xóa ghi chú của mình trong 24 giờ (có audit, giữ bản gốc trong lịch sử); đính kèm (ảnh, PDF ≤ 10 MB).

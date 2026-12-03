@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:14`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/leads/lead-supporters.service.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`, `frontend/src/components/CommentThread.tsx`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-comments.service.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/CommentThread.tsx`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadDetailPage.tsx`
 
 - **CMT-1** Ai thấy lead thì được góp ý (thường là quản lý tuyến kèm cặp FC; cả người quản lý lead và FC trả lời). Góp ý là luồng trao đổi trên lead, cũ nhất ở trên, 1-2000 ký tự, có tác giả và thời điểm.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:14`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:15`
 
-Đã trích dẫn trong: `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/activity/lead-comments.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **CMT-2** Góp ý không đổi mốc thời gian dữ liệu của lead (`updatedAt`): không được ảnh hưởng quy tắc "bản ghi mới hơn thắng" của file lead.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:15`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:16`
 
-Đã trích dẫn trong: `backend/src/modules/leads/leads.service.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/list/lead-list.queries.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **CMT-3** Cờ chưa đọc: lead giữ `lastCommentAt`, `lastCommentBy`; người được giao có góp ý chưa đọc khi `lastCommentAt > assigneeViewedAt` và góp ý cuối không phải của họ. Hiện nhãn "Góp ý mới" và tab "Có góp ý mới". Mở lead là đã đọc.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:17`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:18`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/client-care.service.ts`, `backend/src/modules/clients/clients.controller.ts`, `backend/src/modules/clients/clients.service.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/leads/leads.controller.ts`, `backend/src/modules/leads/leads.dto.ts`, `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/notifications/notifications.service.ts`, `backend/test/comments.e2e-spec.ts`, `backend/test/notifications.e2e-spec.ts`, `frontend/src/components/ClientCare.tsx`, `frontend/src/components/CommentThread.tsx`, `frontend/src/lib/mentions.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-care.controller.ts`, `backend/src/modules/clients/care/client-comments.service.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/clients/care/client-insights.view.ts`, `backend/src/modules/clients/shared/client.access.ts`, `backend/src/modules/clients/test/e2e/care-comments.e2e-spec.ts`, `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-activity.dto.ts`, `backend/src/modules/leads/activity/lead-comments.service.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/notifications/delivery/notifications.service.ts`, `backend/src/modules/notifications/shared/notification-users.service.ts`, `backend/src/modules/notifications/test/e2e/delivery.e2e-spec.ts`, `backend/src/modules/notifications/test/e2e/preferences.e2e-spec.ts`, `backend/src/modules/users/shared/user-hooks.queries.ts`, `frontend/src/components/ClientCare.tsx`, `frontend/src/components/CommentThread.tsx`, `frontend/src/lib/mentions.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadDetailPage.tsx`
 
 - **CMT-5** **NEW**: thông báo người được giao khi có góp ý mới; @nhắc tên; quản lý góp ý được trên trang khách hàng của tuyến.
 
@@ -48,6 +48,6 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:18`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:19`
 
-Đã trích dẫn trong: `backend/test/comments.e2e-spec.ts`, `backend/test/leads.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/test/e2e/care-comments.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **CMT-6** Có audit (`CREATE lead_comment`).

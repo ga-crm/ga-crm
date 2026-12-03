@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
-import { DEFAULT_GRANTS } from '../src/common/rbac.js';
+import { DEFAULT_GRANTS } from '../src/modules/access/access.api.js';
 import { configureApp } from '../src/configure-app.js';
 import { PlatformDb } from '../src/core/tenancy/platform-db.js';
 import { scopeOf } from '../src/core/tenancy/scope.js';
@@ -12,13 +12,15 @@ import { TenantDb } from '../src/core/tenancy/tenant-db.js';
 import {
   AuditAction,
   AuditEvent,
-} from '../src/modules/audit/infrastructure/audit-event.entity.js';
-import { TenantSettings } from '../src/modules/tenants/infrastructure/tenant-settings.entity.js';
-import { Tenant } from '../src/modules/tenants/infrastructure/tenant.entity.js';
+} from '../src/modules/audit/shared/audit.entities.js';
+import {
+  Tenant,
+  TenantSettings,
+} from '../src/modules/tenants/shared/tenant.entities.js';
 import {
   User,
   UserStatus,
-} from '../src/modules/users/infrastructure/user.entity.js';
+} from '../src/modules/users/shared/user.entities.js';
 import { OutboxMessage } from '../src/core/persistence/outbox-message.entity.js';
 import { enqueue } from '../src/core/persistence/outbox.js';
 import { resetTestDatabase } from './support/database.js';

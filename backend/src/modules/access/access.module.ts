@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
-import { AgentsModule } from '../agents/agents.module.js';
-import { AccessService } from './access.service.js';
+import { AccessService } from './reach/access.service.js';
 
+/** Who may see and do what: rules every module asks, depending on no other module. */
 @Module({
-  imports: [AgentsModule],
   providers: [AccessService],
   exports: [AccessService],
 })

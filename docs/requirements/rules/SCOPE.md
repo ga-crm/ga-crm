@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/03-quy-tac-chung.md:13`
 
-Đã trích dẫn trong: `backend/src/common/rbac.spec.ts`, `backend/src/common/rbac.ts`, `backend/src/modules/access/access.service.ts`, `backend/src/modules/agents/agents.service.ts`, `backend/test/user-agent-tree.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/access/reach/access.service.ts`, `backend/src/modules/access/reach/reach.rules.ts`, `backend/src/modules/access/test/unit/permissions.spec.ts`, `backend/src/modules/agents/editing/user-agent.service.ts`, `backend/src/modules/agents/test/e2e/editing.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/agents/tree/agents.service.ts`
 
 - **SCOPE-1** Tầm nhìn (reach) suy ra từ vai trò (lấy rộng nhất khi có nhiều vai trò):
   | Vai trò có | Reach | Bản ghi thuộc đại lý được thấy |
@@ -22,7 +22,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:13`
 
 Nguồn: `requirement/03-quy-tac-chung.md:20`
 
-Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/access/access.service.ts`, `backend/src/modules/agents/agents.service.ts`, `backend/src/modules/ai/ai-automation.service.ts`, `backend/src/modules/imports/agent-plan.ts`, `backend/src/modules/imports/success-plan.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/access/reach/access.service.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/import/agent-import.service.ts`, `backend/src/modules/agents/shared/agent.access.ts`, `backend/src/modules/agents/tree/agent-tree.queries.ts`, `backend/src/modules/ai/automation/ai-automation.job.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`
 
 - **SCOPE-2** Tuyến dưới = các đại lý có mảng `ancestors` chứa X. Scope PHẢI tính từ database, không từ input.
 
@@ -30,7 +30,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:20`
 
 Nguồn: `requirement/03-quy-tac-chung.md:21`
 
-Đã trích dẫn trong: `backend/src/modules/agents/agents.service.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/tree/agents.service.ts`
 
 - **SCOPE-3** Bản ghi của chính đại lý luôn thấy được, kể cả khi chưa nhập cây đại lý.
 
@@ -46,7 +46,7 @@ Chưa có trong code
 
 Nguồn: `requirement/03-quy-tac-chung.md:23`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/infrastructure/client.entities.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/shared/client.entities.ts`
 
 - **SCOPE-5** Chủ sở hữu theo thực thể: lead → `assignedAgentCode`; hợp đồng → mọi đại lý hiện hành trong `policy.agents`; khách hàng → xem file 10, mục "Ai thấy, ai sở hữu" (tách **thấy** và **sở hữu**); hồ sơ YCBH / hoạt động Success → `agentCode`; việc cần làm → người được giao lead.
 
@@ -54,6 +54,6 @@ Nguồn: `requirement/03-quy-tac-chung.md:23`
 
 Nguồn: `requirement/03-quy-tac-chung.md:24`
 
-Đã trích dẫn trong: `backend/test/imports.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`
 
 - **SCOPE-6** Test bắt buộc: UM thấy dữ liệu FC dưới mình, không thấy UM ngang cấp; FC chỉ thấy của mình; Chủ GA thấy hết; Marketing không thấy khách hàng nào.

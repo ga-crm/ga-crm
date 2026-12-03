@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Settings2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
-import { Alert, Badge, Card, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, SearchInput, Select, Spinner, LinkButton } from '../components/ui'
+import { ProductForm } from '../components/ProductForms'
+import { Alert, Badge, Button, Card, ClearFilters, Dialog, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { canEditProducts } from '../lib/nav'
@@ -32,27 +33,18 @@ export function ProductsPage() {
   const rows = found.slice((url.page - 1) * url.pageSize, url.page * url.pageSize)
   useLeaveEmptyPage(url, products.data ? rows.length : undefined)
   const filtered = !!search.input || !!role || !!category
+  // Decided 30/11/2026: the director keeps the shared catalogue, as the Platform Admin does (TENANT-5)
+  const edits = !!me && canEditProducts(me)
+  const creating = edits && url.get('create') === '1'
 
   return (
     <>
-      <PageHeader
-        title={t('products.title')}
-        subtitle={t('products.subtitle')}
-        action={
-          // Decided 30/11/2026: the director keeps the shared catalogue, as the Platform Admin does
-          me && canEditProducts(me) && (
-            <LinkButton to="/products/manage" variant="secondary">
-              <Settings2 size={16} aria-hidden />
-              {t('products.manage')}
-            </LinkButton>
-          )
-        }
-      />
-      <FilterBand className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <FilterField label={t('common.search')} className="sm:w-80 sm:flex-none">
+      <PageHeader title={t('products.title')} subtitle={t('products.subtitle')} />
+      <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <FilterField label={t('common.search')} className="sm:max-w-sm sm:min-w-52 sm:flex-1">
           <SearchInput label={t('common.search')} placeholder={t('products.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />
         </FilterField>
-        <FilterField label={t('products.role')} className="sm:w-44 sm:flex-none">
+        <FilterField label={t('products.role')} className="sm:w-40 sm:flex-none">
           <Select value={role} onChange={(event) => url.set({ role: event.target.value || null, page: null })}>
             <option value="">{t('products.allRoles')}</option>
             {PRODUCT_ROLES.map((value) => (
@@ -62,7 +54,7 @@ export function ProductsPage() {
             ))}
           </Select>
         </FilterField>
-        <FilterField label={t('products.category')} className="sm:w-56 sm:flex-none">
+        <FilterField label={t('products.category')} className="sm:w-52 sm:flex-none">
           <Select value={category} onChange={(event) => url.set({ category: event.target.value || null, page: null })}>
             <option value="">{t('products.allCategories')}</option>
             {categories.map((value) => (
@@ -79,6 +71,13 @@ export function ProductsPage() {
             url.set({ role: null, category: null, page: null })
           }}
         />
+        {/* Adding a product sits at the end of the search bar; the rest of the catalogue has its own screen */}
+        {edits && (
+          <Button className="w-full sm:ml-auto sm:w-auto" onClick={() => url.set({ create: 1 }, { push: true })}>
+            <Plus size={16} aria-hidden />
+            {t('platformProducts.add')}
+          </Button>
+        )}
       </FilterBand>
       <Card>
         {products.isPending && <Spinner />}
@@ -131,6 +130,10 @@ export function ProductsPage() {
           </>
         )}
       </Card>
+
+      <Dialog size="xl" title={t('platformProducts.add')} open={creating} onClose={() => url.set({ create: null })}>
+        {creating && <ProductForm onClose={() => url.set({ create: null })} />}
+      </Dialog>
     </>
   )
 }

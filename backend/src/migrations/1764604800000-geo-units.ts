@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 import { normalizeName } from '../common/normalize.js';
-import { provinceKey, shortPlaceName } from '../modules/geo/geo.service.js';
-import { VN_PROVINCES, VN_WARDS } from '../modules/geo/vn-units.data.js';
+import { provinceKey, shortPlaceName } from '../modules/geo/units/geo.service.js';
+import { VN_PROVINCES, VN_WARDS } from '../modules/geo/units/vn-units.data.js';
 
 const CHUNK = 500;
 

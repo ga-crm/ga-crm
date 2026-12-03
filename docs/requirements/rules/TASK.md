@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:22`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/infrastructure/lead.entities.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/src/modules/work/work.controller.ts`, `backend/src/modules/work/work.dto.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/work.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/activity/lead-task.types.ts`, `backend/src/modules/work/reminders/task-reminders.service.ts`, `backend/src/modules/work/shared/task.entities.ts`, `backend/src/modules/work/shared/task.queries.ts`, `backend/src/modules/work/tasks/task.dto.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`, `backend/src/modules/work/tasks/tasks.service.ts`, `backend/src/modules/work/test/e2e/tasks.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`, `frontend/src/lib/types.ts`
 
 - **TASK-1** Việc thuộc một lead (**NEW**: hoặc một khách hàng, hoặc việc cá nhân): tiêu đề (1-200), hạn (ngày giờ), trạng thái `OPEN` / `DONE` / `CANCELLED`, nguồn `APP` (tay), `AUTO_ASSIGN` (liên hệ trong 48 giờ), `NEXT_ACTION` (Hẹn liên hệ tiếp), **NEW** `SIGNAL` (từ cơ hội chăm sóc), mã đại lý (người được giao lead), hoàn thành lúc / bởi, người tạo.
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:22`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:23`
 
-Đã trích dẫn trong: `backend/src/modules/leads/leads.service.ts`, `backend/src/modules/work/work.controller.ts`, `backend/src/modules/work/work.dto.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/leads.e2e-spec.ts`, `backend/test/work.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/activity/lead-tasks.service.ts`, `backend/src/modules/leads/shared/lead-lookups.queries.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/work/shared/task-view.service.ts`, `backend/src/modules/work/tasks/task.dto.ts`, `backend/src/modules/work/tasks/task.queries.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`, `backend/src/modules/work/tasks/tasks.service.ts`, `backend/src/modules/work/test/e2e/tasks.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`, `frontend/src/pages/LeadDetailPage.tsx`
 
 - **TASK-2** Người làm việc với lead tạo, sửa (tiêu đề, hạn), hoàn thành, mở lại việc. Hoàn thành ghi lúc / bởi; mở lại xóa hai trường đó.
 
@@ -32,7 +32,7 @@ Chưa có trong code
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:25`
 
-Đã trích dẫn trong: `backend/test/leads.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`
 
 - **TASK-4** Tab "Việc cần làm (n)" trên lead liệt kê theo hạn; việc quá hạn tô đỏ.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:25`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:26`
 
-Đã trích dẫn trong: `backend/src/modules/work/work-rules.spec.ts`, `backend/src/modules/work/work-rules.ts`, `backend/src/modules/work/work.controller.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/work.e2e-spec.ts`, `frontend/src/components/TodayPanel.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/HomePage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/shared/client-lookups.queries.ts`, `backend/src/modules/work/shared/task.queries.ts`, `backend/src/modules/work/shared/work.rules.ts`, `backend/src/modules/work/test/e2e/today.e2e-spec.ts`, `backend/src/modules/work/test/unit/work-rules.spec.ts`, `backend/src/modules/work/today/today.controller.ts`, `backend/src/modules/work/today/today.service.ts`, `frontend/src/components/TodayPanel.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/HomePage.tsx`
 
 - **TASK-5** **NEW "Hôm nay"**: màn hình chính của FC trên điện thoại: việc đến hạn hôm nay và quá hạn, lead mới, lead quá hạn, góp ý chưa đọc, khách hàng có cơ hội chăm sóc (phí đến hạn trong 7 ngày, sinh nhật hôm nay / tuần này), thêm ghi chú nhanh. Quản lý thấy số lead quá hạn của đội.
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:26`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:27`
 
-Đã trích dẫn trong: `backend/src/core/tenancy/platform-db.ts`, `backend/src/migrations/1763395200000-work.ts`, `backend/src/modules/work/ics.ts`, `backend/src/modules/work/work-rules.spec.ts`, `backend/src/modules/work/work.controller.ts`, `backend/src/modules/work/work.dto.ts`, `backend/src/modules/work/work.service.ts`, `backend/test/work.e2e-spec.ts`, `frontend/src/lib/calendarGrid.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/CalendarPage.tsx`
+Đã trích dẫn trong: `backend/src/core/tenancy/platform-db.ts`, `backend/src/migrations/1763395200000-work.ts`, `backend/src/modules/leads/shared/lead-lookups.queries.ts`, `backend/src/modules/work/calendar/calendar.controller.ts`, `backend/src/modules/work/calendar/calendar.dto.ts`, `backend/src/modules/work/calendar/calendar.queries.ts`, `backend/src/modules/work/calendar/calendar.service.ts`, `backend/src/modules/work/calendar/ics.util.ts`, `backend/src/modules/work/shared/task.queries.ts`, `backend/src/modules/work/test/e2e/calendar.e2e-spec.ts`, `backend/src/modules/work/test/unit/work-rules.spec.ts`, `frontend/src/lib/calendarGrid.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/CalendarPage.tsx`
 
 - **TASK-6** **NEW lịch**: xem tuần / tháng các việc và cuộc hẹn (giai đoạn APPOINTMENT có giờ), kéo thả đổi hạn; feed ICS riêng cho từng người (chỉ đọc, token riêng).
 
@@ -56,6 +56,6 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:27`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:28`
 
-Đã trích dẫn trong: `backend/src/core/tenancy/platform-db.ts`, `backend/src/migrations/1763395200000-work.ts`, `backend/src/modules/notifications/notification-rules.ts`, `backend/src/modules/tenants/tenants.service.ts`, `backend/src/modules/work/reminders.service.ts`, `backend/test/auth.e2e-spec.ts`, `backend/test/notifications.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/core/tenancy/platform-db.ts`, `backend/src/migrations/1763395200000-work.ts`, `backend/src/modules/leads/shared/lead-lookups.queries.ts`, `backend/src/modules/notifications/shared/notification.rules.ts`, `backend/src/modules/notifications/test/e2e/delivery.e2e-spec.ts`, `backend/src/modules/tenants/registry/tenant-registry.service.ts`, `backend/src/modules/work/reminders/lead-reminders.service.ts`, `backend/src/modules/work/reminders/reminder.queries.ts`, `backend/src/modules/work/reminders/reminders.job.ts`, `backend/src/modules/work/reminders/task-reminders.service.ts`, `backend/test/row-level-security.e2e-spec.ts`
 
 - **TASK-7** **NEW nhắc việc**: thông báo khi đến hạn (và 15 phút trước cuộc hẹn), tôn trọng giờ yên lặng.

@@ -40,6 +40,9 @@ import { AiFeedback1766246400000 } from './1766246400000-ai-feedback.js';
 import { AiReaderRole1766332800000 } from './1766332800000-ai-reader-role.js';
 import { AiMemories1766419200000 } from './1766419200000-ai-memories.js';
 import { AiAutomations1766505600000 } from './1766505600000-ai-automations.js';
+import { ImportCheckpoints1766592000000 } from './1766592000000-import-checkpoints.js';
+import { JobFailures1766678400000 } from './1766678400000-job-failures.js';
+import { JobFailureRetries1766764800000 } from './1766764800000-job-failure-retries.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
 
 /** In order. Listed rather than globbed, so the ESM build loads them without file scanning. */
@@ -87,4 +90,7 @@ export const MIGRATIONS = [
   AiReaderRole1766332800000,
   AiMemories1766419200000,
   AiAutomations1766505600000,
+  ImportCheckpoints1766592000000,
+  JobFailures1766678400000,
+  JobFailureRetries1766764800000,
 ];

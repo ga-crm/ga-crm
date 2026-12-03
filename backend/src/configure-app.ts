@@ -10,7 +10,7 @@ import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { validationException } from './common/errors.js';
 import type { Env } from './config/env.validation.js';
-import { readSessionTokenFromHeader } from './modules/auth/session-cookie.js';
+import { readSessionTokenFromHeader } from './modules/auth/shared/session-cookie.util.js';
 import { requestContextMiddleware } from './common/request-context.js';
 
 /** Shared by main.ts and the e2e tests. */
