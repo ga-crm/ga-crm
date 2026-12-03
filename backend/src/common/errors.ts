@@ -149,6 +149,14 @@ export const ErrorCode = {
   ChatTooManyFiles: 'chat_too_many_files',
   PlanStorageLimit: 'plan_storage_limit',
   StorageUnavailable: 'storage_unavailable',
+  /** Section 8.2: a scheduler's round is not run again by hand; its next round makes up for it. */
+  JobScheduledRound: 'job_scheduled_round',
+  /** Section 8.2: Redis keeps a failed job 7 days (1,000 per queue); this one is past that. */
+  JobGone: 'job_gone',
+  /** Section 8.2: a job no request of this release added (no GA, unknown queue). */
+  JobNotRetryable: 'job_not_retryable',
+  /** Section 8.2: a retry is waiting for the worker, or the job ran again and has not failed since. */
+  JobAlreadyRetried: 'job_already_retried',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

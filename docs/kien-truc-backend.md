@@ -1548,7 +1548,7 @@ Trước G4: 6 file (630 dòng); `platform.controller.ts` khai hai controller, `
 
 ```text
 modules/platform/
-  platform.module.ts            21   2 controller, 3 provider
+  platform.module.ts            28   3 controller, 4 provider
   platform.api.ts                5   (không module nào dùng platform)
 
   ga-management/                     PLATFORM ADMIN QUẢN LÝ GA, GÓI
@@ -1564,6 +1564,16 @@ modules/platform/
     platform-settings.service.ts 68  PlatformSettingsService: đọc, lưu `mfaEnforced` (có audit)
     platform-settings.queries.ts 27  SQL trên `platform_settings`
 
+  job-failures/                      JOB NỀN HỎNG HẲN: XEM VÀ CHẠY LẠI (thiet-ke-he-thong.md mục 13.1, bổ sung bước 5)
+    job-failures.controller.ts  73   JobFailuresController: GET /platform/job-failures, POST /platform/job-failures/{id}/retry (202)
+    job-failures.dto.ts        111   ListJobFailuresQueryDto (lọc theo queue), JobFailureDto, JobFailuresPageDto
+    job-failures.service.ts    116   JobFailuresConsoleService: danh sách (audit CROSS_TENANT_READ), chạy lại (409 theo lý do,
+                                     ghi outbox qua `requestJobRetry` của core, audit UPDATE); SQL trên `job_failures` nằm ở
+                                     `core/queue/job-failures.queries.ts` vì bảng thuộc `core`
+    job-failures.rules.ts       63   retryRefusal (được chạy lại không, mã lỗi 409), retryState (PENDING, RETRIED, GONE, FAILED_AGAIN)
+    job-failures.view.ts        41   dòng → JobFailureDto
+    job-failure-tenants.queries.ts 20  tên và mã GA của một trang (cột công bố của `tenants`)
+
   bootstrap/
     platform-admin-bootstrap.service.ts 45  tạo Platform Admin đầu tiên từ biến môi trường
 
@@ -1572,7 +1582,8 @@ modules/platform/
                                      GA, đã có Platform Admin chưa (G6)
 
   test/
-    e2e/   ga-management, settings
+    unit/  job-failures
+    e2e/   ga-management, settings, job-failures
 ```
 
 Khác với bản thiết kế trước của mục này:
@@ -1581,6 +1592,7 @@ Khác với bản thiết kế trước của mục này:
 - `PlatformService` tách thành `GaManagementService`, `PlatformSettingsService`; câu kiểm Platform Admin đầu tiên vào `bootstrap/` (gọi `shared/platform-users.queries.ts`). Tên hai controller giữ nguyên, `operationId` không đổi.
 - **E2e**: `ga-management` là khối "platform" của `backend/test/auth.e2e-spec.ts` cộng ca lọc GA theo trạng thái (trước nằm trong khối audit). `settings` là ca "the Platform Admin stops forcing MFA set-up" chuyển từ `auth/test/e2e/mfa.e2e-spec.ts`: ca này kiểm route `/platform/settings`; `beforeAll` dựng lại điều các ca MFA trước để lại (bật buộc MFA, Chủ GA 1 đã bật MFA, GA 1 buộc MFA với mọi người).
 - Còn lại cho G6: `shared/platform-users.queries.ts`. Không có hàm nào cho G5.
+- **`job-failures/`** (03/12/2026, sau G7 bước 5): bảng `job_failures` thuộc `core/queue`, nên `platform` không có SQL trên bảng này: service gọi các hàm của `core/queue/job-failures.queries.ts` và `core/queue/job-retry.ts` (core là hạ tầng, module nào cũng được import), truyền `db` của transaction `platform-console`. Việc chạy lại ở worker là `core/queue/job-retry.job.ts` (topic outbox `job.retry-requested`, queue `maintenance`), vì nó ghi `job_failures` và hỏi Redis hàng đợi.
 
 ### 9.19 `audit` (đã chuyển, G4 ngày 02/12/2026)
 

@@ -7,7 +7,7 @@ import { PlatformDb } from '../tenancy/platform-db.js';
 import { jobFailureOf } from './job-failures.js';
 import type { FailedJobInfo } from './job-failures.js';
 import { recordJobFailure } from './job-failures.queries.js';
-import { QUEUES, SCHEDULE_TZ, queueRedisUrl } from './queues.js';
+import { QUEUES, SCHEDULE_TZ, isQueue, queueRedisUrl } from './queues.js';
 import type { QueueName } from './queues.js';
 
 /** What a running job may ask of the worker that runs it. */
@@ -38,6 +38,11 @@ const LIVE_STATES: ReadonlySet<JobState | 'unknown'> = new Set([
   'prioritized',
   'waiting-children',
 ]);
+/** States of a job that was run again: going to run, or done since. */
+const RERUN_STATES: ReadonlySet<JobState | 'unknown'> = new Set([
+  ...LIVE_STATES,
+  'completed',
+]);
 /** How long a question to the queue Redis may take before the caller gives up. */
 const ASK_TIMEOUT_MS = 5_000;
 
@@ -66,6 +71,14 @@ export type JobData = Record<string, unknown>;
 /** Finished jobs kept for a look in Redis; failures longer. Job data holds ids only (section 8.2). */
 const KEEP_DONE: KeepJobs = { count: 200, age: 24 * 3600 };
 const KEEP_FAILED: KeepJobs = { count: 1000, age: 7 * 24 * 3600 };
+/**
+ * How long Redis keeps a failed job (at most; a queue keeps its last 1,000), so a failure older
+ * than this cannot be run again from the console.
+ */
+export const FAILED_JOBS_KEPT_MS = KEEP_FAILED.age! * 1000;
+
+/** What `retryFailed` did: the job is back in its queue, or Redis no longer holds it. */
+export type RetryOutcome = 'RETRIED' | 'GONE';
 
 /**
  * BullMQ for every process (docs/thiet-ke-he-thong.md section 8). Modules declare their
@@ -203,6 +216,33 @@ export class QueueService implements OnModuleDestroy {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * Section 8.2: runs a job that failed for good again, with a fresh set of attempts. Idempotent: a
+   * job already back in its queue (a retry that ran before) or done since counts as retried; a job
+   * Redis no longer holds (kept 7 days / 1,000 per queue), or of a queue this release does not
+   * know, is GONE. Its data is untouched, so it does what it did the first time.
+   */
+  async retryFailed(queue: string, jobId: string): Promise<RetryOutcome> {
+    if (!isQueue(queue)) return 'GONE';
+    const job = await this.queue(queue).getJob(jobId);
+    if (!job) return 'GONE';
+    const state = await job.getState();
+    if (state === 'failed') {
+      try {
+        await job.retry('failed', {
+          resetAttemptsMade: true,
+          resetAttemptsStarted: true,
+        });
+        return 'RETRIED';
+      } catch (error) {
+        // Another run of this request moved it first
+        if (!RERUN_STATES.has(await job.getState())) throw error;
+        return 'RETRIED';
+      }
+    }
+    return RERUN_STATES.has(state) ? 'RETRIED' : 'GONE';
   }
 
   /**

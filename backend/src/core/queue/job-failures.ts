@@ -30,6 +30,30 @@ export interface JobFailure {
   message: string;
 }
 
+/** Where a retry asked for from the console stands (section 8.2). */
+export type RetryStatus = 'PENDING' | 'RETRIED' | 'GONE';
+
+/** A `job_failures` row as the Platform Admin's console reads it. */
+export interface JobFailureRow {
+  /** bigint as text */
+  id: string;
+  queue: string;
+  jobName: string;
+  jobId: string;
+  scheduled: boolean;
+  tenantId: string | null;
+  attempts: number;
+  failures: number;
+  errorClass: string;
+  errorCode: string | null;
+  message: string;
+  firstFailedAt: Date;
+  lastFailedAt: Date;
+  retryStatus: RetryStatus | null;
+  retryRequestedAt: Date | null;
+  retriedAt: Date | null;
+}
+
 const MESSAGE_MAX = 300;
 const NAME_MAX = 100;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

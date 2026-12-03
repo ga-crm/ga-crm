@@ -99,6 +99,8 @@ export const router = createBrowserRouter([
                   { path: 'platform/tenants', lazy: screen(pages.tenants, (me) => hasRole(me, 'PLATFORM_ADMIN')) },
                   // TENANT-5: the Platform Admin keeps the product catalogue
                   { path: 'platform/products', lazy: screen(pages.platformProducts, canManageProducts) },
+                  // Section 8.2: background jobs that failed for good
+                  { path: 'platform/job-failures', lazy: screen(pages.jobFailures, (me) => hasRole(me, 'PLATFORM_ADMIN')) },
                   // USER-16: the platform-wide MFA switch
                   { path: 'platform/settings', lazy: screen(pages.platformSettings, (me) => hasRole(me, 'PLATFORM_ADMIN')) },
                   { path: 'settings', lazy: screen(pages.settings) },

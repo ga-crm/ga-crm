@@ -209,5 +209,6 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | G7 | Tách tiến trình: worker và BullMQ (bước 1), outbox và relay cho thông báo (bước 2) | Xong 03/12/2026 |
 | G7 | worker-heavy cho nhập file (bước 3), tiến trình realtime riêng (bước 4) | Xong 03/12/2026 |
 | G7 | Bước 5: bảng `job_failures` (job hỏng ở lần thử cuối, lần nhập lớn có job hỏng được đóng ngay); `maintenance` dọn thông báo quá 180 ngày, khóa chống trùng quá 60 ngày, thùng rác lead quá 30 ngày, ảnh chụp DAU mỗi giờ. Tín hiệu chăm sóc giữ ở vòng buổi sáng (không có queue `signals`) | Xong 03/12/2026 |
-| G7 | Màn hình Platform Admin xem / chạy lại job hỏng (API đề xuất ở thiet-ke-he-thong.md mục 13.1, bước 5); thời gian giữ `job_failures` | Chưa làm; thời gian giữ chờ chủ dự án |
+| G7 | Màn hình Platform Admin xem / chạy lại job hỏng (`/platform/job-failures`, chạy lại qua outbox và worker; thiet-ke-he-thong.md mục 13.1, bổ sung bước 5) | Xong 03/12/2026 (chưa có "đánh dấu đã xử lý") |
+| G7 | Thời gian giữ `job_failures` (đề xuất 90 ngày) | Chờ chủ dự án |
 | G7 | Niêm phong audit bằng worker (`audit-seal`) | Chờ Product Owner và pháp chế (thiet-ke-he-thong.md mục 5.6) |

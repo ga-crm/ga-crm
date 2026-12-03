@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
+import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { hasPermission, hasRole } from '../auth/access'
 import type { MessageKey } from '../i18n'
@@ -106,6 +106,8 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/ga-settings', label: 'nav.settingsGa', icon: Settings2, group: 'nav.groupSetup', visible: (me) => hasRole(me, 'GAD'), chunk: pages.gaSettings, prefetch: () => queries.gaSettings() },
   { to: '/platform/tenants', label: 'nav.tenants', icon: Building2, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.tenants, prefetch: () => queries.tenants(FIRST_PAGE_WITH_FILTERS.tenants) },
   { to: '/platform/products', label: 'nav.platformProducts', icon: Package, group: 'nav.groupPlatform', visible: canManageProducts, chunk: pages.platformProducts, prefetch: queries.platformProducts },
+  // Section 8.2: background jobs that failed for good. No prefetch: every read of it is audited
+  { to: '/platform/job-failures', label: 'nav.jobFailures', icon: ServerCrash, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.jobFailures },
   { to: '/platform/settings', label: 'nav.platformSettings', icon: Settings2, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.platformSettings, prefetch: () => queries.platformSettings() },
   { to: '/settings', label: 'nav.settings', icon: Settings, bottom: true, visible: () => true, chunk: pages.settings },
 ]

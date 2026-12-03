@@ -45,7 +45,8 @@ export type QueueName = keyof typeof QUEUES;
 /** Section 8.2: every cron is read in Vietnam time. */
 export const SCHEDULE_TZ = 'Asia/Ho_Chi_Minh';
 
-const isQueue = (name: string): name is QueueName =>
+/** Whether this release knows a queue of that name (a row may name one since removed). */
+export const isQueue = (name: string): name is QueueName =>
   Object.hasOwn(QUEUES, name);
 
 /**

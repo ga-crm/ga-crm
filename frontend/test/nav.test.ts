@@ -41,7 +41,7 @@ describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () =
     const platform = person(['PLATFORM_ADMIN'], [], { tenant: null } as unknown as Partial<Me>)
     expect(sidebar(platform)).toEqual([
       [null, ['/']],
-      ['nav.groupPlatform', ['/platform/tenants', '/platform/products', '/platform/settings']],
+      ['nav.groupPlatform', ['/platform/tenants', '/platform/products', '/platform/job-failures', '/platform/settings']],
     ])
   })
 })

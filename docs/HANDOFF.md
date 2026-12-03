@@ -2,7 +2,7 @@
 
 Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, không ghi nhật ký.
 
-**Cập nhật lần cuối:** 01/12/2026
+**Cập nhật lần cuối:** 03/12/2026
 
 ## Trạng thái hiện tại
 
@@ -136,6 +136,8 @@ Việc nền (nhắc việc mỗi phút, thông báo tin nhắn chưa đọc, vi
 ```bash
 npm run dev:worker
 ```
+
+**Job nền hỏng (G7, bổ sung bước 5, 03/12/2026):** job hết lần thử ghi một dòng `job_failures`; Platform Admin xem ở **Nền tảng > Job nền hỏng** (`/platform/job-failures`; API `GET /platform/job-failures`, `POST /platform/job-failures/{id}/retry`), lọc theo hàng đợi, bấm "Chạy lại". Chạy lại đi qua `outbox` (topic `job.retry-requested`) nên **chỉ có kết quả khi worker chạy**; không có worker thì dòng nằm ở "Chờ worker". Database dev cần `npm run db:migrate` (migration `JobFailureRetries`). Còn chờ chủ dự án: giữ `job_failures` bao lâu; chưa có "đánh dấu đã xử lý".
 
 Từ bước 3 của G7, **file nhập từ 2.000 dòng** cũng được ghi trong worker (hàng đợi `imports`): bấm xác nhận thì lần nhập chuyển sang "đang ghi" và chỉ ghi khi worker chạy. Trên máy dev, `npm run dev:worker` phục vụ mọi hàng đợi, kể cả `imports`; production tách thành hai tiến trình (`worker` và `worker-heavy` chạy `dist/worker.js --queues=imports`). File nhỏ hơn vẫn ghi ngay trong request như trước.
 

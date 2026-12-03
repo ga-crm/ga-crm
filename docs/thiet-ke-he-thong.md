@@ -809,7 +809,7 @@ Test cũ đã sửa: chỉ một chỗ, `test/worker.e2e-spec.ts` danh sách sch
 
 Việc sau (không làm ở bước này):
 
-- **Màn hình Platform Admin xem và chạy lại job hỏng** (mục 8.2). API cần: `GET /platform/job-failures?queue=&page=&pageSize=` trả `{ items: [{ id, queue, jobName, jobId, scheduled, tenant: { id, name, gaCode } | null, attempts, failures, errorClass, errorCode, message, firstFailedAt, lastFailedAt, canRetry }], page, pageSize, total }`, chỉ Platform Admin, đọc qua `PlatformDb('platform-console')` có audit; `POST /platform/job-failures/{id}/retry` trả `202` hoặc `409` (lượt của scheduler, hay job không còn trong Redis: BullMQ chỉ giữ job hỏng 7 ngày / 1.000 job), có audit, chạy lại bằng `job.retry()` của BullMQ. API hiện không nói chuyện với Redis hàng đợi (bước 2-3), nên nên đi qua outbox (topic kiểu `job.retry-requested`, worker gọi `retry`) thay vì cho API `QUEUE_REDIS_URL`. Nếu muốn đánh dấu "đã xử lý" thì cần thêm cột `resolved_at`. Mã lỗi mới cần câu trong `vi.json`.
+- **Màn hình Platform Admin xem và chạy lại job hỏng**: đã làm, xem "Bổ sung bước 5" ngay dưới.
 - **Cảnh báo** khi có dòng mới (mục 8.2 "cảnh báo"): chưa có kênh cảnh báo; làm cùng observability ở giai đoạn 5.
 - **Câu hỏi cho chủ dự án**: giữ `job_failures` bao lâu (đề xuất 90 ngày); có cần dọn phiên, lời mời, bộ đếm đăng nhập hết hạn bằng `maintenance` không (`decisions.md` ngày 12/11/2026 ghi "chưa làm").
 
@@ -820,6 +820,38 @@ Khác với thiết kế, và lý do:
 - **Ảnh chụp DAU ở `maintenance`** (không có trong mục 8.1): việc nhỏ mỗi giờ, cùng tiến trình với các việc định kỳ khác.
 
 Thời điểm thay đổi: người dùng không còn thấy thông báo cũ hơn 180 ngày trong chuông và trang thông báo (đúng đặc tả; trước đây giữ mãi). Lần nhập lớn có job hỏng hẳn được báo `import_interrupted` ngay thay vì sau 10-15 phút. Lead quá 30 ngày trong thùng rác bị xóa lúc 03:15 thay vì sáng. Ảnh chụp DAU chạy đúng đầu giờ, chỉ khi worker chạy: máy dev không chạy `npm run dev:worker` thì bản sao trong PostgreSQL không cập nhật (màn hình DAU vẫn đọc Redis nên số liệu vẫn đúng).
+
+**Bổ sung bước 5: màn hình job hỏng của Platform Admin (xong 03/12/2026)**
+
+Platform Admin xem các job hỏng hẳn và chạy lại job được, ở trang mới **Nền tảng > Job nền hỏng** (`/platform/job-failures`). Chỉ Platform Admin; mọi vai trò khác nhận 403 (API kiểm, không chỉ ẩn trên giao diện).
+
+| Route | Trả về |
+|---|---|
+| `GET /platform/job-failures?queue=&page=&pageSize=` | `{ items: [{ id, queue, jobName, jobId, scheduled, tenant: { id, name, gaCode } \| null, attempts, failures, errorClass, errorCode, message, firstFailedAt, lastFailedAt, canRetry, retryRefusal, retry: { status, requestedAt, doneAt } \| null }], page, pageSize, total }`, mới nhất trước. `queue` chỉ nhận tên queue của bản này (`invalid_input` nếu khác). Đọc qua `PlatformDb('platform-console')`, mỗi lần đọc ghi một audit `CROSS_TENANT_READ` (entity `job_failure`, chuỗi của nền tảng, meta chỉ có queue, trang, số dòng) trong cùng transaction |
+| `POST /platform/job-failures/{id}/retry` | `202` không có body. `409` với một trong bốn mã: `job_scheduled_round` (lượt của lịch định kỳ: một dòng đại diện mọi lượt, lượt sau tự chạy), `job_gone` (lần hỏng cuối quá 7 ngày, hoặc worker đã báo Redis không còn job), `job_not_retryable` (job không có GA, hoặc queue không còn trong bản này), `job_already_retried` (đang chờ worker, hoặc đã chạy lại và chưa hỏng lần nữa). `404` khi không có dòng. Audit `UPDATE` (entity `job_failure`, `entityId` = id dòng, meta `{ retry: true, queue, jobName }`) cùng transaction |
+
+Cách chạy lại (API vẫn không nói chuyện với Redis hàng đợi, giữ đúng bước 1-3):
+
+- **Request**: khóa dòng `job_failures` (`FOR UPDATE`), xét được chạy lại không (`job-failures.rules.ts` của `platform`), đánh dấu dòng `retry_status = 'PENDING'`, `retry_requested_at`, rồi ghi **một dòng `outbox`** topic `job.retry-requested` với payload `{ failureId, requestedAt }`, tất cả trong một transaction. Dòng outbox thuộc GA mà job đã làm việc cho (mọi dòng outbox phải có GA); vì vậy job không có GA không chạy lại được. Trong code hiện tại mọi job không phải lượt định kỳ đều do relay thêm từ outbox nên đều có GA.
+- **Worker** (`core/queue/job-retry.job.ts`, queue `maintenance`): đọc lại dòng; nếu yêu cầu này không còn chờ (đã xử lý, hay có yêu cầu mới hơn) thì thôi. Hỏi Redis **ngoài transaction** (`QueueService.retryFailed`): job ở trạng thái `failed` thì `job.retry('failed', { resetAttemptsMade, resetAttemptsStarted })` (về hàng đợi, đủ số lần thử của queue, dữ liệu giữ nguyên); job đã về hàng đợi hoặc đã xong (lần chạy trước của chính yêu cầu này) thì coi như đã chạy lại; không còn job (BullMQ giữ job hỏng 7 ngày / 1.000 job mỗi queue) hoặc queue lạ thì `GONE`. Rồi ghi `retry_status = 'RETRIED' | 'GONE'`, `retried_at` vào dòng, chỉ khi dòng vẫn đang chờ đúng yêu cầu đó. Chạy hai lần không chạy lại job hai lần.
+- **Hỏng lại**: job chạy lại rồi hỏng hẳn lần nữa thì cập nhật dòng như cũ (`failures + 1`, `last_failed_at` mới); trang hiện "Hỏng lại" (`last_failed_at > retried_at`) và cho chạy lại lần nữa.
+- `canRetry` không hỏi Redis (API không có kết nối đó): dựa vào cái dòng biết (không phải lượt định kỳ, có GA, queue còn, lần hỏng cuối trong 7 ngày, không có yêu cầu đang chờ). Job đã bị đẩy khỏi Redis sớm hơn 7 ngày (queue quá 1.000 job hỏng) thì worker ghi `GONE` và trang hiện "Không còn job".
+
+| Mục | Giá trị |
+|---|---|
+| Migration | `1766764800000-job-failure-retries.ts`: thêm ba cột vào `job_failures`: `retry_status` (`PENDING` / `RETRIED` / `GONE`, có `CHECK`), `retry_requested_at`, `retried_at`. Máy dev chạy `npm run db:migrate` một lần |
+| Code `core` | `core/queue/job-failures.queries.ts` (trang, khóa dòng, đánh dấu chờ, đọc yêu cầu đang chờ, ghi kết quả: mọi SQL trên `job_failures`), `job-failures.ts` (kiểu `JobFailureRow`), `job-retry.ts` (topic, `requestJobRetry`: đánh dấu và ghi outbox), `job-retry.job.ts` (`JobRetryJob`, đăng ký trong `QueueModule`), `queue.service.ts` (`retryFailed`, hằng `FAILED_JOBS_KEPT_MS`), `queues.ts` (xuất `isQueue`) |
+| Code `platform` | Thư mục nghiệp vụ mới `job-failures/` (controller, dto, service, rules, view, `job-failure-tenants.queries.ts` đọc tên và mã GA qua cột công bố của `tenants`) |
+| Mã lỗi mới | `job_scheduled_round`, `job_gone`, `job_not_retryable`, `job_already_retried` (câu tiếng Việt trong `vi.json`) |
+| Giao diện | `frontend/src/pages/JobFailuresPage.tsx`; mục "Job nền hỏng" trong nhóm Nền tảng của thanh bên (chỉ Platform Admin). Lọc theo hàng đợi (trên URL), phân trang, nút "Tải lại", nút "Chạy lại" có hộp xác nhận và toast; cột "Chạy lại" hiện trạng thái (Chờ worker, Đã về hàng đợi, Không còn job, Hỏng lại) hoặc lý do không chạy lại được. Không tải trước trang kế và không tải trước khi rê chuột ở thanh bên, vì mỗi lần đọc là một dòng audit. Sau khi chạy lại, trang tự đọc lại một lần sau 2,5 giây để hiện kết quả |
+| Test | `modules/platform/test/e2e/job-failures.e2e-spec.ts` (5 ca), `modules/platform/test/unit/job-failures.spec.ts` (7 ca), `frontend/test/nav.test.ts` (nhóm Nền tảng có thêm mục) |
+
+Giới hạn và việc để lại:
+
+- **Không có "đánh dấu đã xử lý"** (`resolved_at`): cần route, cột, bộ lọc "chưa xử lý" và quyết định dòng đã xử lý có ẩn mặc định không. Để khi chủ dự án muốn.
+- **Thời gian giữ `job_failures`**: vẫn chưa xóa dòng nào (chưa có quyết định; đề xuất 90 ngày ở trên).
+- Chạy lại job ghi theo lô của một lần nhập (`import-<id>`) thường vô ích: khi job hỏng hẳn, lần nhập đã bị đóng (`import_interrupted`), nên job chạy lại bị từ chối ngay (`UnrecoverableError`), không ghi gì, và dòng hiện "Hỏng lại". Người dùng tải lại file như trước.
+- Mỗi lần mở hoặc lật trang ghi một dòng audit `CROSS_TENANT_READ`, như danh sách người dùng của một GA.
 
 ---
 
