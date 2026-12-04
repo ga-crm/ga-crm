@@ -52,7 +52,10 @@ fi
 grep -qE '^QUEUE_REDIS_URL=.+' .env ||
   fail ".env has no QUEUE_REDIS_URL; run deploy/setup-server.sh again (deploy/README.md)"
 
-env_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2-; }
+# A key the .env does not have reads as empty, so its default applies below. Without `|| true`, grep
+# finding nothing fails the pipeline (pipefail) and set -e ends the deploy with no message: a .env
+# from before the realtime process has no REALTIME_PORT.
+env_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
 API_PORT="$(env_value API_PORT)"
 API_PORT="${API_PORT:-4200}"
 REALTIME_PORT="$(env_value REALTIME_PORT)"
