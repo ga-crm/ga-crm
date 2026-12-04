@@ -137,7 +137,11 @@ jobs:
   mark:
     name: Mark tree as tested
     needs: [checks, integration]
-    if: github.event_name == 'pull_request'
+    # Named results, not the implicit success(): that also looks at "tested", which is always
+    # skipped on a pull request, and would skip this job too
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && needs.checks.result == 'success' && needs.integration.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
