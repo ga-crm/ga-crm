@@ -1696,6 +1696,16 @@ Chủ dự án chốt ngày 03/12/2026 hai file Excel làm mẫu dữ liệu chu
 | Khách: gom theo bên mua (04/12/2026) | Chủ dự án yêu cầu: khách có nhiều hợp đồng thì thông tin khách và số hợp đồng đang sở hữu hiện theo tên bên mua. Bảng "Theo hợp đồng" nay **mỗi dòng một bên mua**, xếp theo tên: STT, Bên mua BH, **Số HĐ sở hữu** (số hợp đồng bên mua đó có trong danh sách, theo bộ lọc FC / nhóm khách), rồi các cột 13-28 của file (thông tin bên mua, hiện một lần). Bấm dấu + hoặc "n hợp đồng" mở bảng các hợp đồng (cột 1-12) ngay dưới dòng. Phân trang theo bên mua, nên hợp đồng của một người không bị tách sang hai trang. Tìm theo tên (bên mua hoặc NĐBH), số HĐBH hoặc mã khách ra bên mua có hợp đồng khớp, **kèm mọi hợp đồng của họ**. Gom theo người (bản ghi khách của bên mua), không theo chữ: hai người trùng tên là hai dòng; hợp đồng chưa có bản ghi bên mua đứng riêng một dòng. File tải về vẫn mỗi dòng một hợp đồng như mẫu Success (để tải lên lại được) | `GET /clients/contracts` đổi kiểu trả về: `{ key, holderClientId, holderName, policyCount, holder, policies[] }`, `total` là số bên mua |
 | Chưa làm | Bảng hợp đồng trên điện thoại vẫn là bảng cuộn ngang (chưa có dạng thẻ). File danh sách hợp đồng không có ngày đến hạn đóng phí nên hợp đồng mới từ file này chưa có hạn phí |
 
+## 2026-12-04: Test tích hợp chạy song song
+
+Job `Integration tests` mất khoảng 19 phút (90 file chạy lần lượt). Mỗi file tốn khoảng 10 giây cố định, phần lớn là băm mật khẩu cho 25 tài khoản mẫu bằng scrypt N=2^16.
+
+| Điểm | Quyết định | Lý do |
+|---|---|---|
+| Băm mật khẩu trong test | `vitest.config.int.ts` đặt `PASSWORD_HASH_FAST=true`; `common/crypto.ts` chỉ hạ N xuống 2^10 khi đồng thời `NODE_ENV=test`. Production giữ 2^16 | Mã băm lưu kèm N của nó nên kiểm tra mật khẩu không phụ thuộc cờ này |
+| Chạy song song | 4 worker (`INT_WORKERS` đổi được); worker N dùng database `ga_crm_wN_test`, Redis database `16 - N`, bucket `ga-crm-test-wN` (`test/support/load-env.ts`) | Mỗi suite tự xóa và tạo lại database, xóa Redis của nó, nên không được dùng chung |
+| Kênh Socket.IO | Adapter Redis đặt tiền tố kênh theo số database của `REDIS_URL`: database 0 giữ `socket.io` như cũ, database khác là `socket.io-dbN` | Pub/sub của Redis bỏ qua số database; không tách thì `fetchSockets` của worker này chờ app của worker khác |
+
 ## Not built yet
 
 | Rule | Item | Needed before go-live |

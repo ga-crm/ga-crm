@@ -11,7 +11,13 @@ const scryptAsync = promisify<
   Buffer
 >(scrypt);
 
-const N = 2 ** 16;
+// The integration suite creates and signs in hundreds of accounts, about 0.2 s of hashing each at
+// full cost, so it lowers N with PASSWORD_HASH_FAST (vitest.config.int.ts). The flag only counts
+// under NODE_ENV=test. A stored hash carries its own N, so verifying never depends on this.
+const N =
+  process.env.NODE_ENV === 'test' && process.env.PASSWORD_HASH_FAST === 'true'
+    ? 2 ** 10
+    : 2 ** 16;
 const R = 8;
 const P = 2;
 const KEY_LENGTH = 32;
