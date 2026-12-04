@@ -4,7 +4,9 @@
 #               (deploy/sync-staging.sh). staging is generated: docs/, requirement/, .claude/ and
 #               everything else not listed never reach it, and nobody commits to it by hand.
 #   2. build    builds exactly that staging commit (the compilers still check types). Tests are
-#               not run here: CI ran them on main, and the staging branch carries no test files.
+#               not run here: CI ran them on main (or, for a merge whose tree its pull request
+#               already tested, on that pull request; ci.yml), and the staging branch carries no
+#               test files.
 #   3. deploy   ships one archive over SSH to the Ubuntu 24.04 VPS and switches to it
 #               (deploy/remote-deploy.sh). The server is prepared once by deploy/setup-server.sh,
 #               which prints the values below (deploy/README.md).
