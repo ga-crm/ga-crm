@@ -39,3 +39,14 @@ export const HEARTBEAT = 'presence.heartbeat';
 
 /** Sent while the person types in a conversation, at most every 3 seconds. */
 export const TYPING = 'chat.typing';
+
+/**
+ * The Redis channel prefix of the Socket.IO adapter. Pub/sub ignores the database number of the
+ * URL, so two apps on different databases of one Redis would hear each other and wait on each
+ * other's `fetchSockets` answers. Database 0, where production runs, keeps the library default;
+ * another database gets its own prefix (the integration suite runs one app per database).
+ */
+export const adapterKey = (redisUrl: string): string => {
+  const db = Number(new URL(redisUrl).pathname.slice(1) || 0);
+  return db ? `socket.io-db${db}` : 'socket.io';
+};

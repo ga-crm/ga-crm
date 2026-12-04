@@ -2,7 +2,7 @@
 # staging deploy (staging.yml), which stays quick and only waits for this to be green.
 #   Checks             typecheck, lint, unit tests, rule index (about 1.5 minutes)
 #   Integration tests  tenant isolation, permissions, audit against PostgreSQL, Valkey and MinIO
-#                      (about 9 minutes)
+#                      (spec files on 4 workers, one database each)
 # Both job names are the status checks that the ruleset of main requires; renaming one means
 # updating the ruleset too.
 name: CI
