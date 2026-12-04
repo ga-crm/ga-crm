@@ -1705,6 +1705,7 @@ Job `Integration tests` mất khoảng 19 phút (90 file chạy lần lượt). 
 | Băm mật khẩu trong test | `vitest.config.int.ts` đặt `PASSWORD_HASH_FAST=true`; `common/crypto.ts` chỉ hạ N xuống 2^10 khi đồng thời `NODE_ENV=test`. Production giữ 2^16 | Mã băm lưu kèm N của nó nên kiểm tra mật khẩu không phụ thuộc cờ này |
 | Chạy song song | 4 worker (`INT_WORKERS` đổi được); worker N dùng database `ga_crm_wN_test`, Redis database `16 - N`, bucket `ga-crm-test-wN` (`test/support/load-env.ts`) | Mỗi suite tự xóa và tạo lại database, xóa Redis của nó, nên không được dùng chung |
 | Kênh Socket.IO | Adapter Redis đặt tiền tố kênh theo số database của `REDIS_URL`: database 0 giữ `socket.io` như cũ, database khác là `socket.io-dbN` | Pub/sub của Redis bỏ qua số database; không tách thì `fetchSockets` của worker này chờ app của worker khác |
+| CI trên `main` sau khi merge | Lần chạy CI (push) trên `main` tìm artifact `tested-tree-<mã cây>` mà CI của PR tải lên khi hai job xanh. Cây của merge commit trùng cây PR đã test (`main` không đổi giữa chừng) thì bỏ qua hai job test nhưng lần chạy vẫn xanh, nên "Promote to staging" không phải sửa. `main` đã đổi, push thẳng, hoặc tra cứu lỗi thì chạy đủ | Trước đây mỗi lần merge chạy lại đúng bộ test vừa chạy ở PR. Kiểm tra trên PR 13, 14, 15: cây của merge commit trùng cây PR đã test |
 
 ## Not built yet
 
