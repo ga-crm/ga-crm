@@ -5,6 +5,12 @@
 #                      (spec files on 4 workers, one database each)
 # Both job names are the status checks that the ruleset of main requires; renaming one means
 # updating the ruleset too.
+#
+# A push to main is a merged pull request, and the pull request's CI already tested
+# refs/pull/N/merge. When main did not move in between, the merge commit has exactly that tree, so
+# the push run skips both jobs and still ends green, which is what "Promote to staging" waits for.
+# The proof is an artifact "tested-tree-<tree sha>" that a pull request run uploads once both
+# jobs passed. Any other push, or a failed lookup, runs everything.
 name: CI
 
 on:
@@ -25,8 +31,36 @@ env:
   NODE_VERSION: '26'
 
 jobs:
+  tested:
+    name: Already tested
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To list the artifacts of earlier runs
+      actions: read
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-tree-$tree&per_page=1" --jq .total_count)"
+          if [[ "$count" -gt 0 ]]; then
+            echo "Tree ${tree::10} of ${GITHUB_SHA::7} passed in its pull request; the tests are not run again."
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Tree ${tree::10} was not tested as it is (main moved, or a direct push); running the tests."
+          fi
+
   checks:
     name: Checks
+    needs: tested
+    # Runs when "tested" is skipped (pull requests) or failed, unless the tree is proven tested
+    if: ${{ !cancelled() && needs.tested.outputs.found != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -69,6 +103,8 @@ jobs:
 
   integration:
     name: Integration tests
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.found != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -96,3 +132,25 @@ jobs:
       - name: Stop services
         if: always()
         run: docker compose down -v
+
+  # The proof the push run looks for: the tree of the merge commit this pull request run tested
+  mark:
+    name: Mark tree as tested
+    needs: [checks, integration]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          echo "sha=$tree" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_SHA" > tested.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-tree-${{ steps.tree.outputs.sha }}
+          path: tested.txt
+          retention-days: 30
