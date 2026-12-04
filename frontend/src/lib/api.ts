@@ -72,6 +72,36 @@ async function request<T>(method: string, path: string, options: { body?: unknow
   return payload as T
 }
 
+/**
+ * Decided 03/12/2026: a file the API builds (an export). Saved under the name the API gives; an
+ * API error comes back as an ApiError, like any request.
+ */
+async function download(path: string, query: Query = {}): Promise<void> {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}${path}${params.size ? `?${params}` : ''}`, { credentials: 'same-origin' })
+  } catch {
+    throw new ApiError(0, 'network')
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    const code: string = payload.error ?? 'internal'
+    if (code === 'unauthenticated') onUnauthenticated()
+    throw new ApiError(response.status, code, payload.issues, payload)
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'export.xlsx'
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export const api = {
   get: <T>(path: string, query?: object, options?: { signal?: AbortSignal }) =>
     request<T>('GET', path, { query: query as Query, signal: options?.signal }),
@@ -80,6 +110,7 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
   /** A body only where the API asks for one, such as the reason for undoing a link (LEAD-32). */
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body === undefined ? {} : { body }),
+  download: (path: string, query?: object) => download(path, query as Query),
   /** Multipart upload: each file under `field`. */
   upload: <T>(path: string, files: File[], field = 'files') => {
     const form = new FormData()

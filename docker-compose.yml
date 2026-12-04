@@ -42,6 +42,25 @@ services:
       timeout: 3s
       retries: 20
 
+  # Redis queue (docs/thiet-ke-he-thong.md sections 7, 8): BullMQ only, for the worker process. A
+  # lost key is a lost job, so unlike the cache it never evicts (noeviction) and keeps an append-only
+  # file. QUEUE_REDIS_URL points here; left empty, development falls back to the cache above.
+  valkey-queue:
+    image: valkey/valkey:8.1
+    container_name: ga-crm-valkey-queue
+    restart: unless-stopped
+    command: ['valkey-server', '--appendonly', 'yes', '--appendfsync', 'everysec', '--maxmemory', '256mb', '--maxmemory-policy', 'noeviction']
+    ports:
+      # 6381: next to the cache's 6380. Local machine only.
+      - '127.0.0.1:${QUEUE_REDIS_PORT:-6381}:6379'
+    volumes:
+      - valkey_queue_data:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   # Object storage for chat files (docs/thiet-ke-he-thong.md: S3). Development only: production uses
   # a real S3 bucket through the same S3_* settings. MinIO stopped publishing images in 2025, so
   # this is Bitnami's last pinned build; it gets no updates and must never face the internet.
@@ -67,3 +86,4 @@ services:
 volumes:
   postgres_data:
   minio_data:
+  valkey_queue_data:

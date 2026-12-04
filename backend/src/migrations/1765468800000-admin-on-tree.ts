@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 import { normalizeName } from '../common/normalize.js';
-import { buildTree } from '../modules/agents/agent-tree.js';
+import { buildTree } from '../modules/agents/tree/agent-tree.rules.js';
 
 /**
  * Decided 29/11/2026 (docs/decisions.md): Admin sells too. An Admin with an agent code sits on the

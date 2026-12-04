@@ -1,19 +1,26 @@
-import type { DataSourceOptions } from 'typeorm';
+import type { DataSourceOptions, EntitySchema } from 'typeorm';
 import { MIGRATIONS } from '../../migrations/index.js';
-import { ENTITIES } from './entities.js';
 import { SnakeNamingStrategy } from './snake-naming.strategy.js';
 
 /** Named connections. `app` is the default one, which Nest injects without a name. */
 export const PLATFORM_CONNECTION = 'platform';
 
+/** The entity classes TypeORM maps. Given by the app (src/app.entities.ts), never imported here. */
+export type EntityList = readonly (Function | EntitySchema)[];
+
 export function dataSourceOptions(
   url: string,
-  options: { poolSize?: number; applicationName?: string } = {},
+  options: {
+    poolSize?: number;
+    applicationName?: string;
+    entities?: EntityList;
+  } = {},
 ): DataSourceOptions {
   return {
     type: 'postgres',
     url,
-    entities: ENTITIES,
+    // Migrations are plain SQL and need none, so the migration runner passes nothing
+    entities: [...(options.entities ?? [])],
     migrations: MIGRATIONS,
     namingStrategy: new SnakeNamingStrategy(),
     // Schema changes go through reviewed migrations only

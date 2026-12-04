@@ -5,6 +5,11 @@ export function parsePhone(value: string): string | null {
   return match ? `0${match[1]}` : null;
 }
 
+/** DATA-4: stored as `0xxxxxxxxx` when it is a Vietnamese number; other text is kept as written. */
+export function normalizePhone(value: string): string {
+  return parsePhone(value) ?? value;
+}
+
 /** DATA-5: without Vietnamese marks, `đ` as `d`, upper case, single spaces. */
 export function normalizeName(value: string): string {
   return value

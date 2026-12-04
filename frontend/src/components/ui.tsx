@@ -1263,9 +1263,11 @@ export function NotSet({ children, tag }: { children?: ReactNode; tag?: boolean 
 
 /**
  * A customer's phone in a list: "SĐT: 0912345678" and a button that copies it. A masked number
- * (decided 27/11/2026, only the agent and the director see it) gets no button: it is not worth copying.
+ * (PDP-3: only the agent who looks after the customer sees it) gets no button: it is not worth
+ * copying. Decided 04/12/2026: in a phone column (`label={false}`) the number stands alone, and it is
+ * never cut, so the whole number shows next to its copy button.
  */
-export function PhoneLine({ phone, name }: { phone: string | null | undefined; name: string }) {
+export function PhoneLine({ phone, name, label = true }: { phone: string | null | undefined; name: string; label?: boolean }) {
   const full = !!phone && !phone.includes('*')
   const copy = async () => {
     if (!phone) return
@@ -1274,7 +1276,7 @@ export function PhoneLine({ phone, name }: { phone: string | null | undefined; n
   }
   return (
     <span className="flex items-center gap-1 text-ink-meta tabular-nums">
-      <span className="truncate">{t('leads.phoneShort', { phone: phone || '-' })}</span>
+      <span className={label ? 'truncate' : 'flex-none whitespace-nowrap'}>{label ? t('leads.phoneShort', { phone: phone || '-' }) : phone || '-'}</span>
       {full && (
         <button
           type="button"

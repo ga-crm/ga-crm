@@ -1,0 +1,125 @@
+import type {
+  Lead,
+  LeadHistory,
+  LeadReleaseReason,
+} from '../shared/lead.entities.js';
+import {
+  isSystemCare,
+  type LeadCareStatus,
+  type LeadInterest,
+  type LeadStage,
+  stageFor,
+} from '../shared/lead.rules.js';
+
+/** Steps of LeadUpdateService.update (section 17.7 PATCH) that need no database. */
+
+type HistoryValue = string | number | boolean | Date | null | undefined;
+
+/** History values are text (LEAD-20). */
+const text = (value: HistoryValue): string | null =>
+  value === undefined || value === null
+    ? null
+    : value instanceof Date
+      ? value.toISOString()
+      : String(value);
+
+/** One PATCH on one lead: the fields it sets on the lead and the history rows it writes. */
+export interface LeadEdit {
+  lead: Lead;
+  now: Date;
+  rows: Partial<LeadHistory>[];
+  dirty: Set<keyof Lead>;
+  /** Sets a field without a history row. */
+  set: <K extends keyof Lead>(field: K, value: Lead[K]) => void;
+  /** Adds a history row. */
+  log: (field: string, oldValue: HistoryValue, newValue: HistoryValue) => void;
+  /** Sets a field and logs it, when the value differs; '' and undefined mean null. */
+  change: <K extends keyof Lead>(
+    field: K,
+    value: Lead[K] | undefined,
+    historyField?: string,
+  ) => void;
+}
+
+/** Starts the edit of a lead by a person at `now`. */
+export function editLead(
+  lead: Lead,
+  tenantId: string,
+  userId: string,
+  now: Date,
+): LeadEdit {
+  const rows: Partial<LeadHistory>[] = [];
+  const dirty = new Set<keyof Lead>();
+  const set = <K extends keyof Lead>(field: K, value: Lead[K]) => {
+    lead[field] = value;
+    dirty.add(field);
+  };
+  const log = (
+    field: string,
+    oldValue: HistoryValue,
+    newValue: HistoryValue,
+  ) => {
+    rows.push({
+      tenantId,
+      leadId: lead.id,
+      field,
+      oldValue: text(oldValue),
+      newValue: text(newValue),
+      changedBy: userId,
+      changedAt: now,
+    });
+  };
+  const change = <K extends keyof Lead>(
+    field: K,
+    value: Lead[K] | undefined,
+    historyField: string = field,
+  ) => {
+    const next = (
+      value === '' || value === undefined ? null : value
+    ) as Lead[K];
+    if (next === lead[field]) return;
+    log(historyField, lead[field] as HistoryValue, next as HistoryValue);
+    set(field, next);
+  };
+  return { lead, now, rows, dirty, set, log, change };
+}
+
+/** The interest and care status a lead had before the PATCH classified it. */
+export interface Classification {
+  interestBefore: LeadInterest | null;
+  careBefore: LeadCareStatus | null;
+}
+
+/**
+ * The stage a PATCH leaves: an explicit target (LEAD-19), else the one the classification drives.
+ * OPT-7: moving to a care status the GA added is a label change, not a stage change.
+ */
+export function stageAfter(
+  lead: Lead,
+  target: LeadStage | undefined,
+  { interestBefore, careBefore }: Classification,
+): LeadStage {
+  const drivesStage =
+    lead.interest !== interestBefore ||
+    (lead.careStatus !== careBefore && isSystemCare(lead.careStatus));
+  return target !== undefined && target !== 'LOST' && target !== 'SUBMITTED'
+    ? target
+    : drivesStage
+      ? stageFor(lead.careStatus, lead.interest, lead.stage)
+      : lead.stage;
+}
+
+/** Decided 27/11/2026: a lead marked "Chốt xịt" or "Không quan tâm" goes back to the pool. */
+export function releaseReasonOf(
+  lead: Lead,
+  { interestBefore, careBefore }: Classification,
+): LeadReleaseReason | null {
+  return lead.careStatus !== careBefore && lead.careStatus === 'DROPPED'
+    ? 'DROPPED'
+    : (lead.careStatus !== careBefore &&
+          lead.careStatus === 'NOT_INTERESTED') ||
+        (lead.interest !== interestBefore &&
+          lead.interest === 'NOT_INTERESTED')
+      ? 'NOT_INTERESTED'
+      : null;
+}

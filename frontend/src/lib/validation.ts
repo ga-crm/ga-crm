@@ -19,6 +19,9 @@ export const optionalText = (max: number) => z.string().trim().max(max, t('valid
 /** DATA-4: the same rule as the API, so a wrong number is caught before sending. */
 export const isPhone = (value: string) => /^(?:\+?84|0)\d{9}$/.test(value.replace(/[\s.()-]/g, ''))
 
+/** PDP-3: how the API shows a customer's contact data to someone who does not look after them. */
+export const CONTACT_HIDDEN = '**********'
+
 export const phoneField = z.string().trim().min(1, t('validation.required')).refine(isPhone, t('validation.phone'))
 
 export const optionalEmail = z

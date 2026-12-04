@@ -32,6 +32,25 @@ export class Env {
   @Max(65535)
   API_PORT: number = 4200;
 
+  /**
+   * The port the realtime process (realtime.ts, docs/thiet-ke-he-thong.md section 2.1) listens on:
+   * Socket.IO only, no REST.
+   */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  REALTIME_PORT: number = 4201;
+
+  /**
+   * Whether the API process also holds the browsers' sockets ("true") or leaves them to the
+   * realtime process ("false"). Empty: "true" in development and tests, so `npm run dev:api` alone
+   * has realtime; "false" in production, where the realtime process runs (socketsInApi).
+   */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  REALTIME_IN_API?: 'true' | 'false';
+
   @IsUrl({ require_tld: false })
   APP_URL: string;
 
@@ -136,12 +155,22 @@ export class Env {
   TURNSTILE_SECRET_KEY?: string;
 
   /**
-   * Redis / Valkey: carries realtime events between API instances (Socket.IO adapter). Empty keeps
-   * them inside one process, which is enough for a single instance. Required in production.
+   * Redis / Valkey: carries realtime events between the processes (Socket.IO adapter: API, realtime
+   * process, workers). Empty keeps them inside one process, which is enough for a single API that
+   * holds the sockets. Required in production.
    */
   @IsOptional()
   @Matches(/^rediss?:\/\//)
   REDIS_URL?: string;
+
+  /**
+   * Redis / Valkey for the BullMQ queues of the worker (docs/thiet-ke-he-thong.md sections 7, 8):
+   * an instance of its own with maxmemory-policy noeviction and AOF. Empty: development and tests
+   * use REDIS_URL. The worker refuses to start without it in production.
+   */
+  @IsOptional()
+  @Matches(/^rediss?:\/\//)
+  QUEUE_REDIS_URL?: string;
 
   /**
    * Object storage (S3 API) for chat files. A local S3-compatible server sets S3_ENDPOINT (path-style
@@ -179,6 +208,8 @@ export function validateEnv(config: Record<string, unknown>): Env {
             key.startsWith('MFA_') ||
             key.startsWith('TURNSTILE_') ||
             key.startsWith('REDIS_') ||
+            key.startsWith('QUEUE_') ||
+            key.startsWith('REALTIME_') ||
             key.startsWith('S3_')) &&
           value === ''
         ),
@@ -211,6 +242,11 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error(
       'Invalid environment: REDIS_URL is required in production, so realtime events reach every instance.',
     );
+  // The API's sockets live in another process only through Redis (section 9.1)
+  if (env.REALTIME_IN_API === 'false' && !env.REDIS_URL)
+    throw new Error(
+      'Invalid environment: REALTIME_IN_API=false needs REDIS_URL, the way events reach the realtime process.',
+    );
   if (errors.length > 0) {
     const details = errors
       .map(
@@ -223,4 +259,16 @@ export function validateEnv(config: Record<string, unknown>): Env {
     );
   }
   return env;
+}
+
+/**
+ * Whether the API process serves the Socket.IO gateway itself. Production splits it off into the
+ * realtime process (docs/thiet-ke-he-thong.md section 13.1, stage 4) unless REALTIME_IN_API=true
+ * says otherwise; development and tests keep it in the API so one process is enough.
+ */
+export function socketsInApi(
+  env: Pick<Env, 'NODE_ENV' | 'REALTIME_IN_API'>,
+): boolean {
+  if (env.REALTIME_IN_API) return env.REALTIME_IN_API === 'true';
+  return env.NODE_ENV !== 'production';
 }

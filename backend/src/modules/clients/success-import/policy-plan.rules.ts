@@ -1,0 +1,308 @@
+import { normalizeName } from '../../../common/normalize.js';
+import type { PolicyAgent } from '../shared/client.entities.js';
+import {
+  inScope,
+  recordChange,
+  reporter,
+} from './success-plan-context.rules.js';
+import type { PlanContext } from './success-plan-context.rules.js';
+import type {
+  ExistingPolicy,
+  ParsedPolicyRow,
+  PolicyState,
+  Row,
+  SheetResult,
+  SuccessUploader,
+} from './success-plan.types.js';
+
+const POLICY_FIELDS = [
+  'holderClientCode',
+  'insuredClientCode',
+  'holderName',
+  'insuredName',
+  'status',
+  'effectiveDate',
+  'maturityDate',
+  'premiumFrequency',
+  'premiumDueDate',
+  'plannedPremiumVnd',
+  'basePremiumVnd',
+  'unpaidPremiumVnd',
+  'aplDebtVnd',
+  'hasBeneficiary',
+  'contactAddress',
+  'sumAssuredVnd',
+  'graceEndDate',
+  'assignmentType',
+  'assignmentDate',
+  'advancePremiumVnd',
+  'totalPaidPremiumVnd',
+  'basicPremiumVnd',
+  'topUpPremiumVnd',
+] as const;
+
+/** IMP-21: the set of agents of a policy in one string, e.g. `9000001:60;9000003:40`. */
+export const agentsText = (agents: readonly PolicyAgent[]): string =>
+  agents
+    .filter((agent) => !agent.endedAt)
+    .map((agent) => `${agent.agentCode}:${agent.splitPercent ?? ''}`)
+    .sort()
+    .join(';');
+
+/** 03_Policies (IMP-15 to IMP-19): each policy of the file, its agents and its holder / insured. */
+export function planPolicies(ctx: PlanContext, sheet: SheetResult): void {
+  const groups = acceptedPolicyRows(ctx, sheet);
+  for (const [policyNo, rows] of groups) planPolicy(ctx, sheet, policyNo, rows);
+}
+
+/** The rows that pass the row checks, grouped by policy in file order. */
+function acceptedPolicyRows(
+  ctx: PlanContext,
+  sheet: SheetResult,
+): Map<string, Row<ParsedPolicyRow>[]> {
+  const { input } = ctx;
+  const seen = new Set<string>();
+  const groups = new Map<string, Row<ParsedPolicyRow>[]>();
+  for (const row of input.policies) {
+    const { policyNo, agentCode } = row.data;
+    const report = reporter(sheet, row.rowNo, policyNo);
+    // IMP-9: same policy and agent twice; the first row wins
+    const rowKey = `${policyNo}:${agentCode}`;
+    if (seen.has(rowKey)) report.error('duplicate_key', 'Mã đại lý');
+    else if (!input.knownAgents.has(agentCode))
+      report.error('agent_not_found', 'Mã đại lý');
+    else if (!inScope(input.uploader, agentCode))
+      report.error('out_of_scope', 'Mã đại lý');
+    seen.add(rowKey);
+    if (report.rejected) continue;
+    groups.set(policyNo, [...(groups.get(policyNo) ?? []), row]);
+  }
+  return groups;
+}
+
+/**
+ * IMP-16: a GA file lists every agent and adds up to 100%; nobody may go over 100%. Decided
+ * 03/12/2026: a contract list is one agent's file whoever uploads it, so it is never the full set.
+ */
+function checkSplits(
+  uploader: SuccessUploader,
+  agentFile: string | undefined,
+  rows: readonly Row<ParsedPolicyRow>[],
+): { complete: boolean; invalid: boolean } {
+  const wholeGa = uploader.tenantWide && !agentFile;
+  const splits = rows.map((row) => row.data.splitPercent);
+  const total = splits.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const allBlank = splits.every((value) => value === undefined);
+  const complete =
+    wholeGa &&
+    ((allBlank && rows.length === 1) ||
+      (!allBlank && Math.abs(total - 100) < 0.01));
+  const invalid = total > 100.01 || (wholeGa && !complete);
+  return { complete, invalid };
+}
+
+/** One policy of the file: its fields, agents, servicing agent and holder / insured. */
+function planPolicy(
+  ctx: PlanContext,
+  sheet: SheetResult,
+  policyNo: string,
+  rows: Row<ParsedPolicyRow>[],
+): void {
+  const { input } = ctx;
+  const { complete, invalid } = checkSplits(
+    input.uploader,
+    input.agentFile,
+    rows,
+  );
+  if (invalid) {
+    for (const row of rows)
+      reporter(sheet, row.rowNo, policyNo).error('split_total', 'Tỉ lệ chia');
+    return;
+  }
+
+  const existing = input.existingPolicies.get(policyNo);
+  const first = rows[0].data;
+  const state = policyStateOf(policyNo, existing);
+  let changed = !existing;
+
+  // IMP-18: the first row of a policy carries its fields
+  if (applyPolicyFields(ctx, policyNo, state, existing, first)) changed = true;
+  state.holderNameNorm = normalizeName(first.holderName);
+  state.insuredNameNorm = normalizeName(first.insuredName);
+
+  const before = agentsText(state.agents);
+  joinAgents(state, rows, complete, input.now);
+  chooseServicing(sheet, policyNo, state, existing, rows);
+  if (
+    existing &&
+    recordChange(
+      ctx,
+      'policy',
+      policyNo,
+      'agents',
+      before,
+      agentsText(state.agents),
+    )
+  )
+    changed = true;
+
+  // IMP-19 + CUS-11: the holder and main insured; a new one ends the old link
+  setRole(ctx, state, first.holderClientCode, 'PO');
+  if (first.insuredClientCode)
+    setRole(ctx, state, first.insuredClientCode, 'LI');
+  ctx.clientsOfMine.add(first.holderClientCode);
+  if (first.insuredClientCode) ctx.clientsOfMine.add(first.insuredClientCode);
+
+  ctx.states.set(policyNo, state);
+  ctx.fromFile.add(policyNo);
+  ctx.plan.policies.push({ isNew: !existing, state });
+  // Each row is one agent's share of the policy, so every row counts
+  const bucket = !existing ? 'inserted' : changed ? 'updated' : 'skipped';
+  sheet.counts[bucket] += rows.length;
+}
+
+/** The policy as it will be written: a copy of the stored one, or a new one. */
+function policyStateOf(
+  policyNo: string,
+  existing: ExistingPolicy | undefined,
+): PolicyState {
+  return existing
+    ? {
+        ...existing,
+        agents: existing.agents.map((agent) => ({ ...agent })),
+        clients: existing.clients.map((link) => ({ ...link })),
+        products: existing.products.map((product) => ({ ...product })),
+      }
+    : {
+        policyNo,
+        agents: [],
+        currentAgentCodes: [],
+        clients: [],
+        products: [],
+      };
+}
+
+/** IMP-18: the fields of the first row; true when a stored policy changes. */
+function applyPolicyFields(
+  ctx: PlanContext,
+  policyNo: string,
+  state: PolicyState,
+  existing: ExistingPolicy | undefined,
+  first: ParsedPolicyRow,
+): boolean {
+  let changed = false;
+  for (const field of POLICY_FIELDS) {
+    if (!(field in first)) continue;
+    const value = first[field];
+    if (
+      existing &&
+      recordChange(ctx, 'policy', policyNo, field, existing[field], value)
+    )
+      changed = true;
+    state[field] = value;
+  }
+  return changed;
+}
+
+/** IMP-15 + IMP-17: the agents of the file join or are updated; a complete set ends the rest */
+function joinAgents(
+  state: PolicyState,
+  rows: readonly Row<ParsedPolicyRow>[],
+  complete: boolean,
+  now: Date,
+): void {
+  for (const row of rows) {
+    const link = state.agents.find(
+      (agent) => agent.agentCode === row.data.agentCode,
+    );
+    const split =
+      row.data.splitPercent ??
+      (complete && rows.length === 1 ? 100 : undefined);
+    if (link) {
+      if (split !== undefined) link.splitPercent = split;
+      delete link.endedAt;
+      link.lastSeenAt = now;
+    } else {
+      state.agents.push({
+        agentCode: row.data.agentCode,
+        splitPercent: split,
+        isServicing: false,
+        startedAt: now,
+        lastSeenAt: now,
+      });
+    }
+  }
+  if (complete) {
+    const inFile = new Set(rows.map((row) => row.data.agentCode));
+    for (const agent of state.agents) {
+      if (!agent.endedAt && !inFile.has(agent.agentCode)) agent.endedAt = now;
+    }
+  }
+}
+
+/** CUS-12: the largest share serves; on a tie the current one stays, then file order */
+function chooseServicing(
+  sheet: SheetResult,
+  policyNo: string,
+  state: PolicyState,
+  existing: ExistingPolicy | undefined,
+  rows: readonly Row<ParsedPolicyRow>[],
+): void {
+  const current = state.agents.filter((agent) => !agent.endedAt);
+  const shares = current.flatMap((agent) =>
+    agent.splitPercent === undefined ? [] : [agent.splitPercent],
+  );
+  const top = shares.length > 0 ? Math.max(...shares) : undefined;
+  const candidates = current.filter(
+    (agent) => top === undefined || agent.splitPercent === top,
+  );
+  const fileOrder = rows.map((row) => row.data.agentCode);
+  const servicing =
+    candidates.find((agent) => agent.agentCode === state.servicingAgentCode) ??
+    [...candidates].sort(
+      (a, b) =>
+        (fileOrder.indexOf(a.agentCode) + 1 || Infinity) -
+        (fileOrder.indexOf(b.agentCode) + 1 || Infinity),
+    )[0];
+  for (const agent of state.agents)
+    agent.isServicing = agent === servicing && !agent.endedAt;
+  if (
+    existing?.servicingAgentCode &&
+    servicing?.agentCode !== existing.servicingAgentCode
+  ) {
+    reporter(sheet, rows[0].rowNo, policyNo).warn('servicing_changed');
+  }
+  state.servicingAgentCode = servicing?.agentCode;
+  state.currentAgentCodes = current.map((agent) => agent.agentCode);
+}
+
+/** IMP-19 + CUS-11: the client holds this role on the policy; another holder of it is ended. */
+function setRole(
+  ctx: PlanContext,
+  state: PolicyState,
+  clientCode: string,
+  role: 'PO' | 'LI',
+): void {
+  const { touched } = ctx;
+  const { now } = ctx.input;
+  for (const link of state.clients) {
+    if (
+      link.role === role &&
+      link.source === 'POLICY' &&
+      !link.endedAt &&
+      link.clientCode !== clientCode
+    ) {
+      link.endedAt = now;
+      touched.add(link.clientCode);
+    }
+  }
+  const same = state.clients.find(
+    (link) =>
+      link.clientCode === clientCode &&
+      link.role === role &&
+      link.source === 'POLICY',
+  );
+  if (same) delete same.endedAt;
+  else state.clients.push({ clientCode, role, source: 'POLICY' });
+  touched.add(clientCode);
+}

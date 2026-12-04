@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
 import type {
-  AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentNode, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
+  AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentNode, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -14,6 +14,7 @@ export const keys = {
   audit: ['audit'] as const,
   tenants: ['tenants'] as const,
   platformSettings: ['platformSettings'] as const,
+  jobFailures: ['jobFailures'] as const,
   agents: ['agents'] as const,
   imports: ['imports'] as const,
   leads: ['leads'] as const,
@@ -104,6 +105,14 @@ export const queries = {
       ...pageQuery,
       queryKey: [...keys.tenants, 'list', params],
       queryFn: ({ signal }) => api.get<Page<Tenant>>('/platform/tenants', params, { signal }),
+    }),
+
+  /** Section 8.2: PLATFORM_ADMIN only; each read is audited on the server. */
+  jobFailures: (params: PageParams & { queue?: string }) =>
+    queryOptions({
+      ...pageQuery,
+      queryKey: [...keys.jobFailures, 'list', params],
+      queryFn: ({ signal }) => api.get<Page<JobFailure>>('/platform/job-failures', params, { signal }),
     }),
 
   agentTree: () =>
@@ -506,6 +515,14 @@ export const queries = {
       queryFn: ({ signal }) => api.get<Page<ClientRow>>('/clients', params, { signal }),
     }),
 
+  /** Decided 03/12/2026: the client list as the client file; 04/12/2026: a row per policy owner. */
+  contracts: (params: PageParams & Record<string, string | number | undefined>) =>
+    queryOptions({
+      ...pageQuery,
+      queryKey: [...keys.clients, 'contracts', params],
+      queryFn: ({ signal }) => api.get<Page<ContractGroup>>('/clients/contracts', params, { signal }),
+    }),
+
   /** SIG-1: the counts of the signal tabs, for the same "Khách hàng của" as the list. */
   clientCounts: (agents?: string) =>
     queryOptions({
@@ -572,7 +589,7 @@ export const queries = {
     queryOptions({
       queryKey: [...keys.leads, 'facets'],
       queryFn: ({ signal }) =>
-        api.get<{ sources: string[]; campaigns: { id: string; name: string }[]; agents: { code: string; name: string }[] }>('/leads/facets', undefined, { signal }),
+        api.get<{ sources: string[]; phoneSources: string[]; campaigns: { id: string; name: string }[]; agents: { code: string; name: string }[] }>('/leads/facets', undefined, { signal }),
     }),
 
   leadAssignees: () =>

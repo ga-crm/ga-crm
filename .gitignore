@@ -5,6 +5,8 @@ node_modules/
 dist/
 dist-seed/
 dist-tools/
+dist-worker/
+dist-realtime/
 coverage/
 *.tsbuildinfo
 .env

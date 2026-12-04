@@ -53,7 +53,12 @@ function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => vo
       </div>
       {client.manual && <p className="mb-2 text-caption text-ink-meta">{t('clients.manualNote')}</p>}
       <dl className={FACT_GRID.three}>
-        <Fact narrow label={t('clients.phone')} value={client.phone ? `${client.phone} · ${t('clients.phoneKept')}` : null} />
+        {/* Decided 03/12/2026: the client file's "Mã Khách Hàng" and contact data (masked unless the viewer looks after the client) */}
+        <Fact narrow label={t('clients.successCode')} value={client.successCode} />
+        <Fact narrow label={t('clients.phone')} value={client.phone} />
+        <Fact narrow label={t('clients.email')} value={client.email} />
+        <Fact narrow label={t('clients.homePhone')} value={client.homePhone} />
+        <Fact narrow label={t('clients.address')} value={client.address} />
         <Fact narrow label={t('clients.tier')}>{client.tier ? <TierBadge tier={client.tier} /> : '-'}</Fact>
         <Fact narrow label={t('clients.dobAndBand')} value={showDate(client.dob) ?? client.birthDayMonth} />
         <Fact narrow label={t('clients.gender')} value={client.gender} />
@@ -67,7 +72,14 @@ function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => vo
         {/* PDP-1: only whether it was updated; the number is never stored */}
         {client.idUpdated !== null && <Fact narrow label={t('clients.idUpdated')} value={yesNo(client.idUpdated)} />}
         {client.loyaltyPoints !== null && <Fact narrow label={t('clients.loyalty')} value={client.loyaltyPoints} />}
+        {client.usesDconnect !== null && <Fact narrow label={t('clients.dconnect')} value={[yesNo(client.usesDconnect), client.dconnectLastLoginAt && formatDateTime(client.dconnectLastLoginAt)].filter(Boolean).join(' · ')} />}
       </dl>
+      {client.careInfo && (
+        <div className="mt-3 border-t border-band pt-3">
+          <p className="text-caption text-ink-meta">{t('clients.careInfo')}</p>
+          <p className="mt-1 text-link whitespace-pre-line text-ink-body">{client.careInfo}</p>
+        </div>
+      )}
     </section>
   )
 }

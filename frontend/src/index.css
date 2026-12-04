@@ -578,6 +578,18 @@ body {
     flex: 1 1 0;
     max-height: none !important;
   }
+
+  /* A table opened under a row (`expandable`) keeps its own height inside a list that fills */
+  .data-grid.is-fill .data-grid:not(.is-fill) .ant-table-wrapper,
+  .data-grid.is-fill .data-grid:not(.is-fill) .ant-table-wrapper > .ant-spin,
+  .data-grid.is-fill .data-grid:not(.is-fill) .ant-spin-nested-loading,
+  .data-grid.is-fill .data-grid:not(.is-fill) .ant-spin-container,
+  .data-grid.is-fill .data-grid:not(.is-fill) .ant-table,
+  .data-grid.is-fill .data-grid:not(.is-fill) .ant-table-container,
+  .data-grid.is-fill .data-grid:not(.is-fill) .ant-table-body {
+    display: block;
+    flex: none;
+  }
 }
 
 @media (width < 48rem) {

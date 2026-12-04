@@ -5,11 +5,14 @@ import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Button, Container, Field, Input, PageHeader, LinkButton } from '../components/ui'
+import { Alert, Button, Container, Field, Input, Notice, PageHeader, LinkButton } from '../components/ui'
+import { TemplatePreview } from '../components/TemplatePreview'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys } from '../lib/queries'
-import { parseWorkbook, pickCells } from '../lib/spreadsheet'
+import { readContractFile } from '../lib/contractFile'
+import type { ContractFile } from '../lib/contractFile'
+import { parseWorkbook, pickCells, readWorkbook } from '../lib/spreadsheet'
 import type { ImportPlan, ImportScope } from '../lib/types'
 
 /**
@@ -25,11 +28,13 @@ const SCOPES: Record<
     sheets: readonly string[]
     title: 'imports.clientsTitle' | 'imports.agentsTitle' | 'imports.activitiesTitle'
     hint: 'imports.clientsHint' | 'imports.agentsHint' | 'imports.activitiesHint'
+    /** The first two steps; the client template is the contract list, with no 00_README sheet. */
+    steps: readonly ['imports.step1' | 'imports.clientsStep1', 'imports.step2' | 'imports.clientsStep2']
   }
 > = {
-  CLIENTS: { template: '/api/v1/imports/templates/CLIENTS.xlsx', sheets: ['02_Clients', '03_Policies', '04_Policy_Products', '05_Applications'], title: 'imports.clientsTitle', hint: 'imports.clientsHint' },
-  AGENTS: { template: '/api/v1/imports/templates/AGENTS.xlsx', sheets: ['01_Agents'], title: 'imports.agentsTitle', hint: 'imports.agentsHint' },
-  ACTIVITIES: { template: '/api/v1/imports/templates/ACTIVITIES.xlsx', sheets: ['07_Activities'], title: 'imports.activitiesTitle', hint: 'imports.activitiesHint' },
+  CLIENTS: { template: '/api/v1/clients/contracts/template.xlsx', sheets: ['02_Clients', '03_Policies', '04_Policy_Products', '05_Applications'], title: 'imports.clientsTitle', hint: 'imports.clientsHint', steps: ['imports.clientsStep1', 'imports.clientsStep2'] },
+  AGENTS: { template: '/api/v1/imports/templates/AGENTS.xlsx', sheets: ['01_Agents'], title: 'imports.agentsTitle', hint: 'imports.agentsHint', steps: ['imports.step1', 'imports.step2'] },
+  ACTIVITIES: { template: '/api/v1/imports/templates/ACTIVITIES.xlsx', sheets: ['07_Activities'], title: 'imports.activitiesTitle', hint: 'imports.activitiesHint', steps: ['imports.step1', 'imports.step2'] },
 }
 /** Every sheet of a Success workbook that some screen imports. */
 const SUCCESS_SHEETS = Object.values(SCOPES).flatMap((config) => config.sheets.map((name) => name.toLowerCase()))
@@ -50,9 +55,12 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  // Decided 03/12/2026: the insurer's contract list, recognised as soon as the file is chosen
+  const [contract, setContract] = useState<ContractFile | null>(null)
 
   const choose = (chosen: File | undefined) => {
     setError(null)
+    setContract(null)
     if (!chosen) return
     if (!chosen.name.toLowerCase().endsWith('.xlsx')) {
       setFile(null)
@@ -65,6 +73,16 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
       return
     }
     setFile(chosen)
+    if (scope === 'CLIENTS')
+      void chosen
+        .arrayBuffer()
+        .then((data) => {
+          const found = readContractFile(readWorkbook(data))
+          setContract(found)
+          // Its "Ngày báo cáo" is the day the data is true on
+          if (found?.reportDate) setSnapshotDate(found.reportDate)
+        })
+        .catch(() => setContract(null))
   }
 
   const run = async () => {
@@ -74,8 +92,14 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
     let importId: string | null = null
     try {
       let sheets
+      // Decided 03/12/2026: a contract list is one agent's file; the API checks its splits as such
+      let agentFile: string | undefined
       try {
-        sheets = parseWorkbook(await file.arrayBuffer())
+        const data = await file.arrayBuffer()
+        // Decided 03/12/2026: a contract list goes in as the 02_Clients and 03_Policies it holds
+        const found = scope === 'CLIENTS' ? readContractFile(readWorkbook(data)) : null
+        agentFile = found?.agentCode ?? undefined
+        sheets = found ? found.sheets : parseWorkbook(data)
       } catch {
         setError(t('imports.unreadable'))
         setProgress(null)
@@ -96,6 +120,7 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
         snapshotDate,
         kind: 'SUCCESS',
         scope,
+        agentFile,
         sheets: sheets.map(({ name, headers }) => ({ name, headers })),
       })
       importId = plan.id
@@ -145,14 +170,17 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
         <section className="rounded-lg border border-band bg-canvas p-5">
           <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
           <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
-            <li>{t('imports.step1')}</li>
-            <li>{t('imports.step2')}</li>
+            <li>{t(config.steps[0])}</li>
+            <li>{t(config.steps[1])}</li>
             <li>{t('imports.step3')}</li>
           </ol>
-          <LinkButton href={config.template} download variant="secondary">
-            <Download aria-hidden size={16} />
-            {t('imports.downloadTemplate')}
-          </LinkButton>
+          <span className="flex flex-col gap-2 sm:flex-row">
+            <LinkButton href={config.template} download variant="secondary">
+              <Download aria-hidden size={16} />
+              {t('imports.downloadTemplate')}
+            </LinkButton>
+            <TemplatePreview url={config.template} />
+          </span>
 
           <label
             onDragOver={(event) => {
@@ -169,6 +197,14 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
             <input type="file" accept=".xlsx" className="sr-only" disabled={running} aria-label={t('imports.chooseFile')} onChange={(event) => choose(event.target.files?.[0])} />
           </label>
 
+          {contract && (
+            <div className="mt-4">
+              <Notice>
+                {t('imports.contractFile', { policies: contract.policies, agent: contract.agentCode ? `${contract.agentCode}${contract.agentName ? ` - ${contract.agentName}` : ''}` : t('imports.contractNoAgent') })}
+                {contract.stated !== null && contract.stated !== contract.policies && ` ${t('imports.contractCountDiffers', { stated: contract.stated })}`}
+              </Notice>
+            </div>
+          )}
           <div className="mt-4 max-w-xs">
             <Field label={t('imports.snapshotDate')} htmlFor="snapshot-date" required>
               <Input id="snapshot-date" type="date" value={snapshotDate} disabled={running} onChange={(event) => setSnapshotDate(event.target.value)} />

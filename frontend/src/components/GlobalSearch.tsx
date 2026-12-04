@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ArrowRight, ContactRound, CornerDownLeft, IdCard, Search } from 'lucide-react'
+import { ArrowRight, ContactRound, CornerDownLeft, IdCard, Plus, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/shadcn/command'
@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { t } from '../i18n'
 import { normalizeName } from '../lib/agentTree'
 import { api } from '../lib/api'
-import { NAV_ITEMS, canUseClients, canUseLeads } from '../lib/nav'
+import { NAV_ITEMS, QUICK_ACTIONS, canUseClients, canUseLeads } from '../lib/nav'
 import type { ClientRow, LeadRow, Me, Page } from '../lib/types'
 import { Spinner } from './ui'
 
@@ -48,7 +48,7 @@ function Marked({ text: raw, query }: { text: string; query: string }) {
  * Decided 30/11/2026: one search in the header for the screens a person may open and for their
  * customers (clients and leads), results appearing as they type. The API decides what each person
  * finds (CUS-8, LEAD scope); a number only finds a customer whose phone they may see (rule 3).
- * Ctrl / ⌘ + K opens it anywhere.
+ * Ctrl / ⌘ + K opens it anywhere. Decided 03/12/2026: it also lists the quick adds (`QUICK_ACTIONS`).
  */
 export function GlobalSearch({ me }: { me: Me }) {
   const navigate = useNavigate()
@@ -91,6 +91,7 @@ export function GlobalSearch({ me }: { me: Me }) {
   const screens = NAV_ITEMS.filter((item) => item.visible(me))
     .filter((item) => !wanted || normalizeName(t(item.label)).includes(wanted) || (item.group && normalizeName(t(item.group)).includes(wanted)))
     .slice(0, wanted ? 8 : 6)
+  const quickActions = QUICK_ACTIONS.filter((action) => action.visible(me)).filter((action) => !wanted || normalizeName(t(action.label)).includes(wanted))
   const clientItems = remote && clientsOn ? (clients.data?.items ?? []) : []
   const leadItems = remote && leadsOn ? (leads.data?.items ?? []) : []
   const searching = remote && ((clientsOn && clients.isFetching) || (leadsOn && leads.isFetching))
@@ -136,8 +137,22 @@ export function GlobalSearch({ me }: { me: Me }) {
               )}
             </div>
             <CommandList className="max-h-[min(60dvh,480px)] py-1">
-              {(!remote || (!searching && clientItems.length === 0 && leadItems.length === 0)) && screens.length === 0 && (
+              {(!remote || (!searching && clientItems.length === 0 && leadItems.length === 0)) && screens.length === 0 && quickActions.length === 0 && (
                 <CommandEmpty className="px-4 py-8 text-center text-caption text-ink-meta">{remote ? t('search.nothing', { text: query }) : t('search.typeMore')}</CommandEmpty>
+              )}
+
+              {quickActions.length > 0 && (
+                <CommandGroup heading={t('search.quickAdd')}>
+                  {quickActions.map((action) => (
+                    <CommandItem key={action.to} value={`quick:${action.to}`} onSelect={() => go(action.to)} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-caption data-[selected=true]:bg-band-blue data-[selected=true]:text-primary-deep">
+                      <action.icon aria-hidden size={18} className="flex-none text-ink-meta" />
+                      <span className="min-w-0 flex-1 truncate">
+                        <Marked text={t(action.label)} query={text} />
+                      </span>
+                      <Plus aria-hidden size={14} className="flex-none text-primary" />
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
               )}
 
               {screens.length > 0 && (

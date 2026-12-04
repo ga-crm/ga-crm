@@ -1,14 +1,52 @@
 import { Module } from '@nestjs/common';
-import { AgentsModule } from '../agents/agents.module.js';
-import { ClientsModule } from '../clients/clients.module.js';
-import { LeadsModule } from '../leads/leads.module.js';
-import { ImportsController } from './imports.controller.js';
-import { ImportsService } from './imports.service.js';
+import { AgentsModule } from '../agents/agents.api.js';
+import { AuthModule } from '../auth/auth.api.js';
+import { ClientsModule } from '../clients/clients.api.js';
+import { LeadsModule } from '../leads/leads.api.js';
+import { ImportBatchesService } from './commit/import-batches.service.js';
+import { ImportCommitController } from './commit/import-commit.controller.js';
+import { ImportCommitJob } from './commit/import-commit.job.js';
+import { ImportCommitService } from './commit/import-commit.service.js';
+import { ImportFinishService } from './commit/import-finish.service.js';
+import { StalledImportsJob } from './commit/stalled-imports.job.js';
+import { WriteStepsService } from './commit/write-steps.service.js';
+import { ImportPlanningService } from './planning/import-planning.service.js';
+import { ImportValidationController } from './planning/import-validation.controller.js';
+import { ImportValidationService } from './planning/import-validation.service.js';
+import { SuccessPlanningService } from './planning/success-planning.service.js';
+import { ImportHistoryService } from './sessions/import-history.service.js';
+import { ImportRowsService } from './sessions/import-rows.service.js';
+import { ImportSessionService } from './sessions/import-session.service.js';
+import { ImportSessionsController } from './sessions/import-sessions.controller.js';
+import { ImportHooksService } from './shared/import-hooks.service.js';
+import { ImportTemplatesController } from './templates/import-templates.controller.js';
+import { ImportTemplatesService } from './templates/import-templates.service.js';
 
 /** Chapter 12: Success files, lead files and the agent tree, through one flow. */
 @Module({
-  imports: [AgentsModule, LeadsModule, ClientsModule],
-  controllers: [ImportsController],
-  providers: [ImportsService],
+  imports: [AgentsModule, LeadsModule, ClientsModule, AuthModule],
+  // Express matches routes in this order: `imports/lead-setup` comes before `imports/:id`
+  controllers: [
+    ImportTemplatesController,
+    ImportSessionsController,
+    ImportValidationController,
+    ImportCommitController,
+  ],
+  providers: [
+    ImportHooksService,
+    ImportTemplatesService,
+    ImportSessionService,
+    ImportRowsService,
+    ImportHistoryService,
+    SuccessPlanningService,
+    ImportPlanningService,
+    ImportValidationService,
+    WriteStepsService,
+    ImportFinishService,
+    ImportBatchesService,
+    ImportCommitService,
+    ImportCommitJob,
+    StalledImportsJob,
+  ],
 })
 export class ImportsModule {}

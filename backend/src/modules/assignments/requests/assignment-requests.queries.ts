@@ -1,0 +1,151 @@
+import type { EntityManager } from 'typeorm';
+import type { Scope } from '../../../common/rbac.js';
+import { rowsOf } from '../../../core/persistence/sql.js';
+import type {
+  AssignmentKind,
+  AssignmentStatus,
+  RequestRow,
+} from './assignment-requests.types.js';
+
+const COLUMNS = `id, kind, record_ids AS "recordIds", to_agent_code AS "toAgentCode",
+  requested_by AS "requestedBy", created_at AS "createdAt", status,
+  decided_by AS "decidedBy", decided_at AS "decidedAt", note, reason`;
+
+export async function insertRequest(
+  db: EntityManager,
+  scope: Scope,
+  request: {
+    kind: AssignmentKind;
+    recordIds: readonly string[];
+    agentCode: string | null;
+    requestedBy: string;
+    reason: string | null;
+  },
+): Promise<string> {
+  const [row] = await rowsOf<{ id: string }>(
+    db,
+    `INSERT INTO assignment_requests (tenant_id, kind, record_ids, to_agent_code, requested_by, reason)
+     VALUES ($1, $2, $3::uuid[], $4, $5, $6) RETURNING id`,
+    [
+      scope.tenantId,
+      request.kind,
+      [...request.recordIds],
+      request.agentCode,
+      request.requestedBy,
+      request.reason,
+    ],
+  );
+  return row.id;
+}
+
+/**
+ * The newest 200 requests of the GA. `requester` keeps those one user sent, and with `orSupport`
+ * also every request for a supporter.
+ */
+export function requestRows(
+  db: EntityManager,
+  scope: Scope,
+  filter: {
+    requester?: string;
+    orSupport?: boolean;
+    status?: AssignmentStatus;
+  },
+): Promise<RequestRow[]> {
+  const params: unknown[] = [scope.tenantId];
+  const where = ['tenant_id = $1'];
+  if (filter.requester)
+    where.push(
+      filter.orSupport
+        ? `(requested_by = $${params.push(filter.requester)} OR kind = 'SUPPORT')`
+        : `requested_by = $${params.push(filter.requester)}`,
+    );
+  if (filter.status) where.push(`status = $${params.push(filter.status)}`);
+  return rowsOf<RequestRow>(
+    db,
+    `SELECT ${COLUMNS} FROM assignment_requests WHERE ${where.join(' AND ')}
+      ORDER BY created_at DESC, id DESC LIMIT 200`,
+    params,
+  );
+}
+
+/** Locks one request of the GA, if there is one. */
+export async function lockRequest(
+  db: EntityManager,
+  scope: Scope,
+  id: string,
+): Promise<RequestRow | undefined> {
+  const [row] = await rowsOf<RequestRow>(
+    db,
+    `SELECT ${COLUMNS} FROM assignment_requests
+      WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
+    [scope.tenantId, id],
+  );
+  return row;
+}
+
+export async function decideRequest(
+  db: EntityManager,
+  scope: Scope,
+  id: string,
+  decision: {
+    status: AssignmentStatus;
+    decidedBy: string;
+    note: string | null;
+  },
+): Promise<void> {
+  await db.query(
+    `UPDATE assignment_requests
+        SET status = $3, decided_by = $4, decided_at = now(), note = $5
+      WHERE tenant_id = $1 AND id = $2`,
+    [scope.tenantId, id, decision.status, decision.decidedBy, decision.note],
+  );
+}
+
+/** Decided 29/11/2026: a supporter added answers the lead's requests for one (leads asks). */
+export function approveSupportRequests(
+  db: EntityManager,
+  scope: Scope,
+  leadId: string,
+  decidedBy: string,
+): Promise<{ id: string; requestedBy: string }[]> {
+  return rowsOf<{ id: string; requestedBy: string }>(
+    db,
+    `UPDATE assignment_requests
+            SET status = 'APPROVED', decided_by = $3, decided_at = now()
+          WHERE tenant_id = $1 AND kind = 'SUPPORT' AND status = 'PENDING' AND record_ids[1] = $2::uuid
+          RETURNING id, requested_by AS "requestedBy"`,
+    [scope.tenantId, leadId, decidedBy],
+  );
+}
+
+/** The request for a supporter on this lead that still waits, if any. */
+export function waitingSupportRequest(
+  db: EntityManager,
+  scope: Scope,
+  leadId: string,
+): Promise<{ id: string; requestedBy: string }[]> {
+  return rowsOf<{ id: string; requestedBy: string }>(
+    db,
+    `SELECT id, requested_by AS "requestedBy" FROM assignment_requests
+        WHERE tenant_id = $1 AND kind = 'SUPPORT' AND status = 'PENDING' AND record_ids[1] = $2::uuid
+        ORDER BY created_at LIMIT 1`,
+    [scope.tenantId, leadId],
+  );
+}
+
+/** The supporter's request to leave this lead that still waits, if any. */
+export function waitingLeaveRequest(
+  db: EntityManager,
+  scope: Scope,
+  userId: string,
+  leadId: string,
+): Promise<{ id: string }[]> {
+  return rowsOf<{ id: string }>(
+    db,
+    `SELECT id FROM assignment_requests
+        WHERE tenant_id = $1 AND kind = 'LEAVE_SUPPORT' AND status = 'PENDING'
+          AND requested_by = $2 AND record_ids[1] = $3::uuid
+        LIMIT 1`,
+    [scope.tenantId, userId, leadId],
+  );
+}

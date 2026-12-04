@@ -1,0 +1,42 @@
+# systemd unit of worker-heavy (long jobs: large import files written batch by batch,
+# docs/thiet-ke-he-thong.md sections 2.1 and 8.1), installed by setup-server.sh as
+# /etc/systemd/system/ga-crm-worker-heavy.service. The same code as the worker, other queues.
+[Unit]
+Description=GA CRM worker-heavy
+# PostgreSQL and both Valkeys run in Docker; until they answer, the worker waits or is restarted
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The same user as the API: reads /opt/ga-crm/.env through its group, never in the docker group
+User=gacrm-api
+Group=gacrm
+WorkingDirectory=/opt/ga-crm/current/backend
+Environment=NODE_ENV=production
+# Only the queues of the worker-heavy process (src/core/queue/queues.ts); no HTTP port
+ExecStart=/usr/bin/node dist/worker.js --queues=imports
+Restart=always
+RestartSec=5
+# Section 8.2: on SIGTERM an import finishes the batch it is writing and goes back to the queue;
+# the next start resumes after that batch. The grace period covers one batch (and the plan of a
+# 20,000-row file when the job has just started), not a whole file. A batch cut off by the timeout
+# rolls back and is written again after the restart (BullMQ stalled jobs, import checkpoints).
+KillSignal=SIGTERM
+TimeoutStopSec=180
+
+# Sandbox: worker-heavy writes nothing to disk either
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0027
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target
