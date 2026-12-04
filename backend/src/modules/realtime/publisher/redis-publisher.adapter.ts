@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { Redis } from 'ioredis';
 import { Server } from 'socket.io';
+import { adapterKey } from '../shared/realtime-events.constants.js';
 import type { RealtimeServer } from '../shared/realtime.types.js';
 
 /**
@@ -37,7 +38,9 @@ export class RedisPublisher {
       });
     }
     this.server = new Server({ serveClient: false });
-    this.server.adapter(createAdapter(this.pub, this.sub));
+    this.server.adapter(
+      createAdapter(this.pub, this.sub, { key: adapterKey(url) }),
+    );
   }
 
   async close(): Promise<void> {

@@ -5,6 +5,7 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import { Redis } from 'ioredis';
 import { Server } from 'socket.io';
 import type { ServerOptions } from 'socket.io';
+import { adapterKey } from '../shared/realtime-events.constants.js';
 
 /**
  * Section 9.1: with more than one instance holding sockets, events published on one reach sockets
@@ -22,6 +23,7 @@ export class RedisIoAdapter extends IoAdapter {
   private readonly pub: Redis;
   private readonly sub: Redis;
   private readonly listen: boolean;
+  private readonly key: string;
 
   constructor(
     app: INestApplicationContext,
@@ -30,6 +32,7 @@ export class RedisIoAdapter extends IoAdapter {
   ) {
     super(app);
     this.listen = options.listen ?? true;
+    this.key = adapterKey(url);
     // Never reject a command: the adapter does not catch publish errors, and an unhandled
     // rejection would stop the process
     this.pub = new Redis(url, {
@@ -57,7 +60,7 @@ export class RedisIoAdapter extends IoAdapter {
     const server = this.listen
       ? (super.createIOServer(port, options) as Server)
       : new Server({ serveClient: false });
-    server.adapter(createAdapter(this.pub, this.sub));
+    server.adapter(createAdapter(this.pub, this.sub, { key: this.key }));
     return server;
   }
 
