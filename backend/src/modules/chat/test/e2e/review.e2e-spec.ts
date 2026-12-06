@@ -81,7 +81,7 @@ describe('Chat: review by the GA head (e2e)', () => {
   });
 
   describe('K3: the GA head reads conversations', () => {
-    it('lists the GA\'s conversations and reads one, audited each time; nobody else can', async () => {
+    it('lists the GA\'s conversations and reads one, audited each time; Admin too (decided 04/12/2026); nobody else can', async () => {
       const id = await direct('fc', 'um');
       await send('fc', id, 'Tin riêng giữa hai người');
 
@@ -95,8 +95,21 @@ describe('Chat: review by the GA head (e2e)', () => {
       );
       expect(rows).toEqual([{ user_id: ids.head }]);
 
-      await as('admin').get('/chat/review').expect(403);
-      await as('admin').get(`/chat/review/${id}/messages`).expect(403);
+      // Decided 04/12/2026: Admin reads them as the director does, audited under their own name
+      const byAdmin = (await as('admin').get('/chat/review?q=Tư vấn').expect(200)).body;
+      expect(byAdmin.items.map((item: { id: string }) => item.id)).toContain(id);
+      await as('admin').get(`/chat/review/${id}/messages`).expect(200);
+      const after = await ownerDb().query(
+        `SELECT user_id FROM audit_events WHERE action = 'CHAT_READ' AND entity_id = $1 ORDER BY at`,
+        [id],
+      );
+      expect(after.rows).toEqual([{ user_id: ids.head }, { user_id: ids.admin }]);
+
+      // A line manager is refused, even one taking part in the conversation
+      for (const who of ['bm', 'um']) {
+        await as(who).get('/chat/review').expect(403);
+        await as(who).get(`/chat/review/${id}/messages`).expect(403);
+      }
       // TEN-7
       await as('head2').get(`/chat/review/${id}/messages`).expect(404);
     });

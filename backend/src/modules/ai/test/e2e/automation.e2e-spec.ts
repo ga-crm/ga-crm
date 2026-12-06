@@ -86,7 +86,7 @@ describe('AI automation (e2e, slice 7f)', () => {
     await stopApp(app);
   });
 
-  it('starts off; each person switches their own on; the administrator has none', async () => {
+  it('starts off; each person switches their own on; Admin too (decided 04/12/2026)', async () => {
     expect((await fc.get(`${API}/ai/automations`).expect(200)).body).toEqual({
       morning: false,
       newLead: false,
@@ -105,11 +105,25 @@ describe('AI automation (e2e, slice 7f)', () => {
     });
     // Another person's switches are untouched
     expect((await head.get(`${API}/ai/automations`).expect(200)).body.morning).toBe(false);
-    const { body } = await admin
+    // Decided 04/12/2026: Admin's assistant reads the CRM, so it has automations of its own,
+    // switched apart from everyone else's; switched off again so the runs below stay the FC's
+    await admin
       .put(`${API}/ai/automations`)
       .send({ morning: true })
-      .expect(400);
-    expect(body.error).toBe('ai_agent_unavailable');
+      .expect(204);
+    expect((await admin.get(`${API}/ai/automations`).expect(200)).body).toEqual({
+      morning: true,
+      newLead: false,
+      care: false,
+      weekly: false,
+    });
+    expect((await fc.get(`${API}/ai/automations`).expect(200)).body.care).toBe(false);
+    await admin
+      .put(`${API}/ai/automations`)
+      .send({ morning: false })
+      .expect(204);
+    // The AI settings stay the director's (ai.manage)
+    await admin.put(`${API}/ai/admin/settings`).send(SETTINGS).expect(403);
   });
 
   it('AI-13: nothing runs while the GA has AI off', async () => {

@@ -285,7 +285,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
       ).toBe('person_on_policy');
     });
 
-    it("MAN-3 + MAN-4: someone else's policy is refused without telling who is on it; a manager adds for the branch; GA_HEAD picks an agent or takes the policy's", async () => {
+    it("MAN-3 + MAN-4: someone else's policy is refused without telling who is on it; a manager adds only for themselves; GA_HEAD and Admin (decided 04/12/2026) pick an agent or take the policy's", async () => {
       ids.peer = await add(head, '500000099', 'PO', {
         name: 'Khách Nhánh Khác',
         agentCode: PEER,
@@ -345,15 +345,18 @@ describe('Clients and policies entered by hand (e2e)', () => {
         name: 'Vợ Khách Nhánh Khác',
       });
       expect((await stored(spouse))?.ownerAgentCodes).toEqual([PEER]);
-      // Changed 27/11/2026: Admin sees every client but gives none to another agent
-      for (const agent of [admin])
-        await create(agent, {
-          policyNo: '500000014',
-          role: 'PO',
-          name: 'Không Được',
-          agentCode: FC,
-        }).expect(400);
-      expect(await policyOf('500000014')).toBeNull();
+      // Decided 04/12/2026: Admin gives a client to another agent, as the director does
+      const byAdmin = await add(admin, '500000014', 'PO', {
+        name: 'Khách Quản Trị Giao',
+        agentCode: FC,
+      });
+      expect((await stored(byAdmin))?.ownerAgentCodes).toEqual([FC]);
+      expect((await policyOf('500000014'))?.servicingAgentCode).toBe(FC);
+      // ...but an agent the GA does not have is still refused
+      expect(
+        await refusedAgent(admin, { policyNo: '500000015', agentCode: '00999999' }),
+      ).toBe('agent_not_found');
+      expect(await policyOf('500000015')).toBeNull();
     });
 
     it('TEN-7: GA-2 opens no GA-1 client, and the same number in GA-2 is its own policy', async () => {
@@ -421,16 +424,20 @@ describe('Clients and policies entered by hand (e2e)', () => {
       ).toEqual([ids.holder]);
     });
 
-    it('test 38 + test 43 + CUS-6: Admin only reads (changed 27/11/2026); the director edits any client', async () => {
-      const refused = await admin
-        .patch(`${API}/clients/${ids.holder}`)
-        .send({ name: 'Quản Lý Sửa' })
-        .expect(403);
-      expect(refused.body.error).toBe('client_not_yours');
+    it('test 38 + test 43 + CUS-6: the director and Admin (decided 04/12/2026) edit any client; one who only sees it cannot', async () => {
       expect(
         (await admin.get(`${API}/clients/${ids.holder}`).expect(200)).body.canEdit,
-      ).toBe(false);
+      ).toBe(true);
+      await admin
+        .patch(`${API}/clients/${ids.holder}`)
+        .send({ tier: 'Bạc' })
+        .expect(204);
+      expect((await stored(ids.holder))?.tier).toBe('Bạc');
       await head
+        .patch(`${API}/clients/${ids.peer}`)
+        .send({ tier: 'Vàng' })
+        .expect(204);
+      await admin
         .patch(`${API}/clients/${ids.peer}`)
         .send({ tier: 'Vàng' })
         .expect(204);
@@ -438,14 +445,35 @@ describe('Clients and policies entered by hand (e2e)', () => {
         .patch(`${API}/clients/${ids.peer}`)
         .send({ tier: 'Bạc' })
         .expect(404);
-      for (const agent of [admin])
-        await agent
+      // A line manager does not see the clients of their line (decided 27/11/2026)
+      await um
+        .patch(`${API}/clients/${ids.holder}`)
+        .send({ tier: 'Bạc' })
+        .expect(404);
+      // CUS-6: someone who sees a client without owning it (a see-only link, as a client sheet's
+      // scope gives) reads it but does not edit it
+      await ownerDb().query(
+        `UPDATE clients SET visible_agent_codes = array_append(visible_agent_codes, $2) WHERE id = $1`,
+        [ids.holder, UM],
+      );
+      try {
+        expect(
+          (await um.get(`${API}/clients/${ids.holder}`).expect(200)).body.canEdit,
+        ).toBe(false);
+        const refused = await um
           .patch(`${API}/clients/${ids.holder}`)
-          .send({ tier: 'Bạc' })
+          .send({ name: 'Quản Lý Sửa' })
           .expect(403);
+        expect(refused.body.error).toBe('client_not_yours');
+      } finally {
+        await ownerDb().query(
+          `UPDATE clients SET visible_agent_codes = array_remove(visible_agent_codes, $2) WHERE id = $1`,
+          [ids.holder, UM],
+        );
+      }
     });
 
-    it("test 40 + POL-1 + POL-3: a policy added later is the client's, served at 100% by their agent; a line manager may not; one outside scope is 404", async () => {
+    it("test 40 + POL-1 + POL-3: a policy added later is the client's, served at 100% by their agent; Admin adds one too (decided 04/12/2026); a line manager may not; one outside scope is 404", async () => {
       await fc
         .post(`${API}/clients/${ids.second}/policies`)
         .send(
@@ -493,14 +521,21 @@ describe('Clients and policies entered by hand (e2e)', () => {
           .sort(),
       ).toEqual(['MANUAL', 'POLICY_HOLDER', 'POLICY_INSURED']);
 
-      expect(
-        (
-          await admin
-            .post(`${API}/clients/${ids.second}/policies`)
-            .send(policyBody('500000031'))
-            .expect(403)
-        ).body.error,
-      ).toBe('client_not_yours');
+      // A line manager does not see the client of their line (decided 27/11/2026)
+      await um
+        .post(`${API}/clients/${ids.second}/policies`)
+        .send(policyBody('500000030'))
+        .expect(404);
+      expect(await policyOf('500000030')).toBeNull();
+      // Decided 04/12/2026: Admin edits every client; the policy is still served by the client's agent
+      await admin
+        .post(`${API}/clients/${ids.second}/policies`)
+        .send(policyBody('500000031'))
+        .expect(201);
+      expect(await policyOf('500000031')).toMatchObject({
+        holderClientId: ids.second,
+        servicingAgentCode: FC,
+      });
       await fc
         .post(`${API}/clients/${ids.peer}/policies`)
         .send(policyBody('500000032'))
@@ -624,10 +659,20 @@ describe('Clients and policies entered by hand (e2e)', () => {
         .patch(`${API}/clients/${ids.holder}/policies/500000020`)
         .send(edit)
         .expect(404);
-      await admin
+      // A line manager does not see it; Admin edits it as the director does (decided 04/12/2026)
+      await um
         .patch(`${API}/clients/${ids.second}/policies/500000020`)
         .send(edit)
-        .expect(403);
+        .expect(404);
+      await admin
+        .patch(`${API}/clients/${ids.second}/policies/500000020`)
+        .send({ ...edit, status: 'Đang hiệu lực' })
+        .expect(204);
+      expect(await policyOf('500000020')).toMatchObject({
+        status: 'Đang hiệu lực',
+        servicingAgentCode: FC,
+        holderClientId: ids.second,
+      });
     });
 
     it('TENANT-5: a hidden product is not offered for a new line, but a line that has it may stay', async () => {

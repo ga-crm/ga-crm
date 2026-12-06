@@ -13,7 +13,7 @@ describe('AI-4: the screen the assistant opens on', () => {
     expect(screenContext('/calendar', ['FC'])).toEqual({ context: 'GENERAL', ref: null })
   })
 
-  it('stays general for the administrator, whose assistant reads no CRM data', () => {
-    expect(screenContext(`/leads/${LEAD}`, ['ADMIN'])).toEqual({ context: 'GENERAL', ref: null })
+  it('decided 04/12/2026: the administrator runs the GA with the director, so its assistant follows the screen too', () => {
+    expect(screenContext(`/leads/${LEAD}`, ['ADMIN'])).toEqual({ context: 'LEAD', ref: LEAD })
   })
 })

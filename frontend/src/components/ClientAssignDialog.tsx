@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { hasRole } from '../auth/access'
+import { runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { t } from '../i18n'
 import { normalizeName } from '../lib/agentTree'
@@ -20,7 +20,8 @@ export function ClientAssignDialog({ clientIds, open, onClose, onDone }: { clien
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<string | null>(null)
   const tree = useQuery({ ...queries.agentTree(), enabled: open })
-  const director = hasRole(useMe().data, 'GAD')
+  // Decided 04/12/2026: Admin assigns outright too
+  const director = runsGa(useMe().data)
 
   const shown = useMemo(() => {
     const wanted = normalizeName(search)

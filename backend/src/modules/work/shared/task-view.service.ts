@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { Role } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { taskClients } from '../../clients/clients.api.js';
 import { LeadAccess, taskLeads } from '../../leads/leads.api.js';
 import type { TaskRow } from './task.queries.js';
+import { runsGa } from '../../access/access.api.js';
 
 /** A list of tasks as the API sends it: with lead, client and agent names, and who may change it. */
 @Injectable()
@@ -34,7 +34,7 @@ export class TaskViewService {
     );
     const leadOf = new Map(leads.map((lead) => [lead.id, lead]));
     const clientOf = new Map(clients.map((client) => [client.id, client]));
-    const isHead = actor.roles.includes(Role.GAD);
+    const isHead = runsGa(actor);
     return items.map((task) => {
       const lead = task.leadId ? leadOf.get(task.leadId) : undefined;
       const client = task.clientId ? clientOf.get(task.clientId) : undefined;

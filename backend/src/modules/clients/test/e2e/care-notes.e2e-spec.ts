@@ -40,6 +40,7 @@ describe('Notes and contacts on a client (e2e)', () => {
   let app: INestApplication;
   let head: Agent;
   let fc: Agent;
+  let admin: Agent;
   let um: Agent;
   // Client ids, known once the clients are added
   let HOLDER: string;
@@ -74,11 +75,13 @@ describe('Notes and contacts on a client (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
-    [head, fc, um] = await Promise.all([
+    [head, fc, admin, um] = await Promise.all([
       as('head'),
       as('fc'),
-      // Decided 27/11/2026: Admin now plays the one who sees but does not own
+      // Decided 04/12/2026: Admin owns every client, as the director does (CUS-6)
       as('admin'),
+      // Decided 27/11/2026: a line manager does not see the customers of their line
+      as('um'),
       as('head', 2),
     ]);
     await head
@@ -165,7 +168,7 @@ describe('Notes and contacts on a client (e2e)', () => {
   });
 
   describe('notes and contacts', () => {
-    it('NOTE-1 + NOTE-2 + NOTE-5: the owner writes notes and contacts, never ahead of time; a line manager reads', async () => {
+    it('NOTE-1 + NOTE-2 + NOTE-5: the owner writes notes and contacts, never ahead of time; Admin writes and reads too (decided 04/12/2026); a line manager does not see the client', async () => {
       await fc
         .post(`${API}/clients/${HOLDER}/notes`)
         .send({ body: 'Khách muốn tăng quyền lợi' })
@@ -182,16 +185,28 @@ describe('Notes and contacts on a client (e2e)', () => {
           occurredAt: new Date(Date.now() + 86_400_000).toISOString(),
         })
         .expect(400);
-      expect(
-        (
-          await um
-            .post(`${API}/clients/${HOLDER}/notes`)
-            .send({ body: 'Quản lý' })
-            .expect(403)
-        ).body.error,
-      ).toBe('client_not_yours');
-      const { notes, userNames } = await detail(um, HOLDER);
+      // Admin is held to the same rules as the owner: never ahead of time
+      await admin
+        .post(`${API}/clients/${HOLDER}/activities`)
+        .send({
+          type: 'CALL',
+          note: 'Tương lai',
+          occurredAt: new Date(Date.now() + 86_400_000).toISOString(),
+        })
+        .expect(400);
+      await admin
+        .post(`${API}/clients/${HOLDER}/notes`)
+        .send({ body: 'Quản trị' })
+        .expect(201);
+      // A line manager neither writes nor reads a client of their line
+      await um
+        .post(`${API}/clients/${HOLDER}/notes`)
+        .send({ body: 'Quản lý' })
+        .expect(404);
+      await um.get(`${API}/clients/${HOLDER}`).expect(404);
+      const { notes, userNames } = await detail(admin, HOLDER);
       expect(notes.map((note) => [note.type, note.note])).toEqual([
+        ['NOTE', 'Quản trị'],
         ['CALL', 'Nhắc phí'],
         ['NOTE', 'Khách muốn tăng quyền lợi'],
       ]);
@@ -200,7 +215,7 @@ describe('Notes and contacts on a client (e2e)', () => {
         await connection
           .collection('auditEvents')
           .countDocuments({ entity: 'client_note', 'meta.clientId': HOLDER }),
-      ).toBe(2);
+      ).toBe(3);
     });
   });
 });

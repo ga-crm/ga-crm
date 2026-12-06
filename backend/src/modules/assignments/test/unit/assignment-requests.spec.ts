@@ -35,26 +35,25 @@ const row = (patch: Partial<RequestRow> = {}): RequestRow => ({
   ...patch,
 });
 
-describe('who decides an assignment request (decided 27/11 and 29/11/2026)', () => {
-  it('the GA director assigns outright; anyone else asks', () => {
+describe('who decides an assignment request (decided 27/11, 29/11 and 04/12/2026)', () => {
+  it('the GA director and Admin assign outright; anyone else asks', () => {
     expect(assignsOutright({ roles: [Role.GAD] })).toBe(true);
-    expect(assignsOutright({ roles: [Role.Admin] })).toBe(false);
+    // Decided 04/12/2026: Admin assigns with no approval by the director
+    expect(assignsOutright({ roles: [Role.Admin] })).toBe(true);
     expect(assignsOutright({ roles: [Role.UM, Role.FC] })).toBe(false);
   });
 
-  it('the director decides every kind; Admin only requests for a supporter', () => {
-    for (const kind of ['LEAD', 'CLIENT', 'SUPPORT', 'LEAVE_SUPPORT'] as const)
+  it('the director and Admin decide every kind; nobody else does', () => {
+    for (const kind of ['LEAD', 'CLIENT', 'SUPPORT', 'LEAVE_SUPPORT'] as const) {
       expect(decides({ roles: [Role.GAD] }, kind)).toBe(true);
-    expect(decides({ roles: [Role.Admin] }, 'SUPPORT')).toBe(true);
-    expect(decides({ roles: [Role.Admin] }, 'LEAD')).toBe(false);
-    expect(decides({ roles: [Role.Admin] }, 'LEAVE_SUPPORT')).toBe(false);
-    expect(decides({ roles: [Role.UM] }, 'SUPPORT')).toBe(false);
+      expect(decides({ roles: [Role.Admin] }, kind)).toBe(true);
+      expect(decides({ roles: [Role.UM] }, kind)).toBe(false);
+    }
   });
 
-  it('a request for a supporter is sent to Admin too', () => {
-    expect(decidersOf('SUPPORT')).toEqual(['GAD', 'ADMIN']);
-    expect(decidersOf('LEAD')).toEqual(['GAD']);
-    expect(decidersOf('LEAVE_SUPPORT')).toEqual(['GAD']);
+  it('every request is sent to both the director and Admin', () => {
+    for (const kind of ['LEAD', 'CLIENT', 'SUPPORT', 'LEAVE_SUPPORT'] as const)
+      expect(decidersOf(kind)).toEqual(['GAD', 'ADMIN']);
   });
 
   it('the list filters only by a known status', () => {

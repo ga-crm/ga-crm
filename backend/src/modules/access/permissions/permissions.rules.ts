@@ -6,37 +6,50 @@ import type {
 } from '../../../common/rbac.js';
 import { resolveReach } from '../reach/reach.rules.js';
 
-/** PERM-2: grants of a newly created tenant. */
+/**
+ * Decided 04/12/2026 (owner): the GA director and Admin run the GA alike: the same permissions, the
+ * whole GA in view, and they assign leads and clients outright, without an approval. Contact data
+ * still reaches only the agent who looks after the customer (PDP-3).
+ */
+export const runsGa = (actor: Pick<Actor, 'roles'>): boolean =>
+  actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin);
+
+/**
+ * Decided 04/12/2026 (owner): the setups only the GA director makes. The AI settings are a
+ * permission; the product catalogue and the GA settings check the role (`directsGa`).
+ */
+export const DIRECTOR_ONLY_PERMISSIONS: readonly Permission[] = [
+  Permission.AiManage,
+];
+
+/** Decided 04/12/2026: the product catalogue and the GA settings stay with the GA director. */
+export const directsGa = (actor: Pick<Actor, 'roles'>): boolean =>
+  actor.roles.includes(Role.GAD);
+
+/**
+ * PERM-2: grants of a newly created tenant. Decided 04/12/2026: Admin left the matrix (it holds
+ * what the director holds), and line managers no longer assign leads (leads.assign_line).
+ */
 export const DEFAULT_GRANTS: Grants = {
-  // Decided 26/11/2026: Admin also holds what Marketing held (leads, campaigns, reports)
-  [Role.Admin]: [
-    Permission.UsersManage,
-    Permission.AgentsViewAll,
-    Permission.AgentsEditTree,
-    Permission.ImportsUpload,
-    Permission.ImportsAgentTree,
-    Permission.ImportsTenantWide,
-    Permission.ImportsViewAll,
-    Permission.LeadsManage,
-    Permission.LeadsImport,
-    Permission.CampaignsManage,
-    Permission.ReportsViewAll,
-    Permission.CatalogManage,
-    // Decided 29/11/2026: Admin sells too, so they get the assistant like the other agents
-    Permission.AiUse,
-  ],
-  [Role.BM]: [Permission.ImportsUpload, Permission.AiUse, Permission.LeadsAssignLine],
-  [Role.UM]: [Permission.ImportsUpload, Permission.AiUse, Permission.LeadsAssignLine],
+  [Role.BM]: [Permission.ImportsUpload, Permission.AiUse],
+  [Role.UM]: [Permission.ImportsUpload, Permission.AiUse],
   [Role.FC]: [Permission.ImportsUpload, Permission.AiUse],
 };
 
-/** ROLE-1 + section 4.2: union of all role grants; the GA director always holds every permission. */
+/**
+ * ROLE-1 + section 4.2: union of all role grants. The GA director always holds every permission,
+ * and since 04/12/2026 Admin every one but the director's own setups.
+ */
 export function resolvePermissions(
   roles: readonly Role[],
   grants: Grants,
 ): Permission[] {
   if (roles.includes(Role.GAD)) return Object.values(Permission);
   const permissions = new Set<Permission>();
+  if (roles.includes(Role.Admin))
+    for (const permission of Object.values(Permission))
+      if (!DIRECTOR_ONLY_PERMISSIONS.includes(permission))
+        permissions.add(permission);
   for (const role of roles) {
     for (const permission of grants[role as ConfigurableRole] ?? [])
       permissions.add(permission);

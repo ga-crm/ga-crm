@@ -9,7 +9,7 @@ import {
 import { Role } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
-import { hasClientBook, seesPhoneOf } from '../../access/access.api.js';
+import { hasClientBook, runsGa, seesPhoneOf } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { maskPhone } from '../../leads/leads.api.js';
 import type { Client } from './client.entities.js';
@@ -121,8 +121,9 @@ export class ClientAccess {
         const reach = await this.reach(actor, db);
         const client = await seenClient(db, scope, reach, clientId);
         if (!client) throw notFound();
+        // CUS-6: the director owns every client; since 04/12/2026 Admin too
         const owns =
-          actor.roles.includes(Role.GAD) ||
+          runsGa(actor) ||
           (!!actor.agentCode &&
             client.ownerAgentCodes.includes(actor.agentCode));
         if (!owns)
@@ -154,7 +155,7 @@ export class ClientAccess {
     if (!agentCode)
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.AgentRequired);
     const allowed =
-      actor.roles.includes(Role.GAD) ||
+      runsGa(actor) ||
       agentCode === actor.agentCode ||
       (!chosen && agentCode === fallback);
     const known = await this.agents.namesByCode(scope, [agentCode], db);

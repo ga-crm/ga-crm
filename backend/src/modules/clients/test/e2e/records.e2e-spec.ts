@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { connection } from '../../../../../test/support/collections.js';
+import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
@@ -15,7 +16,7 @@ describe('Client care records and referrals (e2e)', () => {
   let fc: Agent;
   let um: Agent;
   let head: Agent;
-  let marketing: Agent;
+  let admin: Agent;
   let head2: Agent;
   let clientId: string;
 
@@ -50,11 +51,12 @@ describe('Client care records and referrals (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
-    [fc, um, head, marketing, head2] = await Promise.all([
+    [fc, um, head, admin, head2] = await Promise.all([
       as('fc'),
-      // Decided 27/11/2026: Admin now plays the one who sees but does not own
-      as('admin'),
+      // Decided 27/11/2026: a line manager does not see the customers of their line
+      as('um'),
       as('head'),
+      // Decided 04/12/2026: Admin owns every client, as the director does (CUS-6)
       as('admin'),
       as('head', 2),
     ]);
@@ -221,19 +223,41 @@ describe('Client care records and referrals (e2e)', () => {
     ).toBe(5);
   });
 
-  it('CUS-5, CUS-6, TEN-7: whoever sees the client reads; only its owner and the GA head write', async () => {
-    // The FC's line manager sees the client and its records, but does not own it
-    expect((await detail(um)).careRecords).toHaveLength(6);
-    await care(um, { kind: 'VISIT' }).expect(403);
-    await referral(um, {}).expect(403);
-    // The GA head may write
-    const id = (await care(head, { kind: 'VISIT' }).expect(201)).body
-      .id as string;
-    await head
-      .delete(`${API}/clients/${clientId}/care-records/${id}`)
+  it('CUS-5, CUS-6, TEN-7: whoever sees the client reads; only its owner, the GA head and Admin (decided 04/12/2026) write', async () => {
+    // The FC's line manager does not see the client (decided 27/11/2026)
+    await um.get(`${API}/clients/${clientId}`).expect(404);
+    await care(um, { kind: 'VISIT' }).expect(404);
+    await referral(um, {}).expect(404);
+    // Someone who sees the client without owning it (a see-only link, as a client sheet's scope
+    // gives) reads its records but writes none
+    await ownerDb().query(
+      `UPDATE clients SET visible_agent_codes = array_append(visible_agent_codes, '00100003') WHERE id = $1`,
+      [clientId],
+    );
+    try {
+      expect((await detail(um)).careRecords).toHaveLength(6);
+      await care(um, { kind: 'VISIT' }).expect(403);
+      await referral(um, {}).expect(403);
+    } finally {
+      await ownerDb().query(
+        `UPDATE clients SET visible_agent_codes = array_remove(visible_agent_codes, '00100003') WHERE id = $1`,
+        [clientId],
+      );
+    }
+    // The GA head and Admin may write
+    for (const writer of [head, admin]) {
+      expect((await detail(writer)).careRecords).toHaveLength(6);
+      const id = (await care(writer, { kind: 'VISIT' }).expect(201)).body
+        .id as string;
+      await writer
+        .delete(`${API}/clients/${clientId}/care-records/${id}`)
+        .expect(204);
+    }
+    const byAdmin = (await referral(admin, {}).expect(201)).body.id as string;
+    await admin
+      .delete(`${API}/clients/${clientId}/referrals/${byAdmin}`)
       .expect(204);
-    // Marketing has no client book; another GA finds nothing
-    await care(marketing, { kind: 'VISIT' }).expect(403);
+    // Another GA finds nothing
     await care(head2, { kind: 'VISIT' }).expect(404);
     await referral(head2, {}).expect(404);
     await head2.get(`${API}/clients/${clientId}`).expect(404);

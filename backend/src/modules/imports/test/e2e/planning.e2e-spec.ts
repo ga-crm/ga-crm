@@ -187,45 +187,43 @@ describe('Agent tree and imports: sheet plan (e2e)', () => {
     });
 
     it('AGT-4: someone with no code and no tree permission cannot import this sheet', async () => {
-      // An Admin account made before agent codes were required (29/11/2026) has none; the GA
-      // takes the tree permission away from the role for a moment
+      // A line manager made before agent codes were required (29/11/2026) has none, and line
+      // managers do not hold the tree permission (imports.agent_tree)
       const head = await signIn(demoEmail(1, 'head'));
-      const adminEmail = demoEmail(1, 'admin');
-      const { agentCode } = (await connection
-        .collection('users')
-        .findOne({ email: adminEmail })) as { agentCode: string };
-      await connection
-        .collection('users')
-        .updateOne({ email: adminEmail }, { $set: { agentCode: null } });
       const { grants } = (await head.get(`${API}/permissions`).expect(200))
         .body as { grants: Record<string, string[]> };
-      await head
-        .put(`${API}/permissions`)
-        .send({
-          grants: {
-            ...grants,
-            ADMIN: grants.ADMIN.filter(
-              (permission) => permission !== 'imports.agent_tree',
-            ),
-          },
-        })
-        .expect(204);
+      expect(grants.BM).not.toContain('imports.agent_tree');
+      const emails = [demoEmail(1, 'bm'), demoEmail(1, 'admin')];
+      const codes = new Map<string, string>();
+      for (const email of emails) {
+        const { agentCode } = (await connection
+          .collection('users')
+          .findOne({ email })) as { agentCode: string };
+        codes.set(email, agentCode);
+        await connection
+          .collection('users')
+          .updateOne({ email }, { $set: { agentCode: null } });
+      }
       try {
-        const admin = await signIn(demoEmail(1, 'admin'));
-        const { id, sheets } = await startImport(admin);
+        const bm = await signIn(demoEmail(1, 'bm'));
+        const { id, sheets } = await startImport(bm);
         expect(sheets[0]).toMatchObject({
           status: 'BLOCKED',
           reason: 'sheet_not_allowed',
         });
-        await admin
+        await bm
           .post(`${API}/imports/${id}/rows`)
           .send({ sheet: SHEET, rows: [] })
           .expect(409);
+        // Decided 04/12/2026: Admin holds every permission but the AI settings, the tree included,
+        // so an Admin with no code may import this sheet
+        const admin = await signIn(demoEmail(1, 'admin'));
+        expect((await startImport(admin)).sheets[0].status).toBe('READY');
       } finally {
-        await head.put(`${API}/permissions`).send({ grants }).expect(204);
-        await connection
-          .collection('users')
-          .updateOne({ email: adminEmail }, { $set: { agentCode } });
+        for (const email of emails)
+          await connection
+            .collection('users')
+            .updateOne({ email }, { $set: { agentCode: codes.get(email) } });
       }
     });
   });

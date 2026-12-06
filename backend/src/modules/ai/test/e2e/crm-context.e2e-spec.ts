@@ -298,14 +298,37 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     expect(body.items.map((item: { id: string }) => item.id)).toEqual([id]);
   });
 
-  it('decided 30/11/2026: the administrator’s assistant reads no CRM data', async () => {
-    const refused = await conversation(admin, 'LEAD', fcLead, 400);
-    expect(refused.error).toBe('ai_agent_unavailable');
-    const { id } = await conversation(admin);
-    routerAnswer = 'LOOKUP';
+  it('decided 04/12/2026: Admin’s assistant reads the whole GA like the director’s, never a real identity', async () => {
+    // A lead screen opens on any lead of the GA, as for the director
+    const before = (await aiReads()).length;
+    const { id } = await conversation(admin, 'LEAD', fcLead);
+    chatScript = (call) =>
+      toolResults(call).length === 0
+        ? { toolCalls: [{ name: 'list_leads', args: { view: 'all' } }] }
+        : { text: 'Có 2 lead.' };
     await ask(admin, id, 'Có bao nhiêu lead?');
-    expect(chats()[0].tools).toBeNull();
-    expect(chats()[0].messages[0].text).toContain('no CRM data');
+    const system = chats()[0].messages[0].text;
+    expect(system).toContain('The user is looking at lead [L1]');
+    expect(system).toContain('runs the GA with the director');
+    expect(system).not.toContain('no CRM data');
+    const last = chats().at(-1)!;
+    expect(last.tools).toEqual(expect.arrayContaining(['list_leads', 'get_lead']));
+    // The whole GA: the FC's lead and the UM's
+    expect(JSON.parse(toolResults(last)[0]).total).toBe(2);
+    // AI never receives real identities (PDP), Admin's included
+    const seen = last.messages.map((message) => message.text).join('\n');
+    for (const secret of ['Trần Văn Khách', '0934111222', 'Lê Thị Ngoài', '0934333444'])
+      expect(seen).not.toContain(secret);
+    expect((await aiReads()).slice(before)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ entity: 'lead', entity_id: fcLead }),
+        expect.objectContaining({
+          entity: 'lead',
+          entity_id: null,
+          meta: expect.objectContaining({ list: 'all', count: 2, conversationId: id }),
+        }),
+      ]),
+    );
   });
 
   it('decided 30/11/2026: DeepSeek gets neither CRM data nor tools', async () => {

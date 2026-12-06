@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:45`
 
-Đã trích dẫn trong: `backend/src/common/rbac.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `frontend/src/lib/types.ts`
 
 - **PERM-1** Vai trò cấu hình được trong ma trận: ADMIN, MARKETING, GAD, BM, UM, FC. GA_HEAD không cấu hình được.
 

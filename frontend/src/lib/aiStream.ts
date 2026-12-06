@@ -100,7 +100,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
  */
 export function screenContext(pathname: string, roles: readonly string[]): { context: AiContext; ref: string | null } {
   const general = { context: 'GENERAL' as const, ref: null }
-  if (!['GAD', 'BM', 'UM', 'FC'].some((role) => roles.includes(role))) return general
+  if (!['GAD', 'ADMIN', 'BM', 'UM', 'FC'].some((role) => roles.includes(role))) return general
   const path = pathname.replace(/\/+$/, '')
   const lead = new RegExp(`^/leads/(${UUID})$`, 'i').exec(path)
   if (lead) return { context: 'LEAD', ref: lead[1] }

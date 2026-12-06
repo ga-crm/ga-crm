@@ -3,7 +3,8 @@
 export const TENANT_ROLES = ['GAD', 'ADMIN', 'BM', 'UM', 'FC'] as const
 /** ROLE-2 as widened 29/11/2026: every role of a GA carries an agent code, its business code. */
 export const AGENT_ROLES: readonly string[] = ['GAD', 'ADMIN', 'BM', 'UM', 'FC']
-export const CONFIGURABLE_ROLES = ['ADMIN', 'BM', 'UM', 'FC'] as const
+/** PERM-1: the director and (since 04/12/2026) Admin are fixed, so the matrix edits only these. */
+export const CONFIGURABLE_ROLES = ['BM', 'UM', 'FC'] as const
 
 export type Role = (typeof TENANT_ROLES)[number] | 'PLATFORM_ADMIN'
 export type UserStatus = 'INVITED' | 'ACTIVE' | 'DISABLED' | 'ARCHIVED'

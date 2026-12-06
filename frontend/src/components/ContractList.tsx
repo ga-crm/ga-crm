@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { hasPermission, hasRole } from '../auth/access'
+import { hasPermission, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { useIsMobile } from '../hooks/use-mobile'
 import { formatDateTime, formatVnd, t } from '../i18n'
@@ -64,7 +64,7 @@ export function ContractList() {
   const search = useListSearch(url)
   const tier = url.oneOf('tier', CLIENT_TIERS)
   // Only who sees every policy filters by agent; an agent's list is their own
-  const canPickAgent = hasRole(me, 'GAD') || hasRole(me, 'ADMIN')
+  const canPickAgent = runsGa(me)
   const tree = useQuery({ ...queries.agentTree(), enabled: canPickAgent })
   const agent = canPickAgent ? url.get('agent') : ''
   const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agent: agent || undefined }

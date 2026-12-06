@@ -25,8 +25,8 @@ import { TenantPermissionsService } from './tenant-permissions.service.js';
 
 @ApiTags('Permissions')
 @ApiCookieAuth(SESSION_COOKIE)
-@ApiForbiddenResponse({ description: 'forbidden: chỉ Chủ GA' })
-@RequireRoles(Role.GAD)
+@ApiForbiddenResponse({ description: 'forbidden: chỉ Giám đốc GA và Quản trị viên' })
+@RequireRoles(Role.GAD, Role.Admin)
 @Controller('permissions')
 export class PermissionsController {
   constructor(private readonly permissions: TenantPermissionsService) {}
@@ -34,7 +34,7 @@ export class PermissionsController {
   @Get()
   @ApiOperation({
     summary: 'Ma trận phân quyền của GA',
-    description: 'Chỉ Chủ GA',
+    description: 'Giám đốc GA và Quản trị viên',
   })
   get(@CurrentActor() actor: Actor) {
     return this.permissions.matrix({ tenantId: actor.tenantId! });
@@ -45,7 +45,7 @@ export class PermissionsController {
   @ApiOperation({
     summary: 'Cập nhật ma trận phân quyền',
     description:
-      'Chỉ Chủ GA. Có hiệu lực ở request kế tiếp, ghi kiểm toán PERMISSION_CHANGE.',
+      'Giám đốc GA và Quản trị viên. Có hiệu lực ở request kế tiếp, ghi kiểm toán PERMISSION_CHANGE.',
   })
   @ApiNoContentResponse()
   async update(

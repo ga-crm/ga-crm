@@ -164,12 +164,23 @@ describe('Client assignment, history and Success activities (e2e)', () => {
   });
 
   describe('assignment', () => {
-    it('ASG-1 + ASG-7: only GA_HEAD or clients.assign; an agent cannot, even for their own client; Marketing and Admin never', async () => {
-      for (const agent of [fc, um, await as('admin'), await as('admin')])
+    it('ASG-1 + ASG-7: only GA_HEAD, Admin (decided 04/12/2026) or clients.assign; an agent cannot, even for their own client; nor a line manager', async () => {
+      for (const agent of [fc, um, await as('bm')])
         await assign(agent, {
           clientIds: [NO_POLICY],
           agentCode: FC2,
         }).expect(403);
+      expect(await manualOf(NO_POLICY)).toEqual([FC]);
+
+      // Decided 04/12/2026: Admin assigns outright, as the director does; the client goes back after
+      const admin = await as('admin');
+      const { body } = await assign(admin, {
+        clientIds: [NO_POLICY],
+        agentCode: FC2,
+      }).expect(200);
+      expect(body).toEqual({ assigned: 1, requested: 0 });
+      expect(await manualOf(NO_POLICY)).toEqual([FC2]);
+      await assign(admin, { clientIds: [NO_POLICY], agentCode: FC }).expect(200);
       expect(await manualOf(NO_POLICY)).toEqual([FC]);
     });
 
@@ -190,9 +201,13 @@ describe('Client assignment, history and Success activities (e2e)', () => {
       expect((await stored(WITH_POLICY))?.ownerAgentCodes).toEqual(
         expect.arrayContaining([FC, FC2]),
       );
+      // The director's entry (Admin's assignments above have their own)
+      const headId = (await connection
+        .collection('users')
+        .findOne({ email: demoEmail(1, 'head') }))!._id as string;
       const audit = await connection
         .collection('auditEvents')
-        .findOne({ action: 'ASSIGN', entity: 'client' });
+        .findOne({ action: 'ASSIGN', entity: 'client', userId: headId });
       expect(audit?.meta).toMatchObject({ agentCode: FC2, count: 2 });
 
       await assign(head, { clientIds: [NO_POLICY], agentCode: FC }).expect(200);

@@ -67,8 +67,8 @@ export class LeadOptionsController {
   }
 
   @Post()
-  @RequireRoles(Role.GAD)
-  @ApiOperation({ summary: 'Thêm giá trị', description: 'Chỉ Chủ GA (PERM-3)' })
+  @RequireRoles(Role.GAD, Role.Admin)
+  @ApiOperation({ summary: 'Thêm giá trị', description: 'Giám đốc GA và Quản trị viên (PERM-3)' })
   @ApiCreatedResponse({ type: LeadOptionDto })
   @ApiConflictResponse({ description: 'option_exists' })
   async create(
@@ -81,21 +81,21 @@ export class LeadOptionsController {
   }
 
   @Post('bulk')
-  @RequireRoles(Role.GAD)
+  @RequireRoles(Role.GAD, Role.Admin)
   @ApiOperation({
     summary: 'Thêm nhiều giá trị một lần',
     description:
-      'Chỉ Chủ GA. Tối đa 200 nhãn, mỗi nhãn ≤ 60 ký tự. Nhãn đã có (không phân biệt hoa thường, dấu) hoặc lặp lại được bỏ qua. Trả về các nhãn đã thêm và đã bỏ qua.',
+      'Giám đốc GA và Quản trị viên. Tối đa 200 nhãn, mỗi nhãn ≤ 60 ký tự. Nhãn đã có (không phân biệt hoa thường, dấu) hoặc lặp lại được bỏ qua. Trả về các nhãn đã thêm và đã bỏ qua.',
   })
   createMany(@CurrentActor() actor: Actor, @Body() dto: BulkLeadOptionsDto) {
     return this.editor.createMany(scopeOf(actor), actor, dto.kind, dto.labels);
   }
 
   @Patch(':id')
-  @RequireRoles(Role.GAD)
+  @RequireRoles(Role.GAD, Role.Admin)
   @ApiOperation({
     summary: 'Đổi tên, cờ, hiện / ẩn, thứ tự',
-    description: 'Chỉ Chủ GA. Đổi tên không đổi mã mà lead đang mang (OPT-3).',
+    description: 'Giám đốc GA và Quản trị viên. Đổi tên không đổi mã mà lead đang mang (OPT-3).',
   })
   @ApiOkResponse({ type: LeadOptionDto })
   @ApiConflictResponse({ description: 'option_exists' })
@@ -110,11 +110,11 @@ export class LeadOptionsController {
   }
 
   @Delete(':id')
-  @RequireRoles(Role.GAD)
+  @RequireRoles(Role.GAD, Role.Admin)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Xóa giá trị GA tự thêm và chưa có lead dùng',
-    description: 'Chỉ Chủ GA (OPT-5)',
+    description: 'Giám đốc GA và Quản trị viên (OPT-5)',
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'option_built_in, option_in_use' })

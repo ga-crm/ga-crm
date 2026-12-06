@@ -44,6 +44,7 @@ describe('Family, coverage and care opportunities (e2e)', () => {
   let app: INestApplication;
   let head: Agent;
   let fc: Agent;
+  let admin: Agent;
   let um: Agent;
   let head2: Agent;
   // Client ids, known once the clients are added
@@ -89,11 +90,13 @@ describe('Family, coverage and care opportunities (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
-    [head, fc, um, head2] = await Promise.all([
+    [head, fc, admin, um, head2] = await Promise.all([
       as('head'),
       as('fc'),
-      // Decided 27/11/2026: Admin now plays the one who sees but does not own
+      // Decided 04/12/2026: Admin owns every client, as the director does (CUS-6)
       as('admin'),
+      // Decided 27/11/2026: a line manager does not see the customers of their line
+      as('um'),
       as('head', 2),
     ]);
     await head
@@ -311,15 +314,26 @@ describe('Family, coverage and care opportunities (e2e)', () => {
       });
     });
 
-    it('test 44 + FAM-8: only the owner and GA_HEAD change the family, with an audit', async () => {
+    it('test 44 + FAM-8: only the owner, GA_HEAD and Admin (decided 04/12/2026) change the family, with an audit', async () => {
+      // A line manager does not even see the client of their line
+      await family(um, HOLDER, {
+        relation: 'OTHER',
+        fullName: 'Người Quen',
+      }).expect(404);
+      const byAdmin = await family(admin, HOLDER, {
+        relation: 'OTHER',
+        fullName: 'Người Quen Của Quản Trị',
+      }).expect(201);
+      await admin
+        .delete(`${API}/clients/${HOLDER}/family/${byAdmin.body.id}`)
+        .expect(204);
       expect(
-        (
-          await family(um, HOLDER, {
-            relation: 'OTHER',
-            fullName: 'Người Quen',
-          }).expect(403)
-        ).body.error,
-      ).toBe('client_not_yours');
+        await connection
+          .collection('auditEvents')
+          .find({ entity: 'family_link', entityId: byAdmin.body.id })
+          .map((event) => event.action)
+          .toArray(),
+      ).toEqual(['CREATE', 'DELETE']);
       const made = await family(head, HOLDER, {
         relation: 'OTHER',
         fullName: 'Người Quen',

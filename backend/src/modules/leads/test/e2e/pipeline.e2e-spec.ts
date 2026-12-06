@@ -226,38 +226,39 @@ describe('Leads (e2e)', () => {
       expect(noCampaign.body.error).toBe('campaign_not_found');
     });
 
-    it('decided 29/11/2026: every account sells, so Admin without leads.manage still makes a lead of their own', async () => {
+    it('decided 29/11/2026: every account sells, so a line manager without leads.manage still makes a lead of their own', async () => {
       const { grants } = (await head.get(`${API}/permissions`).expect(200))
-        .body;
-      await head
-        .put(`${API}/permissions`)
+        .body as { grants: Record<string, string[]> };
+      expect(grants.BM).not.toContain('leads.manage');
+      const bm = await as('bm');
+      const { body } = await bm
+        .post(`${API}/leads`)
         .send({
-          grants: {
-            ...grants,
-            ADMIN: grants.ADMIN.filter(
-              (item: string) => item !== 'leads.manage',
-            ),
-          },
+          fullName: 'Khách Tự Tìm',
+          phone: nextPhone(),
+          source: 'Facebook',
         })
-        .expect(204);
-      try {
-        const admin = await as('admin');
-        const { body } = await admin
-          .post(`${API}/leads`)
-          .send({
-            fullName: 'Khách Tự Tìm',
-            phone: nextPhone(),
-            source: 'Facebook',
-          })
-          .expect(201);
-        // Their own agent code holds it, like any agent's self-sourced lead (LEAD-2)
-        expect(await rawLead(body.id)).toMatchObject({
-          assignedAgentCode: '00100011',
-          origin: 'FC_OWN',
-        });
-      } finally {
-        await head.put(`${API}/permissions`).send({ grants }).expect(204);
-      }
+        .expect(201);
+      // Their own agent code holds it, like any agent's self-sourced lead (LEAD-2)
+      expect(await rawLead(body.id)).toMatchObject({
+        assignedAgentCode: '00100002',
+        origin: 'FC_OWN',
+      });
+    });
+
+    it('decided 04/12/2026: Admin holds leads.manage outside the matrix, so its lead goes to the GA pool', async () => {
+      const admin = await as('admin');
+      const { body } = await admin
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Khách Của Kho',
+          phone: nextPhone(),
+          source: 'Facebook',
+        })
+        .expect(201);
+      const stored = await rawLead(body.id);
+      expect(stored?.assignedAgentCode).toBeUndefined();
+      expect(stored?.origin).not.toBe('FC_OWN');
     });
 
     it('LEAD-1 + test 19: one lead per phone, and the id only for the agent who looks after it (PDP-3, 04/12/2026)', async () => {

@@ -7,7 +7,8 @@ describe('AI-1: quick questions by screen and role', () => {
     expect(quickPrompts('GENERAL', ['FC']).map((item) => item.key)).toEqual(['myDay', 'closeChance', 'careMore', 'careOpportunity', 'overdueLeads', 'careWeek'])
     expect(quickPrompts('GENERAL', ['UM', 'FC'])[0].key).toBe('lineOverdue')
     expect(quickPrompts('GENERAL', ['GAD'])[0]).toEqual({ key: 'gaWeek', task: 'ANALYSIS' })
-    expect(quickPrompts('GENERAL', ['ADMIN']).map((item) => item.key)).toEqual(['howImport', 'howInvite'])
+    // Decided 04/12/2026: Admin runs the GA with the director, so it gets the director's questions
+    expect(quickPrompts('GENERAL', ['ADMIN'])).toEqual(quickPrompts('GENERAL', ['GAD']))
     expect(quickPrompts('LEAD', ['FC']).map((item) => item.task)).toEqual(['LOOKUP', 'ANALYSIS', 'PLANNING', 'CREATIVE'])
   })
 
@@ -16,8 +17,8 @@ describe('AI-1: quick questions by screen and role', () => {
     expect(quickPrompts('GENERAL', ['BM']).map((item) => item.key)).toEqual(expect.arrayContaining(['lineCloseChance', 'lineSupport']))
     expect(quickPrompts('GENERAL', ['GAD']).map((item) => item.key)).toEqual(expect.arrayContaining(['gaCloseChance', 'careMore']))
     expect(quickPrompts('CLIENT_LIST', ['FC']).map((item) => item.key)).toEqual(expect.arrayContaining(['careMore', 'careOpportunity', 'upsell']))
-    // The admin's assistant does not read CRM data, so it gets no sales questions
-    expect(quickPrompts('GENERAL', ['ADMIN']).every((item) => item.task === 'KNOWLEDGE')).toBe(true)
+    // Decided 04/12/2026: Admin's assistant reads the CRM too, so it gets the sales questions
+    expect(quickPrompts('GENERAL', ['ADMIN']).map((item) => item.key)).toEqual(expect.arrayContaining(['gaCloseChance', 'careMore']))
   })
 
   it('offers at most 8 questions, none twice (AI-1)', () => {

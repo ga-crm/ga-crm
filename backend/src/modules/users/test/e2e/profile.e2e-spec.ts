@@ -49,9 +49,18 @@ describe('User roles, agent codes and emails (e2e)', () => {
       await fc.get(`${API}/audit`).expect(403);
       await fc.get(`${API}/platform/tenants`).expect(403);
 
+      // A line manager edits neither the users nor the matrix
+      const um = await signIn(demoEmail(1, 'um'));
+      await um.get(`${API}/users`).expect(403);
+      await um.get(`${API}/permissions`).expect(403);
+
+      // Decided 04/12/2026: Admin edits the permission matrix as the director does, but the GA
+      // settings and the AI settings stay the director's
       const admin = await signIn(demoEmail(1, 'admin'));
       await admin.get(`${API}/users`).expect(200);
-      await admin.get(`${API}/permissions`).expect(403);
+      await admin.get(`${API}/permissions`).expect(200);
+      await admin.get(`${API}/settings`).expect(403);
+      await admin.get(`${API}/ai/admin/settings`).expect(403);
     });
 
     it('ROLE-4: a non GA_HEAD cannot create or edit a GA_HEAD', async () => {

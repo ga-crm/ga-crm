@@ -6,7 +6,10 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 
 ## Trạng thái hiện tại
 
-- **Nhánh `feature/lead-client-excel` chưa commit gì (04/12/2026).** Mọi thay đổi của ngày 03/12 và 04/12 nằm chưa commit trong worktree `.claude/worktrees/lead-client-excel`, lẫn cả phần của phiên "Thiết kế lại UI khung chat Trợ lý AI". Lần chạy cuối (04/12): integration 552/552, unit 358/358, frontend 181/181, typecheck và lint sạch (backend còn 3 cảnh báo cũ). `main` vẫn chạy quy tắc cũ (Giám đốc GA thấy số, mã khách Success ẩn) cho tới khi nhánh này được merge. App của nhánh chạy ở cổng 4201 / 5174 trên bản sao database `ga_crm_check` (`.claude/launch.json`: `api-check`, `web-api-check`).
+- **Nhánh `fix/table-wheel-scroll` (04/12/2026, chưa commit), tạo từ `main` sau PR #14 (bảng lead / khách theo file mẫu đã merge) và các PR sửa deploy, CI:**
+  - **Quản trị viên có quyền như Giám đốc GA** (`docs/decisions.md` mục 2026-12-04): mọi quyền trừ `ai.manage`, thấy cả GA (`reach` = `TENANT`), phân lead / khách ngay không qua duyệt, duyệt mọi yêu cầu, rời ma trận phân quyền. Chỉ Giám đốc: Danh mục sản phẩm, Trợ lý AI, Cài đặt GA, quy tắc danh tính của vai trò Giám đốc. Trưởng ban / Trưởng nhóm không còn `leads.assign_line`. Quy tắc dùng chung `runsGa` / `directsGa` / `DIRECTOR_ONLY_PERMISSIONS` ở `access/permissions/permissions.rules.ts`, phía web `runsGa(me)` ở `auth/access.ts`. Migration `AdminRunsGa1767024000000` (bỏ dòng `ADMIN` và `leads.assign_line` khỏi `tenant_settings.grants`); hai bước quyền cũ trong `permission-steps.constants.ts` nay không cấp gì để không đưa lại các quyền đó.
+  - Cuộn chuột qua bảng không tự cuộn (`fill={false}`: danh sách cột file mẫu, bảng hợp đồng mở dưới bên mua): `index.css` để `overscroll-behavior-y: auto` cho `.data-grid:not(.is-fill) .ant-table-content`.
+  - Test e2e cần tài khoản "thấy khách nhưng không sở hữu" nay dùng liên kết chỉ-thấy (`visible_agent_codes`) đặt tạm qua `ownerDb`, vì Quản trị viên sở hữu mọi khách.
 - **Hai file mẫu khách chốt (03/12/2026, nhánh `feature/lead-client-excel`, chưa merge):** bảng Lead và bảng Khách hàng theo đúng `Mẫu danh sách lead.xlsx` (11 cột) và "Danh sách hợp đồng còn hiệu lực cá nhân" (28 cột, mỗi dòng một hợp đồng). Chi tiết ở `docs/decisions.md` mục 2026-12-03. Điểm cần nhớ:
   - **Chỉ FC phụ trách thấy liên hệ** (số điện thoại, email, điện thoại nhà, địa chỉ) của lead / khách; Giám đốc GA và Admin thấy che (`access/privacy/contact-privacy.rules.ts`, `ClientAccess.contactOf`, `LeadAccess.phoneFor`, `LeadAccess.contactFor`). Ngày 04/12 rà cả API và đóng thêm: email / địa chỉ trên trang lead và trong lịch sử (`CONTACT_HISTORY_FIELDS` ở `lead.rules.ts`), thùng rác lead, tìm khách theo số khi liên kết lead (`lead-link.queries.ts`, Giám đốc GA cũng chỉ ra khách mình phụ trách), `phone_exists` chỉ kèm `leadId` cho FC phụ trách lead đó. Form sửa lead và sửa khách để chỉ đọc ô bị che và chỉ gửi ô đã đổi (`CONTACT_HIDDEN` ở `lib/validation.ts`), để `**********` không ghi đè dữ liệu thật. Test tổng ở `test/sales-privacy.e2e-spec.ts`. Test nào cần mở lead theo số thì tìm trong database rồi mở, như `byPhone` ở `leads/test/e2e/pipeline.e2e-spec.ts`.
   - **Mã Khách Hàng (`successCode`) nay được trả ra và hiện**; D-Connect lưu lại.
@@ -92,9 +95,9 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 
 ## Việc kế tiếp
 
-**Nhánh `feature/lead-client-excel` (04/12/2026), làm trước:**
+**Làm trước (04/12/2026):**
 
-1. Commit (tách phần của phiên trợ lý AI nếu cần), chạy `npm run check`, mở PR vào `main`, chờ CI xanh. Merge xong thì `main` mới có quy tắc "chỉ FC phụ trách thấy liên hệ".
+1. Commit nhánh `fix/table-wheel-scroll`, `npm run check`, mở PR vào `main`, chờ CI xanh rồi merge; chạy `npm run db:migrate` ở mỗi môi trường (staging tự chạy khi deploy).
 2. Bộ ẩn danh AI (`ai/privacy/pseudonymizer.rules.ts`, `scrub()`) chưa xóa địa chỉ nhà trong ghi chú tự do, dù đầu file nói có.
 3. File danh sách hợp đồng không có ngày đến hạn đóng phí: hợp đồng nhập từ file này không hiện tín hiệu "Đến hạn phí". Hỏi chủ dự án lấy cột này ở đâu.
 4. Đối chiếu 9 cột mới của 03_Policies với file Success thật; hỏi "Phí bảo hiểm cơ bản" có khác "Phí định kỳ/cơ bản định kỳ" không.

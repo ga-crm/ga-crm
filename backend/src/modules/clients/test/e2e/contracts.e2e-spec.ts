@@ -174,7 +174,22 @@ describe('Contract list (e2e)', () => {
   });
 
   it('needs exports.data to download; the template is for whoever imports', async () => {
-    await admin.get(`${API}/clients/contracts/export.xlsx`).expect(403);
+    await um.get(`${API}/clients/contracts/export.xlsx`).expect(403);
+    await fc.get(`${API}/clients/contracts/export.xlsx`).expect(403);
+    // Decided 04/12/2026: Admin holds exports.data as the director does; contact data stays masked
+    const byAdmin = await admin
+      .get(`${API}/clients/contracts/export.xlsx`)
+      .query({ q: POLICY })
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    const adminRows = await sheetOf(byAdmin.body as Buffer);
+    expect(
+      Object.fromEntries(
+        CONTRACT_FILE_HEADERS.map((name, index) => [name, adminRows[6][index]]),
+      ),
+    ).toMatchObject({ 'Số HĐBH': POLICY, 'Điện thoại di động': MASKED });
+    expect((byAdmin.body as Buffer).includes(Buffer.from(PHONE))).toBe(false);
     const res = await fc
       .get(`${API}/clients/contracts/template.xlsx`)
       .buffer(true)

@@ -1707,6 +1707,20 @@ Job `Integration tests` mất khoảng 19 phút (90 file chạy lần lượt). 
 | Kênh Socket.IO | Adapter Redis đặt tiền tố kênh theo số database của `REDIS_URL`: database 0 giữ `socket.io` như cũ, database khác là `socket.io-dbN` | Pub/sub của Redis bỏ qua số database; không tách thì `fetchSockets` của worker này chờ app của worker khác |
 | CI trên `main` sau khi merge | Lần chạy CI (push) trên `main` tìm artifact `tested-tree-<mã cây>` mà CI của PR tải lên khi hai job xanh. Cây của merge commit trùng cây PR đã test (`main` không đổi giữa chừng) thì bỏ qua hai job test nhưng lần chạy vẫn xanh, nên "Promote to staging" không phải sửa. `main` đã đổi, push thẳng, hoặc tra cứu lỗi thì chạy đủ | Trước đây mỗi lần merge chạy lại đúng bộ test vừa chạy ở PR. Kiểm tra trên PR 13, 14, 15: cây của merge commit trùng cây PR đã test |
 
+## 2026-12-04: Quản trị viên có quyền như Giám đốc GA, phân lead không qua duyệt (thay quyết định 27/11/2026 về duyệt phân công và câu hỏi mở 4)
+
+Chủ dự án yêu cầu ngày 04/12/2026: quyền phân lead thuộc Giám đốc GA và Quản trị viên; Quản trị viên phân cho nhân viên không cần Giám đốc duyệt; quyền của Quản trị viên bằng Giám đốc; một số thiết lập chỉ Giám đốc làm.
+
+| Điểm | Quyết định |
+|---|---|
+| Quyền của Quản trị viên | Có mọi quyền như Giám đốc trừ phần thiết lập riêng của Giám đốc. Quản trị viên **rời ma trận phân quyền** như Giám đốc đã rời ngày 27/11 (migration `AdminRunsGa1767024000000` bỏ dòng `ADMIN` trong `tenant_settings.grants`); ma trận chỉ còn Trưởng ban, Trưởng nhóm, Tư vấn viên. Quyền tính ở `resolvePermissions` (`access/permissions/permissions.rules.ts`), quy tắc dùng chung `runsGa` (backend) / `runsGa(me)` (frontend `auth/access.ts`) |
+| Phạm vi xem | Quản trị viên thấy cả GA như Giám đốc (`reach` = `TENANT`): mọi lead, khách hàng, cây đại lý, báo cáo, việc cần làm của đội, xem lại trò chuyện. **Liên hệ của khách vẫn chỉ người phụ trách thấy** (quy tắc 3, PDP-3), với cả Giám đốc và Quản trị viên |
+| Chỉ Giám đốc | Danh mục sản phẩm (`/product-catalog`), Trợ lý AI (`/ai`, quyền `ai.manage`), Cài đặt GA (`/ga-settings`); cùng các quy tắc danh tính của vai trò Giám đốc (chỉ Giám đốc cấp vai trò Giám đốc, không gỡ Giám đốc cuối cùng). Quản trị viên vẫn sửa Danh mục và Nguồn gốc lead, ma trận phân quyền |
+| Phân lead, phân khách | Giám đốc và Quản trị viên phân **ngay**, không tạo yêu cầu duyệt (`assignsOutright`). Yêu cầu (người hỗ trợ, rời hỗ trợ, yêu cầu cũ) do cả hai duyệt và báo cho cả hai (`decides`, `decidersOf`) |
+| Quản lý tuyến | Trưởng ban / Trưởng nhóm **không phân lead nữa**: bỏ `leads.assign_line` khỏi quyền mặc định và khỏi các GA đang có (cùng migration). Quyền vẫn còn trong ma trận; nếu Giám đốc / Quản trị viên cấp lại thì việc phân vẫn đi qua duyệt như trước |
+| Trợ lý AI của Quản trị viên | Đọc dữ liệu CRM theo phạm vi như Giám đốc (thay quyết định 30/11/2026 Q-M9 "trợ lý của Quản trị viên chỉ hướng dẫn dùng app"); câu hỏi nhanh như Giám đốc. Thông tin liên hệ vẫn không bao giờ gửi cho AI |
+| Không quay lại được hoàn toàn | `down()` trả lại dòng `ADMIN` với quyền mặc định cũ và `leads.assign_line` cho Trưởng ban / Trưởng nhóm; lựa chọn riêng của từng GA trước đó không khôi phục |
+
 ## Not built yet
 
 | Rule | Item | Needed before go-live |

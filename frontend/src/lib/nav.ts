@@ -1,6 +1,6 @@
 import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { hasPermission, hasRole } from '../auth/access'
+import { hasPermission, hasRole, runsGa } from '../auth/access'
 import type { MessageKey } from '../i18n'
 import { pages } from './pages'
 import { queries } from './queries'
@@ -51,7 +51,7 @@ export const canUseClients = (me: Me) => !!me.tenant && (hasRole(me, 'GAD') || h
  * Section 16.8 + 4.3: GAD edits the lead catalogue, Admin reads it. `catalog.manage` alone no
  * longer opens it: its only tab, the GA's programmes, gave way to the shared products (TENANT-5).
  */
-export const canSeeCatalog = (me: Me) => hasRole(me, 'GAD') || hasRole(me, 'ADMIN')
+export const canSeeCatalog = (me: Me) => runsGa(me)
 /** Decided 27/11/2026: the director decides assignments; whoever may assign follows their requests. */
 export const canSeeAssignments = (me: Me) =>
   !!me.tenant && (hasRole(me, 'GAD') || hasPermission(me, 'leads.manage') || hasPermission(me, 'leads.assign_line') || hasPermission(me, 'clients.assign'))
@@ -88,7 +88,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/agents', label: 'nav.agents', icon: Network, group: 'nav.groupTeam', visible: inTenant, chunk: pages.agents, prefetch: () => queries.agentTree() },
   { to: '/users', label: 'nav.users', icon: Users, group: 'nav.groupTeam', visible: (me) => hasPermission(me, 'users.manage'), chunk: pages.users, prefetch: () => queries.users(FIRST_PAGE_WITH_FILTERS.users) },
   { to: '/users/activity', label: 'nav.userActivity', icon: Activity, group: 'nav.groupTeam', visible: (me) => !!me.tenant && hasPermission(me, 'users.manage'), chunk: pages.userActivity, prefetch: queries.activeUsers },
-  { to: '/permissions', label: 'nav.permissions', icon: ShieldCheck, group: 'nav.groupTeam', visible: (me) => hasRole(me, 'GAD'), chunk: pages.permissions, prefetch: () => queries.permissions() },
+  { to: '/permissions', label: 'nav.permissions', icon: ShieldCheck, group: 'nav.groupTeam', visible: runsGa, chunk: pages.permissions, prefetch: () => queries.permissions() },
   // Files coming in, one row per kind of data, and no two rows import the same data (decided 30/11/2026)
   { to: '/leads/import', label: 'nav.leadImport', icon: FileInput, group: 'nav.groupData', visible: canImportLeads, chunk: pages.leadImport },
   { to: '/clients/import', label: 'nav.clientImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientImport },
@@ -97,7 +97,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/imports', label: 'nav.imports', icon: History, group: 'nav.groupData', visible: canReadImports, chunk: pages.imports, prefetch: () => queries.imports(FIRST_PAGE_WITH_FILTERS.imports) },
   // Looking back at what was done
   { to: '/audit', label: 'nav.audit', icon: ScrollText, group: 'nav.groupOversight', visible: (me) => hasPermission(me, 'audit.view'), chunk: pages.audit },
-  { to: '/chat/review', label: 'nav.chatReview', icon: MessagesSquare, group: 'nav.groupOversight', visible: (me) => hasRole(me, 'GAD'), chunk: pages.chatReview },
+  { to: '/chat/review', label: 'nav.chatReview', icon: MessagesSquare, group: 'nav.groupOversight', visible: runsGa, chunk: pages.chatReview },
   // How the GA is set up
   { to: '/lead-sources', label: 'nav.leadSources', icon: Signpost, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.leadSources, prefetch: () => queries.leadOptions() },
   { to: '/catalog', label: 'nav.catalog', icon: ListChecks, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.catalog, prefetch: () => queries.leadOptions() },

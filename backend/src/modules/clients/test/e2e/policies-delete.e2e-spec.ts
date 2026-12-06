@@ -24,6 +24,7 @@ describe('Deleting a hand-entered policy (e2e)', () => {
   let head: Agent;
   let fc: Agent;
   let um: Agent;
+  let admin: Agent;
   let head2: Agent;
   /** The client's id, known once they are added. */
   let CLIENT: string;
@@ -42,7 +43,13 @@ describe('Deleting a hand-entered policy (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
-    [head, fc, um, head2] = await Promise.all([as('head'), as('fc'), as('admin'), as('head', 2)]);
+    [head, fc, um, admin, head2] = await Promise.all([
+      as('head'),
+      as('fc'),
+      as('um'),
+      as('admin'),
+      as('head', 2),
+    ]);
     // Added on a policy known only by its number; the policies under test are added to them
     CLIENT = (
       await fc
@@ -94,13 +101,19 @@ describe('Deleting a hand-entered policy (e2e)', () => {
     await fc.delete(`${API}/clients/${CLIENT}/policies/600000004`).expect(409);
   });
 
-  it('a line manager who may not edit the client cannot; the GA head can; another GA gets 404 (TEN-7)', async () => {
+  it('a line manager, who does not see the client, cannot; the GA head and Admin (decided 04/12/2026) can; another GA gets 404 (TEN-7)', async () => {
     await addPolicy('600000005');
-    const refused = await um.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(403);
-    expect(refused.body.error).toBe('client_not_yours');
+    // Decided 27/11/2026: a line manager does not see the customers of their line
+    await um.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(404);
     await head2.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(404);
     expect(await stored('600000005')).toBe(true);
     await head.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(204);
+    // Decided 04/12/2026: Admin edits every client (CUS-6), so it deletes one too, within the same rules
+    await addPolicy('600000007');
+    expect((await policiesOf(admin)).find((item) => item.policyNo === '600000007')?.canDelete).toBe(true);
+    await admin.delete(`${API}/clients/${CLIENT}/policies/600000007`).expect(204);
+    expect(await stored('600000007')).toBe(false);
+    await admin.delete(`${API}/clients/${CLIENT}/policies/600000002`).expect(409);
   });
 
   it('a policy number of another client is not found from this one', async () => {
