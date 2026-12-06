@@ -6,6 +6,7 @@ import type {
   AssignmentStatus,
   RequestRow,
 } from './assignment-requests.types.js';
+import { runsGa } from '../../access/access.api.js';
 
 export const ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
   'PENDING',
@@ -20,21 +21,24 @@ export const SUPPORT_KINDS: readonly AssignmentKind[] = [
   'SUPPORT',
 ];
 
-/** Decided 27/11/2026: the GA director assigns customers outright; everyone else asks them. */
+/**
+ * Decided 27/11/2026: the GA director assigns customers outright; everyone else asks them. Decided
+ * 04/12/2026: Admin assigns outright too, with no approval by the director.
+ */
 export const assignsOutright = (actor: Pick<Actor, 'roles'>): boolean =>
-  actor.roles.includes(Role.GAD);
+  runsGa(actor);
 
-/** Decided 29/11/2026: the director decides every request; Admin also answers requests for a supporter. */
+/** Decided 04/12/2026: the director and Admin decide every request (before, Admin only a supporter's). */
 export const decides = (
   actor: Pick<Actor, 'roles'>,
-  kind: AssignmentKind,
-): boolean =>
-  actor.roles.includes(Role.GAD) ||
-  (kind === 'SUPPORT' && actor.roles.includes(Role.Admin));
+  _kind: AssignmentKind,
+): boolean => runsGa(actor);
 
-/** A request for a supporter goes to Admin too, who also picks supporters (decided 29/11/2026). */
-export const decidersOf = (kind: AssignmentKind): string[] =>
-  kind === 'SUPPORT' ? ['GAD', 'ADMIN'] : ['GAD'];
+/** Every request goes to both, either of whom answers it (decided 04/12/2026). */
+export const decidersOf = (_kind: AssignmentKind): string[] => [
+  Role.GAD,
+  Role.Admin,
+];
 
 /** The status filter of the list, if it names one. */
 export const statusOf = (status?: string): AssignmentStatus | undefined =>

@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ApiException, ErrorCode, forbidden } from '../../../common/errors.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
+import { todayInVietnam } from '../../../common/validators.js';
 import { newId } from '../../../core/persistence/ids.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { owned, permissionFor, scopeOf } from '../shared/import.access.js';
@@ -57,7 +58,8 @@ export class ImportSessionService {
         // Decided 03/12/2026: only a client import reads a contract list
         agentFile: importScope === 'CLIENTS' ? (dto.agentFile ?? null) : null,
         fileName: dto.fileName,
-        snapshotDate: dto.snapshotDate,
+        // Decided 06/12/2026 (owner): the import day in Vietnam time, never the client's choice
+        snapshotDate: todayInVietnam(),
         status: ImportStatus.Parsing,
         sheets,
         agentMapping: dto.mapping?.agents ?? [],

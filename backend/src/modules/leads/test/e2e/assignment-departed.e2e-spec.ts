@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
@@ -47,7 +48,7 @@ describe('Work left by people who have gone (e2e)', () => {
     for (let index = 0; index < 3; index++) leadIds.push(await lead(FC));
     await fc
       .post(`${API}/clients`)
-      .send({ policyNo: '700000001', role: 'PO', name: 'Khách Của FC', dob: '1980-01-01' })
+      .send({ successCode: newClientCode(), policyNo: '700000001', role: 'PO', name: 'Khách Của FC', dob: '1980-01-01' })
       .expect(201);
     const { rows } = await ownerDb().query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [demoEmail(1, 'fc')]);
     fcId = rows[0].id;

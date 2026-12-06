@@ -1,7 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+  withoutAgentCode,
+} from '../../../../../test/support/demo-data.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 
 const API = '/api/v1';
@@ -112,32 +116,31 @@ describe('Lead file on existing leads (e2e)', () => {
     expect(done.status).toBe('COMMITTED');
     return id as string;
   };
-  const importSuccess = async (
-    sheet: string,
-    headers: string[],
-    rows: Cell[][],
-  ) => {
-    const { id } = (
+  const importSuccess = (sheet: string, headers: string[], rows: Cell[][]) =>
+    // Decided 06/12/2026: a GA file that manages the FCs' policies comes from someone without an
+    // agent code; a director with one imports only their own data
+    withoutAgentCode(demoEmail(1, 'head'), async () => {
+      const { id } = (
+        await head
+          .post(`${API}/imports`)
+          .send({
+            fileName: 'success.xlsx',
+            snapshotDate: TODAY,
+            kind: 'SUCCESS',
+            // Decided 30/11/2026: each Success import names its screen's data
+            scope: 'CLIENTS',
+            sheets: [{ name: sheet, headers }],
+          })
+          .expect(201)
+      ).body;
       await head
-        .post(`${API}/imports`)
-        .send({
-          fileName: 'success.xlsx',
-          snapshotDate: TODAY,
-          kind: 'SUCCESS',
-          // Decided 30/11/2026: each Success import names its screen's data
-          scope: 'CLIENTS',
-          sheets: [{ name: sheet, headers }],
-        })
-        .expect(201)
-    ).body;
-    await head
-      .post(`${API}/imports/${id}/rows`)
-      .send({ sheet, rows: rows.map((c, index) => ({ r: index + 2, c })) })
-      .expect(200);
-    await head.post(`${API}/imports/${id}/validate`).expect(200);
-    await head.post(`${API}/imports/${id}/commit`).expect(200);
-    return id as string;
-  };
+        .post(`${API}/imports/${id}/rows`)
+        .send({ sheet, rows: rows.map((c, index) => ({ r: index + 2, c })) })
+        .expect(200);
+      await head.post(`${API}/imports/${id}/validate`).expect(200);
+      await head.post(`${API}/imports/${id}/commit`).expect(200);
+      return id as string;
+    });
 
   beforeAll(async () => {
     app = await startApp();
@@ -244,7 +247,12 @@ describe('Lead file on existing leads (e2e)', () => {
       const clientId = (
         await fc
           .post(`${API}/clients`)
-          .send({ policyNo: pair.policyNo, role: 'PO', name })
+          .send({
+            successCode: pair.code,
+            policyNo: pair.policyNo,
+            role: 'PO',
+            name,
+          })
           .expect(201)
       ).body.id as string;
       const { id } = await given({ fullName: name, consent: true });
@@ -262,7 +270,7 @@ describe('Lead file on existing leads (e2e)', () => {
       .send({ reason: 'Tạo nhầm', mode: 'SOFT' })
       .expect(204);
 
-    // MAN-8: the hand-added clients adopt the codes Success gives their policies
+    // MAN-8: the file names the hand-added clients by the codes typed for them (decided 07/12/2026)
     await importSuccess(
       '03_Policies',
       [

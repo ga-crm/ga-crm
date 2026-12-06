@@ -1,16 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileSpreadsheet, PencilLine } from 'lucide-react'
-import { useState } from 'react'
+import { Download, FileSpreadsheet, PencilLine, Table2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Button, Container, Field, Input, Notice, PageHeader, LinkButton } from '../components/ui'
+import { Alert, Button, Container, Notice, PageHeader, LinkButton } from '../components/ui'
 import { TemplatePreview } from '../components/TemplatePreview'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys } from '../lib/queries'
-import { readContractFile } from '../lib/contractFile'
+import { dropOldStaged, linkImport, stageFile, stagedFile } from '../lib/stagedFiles'
+import { useUrlState } from '../lib/useUrlState'
+import { readClientListFile, readContractFile } from '../lib/contractFile'
 import type { ContractFile } from '../lib/contractFile'
 import { parseWorkbook, pickCells, readWorkbook } from '../lib/spreadsheet'
 import type { ImportPlan, ImportScope } from '../lib/types'
@@ -42,7 +44,6 @@ const MAX_SHEETS = 30 // CreateImportDto
 const CHUNK_SIZE = 500 // Section 17.10
 const MAX_FILE_BYTES = 25 * 1024 * 1024
 
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
 /** IMP-3: plan, send in chunks, check. Nothing is written until the next screen confirms it. */
 export function ImportNewPage({ scope }: { scope: ImportScope }) {
@@ -51,16 +52,62 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [file, setFile] = useState<File | null>(null)
-  const [snapshotDate, setSnapshotDate] = useState(today)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   // Decided 03/12/2026: the insurer's contract list, recognised as soon as the file is chosen
   const [contract, setContract] = useState<ContractFile | null>(null)
+  // Decided 06/12/2026: the chosen file kept in this browser for its spreadsheet view (lib/stagedFiles.ts)
+  const staged = useRef<string | null>(null)
+  const picked = useRef<File | null>(null)
+  // Decided 06/12/2026: the URL names the kept file, so a reload or coming back from its spreadsheet
+  // view finds the chosen file again instead of an empty screen
+  const url = useUrlState()
+  const fileKey = url.get('file')
+  useEffect(() => {
+    void dropOldStaged()
+  }, [])
+  useEffect(() => {
+    if (!fileKey || staged.current === fileKey) return
+    let live = true
+    void stagedFile(fileKey).then((found) => {
+      if (!live) return
+      if (found) choose(new File([found.data], found.name), fileKey)
+      else url.set({ file: null })
+    })
+    return () => {
+      live = false
+    }
+    // Only a new key in the URL brings a file back; choose and url are new objects each render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileKey])
 
-  const choose = (chosen: File | undefined) => {
+  /** The kept copy of the chosen file, made once per file. */
+  const keepFile = async (chosen: File) => {
+    staged.current ??= await stageFile(chosen)
+    return staged.current
+  }
+
+  /** Decided 06/12/2026 (owner): the spreadsheet view opens in this tab; its back button returns here with the file. */
+  const openSheet = async () => {
+    if (!file) return
+    const key = await keepFile(file)
+    if (!key) {
+      setError(t('imports.openSheetFailed'))
+      return
+    }
+    // The URL names the kept file first, so Back from the spreadsheet finds it again
+    url.set({ file: key })
+    navigate(`/clients/import/sheet/${key}`)
+  }
+
+  /** A file the person picked, or (with its key) the kept file the URL names. */
+  const choose = (chosen: File | undefined, key?: string) => {
     setError(null)
     setContract(null)
+    staged.current = key ?? null
+    picked.current = chosen ?? null
+    if (!key) url.set({ file: null })
     if (!chosen) return
     if (!chosen.name.toLowerCase().endsWith('.xlsx')) {
       setFile(null)
@@ -73,14 +120,20 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
       return
     }
     setFile(chosen)
+    if (!key)
+      void stageFile(chosen).then((kept) => {
+        // Another file may have been picked meanwhile
+        if (!kept || picked.current !== chosen) return
+        staged.current = kept
+        url.set({ file: kept })
+      })
     if (scope === 'CLIENTS')
       void chosen
         .arrayBuffer()
         .then((data) => {
-          const found = readContractFile(readWorkbook(data))
-          setContract(found)
-          // Its "Ngày báo cáo" is the day the data is true on
-          if (found?.reportDate) setSnapshotDate(found.reportDate)
+          const sheets = readWorkbook(data)
+          // Decided 07/12/2026: the insurer's client list as well
+          setContract(readContractFile(sheets) ?? readClientListFile(sheets))
         })
         .catch(() => setContract(null))
   }
@@ -94,11 +147,16 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
       let sheets
       // Decided 03/12/2026: a contract list is one agent's file; the API checks its splits as such
       let agentFile: string | undefined
+      let contractFile = false
       try {
         const data = await file.arrayBuffer()
         // Decided 03/12/2026: a contract list goes in as the 02_Clients and 03_Policies it holds
-        const found = scope === 'CLIENTS' ? readContractFile(readWorkbook(data)) : null
-        agentFile = found?.agentCode ?? undefined
+        // Decided 06/12/2026: the uploader owns the file's policies, so their code fills the agent column
+        const book = scope === 'CLIENTS' ? readWorkbook(data) : null
+        // Decided 07/12/2026: the insurer's client list goes in as the 02_Clients it holds
+        const found = book ? (readContractFile(book, me?.user.agentCode) ?? readClientListFile(book)) : null
+        agentFile = found?.kind === 'clients' ? undefined : (me?.user.agentCode ?? found?.agentCode) || undefined
+        contractFile = !!found
         sheets = found ? found.sheets : parseWorkbook(data)
       } catch {
         setError(t('imports.unreadable'))
@@ -117,13 +175,17 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
 
       const plan = await api.post<ImportPlan>('/imports', {
         fileName: file.name,
-        snapshotDate,
         kind: 'SUCCESS',
         scope,
         agentFile,
         sheets: sheets.map(({ name, headers }) => ({ name, headers })),
       })
       importId = plan.id
+      // The spreadsheet view of this file can then show what the check refuses (decided 06/12/2026)
+      if (contractFile) {
+        const key = await keepFile(file)
+        if (key) await linkImport(key, plan.id)
+      }
 
       const work = plan.sheets
         .filter((sheet) => sheet.status === 'READY')
@@ -200,29 +262,32 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
           {contract && (
             <div className="mt-4">
               <Notice>
-                {t('imports.contractFile', { policies: contract.policies, agent: contract.agentCode ? `${contract.agentCode}${contract.agentName ? ` - ${contract.agentName}` : ''}` : t('imports.contractNoAgent') })}
-                {contract.stated !== null && contract.stated !== contract.policies && ` ${t('imports.contractCountDiffers', { stated: contract.stated })}`}
+                {contract.kind === 'clients'
+                  ? t('imports.clientListFile', { clients: contract.clients })
+                  : t('imports.contractFile', { policies: contract.policies, agent: contract.agentCode ? ` (FC ${contract.agentCode}${contract.agentName ? ` - ${contract.agentName}` : ''})` : '' })}
+                {contract.kind === 'contracts' && contract.stated !== null && contract.stated !== contract.policies && ` ${t('imports.contractCountDiffers', { stated: contract.stated })}`}
               </Notice>
+              {/* Decided 06/12/2026: the whole file as a spreadsheet, on its own page */}
+              <Button variant="secondary" className="mt-3" disabled={running} onClick={() => void openSheet()}>
+                <Table2 aria-hidden size={16} />
+                {t('imports.openSheet')}
+              </Button>
             </div>
           )}
-          <div className="mt-4 max-w-xs">
-            <Field label={t('imports.snapshotDate')} htmlFor="snapshot-date" required>
-              <Input id="snapshot-date" type="date" value={snapshotDate} disabled={running} onChange={(event) => setSnapshotDate(event.target.value)} />
-            </Field>
-          </div>
-
-          {error && <Alert className="mb-3">{error}</Alert>}
-          {progress && (
-            <div className="mb-3" role="status">
-              <div className="h-1.5 overflow-hidden rounded-sm bg-band">
-                <div className="h-full bg-primary transition-[width] duration-150 motion-reduce:transition-none" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+          <div className="mt-4">
+            {error && <Alert className="mb-3">{error}</Alert>}
+            {progress && (
+              <div className="mb-3" role="status">
+                <div className="h-1.5 overflow-hidden rounded-sm bg-band">
+                  <div className="h-full bg-primary transition-[width] duration-150 motion-reduce:transition-none" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+                </div>
+                <p className="mt-1 text-caption text-ink-meta">{t('imports.progress', { done: progress.done, total: progress.total })}</p>
               </div>
-              <p className="mt-1 text-caption text-ink-meta">{t('imports.progress', { done: progress.done, total: progress.total })}</p>
-            </div>
-          )}
-          <Button disabled={!file || !snapshotDate || running} onClick={() => void run()}>
-            {running ? t('imports.checking') : t('imports.check')}
-          </Button>
+            )}
+            <Button disabled={!file || running} onClick={() => void run()}>
+              {running ? t('imports.checking') : t('imports.check')}
+            </Button>
+          </div>
         </section>
 
         {scope === 'CLIENTS' ? (

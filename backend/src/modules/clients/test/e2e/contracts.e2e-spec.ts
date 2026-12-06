@@ -2,7 +2,11 @@ import type { INestApplication } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { CONTRACT_FILE_HEADERS } from '../../contracts/contract-file.constants.js';
 
@@ -17,7 +21,11 @@ interface Group {
   holderClientId: string | null;
   holderName: string | null;
   policyCount: number;
-  holder: { phone: string | null; email: string | null; careInfo: string | null } | null;
+  holder: {
+    phone: string | null;
+    email: string | null;
+    careInfo: string | null;
+  } | null;
   policies: { policyNo: string; insuredName: string | null }[];
 }
 
@@ -77,6 +85,7 @@ describe('Contract list (e2e)', () => {
     await fc
       .post(`${API}/clients`)
       .send({
+        successCode: newClientCode(),
         policyNo: POLICY,
         role: 'PO',
         name: 'Khách Danh Sách Hợp Đồng',
@@ -89,7 +98,11 @@ describe('Contract list (e2e)', () => {
     const { items } = await list(fc, { q: POLICY });
     await fc
       .post(`${API}/clients/${items[0].holderClientId}/policies`)
-      .send({ policyNo: SECOND, status: 'Đang hiệu lực', insuredName: 'Con Của Khách' })
+      .send({
+        policyNo: SECOND,
+        status: 'Đang hiệu lực',
+        insuredName: 'Con Của Khách',
+      })
       .expect(201);
   });
 
@@ -102,13 +115,18 @@ describe('Contract list (e2e)', () => {
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({
       holderName: 'Khách Danh Sách Hợp Đồng',
-      holder: { phone: PHONE, email: 'hopdong@example.com', careInfo: 'Gọi buổi tối' },
+      holder: {
+        phone: PHONE,
+        email: 'hopdong@example.com',
+        careInfo: 'Gọi buổi tối',
+      },
     });
     const byDirector = (await list(head, { q: POLICY })).items;
+    // Decided 06/12/2026: the care note is private like the phone
     expect(byDirector[0].holder).toMatchObject({
       phone: MASKED,
       email: MASKED,
-      careInfo: 'Gọi buổi tối',
+      careInfo: MASKED,
     });
     // A line manager does not see the policies of their line; another GA sees nothing (TEN-7)
     expect((await list(um, { q: POLICY })).total).toBe(0);
@@ -124,7 +142,10 @@ describe('Contract list (e2e)', () => {
         holderName: 'Khách Danh Sách Hợp Đồng',
         policyCount: 2,
       });
-      expect(items[0].policies.map((policy) => policy.policyNo)).toEqual([POLICY, SECOND]);
+      expect(items[0].policies.map((policy) => policy.policyNo)).toEqual([
+        POLICY,
+        SECOND,
+      ]);
     }
     // Owners are paged, never split: page 1 of size 1 holds both policies of the first owner
     const all = await list(fc, { pageSize: '1' });
@@ -158,15 +179,21 @@ describe('Contract list (e2e)', () => {
     const row = Object.fromEntries(
       CONTRACT_FILE_HEADERS.map((name, index) => [name, rows[6][index]]),
     );
+    // Decided 07/12/2026: the 24 columns; email and the care note stay on the client page
     expect(row).toMatchObject({
       STT: '1',
       'Số HĐBH': POLICY,
       'Bên mua BH': 'Khách Danh Sách Hợp Đồng',
-      'Điện thoại di động': MASKED,
-      Email: MASKED,
-      'thông tin chăm sóc': 'Gọi buổi tối',
+      SĐT: MASKED,
+      // Blank fields stay blank
+      'Tỉnh/ Thành Phố': '',
+      Tuổi: '',
     });
+    expect(row['Mã khách hàng']).toMatch(/^\d{10}$/);
     expect((res.body as Buffer).includes(Buffer.from(PHONE))).toBe(false);
+    expect((res.body as Buffer).includes(Buffer.from('Gọi buổi tối'))).toBe(
+      false,
+    );
     const { rows: audits } = await ownerDb().query<{ meta: { file: string } }>(
       `SELECT meta FROM audit_events WHERE action = 'EXPORT' AND entity = 'policy' ORDER BY at DESC LIMIT 1`,
     );
@@ -174,7 +201,22 @@ describe('Contract list (e2e)', () => {
   });
 
   it('needs exports.data to download; the template is for whoever imports', async () => {
-    await admin.get(`${API}/clients/contracts/export.xlsx`).expect(403);
+    await um.get(`${API}/clients/contracts/export.xlsx`).expect(403);
+    await fc.get(`${API}/clients/contracts/export.xlsx`).expect(403);
+    // Decided 04/12/2026: Admin holds exports.data as the director does; contact data stays masked
+    const byAdmin = await admin
+      .get(`${API}/clients/contracts/export.xlsx`)
+      .query({ q: POLICY })
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    const adminRows = await sheetOf(byAdmin.body as Buffer);
+    expect(
+      Object.fromEntries(
+        CONTRACT_FILE_HEADERS.map((name, index) => [name, adminRows[6][index]]),
+      ),
+    ).toMatchObject({ 'Số HĐBH': POLICY, SĐT: MASKED });
+    expect((byAdmin.body as Buffer).includes(Buffer.from(PHONE))).toBe(false);
     const res = await fc
       .get(`${API}/clients/contracts/template.xlsx`)
       .buffer(true)

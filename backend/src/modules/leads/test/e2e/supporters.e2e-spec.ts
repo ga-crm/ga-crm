@@ -333,7 +333,7 @@ describe('Lead supporters (e2e)', () => {
     ).not.toMatch(/0912000111|0912000222/);
   });
 
-  it('a supporter asks the director to leave and keeps supporting until approved; the director and Admin remove one at once', async () => {
+  it('a supporter asks the director or Admin to leave and keeps supporting until approved; the director and Admin remove one at once', async () => {
     // Admin adds and removes too
     const adminId = await userId('admin');
     const headId = await userId('head');
@@ -360,15 +360,25 @@ describe('Lead supporters (e2e)', () => {
     expect(
       (await fc.get(`${API}/leads/${leadId}`).expect(200)).body,
     ).toMatchObject({ supporting: true, leaveRequestId: asked.requestId });
-    // Admin does not decide it; the director does
+    // Neither the supporter nor the lead's agent decides it; since 04/12/2026 Admin decides it
+    // as the director does, and once decided it is closed for both
+    for (const agent of [fc, um])
+      await agent
+        .post(`${API}/assignment-requests/${asked.requestId}/approve`)
+        .send({})
+        .expect(403);
     await marketing
       .post(`${API}/assignment-requests/${asked.requestId}/approve`)
       .send({})
-      .expect(403);
-    await head
-      .post(`${API}/assignment-requests/${asked.requestId}/approve`)
-      .send({})
       .expect(200);
+    expect(
+      (
+        await head
+          .post(`${API}/assignment-requests/${asked.requestId}/approve`)
+          .send({})
+          .expect(409)
+      ).body.error,
+    ).toBe('request_decided');
     await fc.get(`${API}/leads/${leadId}`).expect(404);
     expect(
       (

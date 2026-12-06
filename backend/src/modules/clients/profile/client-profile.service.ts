@@ -6,11 +6,11 @@ import type { Actor, Scope } from '../../../common/rbac.js';
 import { newId } from '../../../core/persistence/ids.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { GeoService } from '../../geo/geo.api.js';
 import { maskPhone } from '../../leads/leads.api.js';
-import { lockPolicyNo, updatePolicyRow } from '../policies/policy.queries.js';
-import { PolicyCreateService } from '../policies/policy-create.service.js';
+import { lockPolicyNo } from '../policies/policy.queries.js';
 import { ClientAccess } from '../shared/client.access.js';
-import { POLICY_NO } from '../shared/client.constants.js';
+import { CLIENT_CODE, POLICY_NO } from '../shared/client.constants.js';
 import type { Client, Policy } from '../shared/client.entities.js';
 import { recordChanges } from '../shared/client.queries.js';
 import type { Reach } from '../shared/client.queries.js';
@@ -28,15 +28,36 @@ import {
   renameOnPolicies,
   updateClientRow,
 } from './client-profile.queries.js';
-import { placeOnPolicy } from './client-profile.rules.js';
-import { CLIENT_CONTACT_FIELDS } from '../shared/client.constants.js';
+import { ClientPlacementService } from './client-placement.service.js';
+import { CLIENT_PRIVATE_FIELDS } from '../shared/client.constants.js';
+
+/**
+ * Decided 07/12/2026: a Success client code names one client of the GA (`clients_success_code_key`).
+ * Typing another client's code is refused rather than sharing that client, so a code alone never
+ * opens someone else's customer; who holds it is not said.
+ */
+function codeTaken(error: unknown): unknown {
+  return pgError(error)?.constraint === 'clients_success_code_key'
+    ? new ApiException(HttpStatus.CONFLICT, ErrorCode.ClientCodeExists, {
+        issues: [{ path: 'successCode', message: ErrorCode.ClientCodeExists }],
+      })
+    : error;
+}
+
+/** MAN-2: exactly 10 digits, leading zeros kept (CLAUDE.md rule 6); named on its field. */
+const invalidClientCode = () =>
+  new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidClientCode, {
+    issues: [{ path: 'successCode', message: ErrorCode.InvalidClientCode }],
+  });
 
 const isContact = (field: string): boolean =>
-  (CLIENT_CONTACT_FIELDS as readonly string[]).includes(field);
+  (CLIENT_PRIVATE_FIELDS as readonly string[]).includes(field);
 
 /** The client fields a person enters; everything else is worked out or comes from Success. */
 const CLIENT_FIELDS = [
   'name',
+  // Decided 07/12/2026: the Success client code, typed by hand (MAN-2, MAN-8)
+  'successCode',
   'phone',
   'tier',
   'dob',
@@ -46,11 +67,15 @@ const CLIENT_FIELDS = [
   'ekycRegistered',
   'ekycRegisteredAt',
   'idUpdated',
+  // Decided 07/12/2026: the client file's "Sử dụng D-Connect"
+  'usesDconnect',
   // Decided 03/12/2026: the client file's contact data and care note
   'email',
   'homePhone',
   'address',
   'careInfo',
+  // Decided 07/12/2026: "Tỉnh/ Thành Phố" of the client file
+  'province',
 ] as const;
 
 /** Sections 10.5 and 10.6: clients entered and edited by hand. */
@@ -59,9 +84,10 @@ export class ClientProfileService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly access: ClientAccess,
-    private readonly policies: PolicyCreateService,
+    private readonly placement: ClientPlacementService,
     private readonly links: ClientLinksService,
     private readonly audit: AuditService,
+    private readonly geo: GeoService,
   ) {}
 
   /** MAN-2 + MAN-6 + CUS-3: the stored values for the fields a person sent; null clears one. */
@@ -74,11 +100,20 @@ export class ClientProfileService {
     for (const field of CLIENT_FIELDS) {
       const value = dto[field];
       if (value === undefined) continue;
+      // Decided 07/12/2026: the client code identifies the client, so it is changed but never removed
+      if (value === null && field === 'successCode') {
+        if (before?.successCode) throw invalidClientCode();
+        continue;
+      }
       if (value === null) {
         unset.push(field);
         continue;
       }
-      if (field === 'phone') {
+      if (field === 'successCode') {
+        // MAN-2: exactly 10 digits, leading zeros kept (CLAUDE.md rule 6)
+        if (!CLIENT_CODE.test(value as string)) throw invalidClientCode();
+        set.successCode = value;
+      } else if (field === 'phone') {
         const phone = parsePhone(value as string);
         if (!phone)
           throw new ApiException(
@@ -86,6 +121,9 @@ export class ClientProfileService {
             ErrorCode.InvalidPhone,
           );
         set.phone = phone;
+      } else if (field === 'province') {
+        // Decided 07/12/2026: the official name when the text names a current province
+        set.province = this.geo.provinceName(value as string);
       } else if (field === 'ekycRegisteredAt') {
         set[field] = new Date(value as string);
       } else {
@@ -170,6 +208,9 @@ export class ClientProfileService {
         ErrorCode.InvalidPolicyNo,
         { issues: [{ path: 'policyNo', message: ErrorCode.InvalidPolicyNo }] },
       );
+    // Decided 07/12/2026: the client code identifies the client; the policy holder added by hand
+    // must carry it (the insured and beneficiaries may not have one in the client file)
+    if (dto.role === 'PO' && !dto.successCode) throw invalidClientCode();
     const id = newId();
     try {
       await this.tenantDb.run(scope, async (db) => {
@@ -201,29 +242,22 @@ export class ClientProfileService {
           createdAt: now,
           updatedAt: now,
         });
-        const { link, fields, products } = placeOnPolicy({
-          clientId: id,
-          role: dto.role,
-          name: set.name as string,
-          nameNorm: set.nameNorm as string,
-          policy,
-        });
-        if (policy)
-          await updatePolicyRow(db, policy.id, {
-            ...fields,
-            clients: [...policy.clients, link],
-            products,
-            updatedAt: now,
-          });
-        else
-          await this.policies.insertPolicy(
-            scope,
-            actor,
-            dto.policyNo,
-            { fields, clients: [link], products: [], agentCode },
-            now,
-            db,
-          );
+        await this.placement.place(
+          scope,
+          actor,
+          {
+            clientId: id,
+            role: dto.role,
+            name: set.name as string,
+            nameNorm: set.nameNorm as string,
+            policyNo: dto.policyNo,
+            policy,
+            details: dto.policy,
+            agentCode,
+          },
+          now,
+          db,
+        );
         await this.links.recomputeLinks(scope, [id, ...people.keys()], now, db);
         // MAN-7, PDP-9: the phone is masked in the audit log
         await this.audit.record(
@@ -249,12 +283,12 @@ export class ClientProfileService {
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PolicyExists, {
           issues: [{ path: 'policyNo', message: ErrorCode.PolicyExists }],
         });
-      throw error;
+      throw codeTaken(error);
     }
     return { id };
   }
 
-  /** MAN-6 + MAN-7: absent keeps a field, null clears it; the code and the agent never change here. */
+  /** MAN-6 + MAN-7: absent keeps a field, null clears it; the agent never changes here. */
   async update(
     actor: Actor,
     clientId: string,
@@ -262,6 +296,20 @@ export class ClientProfileService {
   ): Promise<void> {
     const scope = this.access.scopeOf(actor);
     const now = new Date();
+    try {
+      await this.write(actor, scope, clientId, dto, now);
+    } catch (error) {
+      throw codeTaken(error);
+    }
+  }
+
+  private async write(
+    actor: Actor,
+    scope: Scope,
+    clientId: string,
+    dto: ClientFieldsDto,
+    now: Date,
+  ): Promise<void> {
     await this.tenantDb.run(scope, async (db) => {
       const client = await this.access.ownedClient(actor, clientId, db);
       const { set, unset } = this.clientValues(dto, client);
@@ -273,7 +321,8 @@ export class ClientProfileService {
           entity: 'client',
           entityKey: client.id,
           field,
-          // PDP-9: never contact data in clear in the history either (03/12/2026: all of it)
+          // PDP-9: never contact data in clear in the history either (03/12/2026: all of it; the
+          // care note since 06/12/2026)
           oldValue:
             isContact(field) && record[field]
               ? maskPhone(record[field] as string)

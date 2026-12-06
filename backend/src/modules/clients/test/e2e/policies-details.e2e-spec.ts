@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
@@ -46,7 +47,7 @@ describe('Policy details (e2e)', () => {
     clientId = (
       await fc
         .post(`${API}/clients`)
-        .send({ policyNo: POLICY, role: 'PO', name: 'Khách Có Địa Chỉ' })
+        .send({ successCode: newClientCode(), policyNo: POLICY, role: 'PO', name: 'Khách Có Địa Chỉ' })
         .expect(201)
     ).body.id as string;
   });
@@ -145,6 +146,7 @@ describe('Policy details (e2e)', () => {
       await head
         .post(`${API}/clients`)
         .send({
+          successCode: newClientCode(),
           policyNo: '710000002',
           role: 'PO',
           name: 'Khách Nhánh Khác',

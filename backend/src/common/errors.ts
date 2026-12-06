@@ -37,6 +37,10 @@ export const ErrorCode = {
   UnknownPlace: 'unknown_place',
   ProgramRepeated: 'program_repeated',
   PolicyExists: 'policy_exists',
+  /** MAN-2 (decided 07/12/2026): the Success client code is exactly 10 digits. */
+  InvalidClientCode: 'invalid_client_code',
+  /** Decided 07/12/2026: another client of the GA already has this Success client code. */
+  ClientCodeExists: 'client_code_exists',
   ClientNotYours: 'client_not_yours',
   /** Decided 25/11/2026: a client is added on a policy outside the person's scope. */
   PolicyNotYours: 'policy_not_yours',

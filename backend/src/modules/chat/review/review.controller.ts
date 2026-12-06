@@ -20,7 +20,7 @@ export class ChatReviewController {
   constructor(private readonly review: ReviewService) {}
 
   @Get('review')
-  @RequireRoles(Role.GAD)
+  @RequireRoles(Role.GAD, Role.Admin)
   @ApiOperation({
     summary: 'Chủ GA: mọi cuộc trò chuyện của GA',
     description:
@@ -31,7 +31,7 @@ export class ChatReviewController {
   }
 
   @Get('review/:id/messages')
-  @RequireRoles(Role.GAD)
+  @RequireRoles(Role.GAD, Role.Admin)
   @ApiOperation({
     summary: 'Chủ GA đọc một cuộc trò chuyện (ghi audit CHAT_READ)',
   })

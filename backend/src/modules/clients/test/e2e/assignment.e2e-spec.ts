@@ -1,13 +1,21 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
-import { clientIdOf } from '../../../../../test/support/clients.js';
+import {
+  clientIdOf,
+  withClientCode,
+} from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
 const FC = '00100004';
+/** The GA director's own agent code (the top of the tree). */
+const HEAD = '00100001';
 /** A second FC under the UM, with no user account. */
 const FC2 = '00100094';
 /** A FC in another branch, under the BM but not under the UM. */
@@ -130,11 +138,16 @@ describe('Client assignment, history and Success activities (e2e)', () => {
         })
         .expect(201);
     const add = async (agent: Agent, body: Record<string, unknown>) =>
-      (await agent.post(`${API}/clients`).send(body).expect(201)).body
-        .id as string;
+      (
+        await agent
+          .post(`${API}/clients`)
+          .send(withClientCode(body))
+          .expect(201)
+      ).body.id as string;
     WITH_POLICY = await add(fc, {
       policyNo: '700000001',
       role: 'PO',
+      successCode: WITH_POLICY_CODE,
       name: 'Khách Có Hợp Đồng',
     });
     await fc
@@ -164,12 +177,25 @@ describe('Client assignment, history and Success activities (e2e)', () => {
   });
 
   describe('assignment', () => {
-    it('ASG-1 + ASG-7: only GA_HEAD or clients.assign; an agent cannot, even for their own client; Marketing and Admin never', async () => {
-      for (const agent of [fc, um, await as('admin'), await as('admin')])
+    it('ASG-1 + ASG-7: only GA_HEAD, Admin (decided 04/12/2026) or clients.assign; an agent cannot, even for their own client; nor a line manager', async () => {
+      for (const agent of [fc, um, await as('bm')])
         await assign(agent, {
           clientIds: [NO_POLICY],
           agentCode: FC2,
         }).expect(403);
+      expect(await manualOf(NO_POLICY)).toEqual([FC]);
+
+      // Decided 04/12/2026: Admin assigns outright, as the director does; the client goes back after
+      const admin = await as('admin');
+      const { body } = await assign(admin, {
+        clientIds: [NO_POLICY],
+        agentCode: FC2,
+      }).expect(200);
+      expect(body).toEqual({ assigned: 1, requested: 0 });
+      expect(await manualOf(NO_POLICY)).toEqual([FC2]);
+      await assign(admin, { clientIds: [NO_POLICY], agentCode: FC }).expect(
+        200,
+      );
       expect(await manualOf(NO_POLICY)).toEqual([FC]);
     });
 
@@ -190,9 +216,13 @@ describe('Client assignment, history and Success activities (e2e)', () => {
       expect((await stored(WITH_POLICY))?.ownerAgentCodes).toEqual(
         expect.arrayContaining([FC, FC2]),
       );
+      // The director's entry (Admin's assignments above have their own)
+      const headId = (await connection
+        .collection('users')
+        .findOne({ email: demoEmail(1, 'head') }))!._id as string;
       const audit = await connection
         .collection('auditEvents')
-        .findOne({ action: 'ASSIGN', entity: 'client' });
+        .findOne({ action: 'ASSIGN', entity: 'client', userId: headId });
       expect(audit?.meta).toMatchObject({ agentCode: FC2, count: 2 });
 
       await assign(head, { clientIds: [NO_POLICY], agentCode: FC }).expect(200);
@@ -279,7 +309,7 @@ describe('Client assignment, history and Success activities (e2e)', () => {
   });
 
   describe('history', () => {
-    it('CUS-15: hand edits, assignments and file changes, newest first, with who and which file', async () => {
+    it('CUS-15 (decided 06/12/2026): hand edits, assignments and file changes, newest first, with who and which file', async () => {
       await fc
         .patch(`${API}/clients/${WITH_POLICY}`)
         .send({ tier: 'Bạc' })
@@ -288,9 +318,11 @@ describe('Client assignment, history and Success activities (e2e)', () => {
         .patch(`${API}/clients/${WITH_POLICY}/policies/700000001`)
         .send(policyBody({ status: 'Mất hiệu lực' }))
         .expect(204);
-      // The file names the holder of their policy by a code, which the hand-added client adopts
-      // (MAN-8); the policy row repeats what is stored, so only the tier changes
-      await importFile(head, [
+      // The file names the holder of their policy by the code typed when they were added (MAN-8,
+      // decided 07/12/2026); the policy row repeats what is stored. Decided 06/12/2026: whoever imports
+      // customer data owns it, but a policy another agent holds stays theirs, so the director's
+      // file is refused and changes nothing; the FC's own file goes in and the tier changes
+      const file = [
         {
           name: '02_Clients',
           headers: ['Mã Khách Hàng', 'Bên Mua BH', 'Nhóm Khách Hàng'],
@@ -325,8 +357,22 @@ describe('Client assignment, history and Success activities (e2e)', () => {
             ],
           ],
         },
-      ]);
+      ];
+      // Only the policy sheet: a client row alone would make the director co-own the client
+      const refused = await importFile(head, [file[1]]);
+      expect(refused.problems.map((problem) => problem.code)).toContain(
+        'policy_of_other_agent',
+      );
+      expect(
+        (
+          await connection
+            .collection('policies')
+            .findOne({ policyNo: '700000001' })
+        )?.currentAgentCodes,
+      ).toEqual([FC]);
+      await importFile(fc, file);
       expect(await clientIdOf(WITH_POLICY_CODE)).toBe(WITH_POLICY);
+      expect((await stored(WITH_POLICY))?.ownerAgentCodes).toEqual([FC]);
       const { body } = await head
         .get(`${API}/clients/${WITH_POLICY}`)
         .expect(200);
@@ -341,18 +387,19 @@ describe('Client assignment, history and Success activities (e2e)', () => {
       // Older rows are the policy being filled in when it was added
       expect(
         rows
-          .slice(0, 5)
+          .slice(0, 4)
           .map((row) => [row.entity, row.field, row.oldValue, row.newValue]),
       ).toEqual([
         ['client', 'tier', 'Bạc', 'Vàng'],
         ['policy', 'status', 'Đang hiệu lực', 'Mất hiệu lực'],
         ['client', 'tier', null, 'Bạc'],
         ['client', 'manualAgent', FC2, null],
-        ['client', 'manualAgent', FC, FC2],
       ]);
-      expect(rows[0].fileName).toBe('success.xlsx');
-      expect(rows[1].fileName).toBeNull();
-      expect(body.userNames[rows[0].changedBy]).toBe('Giám đốc GA 1');
+      expect(rows.slice(0, 2).map((row) => row.fileName)).toEqual([
+        'success.xlsx',
+        null,
+      ]);
+      expect(body.userNames[rows[0].changedBy]).toBe('Tư vấn viên 1');
       expect(body.userNames[rows[1].changedBy]).toBe('Tư vấn viên 1');
       await head2.get(`${API}/clients/${WITH_POLICY}`).expect(404);
     });

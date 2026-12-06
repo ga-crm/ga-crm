@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { LeadDetail, LeadSupporter } from '../lib/types'
-import { hasRole } from '../auth/access'
+import { runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
@@ -49,7 +49,7 @@ export function SupportTab({ detail }: { detail: LeadDetail }) {
   const { lead, supporters, canSupport, leaveRequestId, canRequestSupport, supportRequest } = detail
   const [asking, setAsking] = useState(false)
   const { data: me } = useMe()
-  const director = hasRole(me, 'GAD')
+  const director = runsGa(me)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.leads })

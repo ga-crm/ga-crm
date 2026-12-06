@@ -30,3 +30,10 @@ export const money = (value: number | null) => (value === null ? null : formatVn
 
 /** Decided 25/11/2026: the main product line's sum assured, else the policy's own. */
 export const policySumAssured = (policy: ClientPolicy) => policy.mainSumAssuredVnd ?? policy.sumAssuredVnd
+
+/** "Tuổi" of the client file: whole years from the birth date, today in Vietnam. */
+export function ageOf(dob: string | null | undefined, today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())): number | null {
+  if (!dob) return null
+  const age = Number(today.slice(0, 4)) - Number(dob.slice(0, 4)) - (today.slice(5) < dob.slice(5) ? 1 : 0)
+  return age >= 0 ? age : null
+}

@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from './support/app.js';
+import { newClientCode } from './support/clients.js';
 import { demoEmail, seedDemoData } from './support/demo-data.js';
 
 const API = '/api/v1';
@@ -61,6 +62,7 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       await fc
         .post(`${API}/clients`)
         .send({
+          successCode: newClientCode(),
           policyNo: '960000001',
           role: 'PO',
           name: 'Khách Hợp Đồng Của FC',
@@ -262,6 +264,7 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     const refused = await um
       .post(`${API}/clients`)
       .send({
+        successCode: newClientCode(),
         policyNo: '960000002',
         role: 'PO',
         name: 'Khách Cho Người Khác',
@@ -272,6 +275,7 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     await director
       .post(`${API}/clients`)
       .send({
+        successCode: newClientCode(),
         policyNo: '960000003',
         role: 'PO',
         name: 'Khách Giám Đốc Giao',

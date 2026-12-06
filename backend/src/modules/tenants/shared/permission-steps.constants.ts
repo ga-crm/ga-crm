@@ -9,8 +9,11 @@ export const PERMISSION_STEPS: {
   permission: Permission;
   roles: string[];
 }[] = [
-  { version: 1, permission: Permission.CatalogManage, roles: ['ADMIN'] },
-  { version: 2, permission: Permission.LeadsAssignLine, roles: ['BM', 'UM'] },
+  // Decided 04/12/2026: both steps grant nothing any more. Admin left the matrix (it holds every
+  // permission but the director's own setups) and line managers no longer assign leads, so a GA
+  // still below version 2 only has its version raised (migration AdminRunsGa1767024000000).
+  { version: 1, permission: Permission.CatalogManage, roles: [] },
+  { version: 2, permission: Permission.LeadsAssignLine, roles: [] },
 ];
 
 /** Raised each time a permission joins DEFAULT_GRANTS; see TenantPermissionsService.onModuleInit. */

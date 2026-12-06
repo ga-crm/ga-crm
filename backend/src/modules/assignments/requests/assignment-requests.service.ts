@@ -8,7 +8,6 @@ import {
 } from '../../../common/errors.js';
 import { isId } from '../../../common/pagination.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
-import { Role } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
@@ -36,6 +35,7 @@ import type {
   NamedRecord,
   RequestRow,
 } from './assignment-requests.types.js';
+import { runsGa } from '../../access/access.api.js';
 
 /**
  * Decided 27/11/2026: the GA director approves or refuses the assignments others ask for (Admin, a
@@ -57,20 +57,20 @@ export class AssignmentsService {
     return { tenantId: actor.tenantId };
   }
 
+  /** Decided 04/12/2026: the director and Admin alike. */
   private isDirector(actor: Actor): boolean {
-    return actor.roles.includes(Role.GAD);
+    return runsGa(actor);
   }
 
-  /** The director sees every request of the GA; anyone else their own. Newest first. */
+  /** The director and Admin see every request of the GA; anyone else their own. Newest first. */
   async list(actor: Actor, status?: string) {
     const scope = this.scopeOf(actor);
     const wanted = statusOf(status);
     return this.tenantDb.run(scope, async (db) => {
-      // Admin also sees every request for a supporter, which they answer
       const rows = await requestRows(db, scope, {
         ...(!this.isDirector(actor) && {
           requester: actor.id,
-          orSupport: actor.roles.includes(Role.Admin),
+          orSupport: false,
         }),
         status: wanted,
       });

@@ -3,8 +3,15 @@ import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
-import { clientIdOf } from '../../../../../test/support/clients.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  clientIdOf,
+  withClientCode,
+} from '../../../../../test/support/clients.js';
+import {
+  demoEmail,
+  seedDemoData,
+  withoutAgentCode,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -48,7 +55,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
     return agent;
   };
   const create = (agent: Agent, body: Record<string, unknown>) =>
-    agent.post(`${API}/clients`).send(body);
+    agent.post(`${API}/clients`).send(withClientCode(body));
   /** Adds a client on a policy (decided 25/11/2026) and returns their id. */
   const add = async (
     agent: Agent,
@@ -95,7 +102,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
   });
 
   describe('adding a client on a policy (decided 25/11/2026)', () => {
-    it('POL-2: the policy number is exactly 9 digits; there is no client code any more', async () => {
+    it('POL-2: the policy number is exactly 9 digits; the old `clientCode` field is gone', async () => {
       for (const policyNo of ['12345678', '1234567890', '12345678A']) {
         const { body } = await create(fc, {
           policyNo,
@@ -118,6 +125,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
     it('MAN-3 + MAN-7: a FC adds a client on a new number, which starts a policy holding only that number; the phone is masked in the audit', async () => {
       ids.holder = await add(fc, '500000001', 'PO', {
         name: 'Phạm Thị Tay',
+        successCode: '5000000001',
         phone: '+84 912 345 678',
         dob: '1990-02-01',
         gender: 'Nữ',
@@ -132,7 +140,8 @@ describe('Clients and policies entered by hand (e2e)', () => {
         birthMonth: 2,
         ownerAgentCodes: [FC],
       });
-      expect(client?.successCode).toBeUndefined();
+      // Decided 07/12/2026: the client code identifies the client, as typed
+      expect(client?.successCode).toBe('5000000001');
       expect(
         client?.agentLinks
           .map((link: { source: string }) => link.source)
@@ -285,7 +294,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
       ).toBe('person_on_policy');
     });
 
-    it("MAN-3 + MAN-4: someone else's policy is refused without telling who is on it; a manager adds for the branch; GA_HEAD picks an agent or takes the policy's", async () => {
+    it("MAN-3 + MAN-4: someone else's policy is refused without telling who is on it; a manager adds only for themselves; GA_HEAD and Admin (decided 04/12/2026) pick an agent or take the policy's", async () => {
       ids.peer = await add(head, '500000099', 'PO', {
         name: 'Khách Nhánh Khác',
         agentCode: PEER,
@@ -345,15 +354,21 @@ describe('Clients and policies entered by hand (e2e)', () => {
         name: 'Vợ Khách Nhánh Khác',
       });
       expect((await stored(spouse))?.ownerAgentCodes).toEqual([PEER]);
-      // Changed 27/11/2026: Admin sees every client but gives none to another agent
-      for (const agent of [admin])
-        await create(agent, {
-          policyNo: '500000014',
-          role: 'PO',
-          name: 'Không Được',
-          agentCode: FC,
-        }).expect(400);
-      expect(await policyOf('500000014')).toBeNull();
+      // Decided 04/12/2026: Admin gives a client to another agent, as the director does
+      const byAdmin = await add(admin, '500000014', 'PO', {
+        name: 'Khách Quản Trị Giao',
+        agentCode: FC,
+      });
+      expect((await stored(byAdmin))?.ownerAgentCodes).toEqual([FC]);
+      expect((await policyOf('500000014'))?.servicingAgentCode).toBe(FC);
+      // ...but an agent the GA does not have is still refused
+      expect(
+        await refusedAgent(admin, {
+          policyNo: '500000015',
+          agentCode: '00999999',
+        }),
+      ).toBe('agent_not_found');
+      expect(await policyOf('500000015')).toBeNull();
     });
 
     it('TEN-7: GA-2 opens no GA-1 client, and the same number in GA-2 is its own policy', async () => {
@@ -421,16 +436,21 @@ describe('Clients and policies entered by hand (e2e)', () => {
       ).toEqual([ids.holder]);
     });
 
-    it('test 38 + test 43 + CUS-6: Admin only reads (changed 27/11/2026); the director edits any client', async () => {
-      const refused = await admin
-        .patch(`${API}/clients/${ids.holder}`)
-        .send({ name: 'Quản Lý Sửa' })
-        .expect(403);
-      expect(refused.body.error).toBe('client_not_yours');
+    it('test 38 + test 43 + CUS-6: the director and Admin (decided 04/12/2026) edit any client; one who only sees it cannot', async () => {
       expect(
-        (await admin.get(`${API}/clients/${ids.holder}`).expect(200)).body.canEdit,
-      ).toBe(false);
+        (await admin.get(`${API}/clients/${ids.holder}`).expect(200)).body
+          .canEdit,
+      ).toBe(true);
+      await admin
+        .patch(`${API}/clients/${ids.holder}`)
+        .send({ tier: 'Bạc' })
+        .expect(204);
+      expect((await stored(ids.holder))?.tier).toBe('Bạc');
       await head
+        .patch(`${API}/clients/${ids.peer}`)
+        .send({ tier: 'Vàng' })
+        .expect(204);
+      await admin
         .patch(`${API}/clients/${ids.peer}`)
         .send({ tier: 'Vàng' })
         .expect(204);
@@ -438,14 +458,36 @@ describe('Clients and policies entered by hand (e2e)', () => {
         .patch(`${API}/clients/${ids.peer}`)
         .send({ tier: 'Bạc' })
         .expect(404);
-      for (const agent of [admin])
-        await agent
+      // A line manager does not see the clients of their line (decided 27/11/2026)
+      await um
+        .patch(`${API}/clients/${ids.holder}`)
+        .send({ tier: 'Bạc' })
+        .expect(404);
+      // CUS-6: someone who sees a client without owning it (a see-only link, as a client sheet's
+      // scope gives) reads it but does not edit it
+      await ownerDb().query(
+        `UPDATE clients SET visible_agent_codes = array_append(visible_agent_codes, $2) WHERE id = $1`,
+        [ids.holder, UM],
+      );
+      try {
+        expect(
+          (await um.get(`${API}/clients/${ids.holder}`).expect(200)).body
+            .canEdit,
+        ).toBe(false);
+        const refused = await um
           .patch(`${API}/clients/${ids.holder}`)
-          .send({ tier: 'Bạc' })
+          .send({ name: 'Quản Lý Sửa' })
           .expect(403);
+        expect(refused.body.error).toBe('client_not_yours');
+      } finally {
+        await ownerDb().query(
+          `UPDATE clients SET visible_agent_codes = array_remove(visible_agent_codes, $2) WHERE id = $1`,
+          [ids.holder, UM],
+        );
+      }
     });
 
-    it("test 40 + POL-1 + POL-3: a policy added later is the client's, served at 100% by their agent; a line manager may not; one outside scope is 404", async () => {
+    it("test 40 + POL-1 + POL-3: a policy added later is the client's, served at 100% by their agent; Admin adds one too (decided 04/12/2026); a line manager may not; one outside scope is 404", async () => {
       await fc
         .post(`${API}/clients/${ids.second}/policies`)
         .send(
@@ -493,14 +535,21 @@ describe('Clients and policies entered by hand (e2e)', () => {
           .sort(),
       ).toEqual(['MANUAL', 'POLICY_HOLDER', 'POLICY_INSURED']);
 
-      expect(
-        (
-          await admin
-            .post(`${API}/clients/${ids.second}/policies`)
-            .send(policyBody('500000031'))
-            .expect(403)
-        ).body.error,
-      ).toBe('client_not_yours');
+      // A line manager does not see the client of their line (decided 27/11/2026)
+      await um
+        .post(`${API}/clients/${ids.second}/policies`)
+        .send(policyBody('500000030'))
+        .expect(404);
+      expect(await policyOf('500000030')).toBeNull();
+      // Decided 04/12/2026: Admin edits every client; the policy is still served by the client's agent
+      await admin
+        .post(`${API}/clients/${ids.second}/policies`)
+        .send(policyBody('500000031'))
+        .expect(201);
+      expect(await policyOf('500000031')).toMatchObject({
+        holderClientId: ids.second,
+        servicingAgentCode: FC,
+      });
       await fc
         .post(`${API}/clients/${ids.peer}/policies`)
         .send(policyBody('500000032'))
@@ -624,10 +673,20 @@ describe('Clients and policies entered by hand (e2e)', () => {
         .patch(`${API}/clients/${ids.holder}/policies/500000020`)
         .send(edit)
         .expect(404);
-      await admin
+      // A line manager does not see it; Admin edits it as the director does (decided 04/12/2026)
+      await um
         .patch(`${API}/clients/${ids.second}/policies/500000020`)
         .send(edit)
-        .expect(403);
+        .expect(404);
+      await admin
+        .patch(`${API}/clients/${ids.second}/policies/500000020`)
+        .send({ ...edit, status: 'Đang hiệu lực' })
+        .expect(204);
+      expect(await policyOf('500000020')).toMatchObject({
+        status: 'Đang hiệu lực',
+        servicingAgentCode: FC,
+        holderClientId: ids.second,
+      });
     });
 
     it('TENANT-5: a hidden product is not offered for a new line, but a line that has it may stay', async () => {
@@ -673,35 +732,39 @@ describe('Clients and policies entered by hand (e2e)', () => {
 
   it('test 35 + MAN-8 + POL-5: a Success file finds the client added by hand through their policy, then updates the same record', async () => {
     const before = await connection.collection('clients').countDocuments({});
-    const importFile = async (
+    // Decided 06/12/2026: a GA file that updates a FC's policy comes from someone without an agent
+    // code; a director with one imports only their own data
+    const importFile = (
       sheets: { name: string; headers: string[]; rows: string[][] }[],
-    ) => {
-      const start = (
-        await head
-          .post(`${API}/imports`)
-          .send({
-            fileName: 'success.xlsx',
-            snapshotDate: '2026-11-10',
-            kind: 'SUCCESS',
-            scope: 'CLIENTS',
-            sheets: sheets.map(({ name, headers }) => ({ name, headers })),
-          })
-          .expect(201)
-      ).body;
-      for (const sheet of sheets)
-        await head
-          .post(`${API}/imports/${start.id}/rows`)
-          .send({
-            sheet: sheet.name,
-            rows: sheet.rows.map((c, index) => ({ r: index + 2, c })),
-          })
-          .expect(200);
-      await head.post(`${API}/imports/${start.id}/validate`).expect(200);
-      return (await head.post(`${API}/imports/${start.id}/commit`).expect(200))
-        .body as {
-        sheets: { name: string; inserted: number; updated: number }[];
-      };
-    };
+    ) =>
+      withoutAgentCode(demoEmail(1, 'head'), async () => {
+        const start = (
+          await head
+            .post(`${API}/imports`)
+            .send({
+              fileName: 'success.xlsx',
+              snapshotDate: '2026-11-10',
+              kind: 'SUCCESS',
+              scope: 'CLIENTS',
+              sheets: sheets.map(({ name, headers }) => ({ name, headers })),
+            })
+            .expect(201)
+        ).body;
+        for (const sheet of sheets)
+          await head
+            .post(`${API}/imports/${start.id}/rows`)
+            .send({
+              sheet: sheet.name,
+              rows: sheet.rows.map((c, index) => ({ r: index + 2, c })),
+            })
+            .expect(200);
+        await head.post(`${API}/imports/${start.id}/validate`).expect(200);
+        return (
+          await head.post(`${API}/imports/${start.id}/commit`).expect(200)
+        ).body as {
+          sheets: { name: string; inserted: number; updated: number }[];
+        };
+      });
     const done = await importFile([
       {
         name: '02_Clients',
@@ -757,7 +820,7 @@ describe('Clients and policies entered by hand (e2e)', () => {
       ['03_Policies', 0, 1],
       ['04_Policy_Products', 0, 1],
     ]);
-    // The holder added by hand took the file's code: updated, not duplicated
+    // Decided 07/12/2026: the file names the holder added by hand by their code: updated, not duplicated
     expect(await clientIdOf('5000000001')).toBe(ids.holder);
     expect(await connection.collection('clients').countDocuments({})).toBe(
       before,
@@ -776,12 +839,15 @@ describe('Clients and policies entered by hand (e2e)', () => {
     });
     expect(policy?.clients).toHaveLength(4);
     // Decided 29/11/2026: once Success has written them, neither is labelled "Nhập tay" any more
-    const shown = (await head.get(`${API}/clients/${ids.holder}`).expect(200)).body as {
+    const shown = (await head.get(`${API}/clients/${ids.holder}`).expect(200))
+      .body as {
       client: { manual: boolean };
       policies: { policyNo: string; manual: boolean }[];
     };
     expect(shown.client.manual).toBe(false);
-    expect(shown.policies.find((item) => item.policyNo === '500000001')?.manual).toBe(false);
+    expect(
+      shown.policies.find((item) => item.policyNo === '500000001')?.manual,
+    ).toBe(false);
     // The file's blank insured code matched the hand-entered line of the main insured; its term stayed
     expect((await policyOf('500000020'))?.products).toEqual([
       expect.objectContaining({
@@ -789,5 +855,230 @@ describe('Clients and policies entered by hand (e2e)', () => {
         sumAssuredVnd: 900_000_000,
       }),
     ]);
+  });
+
+  it('decided 07/12/2026: a client is added with the client file columns; a stored policy only takes what it lacks', async () => {
+    const id = await add(fc, '500000880', 'PO', {
+      name: 'Khách Đủ Cột',
+      successCode: '0050000880',
+      province: 'Thành phố Hà Nội',
+      usesDconnect: true,
+      ekycRegistered: true,
+      ekycRegisteredAt: '2026-09-23T01:11:00.000Z',
+      policy: {
+        insuredName: 'Khách Đủ Cột',
+        status: 'Đang hiệu lực',
+        effectiveDate: '2026-09-29',
+        maturityDate: '2095-09-29',
+        premiumFrequency: 'Năm',
+        plannedPremiumVnd: 22252000,
+        basePremiumVnd: 22252000,
+        unpaidPremiumVnd: 0,
+        aplDebtVnd: 0,
+        hasBeneficiary: true,
+      },
+    });
+    expect(await stored(id)).toMatchObject({
+      province: 'Thành phố Hà Nội',
+      usesDconnect: true,
+      ekycRegistered: true,
+    });
+    // Money columns come back as text (bigint)
+    // A new number starts the policy with every column; the holder is also its main insured
+    expect(await policyOf('500000880')).toMatchObject({
+      status: 'Đang hiệu lực',
+      effectiveDate: '2026-09-29',
+      maturityDate: '2095-09-29',
+      premiumFrequency: 'Năm',
+      plannedPremiumVnd: '22252000',
+      basePremiumVnd: '22252000',
+      unpaidPremiumVnd: '0',
+      aplDebtVnd: '0',
+      hasBeneficiary: true,
+      holderClientId: id,
+      insuredClientId: id,
+    });
+    // Someone else added on it: the policy keeps what it has and takes only what it lacked
+    await add(fc, '500000881', 'PO', { name: 'Khách Hợp Đồng Trống' });
+    await add(fc, '500000881', 'BEN', {
+      name: 'Người Thụ Hưởng',
+      policy: { status: 'Đang hiệu lực', insuredName: 'Con Của Khách' },
+    });
+    expect(await policyOf('500000881')).toMatchObject({
+      status: 'Đang hiệu lực',
+      insuredName: 'Con Của Khách',
+    });
+    await add(fc, '500000881', 'BEN', {
+      name: 'Người Thụ Hưởng Hai',
+      policy: { status: 'Mất hiệu lực', insuredName: 'Người Khác' },
+    });
+    expect(await policyOf('500000881')).toMatchObject({
+      status: 'Đang hiệu lực',
+      insuredName: 'Con Của Khách',
+    });
+    const history = await connection
+      .collection('recordChanges')
+      .find({ entity: 'policy', entityKey: '500000881', field: 'status' })
+      .toArray();
+    expect(history.map((change) => change.newValue)).toEqual(['Đang hiệu lực']);
+    // The details are checked like a policy's own form
+    await create(fc, {
+      policyNo: '500000882',
+      role: 'PO',
+      name: 'Sai Định Kỳ',
+      policy: { premiumFrequency: 'Hai năm' },
+    }).expect(400);
+  });
+
+  it('MAN-2 + MAN-8 (decided 07/12/2026): the Success client code typed by hand; the next file updates that client', async () => {
+    const CODE = '0050000777';
+    // Required for the policy holder, exactly 10 digits, leading zeros kept
+    for (const successCode of [
+      undefined,
+      '',
+      '123',
+      '00500007770',
+      '005000077A',
+    ]) {
+      const { body } = await create(fc, {
+        policyNo: '500000777',
+        role: 'PO',
+        name: 'Mã Sai',
+        successCode,
+      }).expect(400);
+      expect(body).toEqual({
+        error: 'invalid_client_code',
+        issues: [{ path: 'successCode', message: 'invalid_client_code' }],
+      });
+    }
+    const id = await add(fc, '500000777', 'PO', {
+      name: 'Khách Có Mã',
+      successCode: CODE,
+    });
+    expect(await clientIdOf(CODE)).toBe(id);
+    const shown = (await fc.get(`${API}/clients/${id}`).expect(200)).body as {
+      client: { successCode: string | null };
+    };
+    expect(shown.client.successCode).toBe(CODE);
+    // Only the policy holder must carry one: the insured may have no code in the client file
+    const insured = await add(fc, '500000777', 'LI', {
+      name: 'Con Chưa Có Mã',
+    });
+    expect((await stored(insured))?.successCode).toBeUndefined();
+    // Another client of the GA with the same code is refused, without saying whose it is
+    const taken = await create(fc, {
+      policyNo: '500000778',
+      role: 'PO',
+      name: 'Người Khác',
+      successCode: CODE,
+    }).expect(409);
+    expect(taken.body).toEqual({
+      error: 'client_code_exists',
+      issues: [{ path: 'successCode', message: 'client_code_exists' }],
+    });
+    const other = await add(fc, '500000779', 'PO', { name: 'Khách Khác Mã' });
+    await fc
+      .patch(`${API}/clients/${other}`)
+      .send({ successCode: CODE })
+      .expect(409);
+    // Changed by hand, written in the history; never removed
+    await fc
+      .patch(`${API}/clients/${other}`)
+      .send({ successCode: '0050000779' })
+      .expect(204);
+    expect(await clientIdOf('0050000779')).toBe(other);
+    const changes = await connection
+      .collection('recordChanges')
+      .find({ entity: 'client', entityKey: other, field: 'successCode' })
+      .toArray();
+    expect(changes.map((change) => change.newValue)).toEqual(['0050000779']);
+    for (const successCode of [null, ''])
+      expect(
+        (
+          await fc
+            .patch(`${API}/clients/${other}`)
+            .send({ successCode })
+            .expect(400)
+        ).body.error,
+      ).toBe('invalid_client_code');
+    expect(await clientIdOf('0050000779')).toBe(other);
+    // Another GA keeps its own codes (TEN-7)
+    const fc2 = await as('fc', 2);
+    await create(fc2, {
+      policyNo: '500000777',
+      role: 'PO',
+      name: 'Khách GA 2',
+      successCode: CODE,
+    }).expect(201);
+    expect((await fc2.get(`${API}/clients/${id}`)).status).toBe(404);
+    // MAN-8: the file names the client by that code and updates the same record
+    const done = await withoutAgentCode(demoEmail(1, 'head'), async () => {
+      const start = (
+        await head
+          .post(`${API}/imports`)
+          .send({
+            fileName: 'success.xlsx',
+            kind: 'SUCCESS',
+            scope: 'CLIENTS',
+            sheets: [
+              {
+                name: '02_Clients',
+                headers: [
+                  'Mã Khách Hàng',
+                  'Bên Mua BH',
+                  'Nhóm Khách Hàng',
+                  'Tỉnh/ Thành phố',
+                  'Thời gian đăng ký eKYC',
+                  'Email',
+                ],
+              },
+            ],
+          })
+          .expect(201)
+      ).body as { id: string };
+      await head
+        .post(`${API}/imports/${start.id}/rows`)
+        .send({
+          sheet: '02_Clients',
+          rows: [
+            {
+              r: 2,
+              c: [CODE, 'Tên Theo File', 'Vàng', 'Hà Nội', '23/9/26 08:11', ''],
+            },
+          ],
+        })
+        .expect(200);
+      await head.post(`${API}/imports/${start.id}/validate`).expect(200);
+      return (await head.post(`${API}/imports/${start.id}/commit`).expect(200))
+        .body as {
+        sheets: { name: string; inserted: number; updated: number }[];
+      };
+    });
+    expect(done.sheets[0]).toMatchObject({ inserted: 0, updated: 1 });
+    expect(await clientIdOf(CODE, ga1)).toBe(id);
+    expect(await stored(id)).toMatchObject({
+      name: 'Tên Theo File',
+      tier: 'Vàng',
+      successCode: CODE,
+      province: 'Thành phố Hà Nội',
+    });
+    // Decided 07/12/2026: the client file's d/m/yy time; a blank cell leaves the field blank
+    const after = (await fc.get(`${API}/clients/${id}`).expect(200)).body as {
+      client: { ekycRegisteredAt: string; email: string | null };
+    };
+    expect(after.client.ekycRegisteredAt).toBe('2026-09-23T01:11:00.000Z');
+    expect(after.client.email).toBeNull();
+    // The province is also entered by hand on the client page, with its history
+    await fc
+      .patch(`${API}/clients/${id}`)
+      .send({ province: 'Đà Nẵng' })
+      .expect(204);
+    // Decided 07/12/2026: saved by its official name
+    expect((await stored(id))?.province).toBe('Thành phố Đà Nẵng');
+    const moved = await connection
+      .collection('recordChanges')
+      .find({ entity: 'client', entityKey: id, field: 'province' })
+      .toArray();
+    expect(moved.map((change) => change.newValue)).toContain('Thành phố Đà Nẵng');
   });
 });

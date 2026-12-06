@@ -15,13 +15,17 @@ type Agent = ReturnType<typeof request.agent>;
 
 /**
  * Open question 4 (decided 14/11/2026): line managers (GAD, BM, UM) reassign leads within their own
- * line with `leads.assign_line`; LEAD-21 to LEAD-23 otherwise unchanged.
+ * line with `leads.assign_line`; LEAD-21 to LEAD-23 otherwise unchanged. Decided 04/12/2026: line
+ * managers no longer hold it by default, so the director grants it to UM for this file
+ * (PUT /permissions) and takes it back at the end.
  */
 describe('Lead assignment within a line (e2e)', () => {
   let app: INestApplication;
   let head: Agent;
   let um: Agent;
   let fc: Agent;
+  /** The grants the GA started with, before this file gave UM leads.assign_line. */
+  let defaults: Record<string, string[]>;
   let phone = 912_300_000;
 
   const as = async (key: string) => {
@@ -45,13 +49,36 @@ describe('Lead assignment within a line (e2e)', () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
     [head, um, fc] = await Promise.all([as('head'), as('um'), as('fc')]);
+    defaults = (await head.get(`${API}/permissions`).expect(200)).body.grants as Record<string, string[]>;
+    await head
+      .put(`${API}/permissions`)
+      .send({ grants: { ...defaults, UM: [...defaults.UM, 'leads.assign_line'] } })
+      .expect(204);
   });
 
   afterAll(async () => {
+    if (defaults) await head.put(`${API}/permissions`).send({ grants: defaults });
     await stopApp(app);
   });
 
-  it('a UM asks to move their own lead to an agent of the line; the director approves it, with the usual history (LEAD-22)', async () => {
+  it('decided 04/12/2026: a line manager holds no leads.assign_line by default, so assigns nothing', async () => {
+    expect(defaults.BM).not.toContain('leads.assign_line');
+    expect(defaults.UM).not.toContain('leads.assign_line');
+    const id = await lead(UM);
+    await head.put(`${API}/permissions`).send({ grants: defaults }).expect(204);
+    try {
+      await um.post(`${API}/leads/assign`).send({ leadIds: [id], agentCode: FC }).expect(403);
+      await um.get(`${API}/leads/assignees`).expect(403);
+      expect(await assigneeOf(id)).toBe(UM);
+    } finally {
+      await head
+        .put(`${API}/permissions`)
+        .send({ grants: { ...defaults, UM: [...defaults.UM, 'leads.assign_line'] } })
+        .expect(204);
+    }
+  });
+
+  it('a UM granted leads.assign_line asks to move their own lead to an agent of the line; the director approves it, with the usual history (LEAD-22)', async () => {
     // Changed 27/11/2026: a UM sees only their own leads, and their assignments wait for the director
     await um.post(`${API}/leads/assign`).send({ leadIds: [await lead(FC)], agentCode: UM }).expect(404);
     const id = await lead(UM);
@@ -135,9 +162,9 @@ describe('Lead assignment within a line (e2e)', () => {
     await head.put(`${API}/permissions`).send({ grants }).expect((res) => expect(res.status).toBeLessThan(300));
   });
 
-  it('test 11 + PERM-2: GAs from before get leads.assign_line for BM and UM once', async () => {
-    // Decided 27/11/2026: the GA director holds every permission, outside the matrix
+  it('test 11 + PERM-2 (decided 04/12/2026): a GA from before does not get leads.assign_line back for BM and UM', async () => {
     const owner = ownerDb();
+    const before = (await owner.query<{ tenant_id: string; grants: Record<string, string[]> }>('SELECT tenant_id, grants FROM tenant_settings')).rows;
     const drop = `UPDATE tenant_settings SET grants = grants
       || jsonb_build_object('BM', (grants -> 'BM') - 'leads.assign_line')
       || jsonb_build_object('UM', (grants -> 'UM') - 'leads.assign_line')`;
@@ -145,11 +172,9 @@ describe('Lead assignment within a line (e2e)', () => {
     await app.get(TenantPermissionsService).onModuleInit();
     const { rows } = await owner.query<{ grants: Record<string, string[]> }>('SELECT grants FROM tenant_settings');
     for (const { grants } of rows)
-      for (const role of ['BM', 'UM']) expect(grants[role]).toContain('leads.assign_line');
-    // A GA that takes it away afterwards keeps its choice
-    await owner.query(drop);
-    await app.get(TenantPermissionsService).onModuleInit();
-    const { rows: after } = await owner.query<{ grants: Record<string, string[]> }>('SELECT grants FROM tenant_settings LIMIT 1');
-    expect(after[0].grants.UM).not.toContain('leads.assign_line');
+      for (const role of ['BM', 'UM']) expect(grants[role]).not.toContain('leads.assign_line');
+    // Back to what the file set up, for the tests after this one
+    for (const { tenant_id, grants } of before)
+      await owner.query('UPDATE tenant_settings SET grants = $2 WHERE tenant_id = $1', [tenant_id, grants]);
   });
 });

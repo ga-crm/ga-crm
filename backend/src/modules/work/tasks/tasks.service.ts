@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { forbidden, notFound } from '../../../common/errors.js';
 import { isId } from '../../../common/pagination.js';
-import { Role } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
@@ -16,6 +15,7 @@ import type {
   ListTasksQueryDto,
 } from './task.dto.js';
 import { insertTask, listTasks, lockTask, saveTask } from './task.queries.js';
+import { runsGa } from '../../access/access.api.js';
 
 /** Section 9.3: the to-dos of a lead, of a client and personal ones (TASK-1, TASK-2, SIG-2). */
 @Injectable()
@@ -36,7 +36,8 @@ export class TasksService {
   async list(actor: Actor, query: ListTasksQueryDto) {
     const scope = workScope(actor);
     return this.tenantDb.run(scope, async (db) => {
-      if (query.team && !actor.roles.includes(Role.GAD)) throw forbidden();
+      // Decided 04/12/2026: the director and Admin see everyone's tasks
+      if (query.team && !runsGa(actor)) throw forbidden();
       const items = await listTasks(db, actor, scope.tenantId, query);
       return { items: await this.taskViews.views(actor, scope, items, db) };
     });

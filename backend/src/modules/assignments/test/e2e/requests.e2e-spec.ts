@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
@@ -19,8 +20,10 @@ type RequestView = {
 };
 
 /**
- * Decided 27/11/2026: only the GA director assigns customers outright. Admin's and a line
- * manager's assignments wait for the director; until then the customers stay where they are.
+ * Decided 27/11/2026: the GA director assigns customers outright and everyone else asks them; until
+ * then the customers stay where they are. Decided 04/12/2026: Admin assigns outright and decides
+ * every request like the director, and line managers no longer hold `leads.assign_line` by default
+ * (granted again, their assignments still wait).
  */
 describe('Assignments wait for the GA director (e2e)', () => {
   let app: INestApplication;
@@ -29,6 +32,7 @@ describe('Assignments wait for the GA director (e2e)', () => {
   let um: Agent;
   let fc: Agent;
   let director2: Agent;
+  let grants: Record<string, string[]>;
   let phones = 0;
 
   const as = async (key: string, ga = 1) => {
@@ -63,6 +67,11 @@ describe('Assignments wait for the GA director (e2e)', () => {
   const owner = async (id: string) =>
     (await director.get(`${API}/leads/${id}`).expect(200)).body.lead
       .assignedAgentCode as string | null;
+  const grant = async (role: string, permission: string) =>
+    director
+      .put(`${API}/permissions`)
+      .send({ grants: { ...grants, [role]: [...grants[role], permission] } })
+      .expect(204);
 
   beforeAll(async () => {
     app = await startApp();
@@ -74,39 +83,78 @@ describe('Assignments wait for the GA director (e2e)', () => {
       as('fc'),
       as('head', 2),
     ]);
+    grants = (await director.get(`${API}/permissions`).expect(200)).body
+      .grants as Record<string, string[]>;
   });
 
   afterAll(async () => {
+    // The grants this file changed go back as they were
+    if (grants) await director.put(`${API}/permissions`).send({ grants });
     await stopApp(app);
   });
 
-  it("Admin's assignment waits; the lead stays put until the director approves", async () => {
+  it('decided 04/12/2026: Admin assigns outright like the director; a line manager no longer assigns by default', async () => {
     const id = await lead(admin);
-    const sent = await admin
+    const done = await admin
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [id], agentCode: FC })
+      .expect(201);
+    expect(done.body).toMatchObject({ assigned: 1, requested: 0 });
+    expect(await owner(id)).toBe(FC);
+    expect(
+      (await fc.get(`${API}/leads/${id}`).expect(200)).body.lead.phone,
+    ).not.toContain('***');
+    expect(
+      (await requests(director)).some((item) =>
+        item.records.some((record) => record.id === id),
+      ),
+    ).toBe(false);
+
+    expect(grants.UM).not.toContain('leads.assign_line');
+    const own = await lead(director, UM);
+    await um
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [own], agentCode: FC })
+      .expect(403);
+    expect(await owner(own)).toBe(UM);
+  });
+
+  it("a line manager granted leads.assign_line asks; the lead stays put until the director approves", async () => {
+    await grant('UM', 'leads.assign_line');
+    const id = await lead(director, UM);
+    const sent = await um
       .post(`${API}/leads/assign`)
       .send({ leadIds: [id], agentCode: FC })
       .expect(201);
     expect(sent.body).toMatchObject({ assigned: 0, requested: 1 });
-    expect(await owner(id)).toBeNull();
+    expect(await owner(id)).toBe(UM);
     await fc.get(`${API}/leads/${id}`).expect(404);
 
-    // The director is told and sees it; Admin sees their own request
+    // The director and Admin are told (decided 04/12/2026) and see it; the sender sees their own
     await drainOutbox(app);
-    const notices = (await director.get(`${API}/notifications`).expect(200))
-      .body.items as { type: string }[];
-    expect(notices.map((item) => item.type)).toContain('ASSIGN_REQUESTED');
+    for (const decider of [director, admin]) {
+      const notices = (await decider.get(`${API}/notifications`).expect(200))
+        .body.items as { type: string }[];
+      expect(notices.map((item) => item.type)).toContain('ASSIGN_REQUESTED');
+    }
     const waiting = (await requests(director, 'PENDING')).find(
       (item) => item.records.some((record) => record.id === id),
     )!;
     expect(waiting).toMatchObject({ kind: 'LEAD', to: { code: FC } });
     expect(
-      (await requests(admin)).some((item) => item.id === waiting.id),
+      (await requests(admin, 'PENDING')).some((item) => item.id === waiting.id),
+    ).toBe(true);
+    expect(
+      (await requests(um)).some((item) => item.id === waiting.id),
     ).toBe(true);
     // Never a phone on this page
     expect(JSON.stringify(await requests(director))).not.toMatch(/0914\d{6}/);
 
-    // Only the director decides
-    await admin
+    // Only the director or Admin decides: not the sender, not the agent it names
+    await um
+      .post(`${API}/assignment-requests/${waiting.id}/approve`)
+      .expect(403);
+    await fc
       .post(`${API}/assignment-requests/${waiting.id}/approve`)
       .expect(403);
     await director
@@ -116,15 +164,17 @@ describe('Assignments wait for the GA director (e2e)', () => {
     expect(
       (await fc.get(`${API}/leads/${id}`).expect(200)).body.lead.phone,
     ).not.toContain('***');
-    // Admin hears the answer; deciding twice is refused
+    // The sender hears the answer; deciding twice is refused, by either decider
     await drainOutbox(app);
-    const told = (await admin.get(`${API}/notifications`).expect(200)).body
+    const told = (await um.get(`${API}/notifications`).expect(200)).body
       .items as { type: string }[];
     expect(told.map((item) => item.type)).toContain('ASSIGN_DECIDED');
-    const again = await director
-      .post(`${API}/assignment-requests/${waiting.id}/approve`)
-      .expect(409);
-    expect(again.body.error).toBe('request_decided');
+    for (const decider of [director, admin]) {
+      const again = await decider
+        .post(`${API}/assignment-requests/${waiting.id}/approve`)
+        .expect(409);
+      expect(again.body.error).toBe('request_decided');
+    }
   });
 
   it('the director assigns outright', async () => {
@@ -137,37 +187,37 @@ describe('Assignments wait for the GA director (e2e)', () => {
     expect(await owner(id)).toBe(FC);
   });
 
-  it('a refused or withdrawn request changes nothing', async () => {
-    const id = await lead(admin);
-    await admin
+  it('a refused or withdrawn request changes nothing; Admin decides a lead request too (decided 04/12/2026)', async () => {
+    const id = await lead(director, UM);
+    await um
       .post(`${API}/leads/assign`)
       .send({ leadIds: [id], agentCode: FC })
       .expect(201);
-    const [first] = (await requests(admin, 'PENDING')).filter((item) =>
+    const [first] = (await requests(um, 'PENDING')).filter((item) =>
       item.records.some((record) => record.id === id),
     );
-    await director
+    await admin
       .post(`${API}/assignment-requests/${first.id}/reject`)
       .send({ note: 'Để kho chia sau' })
       .expect(204);
-    expect(await owner(id)).toBeNull();
+    expect(await owner(id)).toBe(UM);
     expect(
-      (await requests(admin)).find((item) => item.id === first.id)?.status,
+      (await requests(um)).find((item) => item.id === first.id)?.status,
     ).toBe('REJECTED');
 
-    await admin
+    await um
       .post(`${API}/leads/assign`)
       .send({ leadIds: [id], agentCode: FC })
       .expect(201);
-    const [second] = (await requests(admin, 'PENDING')).filter((item) =>
+    const [second] = (await requests(um, 'PENDING')).filter((item) =>
       item.records.some((record) => record.id === id),
     );
     // Only its sender withdraws it
-    await um.post(`${API}/assignment-requests/${second.id}/cancel`).expect(404);
-    await admin
+    await fc.post(`${API}/assignment-requests/${second.id}/cancel`).expect(404);
+    await um
       .post(`${API}/assignment-requests/${second.id}/cancel`)
       .expect(204);
-    expect(await owner(id)).toBeNull();
+    expect(await owner(id)).toBe(UM);
   });
 
   it("a line manager's assignment of their own lead waits too; they cannot move a lead they do not see", async () => {
@@ -187,39 +237,51 @@ describe('Assignments wait for the GA director (e2e)', () => {
     expect(await owner(theirs)).toBe(FC);
   });
 
-  it('clients follow the same rule', async () => {
-    const clientId = (
-      await fc
-        .post(`${API}/clients`)
-        .send({ policyNo: '970000001', role: 'PO', name: 'Khách Hợp Đồng Duyệt' })
-        .expect(201)
-    ).body.id as string;
-    const { grants } = (await director.get(`${API}/permissions`).expect(200))
-      .body as { grants: Record<string, string[]> };
-    await director
-      .put(`${API}/permissions`)
-      .send({ grants: { ...grants, ADMIN: [...grants.ADMIN, 'clients.assign'] } })
-      .expect(204);
-    const sent = await admin
+  it('clients follow the same rule: Admin assigns outright (decided 04/12/2026), someone granted clients.assign asks', async () => {
+    const clientOf = async (by: Agent, policyNo: string) =>
+      (
+        await by
+          .post(`${API}/clients`)
+          .send({ successCode: newClientCode(), policyNo, role: 'PO', name: 'Khách Hợp Đồng Duyệt' })
+          .expect(201)
+      ).body.id as string;
+    const stored = async (clientId: string) =>
+      (await connection
+        .collection('clients')
+        .findOne({ _id: clientId as never }))?.ownerAgentCodes as string[];
+
+    // A client of the UM: Admin hands it to the FC outright
+    const clientId = await clientOf(um, '970000001');
+    const done = await admin
+      .post(`${API}/clients/assign`)
+      .send({ clientIds: [clientId], agentCode: FC })
+      .expect(200);
+    expect(done.body).toMatchObject({ assigned: 1, requested: 0 });
+    expect(await stored(clientId)).toContain(FC);
+
+    // The UM may not take it back; once granted clients.assign, they ask the director
+    await um
+      .post(`${API}/clients/assign`)
+      .send({ clientIds: [clientId], agentCode: UM })
+      .expect(403);
+    await grant('UM', 'clients.assign');
+    const sent = await um
       .post(`${API}/clients/assign`)
       .send({ clientIds: [clientId], agentCode: UM })
       .expect(200);
     expect(sent.body).toMatchObject({ assigned: 0, requested: 1 });
-    const stored = await connection
-      .collection('clients')
-      .findOne({ _id: clientId as never });
-    expect(stored?.ownerAgentCodes).toEqual([FC]);
+    expect(await stored(clientId)).toContain(FC);
 
     const [waiting] = (await requests(director, 'PENDING')).filter(
-      (item) => item.kind === 'CLIENT',
+      (item) =>
+        item.kind === 'CLIENT' &&
+        item.records.some((record) => record.id === clientId),
     );
+    expect(waiting).toMatchObject({ to: { code: UM } });
     await director
       .post(`${API}/assignment-requests/${waiting.id}/approve`)
       .expect(200);
-    const after = await connection
-      .collection('clients')
-      .findOne({ _id: clientId as never });
-    expect(after?.ownerAgentCodes).toContain(UM);
+    expect(await stored(clientId)).not.toContain(FC);
     await director.put(`${API}/permissions`).send({ grants }).expect(204);
   });
 

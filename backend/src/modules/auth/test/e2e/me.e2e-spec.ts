@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { Permission } from '../../../../common/rbac.js';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
@@ -45,8 +46,24 @@ describe('The signed-in person (e2e)', () => {
       expect(body.roles).toEqual(['UM', 'FC']);
       expect(body.reach).toBe('DOWNLINE');
       expect(body.user.agentCode).toBe('00100003');
-      // Open question 4 (14/11/2026): line managers also reassign leads within their line
-      expect(body.permissions).toEqual(['imports.upload', 'ai.use', 'leads.assign_line']);
+      // Decided 04/12/2026: line managers no longer reassign leads by default (leads.assign_line)
+      expect(body.permissions).toEqual(['imports.upload', 'ai.use']);
+    });
+
+    it('decided 04/12/2026: Admin sees the whole GA and holds every permission but the AI settings', async () => {
+      const agent = await signIn(demoEmail(1, 'admin'));
+      const { body } = await agent.get(`${API}/me`).expect(200);
+      expect(body.roles).toEqual(['ADMIN']);
+      expect(body.reach).toBe('TENANT');
+      const sorted = (items: readonly string[]) =>
+        [...items].sort((a, b) => a.localeCompare(b));
+      expect(sorted(body.permissions as string[])).toEqual(
+        sorted(
+          Object.values(Permission).filter(
+            (permission) => permission !== Permission.AiManage,
+          ),
+        ),
+      );
     });
   });
 

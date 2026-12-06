@@ -1,4 +1,5 @@
 import type { Comment, Interaction } from '../../leads/leads.api.js';
+import { HIDDEN_FIELDS } from '../shared/client.constants.js';
 import type { RecordChange } from '../shared/client.entities.js';
 
 /** NOTE-1: notes and contacts in one timeline, newest first */
@@ -23,6 +24,12 @@ export const commentViews = (comments: readonly Comment[]) =>
   }));
 
 /** CUS-15 "Lịch sử", each change with the name of the file it came from. */
+/** A private field's value in the history: that it was set, never what it was. */
+const hiddenValue = (field: string, value: string | null) =>
+  value && HIDDEN_FIELDS.has(field) && value !== '***' && !/^\*+$/.test(value)
+    ? '***'
+    : value;
+
 export const historyViews = (
   history: readonly RecordChange[],
   fileOf: ReadonlyMap<string, string>,
@@ -32,8 +39,9 @@ export const historyViews = (
     entity: item.entity,
     entityKey: item.entityKey,
     field: item.field,
-    oldValue: item.oldValue,
-    newValue: item.newValue,
+    // PDP-9: rows written before a field became private (the care note, 06/12/2026) never show it
+    oldValue: hiddenValue(item.field, item.oldValue),
+    newValue: hiddenValue(item.field, item.newValue),
     importId: item.importId,
     fileName: item.importId ? (fileOf.get(item.importId) ?? null) : null,
     changedBy: item.changedBy,

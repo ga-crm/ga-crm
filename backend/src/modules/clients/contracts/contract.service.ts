@@ -67,7 +67,10 @@ export class ContractListService {
         page,
       );
       if (exporting && total > exporting.max)
-        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.ExportTooLarge);
+        throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.ExportTooLarge,
+        );
       if (exporting) await exporting.record(db, policies.length);
       const holders = await holdersOf(db, scope, policies);
       const lookups = this.lookups(actor, query);
@@ -130,9 +133,12 @@ export class ContractListService {
       premiumFrequency: 'Năm',
       plannedPremiumVnd: 12000000,
       basePremiumVnd: 12000000,
+      unpaidPremiumVnd: null,
+      aplDebtVnd: null,
       hasBeneficiary: true,
       holder: {
         successCode: '0000000001',
+        province: 'Hà Nội',
         phone: '0900000201',
         email: 'mau@example.com',
         homePhone: null,
@@ -146,7 +152,7 @@ export class ContractListService {
         usesDconnect: true,
         dconnectLastLoginAt: null,
         ekycRegistered: true,
-        ekycRegisteredAt: null,
+        ekycRegisteredAt: new Date('2026-09-23T01:11:00Z'),
         careInfo: 'Khách thích được gọi buổi tối.',
       },
     };
@@ -194,7 +200,7 @@ export class ContractListService {
           ? { code: agentCode, name: names.get(agentCode) ?? null }
           : null,
       },
-      items.map((row, index) => contractFileRow(row, index)),
+      items.map((row, index) => contractFileRow(row, index, now)),
     );
     const day = fileDate(now).split('/').reverse().join('');
     return { fileName: `${CONTRACT_FILE_NAME}_${day}.xlsx`, content };

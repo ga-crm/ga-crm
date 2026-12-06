@@ -123,7 +123,21 @@ describe('Lead file download (e2e)', () => {
   });
 
   it('needs exports.data, and GA-2 never gets the leads of GA-1', async () => {
-    await admin.get(`${API}/leads/export.xlsx`).expect(403);
+    for (const key of ['bm', 'um', 'fc'])
+      await (await as(key)).get(`${API}/leads/export.xlsx`).expect(403);
+    // Decided 04/12/2026: Admin holds exports.data as the director does; phones stay masked (PDP-3)
+    const byAdmin = await admin
+      .get(`${API}/leads/export.xlsx`)
+      .query({ source: 'Facebook' })
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    const adminRows = await sheetOf(byAdmin.body as Buffer);
+    expect(
+      adminRows.find((row) => row[2] === 'Khách Của FC Tải Về')?.[3],
+    ).toBe(MASKED);
+    for (const phone of [FC_PHONE, OWN_PHONE])
+      expect((byAdmin.body as Buffer).includes(Buffer.from(phone))).toBe(false);
     const res = await head2
       .get(`${API}/leads/export.xlsx`)
       .buffer(true)

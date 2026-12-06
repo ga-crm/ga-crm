@@ -1707,6 +1707,131 @@ Job `Integration tests` mất khoảng 19 phút (90 file chạy lần lượt). 
 | Kênh Socket.IO | Adapter Redis đặt tiền tố kênh theo số database của `REDIS_URL`: database 0 giữ `socket.io` như cũ, database khác là `socket.io-dbN` | Pub/sub của Redis bỏ qua số database; không tách thì `fetchSockets` của worker này chờ app của worker khác |
 | CI trên `main` sau khi merge | Lần chạy CI (push) trên `main` tìm artifact `tested-tree-<mã cây>` mà CI của PR tải lên khi hai job xanh. Cây của merge commit trùng cây PR đã test (`main` không đổi giữa chừng) thì bỏ qua hai job test nhưng lần chạy vẫn xanh, nên "Promote to staging" không phải sửa. `main` đã đổi, push thẳng, hoặc tra cứu lỗi thì chạy đủ | Trước đây mỗi lần merge chạy lại đúng bộ test vừa chạy ở PR. Kiểm tra trên PR 13, 14, 15: cây của merge commit trùng cây PR đã test |
 
+## 2026-12-04: Quản trị viên có quyền như Giám đốc GA, phân lead không qua duyệt (thay quyết định 27/11/2026 về duyệt phân công và câu hỏi mở 4)
+
+Chủ dự án yêu cầu ngày 04/12/2026: quyền phân lead thuộc Giám đốc GA và Quản trị viên; Quản trị viên phân cho nhân viên không cần Giám đốc duyệt; quyền của Quản trị viên bằng Giám đốc; một số thiết lập chỉ Giám đốc làm.
+
+| Điểm | Quyết định |
+|---|---|
+| Quyền của Quản trị viên | Có mọi quyền như Giám đốc trừ phần thiết lập riêng của Giám đốc. Quản trị viên **rời ma trận phân quyền** như Giám đốc đã rời ngày 27/11 (migration `AdminRunsGa1767024000000` bỏ dòng `ADMIN` trong `tenant_settings.grants`); ma trận chỉ còn Trưởng ban, Trưởng nhóm, Tư vấn viên. Quyền tính ở `resolvePermissions` (`access/permissions/permissions.rules.ts`), quy tắc dùng chung `runsGa` (backend) / `runsGa(me)` (frontend `auth/access.ts`) |
+| Phạm vi xem | Quản trị viên thấy cả GA như Giám đốc (`reach` = `TENANT`): mọi lead, khách hàng, cây đại lý, báo cáo, việc cần làm của đội, xem lại trò chuyện. **Liên hệ của khách vẫn chỉ người phụ trách thấy** (quy tắc 3, PDP-3), với cả Giám đốc và Quản trị viên |
+| Chỉ Giám đốc | Danh mục sản phẩm (`/product-catalog`), Trợ lý AI (`/ai`, quyền `ai.manage`), Cài đặt GA (`/ga-settings`); cùng các quy tắc danh tính của vai trò Giám đốc (chỉ Giám đốc cấp vai trò Giám đốc, không gỡ Giám đốc cuối cùng). Quản trị viên vẫn sửa Danh mục và Nguồn gốc lead, ma trận phân quyền |
+| Phân lead, phân khách | Giám đốc và Quản trị viên phân **ngay**, không tạo yêu cầu duyệt (`assignsOutright`). Yêu cầu (người hỗ trợ, rời hỗ trợ, yêu cầu cũ) do cả hai duyệt và báo cho cả hai (`decides`, `decidersOf`) |
+| Quản lý tuyến | Trưởng ban / Trưởng nhóm **không phân lead nữa**: bỏ `leads.assign_line` khỏi quyền mặc định và khỏi các GA đang có (cùng migration). Quyền vẫn còn trong ma trận; nếu Giám đốc / Quản trị viên cấp lại thì việc phân vẫn đi qua duyệt như trước |
+| Trợ lý AI của Quản trị viên | Đọc dữ liệu CRM theo phạm vi như Giám đốc (thay quyết định 30/11/2026 Q-M9 "trợ lý của Quản trị viên chỉ hướng dẫn dùng app"); câu hỏi nhanh như Giám đốc. Thông tin liên hệ vẫn không bao giờ gửi cho AI |
+| Không quay lại được hoàn toàn | `down()` trả lại dòng `ADMIN` với quyền mặc định cũ và `leads.assign_line` cho Trưởng ban / Trưởng nhóm; lựa chọn riêng của từng GA trước đó không khôi phục |
+
+## 2026-12-06: Xem file khách hàng dạng bảng tính trước khi nhập (thay cho liên kết Google Sheets)
+
+Chủ dự án hỏi liên kết Google Sheets hoặc một trang giống sheet. Đã chọn: trang kiểu sheet ngay trong web, ở màn hình Nhập khách hàng, hiện **file vừa tải lên**, chỉ xem, lọc, sao chép.
+
+| Điểm | Quyết định |
+|---|---|
+| Không dùng Google Sheets | Đồng bộ sang Google đưa dữ liệu khách ra ngoài hệ thống: ai có link là thấy, mất quy tắc chỉ người phụ trách thấy liên hệ, và nơi lưu dữ liệu còn chờ pháp chế (câu hỏi mở 1) |
+| Mở ở đâu | Chọn file "Danh sách hợp đồng còn hiệu lực cá nhân" ở Nhập khách hàng → nút **"Xem dạng bảng tính"** chuyển sang trang `/clients/import/sheet/<khóa>` ngay trong tab đang dùng (chủ dự án đổi ngày 06/12/2026, trước đó mở tab mới); nút "Về màn hình nhập" quay lại với file vẫn được chọn. Sau "Kiểm tra file", trang kết quả cũng có nút này |
+| File ở đâu | File **chỉ nằm trên máy người nhập**: lưu trong IndexedDB của trình duyệt (`lib/stagedFiles.ts`) để khi chuyển trang và tải lại vẫn đọc được; tối đa 1 ngày, xóa khi lần nhập đã ghi xong. Trình duyệt không cho lưu (cửa sổ ẩn danh) thì báo và vẫn nhập bình thường. Không thêm API |
+| Bảng | Đủ các cột của file theo thứ tự, tiêu đề có chữ cột Excel (A, B, …). Cột Dòng (số dòng trong file), Bên mua BH, **Số HĐ** đứng đầu và cố định trên desktop. Hợp đồng của một bên mua nằm liền nhau; tên bên mua, Số HĐ và các cột thông tin bên mua **gộp ô** qua các hợp đồng đó. Bên mua là Mã Khách Hàng; dòng không có mã thì cùng tên và cùng ngày sinh là một người (như khi thêm khách trên hợp đồng). Bảng ảo, chịu được 20.000 dòng |
+| Lọc, sắp xếp, sao chép | Ô tìm chung, lọc và sắp xếp từng cột (giữ bên mua liền nhau), tất cả lưu trên URL. "Sao chép" chép các dòng đang hiện kèm dòng tiêu đề, dán thẳng vào Excel / Google Sheets |
+| Lỗi | Sau "Kiểm tra file", ô bị từ chối viền đỏ, ô cảnh báo nền vàng, rê chuột thấy thông báo; lỗi không gắn được với cột (ví dụ mã FC của file) tô ở cột Dòng. Lấy từ `GET /imports/:id/errors`, cột của 02_Clients / 03_Policies đổi về tiêu đề file (`problemsByCell`). Có bộ lọc "Chỉ dòng có lỗi hoặc cảnh báo" |
+| Chưa làm | Chỉ cho file danh sách hợp đồng (Nhập khách hàng); file Success nhiều sheet, file lead, đại lý chưa có |
+
+## 2026-12-06: Ai nhập dữ liệu khách hàng thì đó là dữ liệu của người đó (quy tắc cốt lõi; thay CUS-4 phần nguồn nhập và quyết định 03/12/2026 về FC của file)
+
+Chủ dự án yêu cầu ngày 06/12/2026, coi là **quy tắc cốt lõi của nền tảng**: ai nhập dữ liệu khách hàng thì đó là dữ liệu của người đó; chỉ người có dữ liệu thấy số điện thoại; các vai trò khác không thấy. Giám đốc GA và Quản trị viên có hai mục "Data khách hàng của tôi" và "Tổng data" (gom dữ liệu mọi nhân viên nhập).
+
+| Điểm | Quyết định |
+|---|---|
+| Hợp đồng | Mọi hợp đồng trong file nhập khách hàng được ghi theo **mã đại lý của người nhập**, bỏ qua dòng "FC: ..." của file và cột "Mã đại lý" (`SuccessPlanningService.plan`, trình duyệt cũng điền mã người nhập khi đọc file). Hết lỗi "Không tìm thấy tư vấn viên" khi FC trong file chưa có trong cây đại lý. File luôn là "file của một người": không bắt tổng tỉ lệ chia đủ 100%, không gỡ đại lý khác khỏi hợp đồng |
+| Khách hàng | Khách trong file có liên kết **sở hữu** (`CLIENTS_SHEET`) với người nhập, kể cả Giám đốc GA, Quản trị viên, quản lý tuyến (trước đây họ chỉ được "thấy", `CLIENTS_SHEET_SCOPE`) |
+| Trùng khách | Khách đã thuộc nhân viên khác **không bị từ chối** nữa (bỏ lỗi `client_out_of_scope`): **cả hai cùng sở hữu**, cùng thấy số điện thoại. Rủi ro đã nêu với chủ dự án: ai có Mã Khách Hàng trong file của mình là nhận được khách đó |
+| Hợp đồng đã thuộc nhân viên khác | Chủ dự án chọn ngày 06/12/2026 (cách b): người nhập có mã đại lý **không nhận được hợp đồng mà nhân viên khác đang giữ**. Dòng đó bị từ chối với lỗi `policy_of_other_agent` ("Hợp đồng này đã thuộc nhân viên khác…"), hợp đồng giữ nguyên người đang giữ và không đổi Mã Khách Hàng của ai. Hợp đồng mà mọi đại lý cũ đã rời thì ai nhập cũng nhận được. Lý do: trước đây chỉ cần có số hợp đồng là chen vào hợp đồng của người khác và thấy số điện thoại của khách. Trùng **khách** (cùng Mã Khách Hàng trong sheet khách hàng) vẫn cùng sở hữu như dòng trên. File GA của người không có mã đại lý vẫn quản lý đại lý của mọi hợp đồng như cũ |
+| Tỉ lệ chia | Tổng không vượt 100% giờ **cộng cả tỉ lệ của các đại lý đang có trên hợp đồng mà file không nhắc tới** (IMP-16). Ví dụ hợp đồng đang 60% UM + 40% FC, file của FC ghi 50% thì bị từ chối `split_total`; ghi 30% thì nhận. File GA đủ bộ (đủ 100%) không cộng, vì nó thay cả bộ |
+| Liên hệ | Không đổi: số điện thoại, email, điện thoại nhà, địa chỉ chỉ người sở hữu thấy; vai trò khác thấy `**********` (quy tắc 3) |
+| Hai mục cho Giám đốc / Quản trị viên | Trang Khách hàng có nút chọn **"Data khách hàng của tôi"** (mặc định: khách mình sở hữu, hợp đồng ghi theo mã mình) và **"Tổng data của GA"** (mọi khách của GA, lọc được theo FC). Phạm vi là GA của họ, GA khác vẫn tách biệt |
+| File định dạng mới của Success | File "HDBH_con_hieu_luc_ca_nhan" 17 cột (tiêu đề ở dòng 6) đọc được: thêm cột "Phí cơ bản các kỳ trước chưa đóng", "Nợ APL(Vay đóng phí + Lãi)" vào hợp đồng; "Phường/ Xã" + "Tỉnh/ Thành phố" ghép thành Địa chỉ của bên mua khi file không có cột Địa Chỉ; cột không có thì để trống. File này không có số điện thoại, ngày sinh… của bên mua |
+| Chưa làm | Ghép cột tự động cho mọi định dạng lạ (màn hình chọn cột như nhập lead) chờ thêm file mẫu |
+
+## 2026-12-06: Ngày dữ liệu của lần nhập là ngày nhập, máy chủ tự đặt
+
+Chủ dự án quyết định ngày 06/12/2026: người dùng không chọn ngày dữ liệu nữa. Máy chủ ghi `imports.snapshot_date` là ngày tạo lần nhập theo giờ Việt Nam (`todayInVietnam` ở `common/validators.ts`). Trường `snapshotDate` gửi lên vẫn được nhận cho client cũ nhưng bị bỏ qua. Màn hình Nhập khách hàng, Nhập lead và các màn hình nhập khác bỏ ô "Ngày dữ liệu"; file danh sách hợp đồng không còn lấy "Ngày báo cáo" làm ngày dữ liệu. Danh sách lần nhập gọi cột này là "Ngày nhập". Ngày dữ liệu chỉ để hiển thị, không quy tắc nào dựa vào nó.
+
+## 2026-12-06: "Thông tin chăm sóc" riêng tư như số điện thoại; Trợ lý AI đọc cho người phụ trách
+
+Chủ dự án yêu cầu ngày 06/12/2026: ai quản lý khách thì mới đọc được "Thông tin chăm sóc" của khách đó, như số điện thoại; Trợ lý AI cũng đọc được ô này cho người đó.
+
+| Chỗ | Quyết định |
+|---|---|
+| API (trang khách, bảng hợp đồng, file tải về) | `careInfo` che `**********` với người không phụ trách khách, kể cả Giám đốc GA và Quản trị viên (`ClientAccess.contactOf`, `CLIENT_PRIVATE_FIELDS` ở `client.constants.ts`) |
+| Lịch sử thay đổi | Sửa tay và nhập file chỉ ghi là đã đổi, không ghi nội dung (`HIDDEN_FIELDS`). Dòng lịch sử ghi trước ngày này cũng bị che khi đọc ra (`historyViews`) |
+| Nhập file | Không đổi: file mới hơn vẫn thay "Thông tin chăm sóc" (khác số điện thoại, chỉ điền khi trống) |
+| Trợ lý AI | `get_client` và màn hình khách đưa `careNote` cho AI **chỉ khi người hỏi phụ trách khách**; qua bộ ẩn danh như ghi chú lead: tên thành token, số điện thoại / email bị xóa, câu có thông tin sức khỏe bị bỏ (AI-4, PDP-1). Trước đây AI không đọc ô này |
+| Giao diện | Trang khách hiện "Chỉ FC phụ trách khách xem và sửa được." thay cho nội dung; form sửa để ô này chỉ đọc khi bị che và không gửi lại giá trị che. Gợi ý của ô ghi rõ AI của FC phụ trách đọc được |
+
+
+## 2026-12-07: Mã khách hàng định danh khách, mã hợp đồng định danh sản phẩm bảo hiểm (đưa lại MAN-2, sửa quyết định 25/11/2026)
+
+Chủ dự án yêu cầu ngày 07/12/2026: **Mã khách hàng** (mã khách của Success, `clients.success_code`) định danh thông tin khách hàng; **Mã hợp đồng** (số HĐBH) định danh hợp đồng và các sản phẩm bảo hiểm trên đó. Form "Thêm khách hàng" có lại ô Mã khách hàng ở hàng đầu, cạnh Mã hợp đồng và Vai trò. Quyết định 25/11/2026 đã bỏ ô này khi chuyển sang thêm khách theo mã hợp đồng.
+
+| Mục | Quyết định | Lý do |
+|---|---|---|
+| Định danh | Một Mã khách hàng là một khách trong GA (duy nhất trong từng GA, đúng 10 chữ số, lưu dạng chữ giữ số 0 đầu). Một mã hợp đồng là một hợp đồng trong GA; sản phẩm chính và bổ trợ nằm dưới hợp đồng đó. Bên trong hệ thống khách vẫn đi theo id (đường dẫn, liên kết), mã là khóa nghiệp vụ | Yêu cầu của chủ dự án. Đổi đường dẫn sang mã là tái cấu trúc lớn, không cần cho yêu cầu này |
+| Bắt buộc | **Bắt buộc với Bên mua BH** nhập tay (`400 invalid_client_code`, lỗi gắn vào ô). Người được BH và người thụ hưởng để trống được | Chủ dự án chọn: file danh sách hợp đồng của Success chỉ có mã của bên mua; NĐBH chính chỉ có tên |
+| Trùng mã | Mã đã thuộc khách khác trong cùng GA: **từ chối** `409 client_code_exists`, không nói khách đó của ai; không gộp, không cùng sở hữu. GA khác dùng cùng mã được | Chủ dự án chọn. Gõ mã mà nhận được khách thì ai biết mã cũng mở được khách (và số điện thoại) của người khác |
+| Sửa | "Sửa thông tin" đổi được mã, có ghi lịch sử ("Mã khách hàng", không che vì ai xem được khách đều thấy mã). **Khách đã có mã thì không xóa được mã** (`invalid_client_code`) | Mã là định danh |
+| Khách cũ chưa có mã | Khách nhập tay trước 07/12/2026 và NĐBH chỉ có tên vẫn giữ nguyên, sửa được; ô mã để trống cho đến khi có người điền. File Success vẫn gán mã cho họ qua vai trò trên chính hợp đồng của họ như trước | Chủ dự án chọn "giữ, bổ sung sau" |
+| Nhập file | File Success / danh sách hợp đồng khớp khách theo mã (MAN-8): khách nhập tay có mã được cập nhật, không sinh khách trùng | Mục đích chính của mã |
+| Trợ lý AI | Không nhận mã khách hàng (PDP: AI không nhận định danh thật) | Không đổi |
+| Còn lại (chấp nhận) | Gõ nhầm mã của một khách chưa có trong CRM thì lần nhập file của nhân viên khác có mã đó sẽ cùng sở hữu khách này (luật trùng khách khi nhập file, 06/12/2026) | Chủ dự án đã chấp nhận rủi ro này với file |
+
+## 2026-12-07: File khách hàng 24 cột
+
+Chủ dự án chốt ngày 07/12/2026 danh sách cột của file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN" (thay 28 cột của quyết định 03/12/2026), dùng chung cho file mẫu, file tải lên, file tải về và bảng "Theo hợp đồng": STT, Số HĐBH, Mã khách hàng, Bên mua BH, Tỉnh/ Thành Phố, Người được BH chính, Tình Trạng, Ngày hiệu lực, Ngày đáo hạn, Tỉ lệ chia, Định kỳ đóng phí, Phí dự tính định kỳ, Phí định kỳ/cơ bản định kỳ, Phí cơ bản các kỳ trước chưa đóng, Nợ APL(Vay đóng phí + Lãi), Đã có người thụ hưởng, Nhóm khách hàng, Tuổi, Ngày sinh, SĐT, Tình Trạng Hôn Nhân, Sử dụng D-Connect, Đăng ký eKYC, Thời gian đăng ký eKYC.
+
+| Mục | Quyết định | Lý do |
+|---|---|---|
+| Đọc file | Cột 1-16 là phần hợp đồng (ghi vào hợp đồng theo Số HĐBH), cột Mã khách hàng và 17-24 là phần bên mua (ghi vào khách theo Mã khách hàng, mỗi mã một lần). "Tuổi" **không nhập**: tuổi tính từ ngày sinh. Tên cột không phân biệt hoa thường; "Đăng ký eKYC (có/chưa)" và "Thời gian đăng ký eKYC (23/9/26 08:11)" cũng nhận | Mã khách hàng định danh khách, mã hợp đồng định danh hợp đồng và sản phẩm (mục 07/12 ở trên) |
+| Ô trống | Ô trống **để trống**: không xóa giá trị đã có, không tự điền. Các trường file không còn (giới tính, email, điện thoại nhà, địa chỉ, thông tin chăm sóc, tổng HĐ còn / mất hiệu lực, lần đăng nhập D-Connect) người dùng nhập tay ở trang khách | Yêu cầu của chủ dự án |
+| Tỉnh/ Thành Phố | Trường mới của khách (`clients.province`, migration `ClientProvince1767110400000`), lưu như file ghi, sửa tay được ("Tỉnh/ Thành phố" cạnh Địa chỉ, có lịch sử). Không phải thông tin liên hệ nên không che; Trợ lý AI không đọc | File có cột này; trước đây ghép vào Địa chỉ |
+| Thời gian đăng ký eKYC | Nhận `d/m/yy hh:mm` (ví dụ 23/9/26 08:11, năm 20yy), `dd/mm/yyyy hh:mm` và chỉ ngày. File tải về ghi `dd/mm/yyyy hh:mm` | Định dạng chủ dự án đưa |
+| Đăng ký eKYC | Có / Chưa (file tải về ghi "Chưa" khi chưa đăng ký) | Theo ghi chú "(có/chưa)" |
+| File cũ | File 28 cột (03/12/2026) vẫn đọc được: "NĐBH chính", "Điện thoại di động", Email, Địa Chỉ, thông tin chăm sóc... vẫn nhận khi có | Không bắt tải lại file đã có |
+| Bảng "Theo hợp đồng" | Hiện **đủ 24 cột cùng lúc**, mỗi dòng một hợp đồng; STT, Bên mua BH, Số HĐ sở hữu và các cột của bên mua **gộp ô** qua các hợp đồng của họ (như báo cáo Success). Vẫn phân trang theo bên mua; bỏ việc bấm "n hợp đồng" để mở. STT, Bên mua BH, Số HĐ sở hữu cố định bên trái trên desktop | Chủ dự án: bảng phải cho thấy tổng quan mọi phần của file (thay cách mở dòng của 04/12/2026) |
+| Ô trống ở cột hợp đồng (sửa luật mục 19.4) | Tình trạng, Người được BH chính, Ngày hiệu lực, Ngày đáo hạn, Định kỳ đóng phí, Phí định kỳ/cơ bản định kỳ để trống thì **không còn bị từ chối cả dòng**: hợp đồng vẫn nhập, ô đó để trống (hoặc giữ giá trị đã có). Vẫn bắt buộc: Số HĐBH, Mã khách hàng, Bên mua BH | Yêu cầu "ô trống để trống chờ cập nhật tay"; hợp đồng nhập tay vốn cũng chỉ cần số (POL-2, 25/11/2026) |
+| SĐT bị Excel bỏ số 0 | Ô số điện thoại lưu dạng số (912345678) được đọc lại thành 0912345678; trước đây bị bỏ qua kèm cảnh báo | Lỗi tìm thấy khi audit |
+
+**Audit dữ liệu nhập ngày 07/12/2026** (file thật `HDBH_con_hieu_luc_ca_nhan_20261204_152829.xlsx`, 89 hợp đồng, 85 bên mua, đọc trên máy, không ghi vào DB): 89/89 hợp đồng và 85/85 bên mua qua hết luật kiểm tra ô, không lỗi, không cảnh báo. Đối chiếu với DB dev sau lần nhập trước: cả 89 hợp đồng khớp từng ô (mã khách, tên, NĐBH chính, tình trạng, hai ngày, định kỳ, ba loại phí, nợ APL, thụ hưởng, tỉ lệ chia). "Tỉnh/ Thành phố" chưa có trong DB vì cột mới thêm; nhập lại file sẽ điền. Còn mở, chờ chủ dự án:
+- File thật này chỉ có 17 cột (không có Nhóm khách hàng, Ngày sinh, SĐT, Hôn nhân, D-Connect, eKYC). Các cột đó nằm ở file "Danh sách khách hàng" của Success; **đã làm** (mục dưới).
+- File không có dòng "FC: mã - tên" (như file 04/12) do người không có mã đại lý (Admin) nhập thì mọi hợp đồng bị từ chối vì thiếu mã đại lý; người có mã đại lý nhập thì không sao.
+- Cột "Phường/ Xã" của file không được lưu (không có trong 24 cột).
+- Tên tỉnh ghi không thống nhất giữa các file ("Thành phố Hà Nội", "TP. Hà Nội"); hệ thống lưu đúng như file ghi.
+
+## 2026-12-07: Nhập file "Danh sách khách hàng" của Success
+
+Chủ dự án đồng ý ngày 07/12/2026: màn hình Nhập khách hàng đọc thêm file "Danh sách khách hàng" tải từ Success (một sheet, tiêu đề cột trong 10 dòng đầu, có "Mã Khách Hàng" và "Bên Mua BH" nhưng không có "Số HĐBH"). File này bổ sung thông tin bên mua mà file danh sách hợp đồng không có.
+
+| Mục | Quyết định | Lý do |
+|---|---|---|
+| Đọc gì | Mỗi Mã khách hàng một dòng (dòng đầu khi mã lặp), gửi như sheet `02_Clients`: tên, Tỉnh/ Thành phố (của địa chỉ 1, không có thì địa chỉ 2), nhóm khách hàng, tổng HĐ còn / mất hiệu lực, ngày sinh, SĐT (nếu file có), hôn nhân, D-Connect và lần đăng nhập gần nhất, đã cập nhật căn cước (chỉ Có / Chưa, PDP-1), đăng ký eKYC và thời gian. Ô trống giữ nguyên giá trị đang có | Mã khách hàng định danh khách |
+| Không đọc | Phường/ Xã 1 và 2, Biệt danh, Điểm Thưởng | Không có trong 24 cột; Điểm Thưởng có số lẻ (0,7) trong khi hệ thống lưu số nguyên, và đang ẩn trên màn hình |
+| Sở hữu | Như mọi lần nhập khách (06/12/2026): người nhập có mã đại lý thành người phụ trách các khách trong file | Quy tắc cốt lõi "ai nhập là của người đó" |
+| Tình trạng hôn nhân | Thêm "Ly thân" và "Góa" vào danh sách (cả form). Trước đây hai giá trị này làm cả dòng khách bị từ chối | File thật có cả hai |
+| File Success nhiều sheet | File có sheet tên 01_ đến 07_ vẫn nhập như cũ, không bao giờ bị đọc nhầm thành danh sách khách hàng | Sheet 02_Clients của nó có cùng tên cột |
+| Xem dạng bảng tính | File này cũng mở được ở "Xem dạng bảng tính", mỗi dòng một khách, không có cột "Số HĐ" | Như file danh sách hợp đồng |
+
+Kiểm tra trên file thật `Danh_sach_khach_hang_20261204_153139.xlsx` (đọc trên máy, không ghi vào DB): 80 khách, 80/80 qua luật kiểm tra ô sau khi thêm "Ly thân" / "Góa" (trước đó 2 dòng bị từ chối). File này không có ngày sinh và số điện thoại (cột Ngày Sinh trống ở mọi dòng), nên hai trường đó vẫn chờ nhập tay.
+
+## 2026-12-07: Form "Thêm khách hàng" theo 24 cột, chọn tỉnh từ danh mục, bảng "Theo khách hàng"
+
+| Mục | Quyết định | Lý do |
+|---|---|---|
+| Form thêm tay | Nhóm "Hợp đồng" có thêm các cột hợp đồng của file: Người được BH chính, Tình Trạng, Định kỳ đóng phí, Ngày hiệu lực, Ngày đáo hạn, Tỉ lệ chia (chỉ đọc, 100%: hợp đồng nhập tay do một tư vấn viên phục vụ), Phí dự tính định kỳ, Phí định kỳ/cơ bản định kỳ, Phí cơ bản các kỳ trước chưa đóng, Nợ APL, Đã có người thụ hưởng. Nhóm "Thông tin khách hàng" thêm Tỉnh/ Thành phố, Sử dụng D-Connect, Thời gian đăng ký eKYC (sửa được ở "Sửa thông tin"). `POST /clients` nhận `policy: {...}` | Chủ dự án: form thêm tay có đủ các trường của bảng |
+| Mã hợp đồng đã có | Thông tin hợp đồng gõ kèm **chỉ điền ô hợp đồng còn trống**, không ghi đè; phần được điền ghi vào lịch sử hợp đồng. Mã mới thì tạo hợp đồng với đủ thông tin đó. Người được BH chính trùng tên khách và khách là bên mua thì khách là NĐBH chính; tên khác là người chỉ có tên (PRD-3) | Thêm một người vào hợp đồng không được làm đổi hợp đồng của người khác |
+| Tỉnh/ Thành phố | Chọn trong 34 tỉnh / thành phố sau 1/7/2025 (API `GET /geo/provinces` có sẵn, dùng chung với lead), lưu **tên chính thức** ("Thành phố Hà Nội"). Khi nhập file và khi lưu tay, tên viết khác ("TP. Hà Nội", "Hà Nội") được đổi về tên chính thức; tên không khớp tỉnh hiện tại (tỉnh cũ như "Hà Nam") giữ như file ghi | Tên tỉnh trong các file không thống nhất (audit 07/12) |
+| Bảng "Theo khách hàng" | Số điện thoại tách thành cột riêng; độ rộng cột theo nội dung thật, tiêu đề không bị cắt. Số HĐBH ở bảng "Theo hợp đồng" mở chi tiết hợp đồng trên trang khách | Chủ dự án |
+
+Tên tỉnh đã lưu trên DB dev được đổi về tên chính thức ngày 07/12/2026 theo yêu cầu chủ dự án (34 khách, ví dụ "TP. Hà Nội" → "Thành phố Hà Nội", "Tỉnh Bắc Ninh" → "Thành phố Bắc Ninh" theo danh mục mới). Không ghi vào lịch sử thay đổi vì là dọn dữ liệu, không phải người sửa. "Hà Nam" (tỉnh cũ, đã sáp nhập) giữ như file ghi. Cột này mới có từ hôm nay nên môi trường khác không cần đổi.
+
+DB dev (07/12/2026): thêm 20 khách mẫu (mã khách `00910xxxxx`, số HĐ `0910xxxxx` / `0911xxxxx`) cho 5 tư vấn viên của "GA Thử nghiệm" (fc, fc2, fc3, fc4, Trưởng nhóm), mỗi người 4 khách, có khách 2 hợp đồng, để xem "Tổng data của GA". Thêm qua API bằng bộ chuyển tài khoản dev, nên có đủ liên kết và kiểm toán như nhập tay.
 ## Not built yet
 
 | Rule | Item | Needed before go-live |

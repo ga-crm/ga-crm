@@ -86,8 +86,13 @@ describe('GA lists and adding many values (e2e)', () => {
     expect(added[0]).toEqual(expect.objectContaining({ code: 'QUAN_TAM_HUU_TRI', isOpportunity: false }));
   });
 
-  it('only the GA head adds; labels over 60 characters, empty lists and more than 200 are refused', async () => {
-    await admin.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['Quảng cáo'] }).expect(403);
+  it('only the GA head and Admin (decided 04/12/2026) add; labels over 60 characters, empty lists and more than 200 are refused', async () => {
+    for (const key of ['bm', 'um', 'fc'])
+      await (await as(key)).post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['Quảng cáo'] }).expect(403);
+    expect(await listOf(head, 'phone_source')).toEqual([]);
+    const byAdmin = await admin.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['Quảng cáo'] }).expect(201);
+    expect(byAdmin.body).toEqual({ created: ['Quảng cáo'], skipped: [] });
+    await admin.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['x'.repeat(61)] }).expect(400);
     await head.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['x'.repeat(61)] }).expect(400);
     await head.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: [] }).expect(400);
     await head

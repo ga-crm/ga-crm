@@ -19,8 +19,11 @@ type CatalogueProduct = {
 export function clientDetailView(input: {
   client: Client;
   clientId: string;
-  /** PDP-3 (03/12/2026): masked unless the viewer looks after the client. */
-  contact: Pick<Client, 'phone' | 'email' | 'homePhone' | 'address'>;
+  /** PDP-3 (03/12/2026): masked unless the viewer looks after the client; the care note too (06/12/2026). */
+  contact: Pick<
+    Client,
+    'phone' | 'email' | 'homePhone' | 'address' | 'careInfo'
+  >;
   policies: readonly Policy[];
   applications: readonly Application[];
   agentNames: ReadonlyMap<string, string>;
@@ -49,8 +52,9 @@ export function clientDetailView(input: {
       name: client.name,
       // Decided 03/12/2026: "Mã Khách Hàng" shows to whoever sees the client
       successCode: client.successCode,
+      // Decided 07/12/2026: the client file's "Tỉnh/ Thành Phố"
+      province: client.province,
       ...input.contact,
-      careInfo: client.careInfo,
       usesDconnect: client.usesDconnect,
       dconnectLastLoginAt: client.dconnectLastLoginAt,
       tier: client.tier,

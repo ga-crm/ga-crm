@@ -1,7 +1,10 @@
 import { Permission, Role } from '../../../../common/rbac.js';
 import {
   DEFAULT_GRANTS,
+  DIRECTOR_ONLY_PERMISSIONS,
+  directsGa,
   resolvePermissions,
+  runsGa,
 } from '../../permissions/permissions.rules.js';
 import { hasClientBook } from '../../privacy/contact-privacy.rules.js';
 import { resolveReach } from '../../reach/reach.rules.js';
@@ -11,11 +14,12 @@ describe('access rules', () => {
     expect(resolveReach([Role.GAD, Role.BM])).toBe('TENANT');
     expect(resolveReach([Role.FC, Role.UM])).toBe('DOWNLINE');
     expect(resolveReach([Role.FC])).toBe('OWN');
-    expect(resolveReach([Role.Admin])).toBe('NONE');
+    // Decided 04/12/2026: Admin sees the GA as the director does
+    expect(resolveReach([Role.Admin])).toBe('TENANT');
   });
 
   it('section 4.2: GA_HEAD always holds every permission, even with empty grants', () => {
-    const empty = { ADMIN: [], GAD: [], BM: [], UM: [], FC: [] };
+    const empty = { BM: [], UM: [], FC: [] };
     expect(resolvePermissions([Role.GAD], empty)).toEqual(
       Object.values(Permission),
     );
@@ -30,17 +34,28 @@ describe('access rules', () => {
     expect(permissions).toContain(Permission.UsersManage);
   });
 
-  it('PERM-2: default grants match the catalogue', () => {
-    expect(DEFAULT_GRANTS.ADMIN).toContain(Permission.UsersManage);
-    // Decided 26/11/2026: Admin took over Marketing's work
-    expect(DEFAULT_GRANTS.ADMIN).toEqual(
-      expect.arrayContaining([
-        Permission.LeadsManage,
-        Permission.CampaignsManage,
-        Permission.ReportsViewAll,
-        Permission.ImportsTenantWide,
-      ]),
+  it('decided 04/12/2026: Admin holds what the director holds but the director-only setups, whatever the grants', () => {
+    const empty = { BM: [], UM: [], FC: [] };
+    const admin = resolvePermissions([Role.Admin], empty);
+    expect(admin).toEqual(
+      Object.values(Permission).filter(
+        (permission) => !DIRECTOR_ONLY_PERMISSIONS.includes(permission),
+      ),
     );
+    expect(admin).not.toContain(Permission.AiManage);
+    expect(runsGa({ roles: [Role.Admin] })).toBe(true);
+    expect(runsGa({ roles: [Role.GAD] })).toBe(true);
+    expect(runsGa({ roles: [Role.BM] })).toBe(false);
+    // The product catalogue and the GA settings stay with the director
+    expect(directsGa({ roles: [Role.Admin] })).toBe(false);
+    expect(directsGa({ roles: [Role.GAD] })).toBe(true);
+  });
+
+  it('PERM-2: default grants match the catalogue', () => {
+    // Decided 04/12/2026: Admin left the matrix, and line managers no longer assign leads
+    expect(Object.keys(DEFAULT_GRANTS).sort()).toEqual(['BM', 'FC', 'UM']);
+    expect(DEFAULT_GRANTS.BM).not.toContain(Permission.LeadsAssignLine);
+    expect(DEFAULT_GRANTS.UM).not.toContain(Permission.LeadsAssignLine);
     expect(Object.keys(DEFAULT_GRANTS)).not.toContain('MARKETING');
     expect(DEFAULT_GRANTS.FC).toEqual([
       Permission.ImportsUpload,
@@ -55,7 +70,6 @@ describe('access rules', () => {
   it('CUS-5 as decided 27/11/2026: every role sells, Admin included, whatever its tree reach', () => {
     expect(hasClientBook({ roles: [Role.GAD] })).toBe(true);
     expect(hasClientBook({ roles: [Role.Admin] })).toBe(true);
-    expect(resolveReach([Role.Admin])).toBe('NONE');
     expect(hasClientBook({ roles: [Role.FC], agentCode: '00100005' })).toBe(
       true,
     );
@@ -63,9 +77,10 @@ describe('access rules', () => {
   });
 
   it('decided 29/11/2026: Admin uses the AI assistant by default, like the other agents', () => {
-    for (const role of [Role.Admin, Role.BM, Role.UM, Role.FC] as const)
+    for (const role of [Role.BM, Role.UM, Role.FC] as const)
       expect(DEFAULT_GRANTS[role]).toContain(Permission.AiUse);
     // Setting the assistant up stays with the director
-    expect(DEFAULT_GRANTS[Role.Admin]).not.toContain(Permission.AiManage);
+    expect(resolvePermissions([Role.Admin], DEFAULT_GRANTS)).toContain(Permission.AiUse);
+    expect(resolvePermissions([Role.Admin], DEFAULT_GRANTS)).not.toContain(Permission.AiManage);
   });
 });

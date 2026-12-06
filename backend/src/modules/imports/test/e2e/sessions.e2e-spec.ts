@@ -3,10 +3,15 @@ import { gzipSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+  withoutAgentCode,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -479,6 +484,29 @@ describe('Agent tree and imports (e2e)', () => {
       expect(res.body.error).toBe('import_not_validated');
     });
 
+    it('decided 06/12/2026: the day of the data is the import day in Vietnam time, whatever the client sends', async () => {
+      const head = await signIn(demoEmail(1, 'head'));
+      const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(new Date());
+      // startImport sends an old day; a client may also send none
+      const sent = await startImport(head);
+      const { body: none } = await head
+        .post(`${API}/imports`)
+        .send({
+          fileName: 'cay-dai-ly.xlsx',
+          kind: 'SUCCESS',
+          scope: 'AGENTS',
+          sheets: [{ name: SHEET, headers: HEADERS }],
+        })
+        .expect(201);
+      for (const id of [sent.id, none.id])
+        expect(
+          (await head.get(`${API}/imports/${id}`).expect(200)).body
+            .snapshotDate,
+        ).toBe(today);
+    });
+
     it('IMP-2: a new import cancels the previous open one and removes its staging', async () => {
       const head = await signIn(demoEmail(1, 'head'));
       const { id: first } = await staged(head, [agentRow('FC: 00100220-Cũ')]);
@@ -873,7 +901,11 @@ describe('Agent tree and imports (e2e)', () => {
       );
       expect(clients.scope).toBe('CLIENTS');
       expect(
-        clients.sheets.map(({ name, status, reason }) => [name, status, reason]),
+        clients.sheets.map(({ name, status, reason }) => [
+          name,
+          status,
+          reason,
+        ]),
       ).toEqual([
         [SHEET, 'IGNORED', 'other_scope'],
         ['02_Clients', 'READY', undefined],
@@ -922,10 +954,17 @@ describe('Agent tree and imports (e2e)', () => {
         .post(`${API}/imports`)
         .send({ ...body, scope: 'ALL' })
         .expect(400);
-      const lead = { name: 'Chia Lead', headers: ['SỐ ĐIỆN THOẠI', 'TÊN KHÁCH HÀNG'] };
+      const lead = {
+        name: 'Chia Lead',
+        headers: ['SỐ ĐIỆN THOẠI', 'TÊN KHÁCH HÀNG'],
+      };
       await head
         .post(`${API}/imports`)
-        .send({ ...body, kind: 'LEADS', sheets: [lead, { ...lead, name: 'Lead 2' }] })
+        .send({
+          ...body,
+          kind: 'LEADS',
+          sheets: [lead, { ...lead, name: 'Lead 2' }],
+        })
         .expect(400);
       const one = (
         await head
@@ -948,7 +987,10 @@ describe('Agent tree and imports (e2e)', () => {
             snapshotDate: '2026-11-06',
             kind: 'LEADS',
             sheets: [
-              { name: 'Chia Lead', headers: ['SỐ ĐIỆN THOẠI', 'TÊN KHÁCH HÀNG'] },
+              {
+                name: 'Chia Lead',
+                headers: ['SỐ ĐIỆN THOẠI', 'TÊN KHÁCH HÀNG'],
+              },
             ],
           })
           .expect(201)
@@ -1015,7 +1057,8 @@ describe('Agent tree and imports (e2e)', () => {
       await head.post(`${API}/imports/${start.id}/cancel`).expect(204);
     });
 
-    it('section 12.2 + IMP-18: a refused policy row cannot give another agent\'s hand-entered client a Success code', async () => {
+    it("section 12.2 + IMP-18: a refused policy row cannot give another agent's hand-entered client a Success code", async () => {
+      const head = await signIn(demoEmail(1, 'head'));
       const um = await signIn(demoEmail(1, 'um'));
       const fc = await signIn(demoEmail(1, 'fc'));
       const policyNo = '770000001';
@@ -1023,9 +1066,19 @@ describe('Agent tree and imports (e2e)', () => {
       const clientId = (
         await um
           .post(`${API}/clients`)
-          .send({ policyNo, role: 'PO', name: 'Khách Tay Của UM' })
+          .send({
+            successCode: newClientCode(),
+            policyNo,
+            role: 'PO',
+            name: 'Khách Tay Của UM',
+          })
           .expect(201)
       ).body.id as string;
+      // A holder added by hand before 07/12/2026 has no client code; a file may still give one
+      await ownerDb().query(
+        `UPDATE clients SET success_code = NULL WHERE id = $1`,
+        [clientId],
+      );
       const codeOf = async () =>
         (
           await ownerDb().query<{ success_code: string | null }>(
@@ -1034,35 +1087,54 @@ describe('Agent tree and imports (e2e)', () => {
           )
         ).rows[0].success_code;
 
-      // The FC names UM's policy with UM as its agent: out of the FC's scope, so refused
-      const theirs = await startImport(
-        fc,
-        [{ name: '03_Policies', headers: POLICY_HEADERS }],
-        'CLIENTS',
-      );
-      expect(theirs.sheets[0].status).toBe('READY');
-      await fc
-        .post(`${API}/imports/${theirs.id}/rows`)
+      // Decided 06/12/2026: an uploader with an agent code writes every row under their own code,
+      // so a row is refused out_of_scope only for one without a code, who keeps the file's agents;
+      // a FC may then import only when granted imports.agent_tree (AGT-4). That FC names UM's
+      // policy with UM as its agent: out of the FC's scope (none), so refused
+      const { grants } = (await head.get(`${API}/permissions`).expect(200))
+        .body;
+      await head
+        .put(`${API}/permissions`)
         .send({
-          sheet: '03_Policies',
-          rows: [
-            {
-              r: 2,
-              c: policyRow(theirs.sheets[0].fields, {
-                policyNo,
-                holder,
-                agent: '00100003',
-              }),
-            },
-          ],
+          grants: { ...grants, FC: [...grants.FC, 'imports.agent_tree'] },
         })
-        .expect(200);
-      await fc.post(`${API}/imports/${theirs.id}/validate`).expect(200);
-      expect((await errorsOf(fc, theirs.id)).map((item) => item.code)).toContain(
-        'out_of_scope',
-      );
-      await fc.post(`${API}/imports/${theirs.id}/commit`).expect(200);
+        .expect(204);
+      try {
+        await withoutAgentCode(demoEmail(1, 'fc'), async () => {
+          const theirs = await startImport(
+            fc,
+            [{ name: '03_Policies', headers: POLICY_HEADERS }],
+            'CLIENTS',
+          );
+          expect(theirs.sheets[0].status).toBe('READY');
+          await fc
+            .post(`${API}/imports/${theirs.id}/rows`)
+            .send({
+              sheet: '03_Policies',
+              rows: [
+                {
+                  r: 2,
+                  c: policyRow(theirs.sheets[0].fields, {
+                    policyNo,
+                    holder,
+                    agent: '00100003',
+                  }),
+                },
+              ],
+            })
+            .expect(200);
+          await fc.post(`${API}/imports/${theirs.id}/validate`).expect(200);
+          expect(
+            (await errorsOf(fc, theirs.id)).map((item) => item.code),
+          ).toContain('out_of_scope');
+          await fc.post(`${API}/imports/${theirs.id}/commit`).expect(200);
+        });
+      } finally {
+        await head.put(`${API}/permissions`).send({ grants }).expect(204);
+      }
       expect(await codeOf()).toBeNull();
+      // Nothing of the refused row reached UM's policy or client
+      await fc.get(`${API}/clients/${clientId}`).expect(404);
 
       // UM's own row is accepted, and their client takes the code
       const own = await startImport(
@@ -1089,6 +1161,242 @@ describe('Agent tree and imports (e2e)', () => {
       await um.post(`${API}/imports/${own.id}/validate`).expect(200);
       await um.post(`${API}/imports/${own.id}/commit`).expect(200);
       expect(await codeOf()).toBe(holder);
+    });
+
+    it("decided 06/12/2026: an agent's own file cannot take a policy another agent holds, nor its client", async () => {
+      const um = await signIn(demoEmail(1, 'um'));
+      const fc = await signIn(demoEmail(1, 'fc'));
+      const policyNo = '770000011';
+      const holder = '7700000011';
+      const send = async (
+        agent: ReturnType<typeof request.agent>,
+        values: { policyNo: string; holder: string },
+      ) => {
+        const started = await startImport(
+          agent,
+          [{ name: '03_Policies', headers: POLICY_HEADERS }],
+          'CLIENTS',
+        );
+        await agent
+          .post(`${API}/imports/${started.id}/rows`)
+          .send({
+            sheet: '03_Policies',
+            // The file names UM; the uploader's own code replaces it
+            rows: [
+              {
+                r: 2,
+                c: policyRow(started.sheets[0].fields, {
+                  ...values,
+                  agent: '00100003',
+                }),
+              },
+            ],
+          })
+          .expect(200);
+        await agent.post(`${API}/imports/${started.id}/validate`).expect(200);
+        const problems = (await errorsOf(agent, started.id)).map(
+          (item) => item.code,
+        );
+        await agent.post(`${API}/imports/${started.id}/commit`).expect(200);
+        return problems;
+      };
+      const agentsOf = async () =>
+        (
+          await ownerDb().query<{ agent_code: string }>(
+            `SELECT a->>'agentCode' AS agent_code FROM policies p, jsonb_array_elements(p.agents) a
+              WHERE p.policy_no = $1 AND a->>'endedAt' IS NULL ORDER BY 1`,
+            [policyNo],
+          )
+        ).rows.map((row) => row.agent_code);
+
+      expect(await send(um, { policyNo, holder })).not.toContain(
+        'policy_of_other_agent',
+      );
+      expect(await agentsOf()).toEqual(['00100003']);
+      // The FC's file names UM's policy: refused, the policy keeps UM alone
+      expect(await send(fc, { policyNo, holder })).toContain(
+        'policy_of_other_agent',
+      );
+      expect(await agentsOf()).toEqual(['00100003']);
+      const { id } = (
+        await ownerDb().query<{ id: string }>(
+          `SELECT id FROM clients WHERE success_code = $1`,
+          [holder],
+        )
+      ).rows[0];
+      await fc.get(`${API}/clients/${id}`).expect(404);
+      // UM's own file updates their policy as before
+      expect(await send(um, { policyNo, holder })).not.toContain(
+        'policy_of_other_agent',
+      );
+    });
+
+    it("decided 07/12/2026: the insurer's client list updates clients by their code, and the uploader owns them", async () => {
+      const fc = await signIn(demoEmail(1, 'fc'));
+      const headers = [
+        'Mã Khách Hàng',
+        'Bên Mua BH',
+        'Tỉnh/ Thành phố',
+        'Nhóm Khách Hàng',
+        'Tình Trạng Hôn Nhân',
+        'Sử dụng D-Connect',
+        'Đăng ký eKYC',
+        'Thời gian đăng ký eKYC',
+        'Ngày Sinh',
+      ];
+      const started = await startImport(
+        fc,
+        [{ name: '02_Clients', headers }],
+        'CLIENTS',
+      );
+      await fc
+        .post(`${API}/imports/${started.id}/rows`)
+        .send({
+          sheet: '02_Clients',
+          rows: [
+            {
+              r: 3,
+              c: [
+                '7700000031',
+                'Khách Danh Sách',
+                'Tỉnh Khánh Hòa',
+                'Thân thiết',
+                'Góa',
+                'Có',
+                'Có',
+                '23/09/2026 08:11',
+                null,
+              ],
+            },
+            {
+              r: 4,
+              c: [
+                '7700000032',
+                'Khách Ly Thân',
+                'TP. Hà Nội',
+                'Bạc',
+                'Ly thân',
+                'Chưa',
+                'Chưa',
+                null,
+                null,
+              ],
+            },
+          ],
+        })
+        .expect(200);
+      await fc.post(`${API}/imports/${started.id}/validate`).expect(200);
+      expect(
+        (await errorsOf(fc, started.id)).filter(
+          (item) => item.severity === 'error',
+        ),
+      ).toEqual([]);
+      await fc.post(`${API}/imports/${started.id}/commit`).expect(200);
+      const { rows } = await ownerDb().query<{
+        id: string;
+        province: string;
+        tier: string;
+        marital_status: string;
+        ekyc_registered: boolean;
+        dob: string | null;
+      }>(
+        `SELECT id, province, tier, marital_status, ekyc_registered, dob FROM clients
+          WHERE success_code = ANY($1) ORDER BY success_code`,
+        [['7700000031', '7700000032']],
+      );
+      expect(rows.map(({ id: _id, ...rest }) => rest)).toEqual([
+        {
+          // The official name, as the 34-province list writes it
+          province: 'Tỉnh Khánh Hoà',
+          tier: 'Thân thiết',
+          marital_status: 'Góa',
+          ekyc_registered: true,
+          dob: null,
+        },
+        {
+          province: 'Thành phố Hà Nội',
+          tier: 'Bạc',
+          marital_status: 'Ly thân',
+          ekyc_registered: false,
+          dob: null,
+        },
+      ]);
+      // Decided 06/12/2026: whoever imports customer data owns it; their line manager does not see it
+      await fc.get(`${API}/clients/${rows[0].id}`).expect(200);
+      const um = await signIn(demoEmail(1, 'um'));
+      await um.get(`${API}/clients/${rows[0].id}`).expect(404);
+    });
+
+    it('decided 07/12/2026: blank policy cells stay blank, and never clear what is stored', async () => {
+      const um = await signIn(demoEmail(1, 'um'));
+      const policyNo = '770000021';
+      const send = async (blank: boolean) => {
+        const started = await startImport(
+          um,
+          [{ name: '03_Policies', headers: POLICY_HEADERS }],
+          'CLIENTS',
+        );
+        const { fields } = started.sheets[0];
+        const row = policyRow(fields, {
+          policyNo,
+          holder: '7700000021',
+          agent: '00100003',
+        });
+        const kept = [
+          'policyNo',
+          'holderClientCode',
+          'agentCode',
+          'holderName',
+        ];
+        await um
+          .post(`${API}/imports/${started.id}/rows`)
+          .send({
+            sheet: '03_Policies',
+            rows: [
+              {
+                r: 2,
+                c: blank
+                  ? row.map((cell, index) =>
+                      kept.includes(fields[index]) ? cell : null,
+                    )
+                  : row,
+              },
+            ],
+          })
+          .expect(200);
+        await um.post(`${API}/imports/${started.id}/validate`).expect(200);
+        const problems = (await errorsOf(um, started.id)).filter(
+          (item) => item.severity === 'error',
+        );
+        await um.post(`${API}/imports/${started.id}/commit`).expect(200);
+        return problems;
+      };
+      const stored = async () =>
+        (
+          await ownerDb().query<{
+            status: string | null;
+            effective_date: string | null;
+            premium_frequency: string | null;
+          }>(
+            `SELECT status, effective_date::text, premium_frequency FROM policies WHERE policy_no = $1`,
+            [policyNo],
+          )
+        ).rows[0];
+      // A new policy with only its number, holder and agent: written, the rest left blank
+      expect(await send(true)).toEqual([]);
+      expect(await stored()).toEqual({
+        status: null,
+        effective_date: null,
+        premium_frequency: null,
+      });
+      // Filled by a later file, then a blank file changes nothing
+      expect(await send(false)).toEqual([]);
+      expect(await send(true)).toEqual([]);
+      expect(await stored()).toEqual({
+        status: 'Đang hiệu lực',
+        effective_date: '2024-06-01',
+        premium_frequency: 'Năm',
+      });
     });
   });
 

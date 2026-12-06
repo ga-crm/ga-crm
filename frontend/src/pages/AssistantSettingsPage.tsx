@@ -117,7 +117,7 @@ export function AssistantSettingsPage() {
   const queryClient = useQueryClient()
   const me = useQuery(queries.me())
   // Decided 30/11/2026: only the sales roles' assistant reads CRM data, so only they automate
-  const salesRole = ['GAD', 'BM', 'UM', 'FC'].some((role) => me.data?.roles.includes(role as never))
+  const salesRole = ['GAD', 'ADMIN', 'BM', 'UM', 'FC'].some((role) => me.data?.roles.includes(role as never))
   const url = useUrlState()
   const preferences = useQuery(queries.aiPreferences())
   const memories = useQuery(queries.aiMemories())

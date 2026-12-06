@@ -3,10 +3,17 @@ import request from 'supertest';
 import { AiModelFactory } from '../../adapters/ai-chat-model.adapter.js';
 import type { ChatModelOptions } from '../../adapters/ai-chat-model.adapter.js';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { ScriptedChatModel } from '../../../../../test/support/scripted-chat-model.js';
-import type { Reply, SeenCall } from '../../../../../test/support/scripted-chat-model.js';
+import type {
+  Reply,
+  SeenCall,
+} from '../../../../../test/support/scripted-chat-model.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -19,8 +26,16 @@ const chats = () => log.filter((call) => call.kind === 'chat');
 let routerAnswer = 'PLANNING';
 let chatScript: (call: SeenCall) => Reply = () => ({ text: 'Đã rõ.' });
 const SUGGESTIONS = JSON.stringify([
-  { label: 'Soạn tin cho [L1]', text: 'Soạn tin Zalo hẹn gặp [L1]', task: 'CREATIVE' },
-  { label: 'Kế hoạch ngày mai', text: 'Lên kế hoạch ngày mai', task: 'PLANNING' },
+  {
+    label: 'Soạn tin cho [L1]',
+    text: 'Soạn tin Zalo hẹn gặp [L1]',
+    task: 'CREATIVE',
+  },
+  {
+    label: 'Kế hoạch ngày mai',
+    text: 'Lên kế hoạch ngày mai',
+    task: 'PLANNING',
+  },
 ]);
 let suggestionsReply = SUGGESTIONS;
 
@@ -55,12 +70,7 @@ const events = (raw: string) =>
       return [event, JSON.parse(data) as Record<string, unknown>] as const;
     });
 
-const ask = async (
-  agent: Agent,
-  id: string,
-  text: string,
-  task?: string,
-) => {
+const ask = async (agent: Agent, id: string, text: string, task?: string) => {
   const response = await agent
     .post(`${API}/ai/conversations/${id}/messages`)
     .send({ text, ...(task ? { task } : {}) })
@@ -228,7 +238,12 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     );
     const seen = last.messages.map((message) => message.text).join('\n');
     expect(seen).toContain('[L1]');
-    for (const secret of ['Trần Văn Khách', '0934111222', '111222', 'Lê Thị Ngoài'])
+    for (const secret of [
+      'Trần Văn Khách',
+      '0934111222',
+      '111222',
+      'Lê Thị Ngoài',
+    ])
       expect(seen).not.toContain(secret);
     // CUS-8 / LEAD scope: the FC's list holds only their own lead
     expect(JSON.parse(toolResults(last)[0]).total).toBe(1);
@@ -239,7 +254,11 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
         expect.objectContaining({
           entity: 'lead',
           entity_id: null,
-          meta: expect.objectContaining({ list: 'all', count: 1, conversationId: id }),
+          meta: expect.objectContaining({
+            list: 'all',
+            count: 1,
+            conversationId: id,
+          }),
         }),
         expect.objectContaining({ entity: 'lead', entity_id: fcLead }),
       ]),
@@ -298,14 +317,88 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     expect(body.items.map((item: { id: string }) => item.id)).toEqual([id]);
   });
 
-  it('decided 30/11/2026: the administrator’s assistant reads no CRM data', async () => {
-    const refused = await conversation(admin, 'LEAD', fcLead, 400);
-    expect(refused.error).toBe('ai_agent_unavailable');
-    const { id } = await conversation(admin);
-    routerAnswer = 'LOOKUP';
+  it('decided 06/12/2026: the care note reaches the AI only for the client’s own agent, without names, numbers or health', async () => {
+    const clientId = (
+      await fc
+        .post(`${API}/clients`)
+        .send({
+          successCode: newClientCode(),
+          policyNo: '880000001',
+          role: 'PO',
+          name: 'Phạm Thị Chăm',
+          phone: '0934555666',
+          careInfo:
+            'Phạm Thị Chăm thích được gọi buổi tối, số khác 0934777888. Đang điều trị tiểu đường.',
+        })
+        .expect(201)
+    ).body.id as string;
+    const promptOf = async (agent: Agent) => {
+      log.length = 0;
+      const { id } = await conversation(agent, 'CLIENT', clientId);
+      await ask(agent, id, 'Tóm tắt khách này');
+      return chats()[0].messages[0].text;
+    };
+
+    const own = await promptOf(fc);
+    expect(own).toContain('The user is looking at client [K');
+    expect(own).toContain('"careNote"');
+    expect(own).toContain('thích được gọi buổi tối');
+    for (const secret of [
+      'Phạm Thị Chăm',
+      '0934777888',
+      '0934555666',
+      'tiểu đường',
+    ])
+      expect(own).not.toContain(secret);
+    // The director sees the client, but not its care note, and neither does their assistant
+    const theirs = await promptOf(head);
+    expect(theirs).toContain('The user is looking at client [K');
+    expect(theirs).not.toContain('careNote');
+    expect(theirs).not.toContain('gọi buổi tối');
+  });
+
+  it('decided 04/12/2026: Admin’s assistant reads the whole GA like the director’s, never a real identity', async () => {
+    // A lead screen opens on any lead of the GA, as for the director
+    const before = (await aiReads()).length;
+    const { id } = await conversation(admin, 'LEAD', fcLead);
+    chatScript = (call) =>
+      toolResults(call).length === 0
+        ? { toolCalls: [{ name: 'list_leads', args: { view: 'all' } }] }
+        : { text: 'Có 2 lead.' };
     await ask(admin, id, 'Có bao nhiêu lead?');
-    expect(chats()[0].tools).toBeNull();
-    expect(chats()[0].messages[0].text).toContain('no CRM data');
+    const system = chats()[0].messages[0].text;
+    expect(system).toContain('The user is looking at lead [L1]');
+    expect(system).toContain('runs the GA with the director');
+    expect(system).not.toContain('no CRM data');
+    const last = chats().at(-1)!;
+    expect(last.tools).toEqual(
+      expect.arrayContaining(['list_leads', 'get_lead']),
+    );
+    // The whole GA: the FC's lead and the UM's
+    expect(JSON.parse(toolResults(last)[0]).total).toBe(2);
+    // AI never receives real identities (PDP), Admin's included
+    const seen = last.messages.map((message) => message.text).join('\n');
+    for (const secret of [
+      'Trần Văn Khách',
+      '0934111222',
+      'Lê Thị Ngoài',
+      '0934333444',
+    ])
+      expect(seen).not.toContain(secret);
+    expect((await aiReads()).slice(before)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ entity: 'lead', entity_id: fcLead }),
+        expect.objectContaining({
+          entity: 'lead',
+          entity_id: null,
+          meta: expect.objectContaining({
+            list: 'all',
+            count: 2,
+            conversationId: id,
+          }),
+        }),
+      ]),
+    );
   });
 
   it('decided 30/11/2026: DeepSeek gets neither CRM data nor tools', async () => {
@@ -374,8 +467,16 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     const last = stream.at(-1)!;
     expect(last[0]).toBe('suggestions');
     expect(last[1].items).toEqual([
-      { label: 'Soạn tin cho [L1]', text: 'Soạn tin Zalo hẹn gặp [L1]', task: 'CREATIVE' },
-      { label: 'Kế hoạch ngày mai', text: 'Lên kế hoạch ngày mai', task: 'PLANNING' },
+      {
+        label: 'Soạn tin cho [L1]',
+        text: 'Soạn tin Zalo hẹn gặp [L1]',
+        task: 'CREATIVE',
+      },
+      {
+        label: 'Kế hoạch ngày mai',
+        text: 'Lên kế hoạch ngày mai',
+        task: 'PLANNING',
+      },
     ]);
     // The fast model sees the pseudonymised question and answer only
     const call = log.find((item) => item.kind === 'suggestions')!;
@@ -391,12 +492,19 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     stream = await ask(fc, id, 'Còn gì nữa?');
     expect(stream.some(([event]) => event === 'suggestions')).toBe(false);
 
-    expect((await fc.get(`${API}/ai/preferences`).expect(200)).body).toMatchObject({
+    expect(
+      (await fc.get(`${API}/ai/preferences`).expect(200)).body,
+    ).toMatchObject({
       suggestions: true,
     });
-    await fc.put(`${API}/ai/preferences`).send({ suggestions: false }).expect(204);
+    await fc
+      .put(`${API}/ai/preferences`)
+      .send({ suggestions: false })
+      .expect(204);
     // Another user's preference is untouched
-    expect((await head.get(`${API}/ai/preferences`).expect(200)).body).toMatchObject({
+    expect(
+      (await head.get(`${API}/ai/preferences`).expect(200)).body,
+    ).toMatchObject({
       suggestions: true,
     });
     log.length = 0;
@@ -404,7 +512,10 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     stream = await ask(fc, id, 'Hôm nay tôi nên làm gì?');
     expect(stream.some(([event]) => event === 'suggestions')).toBe(false);
     expect(log.some((item) => item.kind === 'suggestions')).toBe(false);
-    await fc.put(`${API}/ai/preferences`).send({ suggestions: true }).expect(204);
+    await fc
+      .put(`${API}/ai/preferences`)
+      .send({ suggestions: true })
+      .expect(204);
 
     const {
       rows: [usage],
@@ -441,7 +552,8 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
   it('slice 7b-4: 👍 / 👎 on the user’s own answers only, a reason only with 👎', async () => {
     const { id } = await conversation(fc);
     const stream = await ask(fc, id, 'Hôm nay tôi nên làm gì?');
-    const messageId = stream.find(([event]) => event === 'done')![1].id as string;
+    const messageId = stream.find(([event]) => event === 'done')![1]
+      .id as string;
     const url = `${API}/ai/conversations/${id}/messages/${messageId}/feedback`;
     await fc.put(url).send({ value: 'DOWN', reason: 'TOO_LONG' }).expect(204);
     let body = (await fc.get(`${API}/ai/conversations/${id}`).expect(200)).body;
@@ -451,7 +563,10 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     });
     await fc.put(url).send({ value: 'UP', reason: 'WRONG' }).expect(204);
     body = (await fc.get(`${API}/ai/conversations/${id}`).expect(200)).body;
-    expect(body.messages.at(-1)).toMatchObject({ feedback: 'UP', feedbackReason: null });
+    expect(body.messages.at(-1)).toMatchObject({
+      feedback: 'UP',
+      feedbackReason: null,
+    });
     await fc.put(url).send({ value: null }).expect(204);
     await fc.put(url).send({ value: 'MEH' }).expect(400);
     await fc.put(url).send({ value: 'DOWN', reason: 'free text' }).expect(400);

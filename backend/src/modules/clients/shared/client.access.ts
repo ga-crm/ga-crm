@@ -9,9 +9,10 @@ import {
 import { Role } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
-import { hasClientBook, seesPhoneOf } from '../../access/access.api.js';
+import { hasClientBook, runsGa, seesPhoneOf } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { maskPhone } from '../../leads/leads.api.js';
+import type { ClientPrivateField } from './client.constants.js';
 import type { Client } from './client.entities.js';
 import { countSeenClient, seenClient } from './client.queries.js';
 import type { Reach } from './client.queries.js';
@@ -58,14 +59,14 @@ export class ClientAccess {
       : maskPhone(client.phone);
   }
 
-  /** PDP-3, changed 03/12/2026: the client's contact data as this person may see it. */
+  /**
+   * PDP-3, changed 03/12/2026: the client's contact data as this person may see it. Decided
+   * 06/12/2026: the care note is masked the same way.
+   */
   contactOf(
     actor: Actor,
-    client: Pick<
-      Client,
-      'phone' | 'email' | 'homePhone' | 'address' | 'ownerAgentCodes'
-    >,
-  ): Pick<Client, 'phone' | 'email' | 'homePhone' | 'address'> {
+    client: Pick<Client, ClientPrivateField | 'ownerAgentCodes'>,
+  ): Pick<Client, ClientPrivateField> {
     const sees = seesPhoneOf(actor, client.ownerAgentCodes);
     const shown = (value: string | null) =>
       value && !sees ? maskPhone(value) : value;
@@ -74,6 +75,7 @@ export class ClientAccess {
       email: shown(client.email),
       homePhone: shown(client.homePhone),
       address: shown(client.address),
+      careInfo: shown(client.careInfo),
     };
   }
 
@@ -121,8 +123,9 @@ export class ClientAccess {
         const reach = await this.reach(actor, db);
         const client = await seenClient(db, scope, reach, clientId);
         if (!client) throw notFound();
+        // CUS-6: the director owns every client; since 04/12/2026 Admin too
         const owns =
-          actor.roles.includes(Role.GAD) ||
+          runsGa(actor) ||
           (!!actor.agentCode &&
             client.ownerAgentCodes.includes(actor.agentCode));
         if (!owns)
@@ -154,7 +157,7 @@ export class ClientAccess {
     if (!agentCode)
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.AgentRequired);
     const allowed =
-      actor.roles.includes(Role.GAD) ||
+      runsGa(actor) ||
       agentCode === actor.agentCode ||
       (!chosen && agentCode === fallback);
     const known = await this.agents.namesByCode(scope, [agentCode], db);

@@ -30,6 +30,7 @@ import { ProductPoliciesService } from './policies/product-policies.service.js';
 import { ClientDetailService } from './profile/client-detail.service.js';
 import { ClientProfileController } from './profile/client-profile.controller.js';
 import { ClientProfileService } from './profile/client-profile.service.js';
+import { ClientPlacementService } from './profile/client-placement.service.js';
 import { ProgramsController } from './programs/programs.controller.js';
 import { ProgramsService } from './programs/programs.service.js';
 import { ClientRecordsController } from './records/client-records.controller.js';
@@ -71,6 +72,7 @@ import { SuccessImportService } from './success-import/success-import.service.js
     ClientListService,
     ContractListService,
     ClientProfileService,
+    ClientPlacementService,
     ClientDetailService,
     PolicyBuilderService,
     PolicyCreateService,

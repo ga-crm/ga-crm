@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { utils, write } from 'xlsx'
 import type { CellObject } from 'xlsx'
-import { CONTRACT_FILE_HEADERS, readContractFile } from '../src/lib/contractFile'
+import { CONTRACT_FILE_HEADERS, contractSheet, readClientListFile, readContractFile } from '../src/lib/contractFile'
 import { readWorkbook } from '../src/lib/spreadsheet'
 
 const date = (serial: number): CellObject => ({ t: 'n', v: serial, z: 'dd/mm/yyyy' })
 
 /** A file laid out like the insurer's report: four lines, a blank row, the header on row 6. */
-function contractWorkbook(rows: (string | number | CellObject | null)[][]): ArrayBuffer {
+function contractWorkbook(rows: (string | number | CellObject | null)[][], headers: readonly string[] = CONTRACT_FILE_HEADERS): ArrayBuffer {
   const sheet = utils.aoa_to_sheet([
     ['DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN'],
     ['Ngày báo cáo: 01/12/2026'],
@@ -15,7 +15,7 @@ function contractWorkbook(rows: (string | number | CellObject | null)[][]): Arra
     ['Tổng số sản phẩm: 3'],
     [],
     // The file's headers carry odd spacing
-    CONTRACT_FILE_HEADERS.map((name) => (name === 'Địa Chỉ' ? 'Địa Chỉ ' : name)),
+    headers.map((name) => (name === 'Tỉnh/ Thành Phố' ? 'Tỉnh/ Thành Phố ' : name)),
     ...rows,
   ])
   const book = utils.book_new()
@@ -24,23 +24,23 @@ function contractWorkbook(rows: (string | number | CellObject | null)[][]): Arra
 }
 
 /** One policy row: the policy part, then the owner's part (empty where not given). */
-const row = (no: number, policyNo: number | string, clientCode: string | null, owner: string, extra: Partial<Record<string, string>> = {}) =>
-  CONTRACT_FILE_HEADERS.map((name) => {
+const row = (no: number, policyNo: number | string, clientCode: string | null, owner: string, extra: Partial<Record<string, string>> = {}, headers: readonly string[] = CONTRACT_FILE_HEADERS) =>
+  headers.map((name) => {
     if (name === 'STT') return no
     if (name === 'Số HĐBH') return policyNo
     if (name === 'Bên mua BH') return owner
-    if (name === 'NĐBH chính') return owner
-    if (name === 'Tình trạng') return 'Đang hiệu lực'
+    if (name === 'Người được BH chính' || name === 'NĐBH chính') return owner
+    if (name === 'Tình Trạng' || name === 'Tình trạng') return 'Đang hiệu lực'
     if (name === 'Ngày hiệu lực') return date(46294)
     if (name === 'Ngày đáo hạn') return date(71862)
     if (name === 'Tỉ lệ chia') return '1%'
     if (name === 'Định kỳ đóng phí') return 'Năm          '
     if (name === 'Phí định kỳ/cơ bản định kỳ') return 22252000
-    if (name === 'Mã Khách Hàng') return clientCode
+    if (name === 'Mã khách hàng' || name === 'Mã Khách Hàng') return clientCode
     return extra[name] ?? null
   })
 
-describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN" (decided 03/12/2026)', () => {
+describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN" (decided 03/12/2026; 24 columns since 07/12/2026)', () => {
   it('reads the report date, the FC and the stated count from the lines above the header', () => {
     const file = readContractFile(readWorkbook(contractWorkbook([row(1, 8305501, '0000000011', 'Khách Một')])))
     expect(file).toMatchObject({ reportDate: '2026-12-01', agentCode: '1158809', agentName: 'Nguyễn Văn FC', stated: 3, policies: 1 })
@@ -63,16 +63,18 @@ describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN"
       // The parser trims the trailing spaces the insurer writes
       'Định kỳ đóng phí': 'Năm',
       'Phí định kỳ/cơ bản định kỳ': 22252000,
+      'NĐBH chính': 'Khách Một',
+      'Tình trạng': 'Đang hiệu lực',
     })
     // A text policy number keeps its leading zeros (DATA-1)
     expect(policies.rows[1].cells[0]).toBe('000000123')
   })
 
-  it('gives a 02_Clients row once per client code, from its first policy, with its contact data', () => {
+  it('gives a 02_Clients row once per client code, from its first policy; a blank cell stays blank', () => {
     const file = readContractFile(
       readWorkbook(
         contractWorkbook([
-          row(1, 8305501, '0000000011', 'Khách Một', { 'Điện thoại di động': '0912000111', 'Địa Chỉ': 'Hà Nội', 'thông tin chăm sóc': 'Gọi tối' }),
+          row(1, 8305501, '0000000011', 'Khách Một', { SĐT: '0912000111', 'Tỉnh/ Thành Phố': 'Hà Nội', 'Nhóm khách hàng': 'Vàng', 'Đăng ký eKYC': 'Có', 'Thời gian đăng ký eKYC': '23/9/26 08:11', Tuổi: '41' }),
           row(2, 8305502, '0000000011', 'Khách Một'),
           row(3, 8305503, null, 'Khách Không Mã'),
         ]),
@@ -84,12 +86,35 @@ describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN"
     expect(values).toMatchObject({
       'Mã Khách Hàng': '0000000011',
       'Bên Mua BH': 'Khách Một',
+      'Tỉnh/ Thành phố': 'Hà Nội',
+      'Nhóm Khách Hàng': 'Vàng',
       'Điện thoại di động': '0912000111',
+      'Đăng ký eKYC': 'Có',
+      'Thời gian đăng ký eKYC': '23/9/26 08:11',
+      // Not in the file: left for the client page, never cleared
+      Email: null,
+      'Địa Chỉ': null,
+      'thông tin chăm sóc': null,
+    })
+    // "Tuổi" follows the birth date, so it is not imported
+    expect(clients.headers).not.toContain('Tuổi')
+    // The policy without a client code still goes to 03_Policies, where the server reports it
+    expect(file.sheets.find((sheet) => sheet.name === '03_Policies')!.rows).toHaveLength(3)
+  })
+
+  it('still reads the 28-column layout of 03/12/2026', () => {
+    const OLD = ['STT', 'Số HĐBH', 'Bên mua BH', 'NĐBH chính', 'Tình trạng', 'Mã Khách Hàng', 'Điện thoại di động', 'Ngày Sinh', 'Địa Chỉ', 'thông tin chăm sóc']
+    const file = readContractFile(readWorkbook(contractWorkbook([row(1, 8305501, '0000000011', 'Khách Một', { 'Điện thoại di động': '0912000111', 'Ngày Sinh': '12/05/1985', 'Địa Chỉ': 'Hà Nội', 'thông tin chăm sóc': 'Gọi tối' }, OLD)], OLD)))!
+    const clients = file.sheets.find((sheet) => sheet.name === '02_Clients')!
+    expect(Object.fromEntries(clients.headers.map((name, index) => [name, clients.rows[0].cells[index]]))).toMatchObject({
+      'Mã Khách Hàng': '0000000011',
+      'Điện thoại di động': '0912000111',
+      'Ngày Sinh': '12/05/1985',
       'Địa Chỉ': 'Hà Nội',
       'thông tin chăm sóc': 'Gọi tối',
     })
-    // The policy without a client code still goes to 03_Policies, where the server reports it
-    expect(file.sheets.find((sheet) => sheet.name === '03_Policies')!.rows).toHaveLength(3)
+    const policies = file.sheets.find((sheet) => sheet.name === '03_Policies')!
+    expect(policies.rows[0].cells[policies.headers.indexOf('NĐBH chính')]).toBe('Khách Một')
   })
 
   it('is not a contract file without "Số HĐBH" and "Mã Khách Hàng" in the first rows', () => {
@@ -98,3 +123,67 @@ describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN"
     expect(readContractFile(readWorkbook(write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer))).toBeNull()
   })
 })
+
+/** Decided 07/12/2026: the insurer's "Danh sách khách hàng", laid out as Success writes it. */
+describe('The client list "Danh sách khách hàng"', () => {
+  const HEADERS = ['STT', 'Mã Khách Hàng', 'Bên Mua BH', 'Phường/ Xã 1', 'Tỉnh/ Thành phố 1', 'Phường/ Xã 2', 'Tỉnh/ Thành phố 2', 'Biệt danh', 'Nhóm Khách Hàng', 'Tổng HĐ còn hiệu lực', 'Tổng HĐ mất hiệu lực', 'Ngày Sinh', 'Điểm Thưởng', 'Tình Trạng Hôn Nhân', 'Sử dụng D-Connect', 'Thời gian đăng nhập D-Connect gần nhất', 'Đã cập nhật Căn cước', 'Đăng ký eKYC', 'Thời gian đăng ký eKYC']
+  const book = () => {
+    const sheet = utils.aoa_to_sheet([
+      ['DANH SÁCH KHÁCH HÀNG'],
+      HEADERS,
+      [1, '0000003018', 'Khách Một', 'Phường Nha Trang', 'Tỉnh Khánh Hòa', null, null, null, 'Thân thiết', 1, 0, null, 0.7, 'Góa', 'Có', '06/10/2026 16:16', 'Có', 'Có', '23/09/2026 08:11'],
+      [2, '0000290742', 'Khách Hai', null, null, 'Phường Phú Diễn', 'TP. Hà Nội', 'Biệt danh', 'Bạc', 2, 1, null, 50, 'Độc thân', 'Chưa', null, 'Chưa', 'Chưa', null],
+      [3, '0000003018', 'Khách Một Lặp', null, null, null, null, null, 'Vàng', 1, 0, null, 0, 'Đã kết hôn', 'Có', null, 'Có', 'Có', null],
+    ])
+    const workbook = utils.book_new()
+    utils.book_append_sheet(workbook, sheet, 'Sheet1')
+    return readWorkbook(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+  }
+
+  it('is a client list, not a policy list: one 02_Clients row per code, the first one', () => {
+    const sheets = book()
+    expect(readContractFile(sheets)).toBeNull()
+    const file = readClientListFile(sheets)!
+    expect(file).toMatchObject({ kind: 'clients', clients: 2, policies: 0 })
+    expect(file.sheets.map((sheet) => sheet.name)).toEqual(['02_Clients'])
+    const [clients] = file.sheets
+    const value = (row: number) => Object.fromEntries(clients.headers.map((name, index) => [name, clients.rows[row].cells[index]]))
+    expect(value(0)).toMatchObject({
+      'Mã Khách Hàng': '0000003018',
+      'Bên Mua BH': 'Khách Một',
+      'Tỉnh/ Thành phố': 'Tỉnh Khánh Hòa',
+      'Nhóm Khách Hàng': 'Thân thiết',
+      'Tổng HĐ còn hiệu lực': 1,
+      'Tình Trạng Hôn Nhân': 'Góa',
+      'Thời gian đăng ký eKYC': '23/09/2026 08:11',
+      // A blank cell stays blank
+      'Ngày Sinh': null,
+    })
+    // The second address gives the province when the first has none
+    expect(value(1)['Tỉnh/ Thành phố']).toBe('TP. Hà Nội')
+    // Not kept: the commune, the nickname, the loyalty points
+    expect(clients.headers).not.toContain('Điểm Thưởng')
+    expect(clients.headers).not.toContain('Biệt danh')
+  })
+
+  it('shows as a spreadsheet, a client per row', () => {
+    const sheet = contractSheet(book())!
+    expect(sheet.kind).toBe('clients')
+    expect(sheet.rows).toHaveLength(3)
+  })
+
+  it('a Success workbook of sheets 02-05 is never read as a client list', () => {
+    const workbook = utils.book_new()
+    utils.book_append_sheet(workbook, utils.aoa_to_sheet([['Mã Khách Hàng', 'Bên Mua BH'], ['0000000011', 'Khách']]), '02_Clients')
+    const sheets = readWorkbook(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+    expect(readClientListFile(sheets)).toBeNull()
+    expect(contractSheet(sheets)).toBeNull()
+  })
+
+  it('a policy list is never read as a client list', () => {
+    const policies = readWorkbook(contractWorkbook([row(1, 8305501, '0000000011', 'Khách Một')]))
+    expect(readClientListFile(policies)).toBeNull()
+    expect(contractSheet(policies)?.kind).toBe('contracts')
+  })
+})
+

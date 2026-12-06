@@ -25,6 +25,7 @@ import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { useSelectedTabInView } from '../lib/useSelectedTabInView'
 import { useUrlState } from '../lib/useUrlState'
+import { CONTACT_HIDDEN } from '../lib/validation'
 import type { ClientDetail, ClientPolicy } from '../lib/types'
 import { NotFoundPage } from './ForbiddenPage'
 
@@ -59,6 +60,7 @@ function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => vo
         <Fact narrow label={t('clients.email')} value={client.email} />
         <Fact narrow label={t('clients.homePhone')} value={client.homePhone} />
         <Fact narrow label={t('clients.address')} value={client.address} />
+        <Fact narrow label={t('clients.province')} value={client.province} />
         <Fact narrow label={t('clients.tier')}>{client.tier ? <TierBadge tier={client.tier} /> : '-'}</Fact>
         <Fact narrow label={t('clients.dobAndBand')} value={showDate(client.dob) ?? client.birthDayMonth} />
         <Fact narrow label={t('clients.gender')} value={client.gender} />
@@ -77,7 +79,12 @@ function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => vo
       {client.careInfo && (
         <div className="mt-3 border-t border-band pt-3">
           <p className="text-caption text-ink-meta">{t('clients.careInfo')}</p>
-          <p className="mt-1 text-link whitespace-pre-line text-ink-body">{client.careInfo}</p>
+          {/* Decided 06/12/2026: like the phone, only the client's own agent reads the care note */}
+          {client.careInfo === CONTACT_HIDDEN ? (
+            <p className="mt-1 text-caption text-ink-meta">{t('clients.contactHidden')}</p>
+          ) : (
+            <p className="mt-1 text-link whitespace-pre-line text-ink-body">{client.careInfo}</p>
+          )}
         </div>
       )}
     </section>

@@ -88,6 +88,8 @@ export class Client {
   @text() email: string | null;
   @text() homePhone: string | null;
   @text() address: string | null;
+  /** Decided 07/12/2026: "Tỉnh/ Thành Phố" of the client file, as written; not contact data. */
+  @text() province: string | null;
   /** "thông tin chăm sóc": a free note; may hold health details, so the assistant never reads it. */
   @text() careInfo: string | null;
   /** Back on 03/12/2026 (the client file has them), after the decision of 29/11/2026. */

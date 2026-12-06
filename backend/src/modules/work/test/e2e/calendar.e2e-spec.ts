@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { sha256 } from '../../../../common/crypto.js';
 import {
@@ -61,6 +62,7 @@ describe('Calendar (e2e)', () => {
       await fc
         .post(`${API}/clients`)
         .send({
+          successCode: newClientCode(),
           policyNo: '920000001',
           role: 'PO',
           name: 'Khách Tuần Này',

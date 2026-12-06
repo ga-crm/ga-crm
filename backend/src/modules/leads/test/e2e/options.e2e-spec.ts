@@ -69,6 +69,7 @@ describe('Lead catalogue (e2e)', () => {
   let head: Agent;
   let admin: Agent;
   let fc: Agent;
+  /** Admin as a lead manager: manages and imports leads (leads.manage, leads.import). */
   let marketing: Agent;
 
   beforeAll(async () => {
@@ -125,13 +126,23 @@ describe('Lead catalogue (e2e)', () => {
     ).toBe(9);
   });
 
-  it('PERM-3: only GA_HEAD edits the catalogue; the API refuses everyone else', async () => {
+  it('PERM-3: only GA_HEAD and Admin (decided 04/12/2026) edit the catalogue; the API refuses everyone else', async () => {
     const life = await find(head, 'interest', 'LIFE');
-    for (const agent of [admin, fc, marketing]) {
+    for (const agent of [await as('bm'), await as('um'), fc]) {
       await add(agent, { kind: 'interest', label: 'Thử' }).expect(403);
       await edit(agent, life.id, { label: 'Thử' }).expect(403);
       await agent.delete(`${API}/lead-options/${life.id}`).expect(403);
     }
+    expect((await find(head, 'interest', 'LIFE')).label).toBe('Quan tâm nhân thọ');
+    // Decided 04/12/2026: Admin adds, renames and deletes a value, as the director does; the value
+    // goes again so the catalogue below is the director's
+    const made = (
+      await add(admin, { kind: 'interest', label: 'Thử Quản Trị' }).expect(201)
+    ).body as Option;
+    expect(made).toMatchObject({ kind: 'interest', code: 'THU_QUAN_TRI', label: 'Thử Quản Trị' });
+    await edit(admin, made.id, { label: 'Thử Quản Trị Sửa' }).expect(200);
+    await admin.delete(`${API}/lead-options/${made.id}`).expect(204);
+    expect((await options(head)).some((item) => item.id === made.id)).toBe(false);
   });
 
   it('test 13 + OPT-3 + OPT-12: a GA_HEAD adds a value, its code comes from the label, and leads can carry it', async () => {
@@ -373,14 +384,16 @@ describe('Lead catalogue (e2e)', () => {
       ).body.error;
     expect(await refused(marketing, 'TikTok')).toBe('unknown_option');
 
-    // Only the director adds a source, on "Nguồn gốc lead"; a lead form only picks one
+    // Only the director (or Admin, decided 04/12/2026) adds a source, on "Nguồn gốc lead"; a lead form only picks one
     for (const agent of [marketing, fc, head])
       expect(await refused(agent, 'Hội chợ')).toBe('unknown_option');
     expect((await options(head)).some((item) => item.label === 'Hội chợ')).toBe(
       false,
     );
     await add(head, { kind: 'source', label: 'Hội chợ' }).expect(201);
-    await add(marketing, { kind: 'source', label: 'Hội chợ 2' }).expect(403);
+    // Decided 04/12/2026: the director and Admin; a line manager or an agent may not
+    for (const agent of [fc, await as('um')])
+      await add(agent, { kind: 'source', label: 'Hội chợ 2' }).expect(403);
     expect(
       (await rawLead(await newLead(fc, { source: 'hội chợ' })))?.source,
     ).toBe('Hội chợ');

@@ -129,46 +129,26 @@ describe('Insurance programmes (e2e)', () => {
       ).toBe(true);
     });
 
-    it('test 11 + PERM-2: an older GA gets catalog.manage for Admin once, without undoing later choices', async () => {
+    it('test 11 + PERM-2 (decided 04/12/2026): an older GA is raised to the current version without the Admin row coming back', async () => {
       const owner = ownerDb();
-      // An older GA: before version 1, and without catalog.manage for ADMIN
-      const drop = `UPDATE tenant_settings SET grants = jsonb_set(grants, '{ADMIN}', (grants -> 'ADMIN') - 'catalog.manage')`;
-      await owner.query(`${drop}, permissions_version = 0`);
+      // An older GA: before version 1
+      await owner.query(`UPDATE tenant_settings SET permissions_version = 0`);
       await app.get(TenantPermissionsService).onModuleInit();
       const { rows: all } = await owner.query<{
-        grants: { ADMIN: string[] };
+        grants: Record<string, string[]>;
         permissions_version: number;
       }>('SELECT grants, permissions_version FROM tenant_settings');
-      expect(
-        all.every(
-          (item) =>
-            item.grants.ADMIN.includes('catalog.manage') &&
-            item.permissions_version === PERMISSIONS_VERSION,
-        ),
-      ).toBe(true);
-      // AUD-1: each GA that received it has a permission change with no person behind it
-      const { rows: grantsAudit } = await owner.query<{
-        user_id: string | null;
-        meta: { added: string[] };
-      }>(
-        `SELECT user_id, meta FROM audit_events
+      for (const item of all) {
+        expect(item.permissions_version).toBe(PERMISSIONS_VERSION);
+        // Admin holds every permission outside the matrix, as the director does
+        expect(Object.keys(item.grants)).not.toContain('ADMIN');
+      }
+      // Nothing was granted, so no permission change is audited for it
+      const { rows: grantsAudit } = await owner.query(
+        `SELECT 1 FROM audit_events
           WHERE action = 'PERMISSION_CHANGE' AND meta ? 'permissionsVersion'`,
       );
-      expect(grantsAudit).toHaveLength(all.length);
-      expect(grantsAudit[0]).toMatchObject({
-        user_id: null,
-        meta: { added: ['ADMIN:catalog.manage'] },
-      });
-      // A GA that later takes it away keeps its choice
-      await owner.query(drop);
-      await app.get(TenantPermissionsService).onModuleInit();
-      const { rows: after } = await owner.query<{
-        grants: { ADMIN: string[] };
-      }>('SELECT grants FROM tenant_settings LIMIT 1');
-      expect(after[0].grants.ADMIN).not.toContain('catalog.manage');
-      await owner.query(
-        `UPDATE tenant_settings SET grants = jsonb_set(grants, '{ADMIN}', (grants -> 'ADMIN') || '"catalog.manage"')`,
-      );
+      expect(grantsAudit).toHaveLength(0);
     });
 
     it('TEN-7: GA-2 has its own catalogue', async () => {
