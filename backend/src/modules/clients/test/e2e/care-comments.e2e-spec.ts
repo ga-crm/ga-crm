@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
@@ -59,7 +60,7 @@ describe('Comments on clients and mentions (e2e)', () => {
     CLIENT = (
       await fc
         .post(`${API}/clients`)
-        .send({ policyNo: '950000001', role: 'PO', name: 'Khách Góp Ý' })
+        .send({ successCode: newClientCode(), policyNo: '950000001', role: 'PO', name: 'Khách Góp Ý' })
         .expect(201)
     ).body.id;
     leadId = (

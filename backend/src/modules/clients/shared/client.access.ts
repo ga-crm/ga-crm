@@ -12,6 +12,7 @@ import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { hasClientBook, runsGa, seesPhoneOf } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { maskPhone } from '../../leads/leads.api.js';
+import type { ClientPrivateField } from './client.constants.js';
 import type { Client } from './client.entities.js';
 import { countSeenClient, seenClient } from './client.queries.js';
 import type { Reach } from './client.queries.js';
@@ -58,14 +59,14 @@ export class ClientAccess {
       : maskPhone(client.phone);
   }
 
-  /** PDP-3, changed 03/12/2026: the client's contact data as this person may see it. */
+  /**
+   * PDP-3, changed 03/12/2026: the client's contact data as this person may see it. Decided
+   * 06/12/2026: the care note is masked the same way.
+   */
   contactOf(
     actor: Actor,
-    client: Pick<
-      Client,
-      'phone' | 'email' | 'homePhone' | 'address' | 'ownerAgentCodes'
-    >,
-  ): Pick<Client, 'phone' | 'email' | 'homePhone' | 'address'> {
+    client: Pick<Client, ClientPrivateField | 'ownerAgentCodes'>,
+  ): Pick<Client, ClientPrivateField> {
     const sees = seesPhoneOf(actor, client.ownerAgentCodes);
     const shown = (value: string | null) =>
       value && !sees ? maskPhone(value) : value;
@@ -74,6 +75,7 @@ export class ClientAccess {
       email: shown(client.email),
       homePhone: shown(client.homePhone),
       address: shown(client.address),
+      careInfo: shown(client.careInfo),
     };
   }
 

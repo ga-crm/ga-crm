@@ -44,6 +44,7 @@ import { ImportCheckpoints1766592000000 } from './1766592000000-import-checkpoin
 import { JobFailures1766678400000 } from './1766678400000-job-failures.js';
 import { JobFailureRetries1766764800000 } from './1766764800000-job-failure-retries.js';
 import { ClientsFileFields1766851200000 } from './1766851200000-clients-file-fields.js';
+import { ClientProvince1767110400000 } from './1767110400000-client-province.js';
 import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { AdminRunsGa1767024000000 } from './1767024000000-admin-runs-ga.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
@@ -99,4 +100,5 @@ export const MIGRATIONS = [
   ClientsFileFields1766851200000,
   ImportAgentFile1766937600000,
   AdminRunsGa1767024000000,
+  ClientProvince1767110400000,
 ];

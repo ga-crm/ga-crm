@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { RemindersJob } from '../../../work/work.api.js';
@@ -172,7 +173,7 @@ describe('Notifications (e2e)', () => {
     const clientId = (
       await um
         .post(`${API}/clients`)
-        .send({ policyNo: '940000001', role: 'PO', name: 'Khách Được Giao' })
+        .send({ successCode: newClientCode(), policyNo: '940000001', role: 'PO', name: 'Khách Được Giao' })
         .expect(201)
     ).body.id as string;
     await head
@@ -245,6 +246,7 @@ describe('Notifications (e2e)', () => {
       await fc
         .post(`${API}/clients`)
         .send({
+          successCode: newClientCode(),
           policyNo: '940000002',
           role: 'PO',
           name: 'Khách Sắp Đến Hạn',

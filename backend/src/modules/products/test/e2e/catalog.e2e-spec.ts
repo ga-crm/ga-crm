@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
@@ -197,7 +198,7 @@ describe('Product catalogue (e2e)', () => {
       (
         await agent
           .post(`${API}/clients`)
-          .send({ policyNo, role: 'PO', ...body })
+          .send({ successCode: newClientCode(), policyNo, role: 'PO', ...body })
           .expect(201)
       ).body.id as string;
     const mine = await add(fc, '700000001', { name: 'Khách Có ULP' });

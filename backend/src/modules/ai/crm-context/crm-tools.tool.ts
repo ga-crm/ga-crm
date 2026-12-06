@@ -123,7 +123,7 @@ export class CrmTools {
         tool(({ client }) => getClient(this.ctx, client), {
           name: 'get_client',
           description:
-            'One client: tier, age, policies with products, premiums, debts, dates and the people on them.',
+            'One client: tier, age, the care note of a client the user looks after, policies with products, premiums, debts, dates and the people on them.',
           schema: z.object({ client: token }),
         }),
       );

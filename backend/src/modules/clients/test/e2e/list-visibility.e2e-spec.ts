@@ -5,12 +5,20 @@ import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { clientIdOf } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+  withoutAgentCode,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
 const FC = '00100004';
 const UM = '00100003';
+/** The GA director's own agent code (decided 27/11/2026: the director is the top of the tree). */
+const HEAD = '00100001';
+const HEAD2 = '00200001';
+const MASKED = '**********';
 /** A FC in another branch of GA-1, under the BM but not under the UM. */
 const PEER = '00100096';
 type Agent = ReturnType<typeof request.agent>;
@@ -253,28 +261,46 @@ describe('Clients from Success files (e2e)', () => {
       birthDayMonth: '12/05',
       manual: false,
     });
-    // Decided 03/12/2026: the client file's columns are back, D-Connect included; the template's
-    // contact data is masked for the director, who does not look after the client (PDP-3)
+    // Decided 03/12/2026: the client file's columns are back, D-Connect included. Decided
+    // 06/12/2026: whoever imports customer data owns it, so the director who imported the
+    // template looks after the client and sees its contact data (PDP-3)
     expect(body.client).toMatchObject({
       usesDconnect: true,
       careInfo: 'Khách thích được gọi buổi tối.',
-      phone: '**********',
-      email: '**********',
-      address: '**********',
+      phone: '0900000201',
+      email: 'khach@example.com',
+      address: 'Hà Nội',
+    });
+    // 05_Applications keeps the agent it names (section 12.2), who looks after the client too
+    expect(
+      (
+        await connection
+          .collection('clients')
+          .findOne({ successCode: '0000000001' })
+      )?.ownerAgentCodes,
+    ).toEqual([HEAD2, '9000001']);
+    // TEN-7: GA-1 does not see it
+    await open(head, '0000000001', 404);
+    // Admin of GA-2 did not import it: masked (PDP-3)
+    const shown = (await open(await as('admin', 2), '0000000001')).body.client;
+    expect(shown).toMatchObject({
+      phone: MASKED,
+      email: MASKED,
+      address: MASKED,
     });
     expect(body.policies).toHaveLength(1);
+    // Decided 06/12/2026: the policy is written under the uploader, whatever agent the file names
     expect(body.policies[0]).toMatchObject({
       policyNo: '000000001',
       active: true,
       roles: ['PO', 'LI'],
-      servicingAgentCode: '9000001',
+      servicingAgentCode: HEAD2,
       agents: [
-        {
-          agentCode: '9000001',
-          name: 'Nguyễn Thị A',
+        expect.objectContaining({
+          agentCode: HEAD2,
           splitPercent: 100,
           isServicing: true,
-        },
+        }),
       ],
     });
     expect(
@@ -337,7 +363,10 @@ describe('Clients from Success files (e2e)', () => {
       '1000000001',
     ]);
     // Decided 29/11/2026: the director starts from every client of the GA; MINE is their own book
-    expect(await codesOf(await list(head))).toEqual(['0100000002', '1000000001']);
+    expect(await codesOf(await list(head))).toEqual([
+      '0100000002',
+      '1000000001',
+    ]);
     expect(await codesOf(await list(head, { agents: 'MINE' }))).toEqual([]);
     expect(await codesOf(await list(head, { agents: 'ALL' }))).toEqual([
       '0100000002',
@@ -356,41 +385,56 @@ describe('Clients from Success files (e2e)', () => {
     expect(typeof row.verified).toBe('boolean');
   });
 
-  it("CUS-4 + CUS-7: a manager's client sheet lets them see clients without making the clients theirs", async () => {
+  it("CUS-4 + CUS-7 (decided 06/12/2026): a manager's client sheet makes the clients theirs; the FC below sees nothing", async () => {
     await importFile(um, [
       {
         name: '02_Clients',
-        headers: CLIENT_HEADERS,
-        rows: [['1000000009', 'Khách Của Nhóm', '', '', '']],
+        headers: [...CLIENT_HEADERS, 'Điện thoại di động'],
+        rows: [['1000000009', 'Khách Của Nhóm', '', '', '', '0912600009']],
       },
     ]);
+    // Whoever imports customer data owns it: a manager's sheet links the clients as their own
     const stored = await connection
       .collection('clients')
       .findOne({ successCode: '1000000009' });
     expect(stored?.agentLinks).toEqual([
-      expect.objectContaining({ agentCode: UM, source: 'CLIENTS_SHEET_SCOPE' }),
+      expect.objectContaining({ agentCode: UM, source: 'CLIENTS_SHEET' }),
     ]);
-    expect(stored?.ownerAgentCodes).toEqual([]);
-    expect(await codesOf(await list(um))).not.toContain('1000000009');
-    expect(await codesOf(await list(um, { agents: 'ALL' }))).toContain('1000000009');
+    expect(stored?.ownerAgentCodes).toEqual([UM]);
+    expect(await codesOf(await list(um))).toContain('1000000009');
+    expect((await open(um, '1000000009')).body.client.phone).toBe('0912600009');
+    // PDP-3: the director does not look after the client, so the number is masked
+    expect((await open(head, '1000000009')).body.client.phone).toBe(MASKED);
     // The FC below sees nothing of it
     await open(fc, '1000000009', 404);
   });
 
-  it("section 12.2: a FC cannot write a stranger's client, a policy of another agent, or a product of a policy outside scope", async () => {
-    // The GA puts a policy and client on the peer FC in another branch
-    await importFile(head, [
-      {
-        name: '02_Clients',
-        headers: CLIENT_HEADERS,
-        rows: [['2000000001', 'Khách Nhánh Khác', '', '', '']],
-      },
-      {
-        name: '03_Policies',
-        headers: POLICY_HEADERS,
-        rows: [policy('200000001', '2000000001', PEER)],
-      },
-    ]);
+  it("section 12.2 (decided 06/12/2026): a FC's file makes another agent's client theirs too and writes its policies under the FC; a product of a policy outside scope is refused", async () => {
+    // The GA puts a policy and client on the peer FC in another branch. Only an uploader without
+    // an agent code keeps the file's agents, and links no client to themselves
+    await withoutAgentCode(demoEmail(1, 'head'), () =>
+      importFile(head, [
+        {
+          name: '02_Clients',
+          headers: [...CLIENT_HEADERS, 'Điện thoại di động'],
+          rows: [['2000000001', 'Khách Nhánh Khác', '', '', '', '0912700001']],
+        },
+        {
+          name: '03_Policies',
+          headers: POLICY_HEADERS,
+          rows: [policy('200000001', '2000000001', PEER)],
+        },
+      ]),
+    );
+    const clientOf = (code: string) =>
+      connection.collection('clients').findOne({ successCode: code });
+    const held = await clientOf('2000000001');
+    expect(
+      held?.agentLinks.map((link: { agentCode: string }) => link.agentCode),
+    ).toEqual([PEER, PEER]);
+    expect(held?.ownerAgentCodes).toEqual([PEER]);
+    await open(fc, '2000000001', 404);
+
     const { problems } = await importFile(fc, [
       {
         name: '02_Clients',
@@ -398,6 +442,7 @@ describe('Clients from Success files (e2e)', () => {
         rows: [['2000000001', 'Đổi Tên', '', '', '']],
       },
       {
+        // The file names the peer as the agent; the policy is the FC's all the same
         name: '03_Policies',
         headers: POLICY_HEADERS,
         rows: [policy('200000002', '2000000002', PEER)],
@@ -408,28 +453,62 @@ describe('Clients from Success files (e2e)', () => {
         rows: [['200000001', 'P001', 'Chính']],
       },
     ]);
-    expect(problems.map((item) => [item.sheet, item.code])).toEqual(
-      expect.arrayContaining([
-        ['02_Clients', 'client_out_of_scope'],
-        ['03_Policies', 'out_of_scope'],
-        ['04_Policy_Products', 'policy_not_found'],
-      ]),
-    );
+    expect(problems.map((item) => [item.sheet, item.code])).toEqual([
+      ['04_Policy_Products', 'policy_not_found'],
+    ]);
+    // Whoever imports customer data owns it: the peer keeps the client and the FC holds it too,
+    // so both see its contact data (PDP-3); the file never replaces a stored number (CUS-3)
+    const shared = await clientOf('2000000001');
+    expect(shared?.name).toBe('Đổi Tên');
     expect(
-      (
-        await connection
-          .collection('clients')
-          .findOne({ successCode: '2000000001' })
-      )?.name,
-    ).toBe('Khách Nhánh Khác');
-    await open(fc, '2000000001', 404);
-    // The UM is not above the peer either
+      [...(shared?.ownerAgentCodes ?? [])].sort((a, b) => a.localeCompare(b)),
+    ).toEqual([FC, PEER]);
+    expect((await open(fc, '2000000001')).body.client.phone).toBe('0912700001');
+    expect((await open(head, '2000000001')).body.client.phone).toBe(MASKED);
+    // CUS-7: the UM is not an owner, and a line manager does not see the clients of the line
     await open(um, '2000000001', 404);
-    await open(head, '2000000001', 200);
+    const policyOf = (policyNo: string) =>
+      connection.collection('policies').findOne({ policyNo });
+    expect((await policyOf('200000002'))?.currentAgentCodes).toEqual([FC]);
+    expect((await clientOf('2000000002'))?.ownerAgentCodes).toEqual([FC]);
+    // The peer's policy is untouched: no product came in
+    const peers = await policyOf('200000001');
+    expect(peers?.currentAgentCodes).toEqual([PEER]);
+    expect(peers?.products ?? []).toEqual([]);
+
+    // Section 12.2 still holds for an uploader without an agent code, whose rows keep the file's
+    // agents: a FC may then import only when granted imports.agent_tree (AGT-4), and writes for
+    // the agents in their scope, which is none, so the peer's policy is out of scope
+    const { grants } = (await head.get(`${API}/permissions`).expect(200)).body;
+    await head
+      .put(`${API}/permissions`)
+      .send({ grants: { ...grants, FC: [...grants.FC, 'imports.agent_tree'] } })
+      .expect(204);
+    try {
+      const outside = await withoutAgentCode(demoEmail(1, 'fc'), () =>
+        importFile(fc, [
+          {
+            name: '03_Policies',
+            headers: POLICY_HEADERS,
+            rows: [policy('200000003', '2000000003', PEER)],
+          },
+        ]),
+      );
+      expect(outside.problems.map((item) => [item.sheet, item.code])).toEqual([
+        ['03_Policies', 'out_of_scope'],
+      ]);
+      expect(await policyOf('200000003')).toBeNull();
+    } finally {
+      await head.put(`${API}/permissions`).send({ grants }).expect(204);
+    }
   });
 
-  it('IMP-16 + IMP-17 + CUS-12: a GA file splits a policy, then moves it; history keeps every change (IMP-21)', async () => {
-    const split = await importFile(head, [
+  it('IMP-16 + IMP-17 + CUS-12: a GA file from a director without an agent code splits a policy, then moves it; history keeps every change (IMP-21)', async () => {
+    // Decided 06/12/2026: an uploader with an agent code owns every policy of their file, so only
+    // one without a code still sends the GA's full set of agents
+    const asGa = (sheets: SheetInput[]) =>
+      withoutAgentCode(demoEmail(1, 'head'), () => importFile(head, sheets));
+    const split = await asGa([
       {
         name: '03_Policies',
         headers: POLICY_HEADERS,
@@ -460,7 +539,7 @@ describe('Clients from Success files (e2e)', () => {
       ]);
     }
 
-    const moved = await importFile(head, [
+    const moved = await asGa([
       {
         name: '03_Policies',
         headers: POLICY_HEADERS,
@@ -509,12 +588,10 @@ describe('Clients from Success files (e2e)', () => {
   it('CUS-9 + CUS-5: opening a client is audited; Marketing and Admin have no client book; GA-2 gets 404 (TEN-7)', async () => {
     await open(fc, '1000000001', 200);
     expect(
-      await connection
-        .collection('auditEvents')
-        .countDocuments({
-          action: 'VIEW_CLIENT',
-          entityId: await clientIdOf('1000000001'),
-        }),
+      await connection.collection('auditEvents').countDocuments({
+        action: 'VIEW_CLIENT',
+        entityId: await clientIdOf('1000000001'),
+      }),
     ).toBeGreaterThan(0);
 
     // Changed 27/11/2026: Admin has a client book of every client, without phones
@@ -531,16 +608,20 @@ describe('Clients from Success files (e2e)', () => {
   });
 
   it('CUS-14 (decided 25/11/2026): search by name, policy number or phone digits, not by client code; filter by tier', async () => {
-    expect(await codesOf(await list(head, { agents: 'ALL', q: 'tran van' }))).toEqual([
-      '1000000001',
-    ]);
+    expect(
+      await codesOf(await list(head, { agents: 'ALL', q: 'tran van' })),
+    ).toEqual(['1000000001']);
     // A policy number lists the people on that policy
-    expect(await codesOf(await list(head, { agents: 'ALL', q: '100000001' }))).toEqual([
-      '1000000001',
-    ]);
+    expect(
+      await codesOf(await list(head, { agents: 'ALL', q: '100000001' })),
+    ).toEqual(['1000000001']);
     // The client code itself finds nothing
-    expect((await list(head, { agents: 'ALL', q: '1000000009' })).items).toEqual([]);
-    expect(await codesOf(await list(head, { agents: 'ALL', tier: 'Bạc' }))).toEqual(['1000000001']);
+    expect(
+      (await list(head, { agents: 'ALL', q: '1000000009' })).items,
+    ).toEqual([]);
+    expect(
+      await codesOf(await list(head, { agents: 'ALL', tier: 'Bạc' })),
+    ).toEqual(['1000000001']);
     await head.get(`${API}/clients`).query({ tier: 'Đồng' }).expect(400);
     await head.get(`${API}/clients`).query({ agents: 'abc' }).expect(400);
   });
@@ -579,7 +660,9 @@ describe('Clients from Success files (e2e)', () => {
         {
           name: '03_Policies',
           headers: POLICY_HEADERS,
-          rows: [policy('300000001', '3000000001', FC)],
+          // Decided 06/12/2026: policy 300000001 is the peer's now (above), so a FC file cannot take
+          // it; the FC's own policy of this client
+          rows: [policy('300000009', '3000000001', FC)],
         },
       ]);
       expect(first.preview.errorsTotal).toBe(0);
@@ -636,17 +719,25 @@ describe('Clients from Success files (e2e)', () => {
           email: '**********',
           homePhone: '**********',
           address: '**********',
+          // Decided 06/12/2026: the care note too
+          careInfo: '**********',
           successCode: '3000000001',
         });
-        expect(JSON.stringify(body)).not.toMatch(/0912300002|tay@example/);
+        // The body holds the history tab too: the file's change of the care note never shows it
+        expect(JSON.stringify(body)).not.toMatch(
+          /0912300002|tay@example|Gọi buổi/,
+        );
       }
+      expect(
+        (await fc.get(`${API}/clients/${id}`).expect(200)).body.client.careInfo,
+      ).toBe('Gọi buổi sáng');
       // PDP-9: the history of a contact field never holds the value in clear
       const { rows } = await ownerDb().query<{
         old_value: string | null;
         new_value: string | null;
       }>(
         `SELECT old_value, new_value FROM record_changes
-          WHERE entity_key IN ($1, '3000000001') AND field IN ('phone', 'email', 'homePhone', 'address')`,
+          WHERE entity_key IN ($1, '3000000001') AND field IN ('phone', 'email', 'homePhone', 'address', 'careInfo')`,
         [id],
       );
       expect(rows.length).toBeGreaterThan(0);
@@ -777,43 +868,45 @@ describe('Clients from Success files (e2e)', () => {
       ).toEqual(['008305501', '400000002']);
     });
 
-    it("IMP-16 (decided 03/12/2026): a contract list is one agent's file even when the director uploads it", async () => {
-      // A GA file sets the full split of a shared policy
-      const full = await importFile(head, [
-        {
-          name: '03_Policies',
-          headers: POLICY_HEADERS,
-          rows: [
-            policy('300000051', '3000000051', FC, { split: '60%' }),
-            policy('300000051', '3000000051', PEER, { split: '40%' }),
-          ],
-        },
-      ]);
-      expect(full.preview.errorsTotal).toBe(0);
+    it("IMP-16 (decided 03/12/2026): a contract list is one agent's file even when a director without an agent code uploads it", async () => {
+      await withoutAgentCode(demoEmail(1, 'head'), async () => {
+        // A GA file sets the full split of a shared policy
+        const full = await importFile(head, [
+          {
+            name: '03_Policies',
+            headers: POLICY_HEADERS,
+            rows: [
+              policy('300000051', '3000000051', FC, { split: '60%' }),
+              policy('300000051', '3000000051', PEER, { split: '40%' }),
+            ],
+          },
+        ]);
+        expect(full.preview.errorsTotal).toBe(0);
 
-      // The FC's contract list holds only their share; as a GA file it would be refused
-      const own = [
-        policy('300000051', '3000000051', FC, { split: '60%' }),
-        policy('300000052', '3000000052', FC, { split: '50%' }),
-      ];
-      const asGaFile = await importFile(
-        head,
-        [{ name: '03_Policies', headers: POLICY_HEADERS, rows: own }],
-        false,
-      );
-      expect(asGaFile.problems).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ code: 'split_total' }),
-        ]),
-      );
-      const asList = await importFile(
-        head,
-        [{ name: '03_Policies', headers: POLICY_HEADERS, rows: own }],
-        true,
-        FC,
-      );
-      expect(asList.problems).toEqual([]);
-      expect(asList.sheetOf('03_Policies')).toMatchObject({ inserted: 1 });
+        // The FC's contract list holds only their share; as a GA file it would be refused
+        const own = [
+          policy('300000051', '3000000051', FC, { split: '60%' }),
+          policy('300000052', '3000000052', FC, { split: '50%' }),
+        ];
+        const asGaFile = await importFile(
+          head,
+          [{ name: '03_Policies', headers: POLICY_HEADERS, rows: own }],
+          false,
+        );
+        expect(asGaFile.problems).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ code: 'split_total' }),
+          ]),
+        );
+        const asList = await importFile(
+          head,
+          [{ name: '03_Policies', headers: POLICY_HEADERS, rows: own }],
+          true,
+          FC,
+        );
+        expect(asList.problems).toEqual([]);
+        expect(asList.sheetOf('03_Policies')).toMatchObject({ inserted: 1 });
+      });
 
       // The other agent of the shared policy stays (IMP-17 ends agents only for a full set)
       const shared = await connection
@@ -826,6 +919,64 @@ describe('Clients from Success files (e2e)', () => {
         .collection('policies')
         .findOne({ policyNo: '300000052' });
       expect(half?.currentAgentCodes).toEqual([FC]);
+    });
+
+    it('IMP-16 + IMP-17 (decided 06/12/2026): a director with an agent code owns the contract list they upload, but not a policy other agents hold', async () => {
+      // The file is the FC's contract list, but whoever imports customer data owns it: every row
+      // goes under the director, whatever agent the file or the screen names. A policy the FC and
+      // the peer hold stays theirs (decided 06/12/2026, option b)
+      const { problems, sheetOf } = await importFile(
+        head,
+        [
+          {
+            name: '03_Policies',
+            headers: POLICY_HEADERS,
+            rows: [
+              policy('300000051', '3000000051', FC, { split: '60%' }),
+              policy('300000053', '3000000053', FC, { split: '50%' }),
+            ],
+          },
+        ],
+        true,
+        FC,
+      );
+      expect(problems.map((problem) => [problem.row, problem.code])).toEqual([
+        [2, 'policy_of_other_agent'],
+      ]);
+      expect(sheetOf('03_Policies')).toMatchObject({ inserted: 1, updated: 0 });
+
+      const shared = await connection
+        .collection('policies')
+        .findOne({ policyNo: '300000051' });
+      expect(
+        (
+          (shared?.agents ?? []) as {
+            agentCode: string;
+            splitPercent?: number;
+            endedAt?: unknown;
+          }[]
+        )
+          .filter((agent) => !agent.endedAt)
+          .map((agent) => [agent.agentCode, agent.splitPercent]),
+      ).toEqual([
+        [FC, 60],
+        [PEER, 40],
+      ]);
+      const mine = await connection
+        .collection('policies')
+        .findOne({ policyNo: '300000053' });
+      expect(mine?.currentAgentCodes).toEqual([HEAD]);
+      // The holder of the director's new policy is the director's client, and only theirs
+      expect(
+        (
+          await connection
+            .collection('clients')
+            .findOne({ successCode: '3000000053' })
+        )?.ownerAgentCodes,
+      ).toEqual([HEAD]);
+      await open(fc, '3000000053', 404);
+      // TEN-7: another GA sees none of it
+      await open(await as('head', 2), '3000000053', 404);
     });
   });
 });

@@ -87,6 +87,14 @@ export class GeoService {
     return code ? (this.wardByCode.get(code) ?? null) : null;
   }
 
+  /**
+   * Decided 07/12/2026: a client's province as its official name ("TP. Hà Nội" is "Thành phố Hà
+   * Nội"); a text that names no current province (an old one, say) stays as written.
+   */
+  provinceName(text: string): string {
+    return this.province(this.matchProvince(text))?.fullName ?? text.trim();
+  }
+
   /** The province a text names (current names only), or null. */
   matchProvince(text: string | null | undefined): string | null {
     if (!text?.trim()) return null;

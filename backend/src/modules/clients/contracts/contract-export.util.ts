@@ -21,8 +21,8 @@ export interface ContractFileHead {
 /** A `YYYY-MM-DD` day as an Excel date at midnight UTC, so it shows the same day everywhere. */
 const day = (value: string | null): Date | null =>
   value ? new Date(`${value}T00:00:00Z`) : null;
-const yesNo = (value: boolean | null): string =>
-  value === null ? '' : value ? 'Có' : 'Không';
+const yesNo = (value: boolean | null, no = 'Không'): string =>
+  value === null ? '' : value ? 'Có' : no;
 const moment = (value: Date | string | null): string => {
   if (!value) return '';
   const date = new Date(value);
@@ -35,13 +35,41 @@ const moment = (value: Date | string | null): string => {
   return `${fileDate(date)} ${time}`;
 };
 
-/** One policy as a row of the client file, in the order of `CONTRACT_FILE_HEADERS`. */
-export function contractFileRow(row: ContractRow, index: number): unknown[] {
+/** Whole years from a `YYYY-MM-DD` birth date to a `YYYY-MM-DD` day. */
+export function ageOn(
+  dob: string | null | undefined,
+  today: string,
+): number | null {
+  if (!dob) return null;
+  const age =
+    Number(today.slice(0, 4)) -
+    Number(dob.slice(0, 4)) -
+    (today.slice(5) < dob.slice(5) ? 1 : 0);
+  return age >= 0 ? age : null;
+}
+
+/** Today in Vietnam, `YYYY-MM-DD`. */
+const vietnamToday = (now: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+    now,
+  );
+
+/**
+ * One policy as a row of the client file, in the order of `CONTRACT_FILE_HEADERS`. "Tuổi" is worked
+ * out from the birth date on the day of the file; a blank field stays blank.
+ */
+export function contractFileRow(
+  row: ContractRow,
+  index: number,
+  now = new Date(),
+): unknown[] {
   const holder = row.holder;
   return [
     index + 1,
     row.policyNo,
+    holder?.successCode ?? '',
     row.holderName ?? '',
+    holder?.province ?? '',
     row.insuredName ?? '',
     row.status ?? '',
     day(row.effectiveDate),
@@ -50,35 +78,32 @@ export function contractFileRow(row: ContractRow, index: number): unknown[] {
     row.premiumFrequency ?? '',
     row.plannedPremiumVnd,
     row.basePremiumVnd,
+    row.unpaidPremiumVnd,
+    row.aplDebtVnd,
     yesNo(row.hasBeneficiary),
-    holder?.successCode ?? '',
-    holder?.phone ?? '',
     holder?.tier ?? '',
-    holder?.activePolicies ?? null,
-    holder?.lapsedPolicies ?? null,
+    ageOn(holder?.dob, vietnamToday(now)),
     day(holder?.dob ?? null),
-    holder?.gender ?? '',
+    holder?.phone ?? '',
     holder?.maritalStatus ?? '',
-    holder?.email ?? '',
-    holder?.homePhone ?? '',
-    holder?.address ?? '',
     yesNo(holder?.usesDconnect ?? null),
-    moment(holder?.dconnectLastLoginAt ?? null),
-    yesNo(holder?.ekycRegistered ?? null),
+    yesNo(holder?.ekycRegistered ?? null, 'Chưa'),
     moment(holder?.ekycRegisteredAt ?? null),
-    holder?.careInfo ?? '',
   ];
 }
 
-/** The columns written as dates or money; every other one is text, so codes keep their zeros. */
-const DATE_COLUMNS = new Set(['Ngày hiệu lực', 'Ngày đáo hạn', 'Ngày Sinh']);
+/** The columns written as dates or numbers; every other one is text, so codes keep their zeros. */
+const DATE_COLUMNS = new Set(['Ngày hiệu lực', 'Ngày đáo hạn', 'Ngày sinh']);
 const MONEY_COLUMNS = new Set([
+  'STT',
   'Phí dự tính định kỳ',
   'Phí định kỳ/cơ bản định kỳ',
-  'STT',
-  'Tổng HĐ còn hiệu lực',
-  'Tổng HĐ mất hiệu lực',
+  'Phí cơ bản các kỳ trước chưa đóng',
+  'Nợ APL(Vay đóng phí + Lãi)',
+  'Tuổi',
 ]);
+/** The policy owner's and the main insured's names. */
+const WIDE_COLUMNS = new Set(['Bên mua BH', 'Người được BH chính']);
 
 /**
  * The client file as the insurer writes it: the title merged over A1:K1, the report date, the FC
@@ -94,7 +119,7 @@ export async function contractWorkbook(
   });
   CONTRACT_FILE_HEADERS.forEach((name, index) => {
     const column = sheet.getColumn(index + 1);
-    column.width = index === 2 || index === 3 ? 32 : 16;
+    column.width = WIDE_COLUMNS.has(name) ? 32 : 16;
     column.numFmt = DATE_COLUMNS.has(name)
       ? DATE_FORMAT
       : MONEY_COLUMNS.has(name)
@@ -114,7 +139,8 @@ export async function contractWorkbook(
   header.font = { bold: true };
   header.alignment = { vertical: 'middle', wrapText: true };
   rows.forEach((row, index) => {
-    sheet.getRow(CONTRACT_HEADER_ROW + 1 + index).values = row as ExcelJS.CellValue[];
+    sheet.getRow(CONTRACT_HEADER_ROW + 1 + index).values =
+      row as ExcelJS.CellValue[];
   });
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

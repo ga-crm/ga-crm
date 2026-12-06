@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { GeoService } from '../../geo/geo.api.js';
 import type { EntityManager } from 'typeorm';
 import { Permission, Role } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
@@ -74,7 +75,24 @@ export class SuccessPlanningService {
   constructor(
     private readonly agentsService: AgentsService,
     private readonly agentImports: AgentImportService,
+    private readonly geo: GeoService,
   ) {}
+
+  /** Decided 07/12/2026: a client's province as its official name, so files that write it differently agree. */
+  private officialProvinces<T extends { clients: { data: object }[] }>(
+    parsed: T,
+  ): T {
+    const clients = parsed.clients.map((row) => {
+      const province = (row.data as { province?: unknown }).province;
+      return typeof province === 'string'
+        ? {
+            ...row,
+            data: { ...row.data, province: this.geo.provinceName(province) },
+          }
+        : row;
+    });
+    return { ...parsed, clients };
+  }
 
   /** Section 12.2: GA_HEAD writes for the whole GA like imports.tenant_wide; others their scope. */
   async uploader(actor: Actor, db: EntityManager) {
@@ -100,7 +118,19 @@ export class SuccessPlanningService {
     db: EntityManager,
     agentFile?: string,
   ): Promise<SuccessPlan> {
-    const { clients, policies, products, applications } = parsedRows(rows);
+    const parsed = this.officialProvinces(parsedRows(rows));
+    const { clients, products, applications } = parsed;
+    // Decided 06/12/2026 (owner): whoever imports customer data owns it. Every policy of the file is
+    // written under the uploader's own agent code, whatever agent the file names (its "FC: ..." line
+    // or its "Mã đại lý" column), and the file is theirs, so it never takes other agents off a policy
+    const mine = actor.agentCode;
+    const policies = mine
+      ? parsed.policies.map((row) => ({
+          ...row,
+          data: { ...row.data, agentCode: mine },
+        }))
+      : parsed.policies;
+    if (mine) agentFile = mine;
     const policyNos = [
       ...new Set([
         ...policies.map((row) => row.data.policyNo),

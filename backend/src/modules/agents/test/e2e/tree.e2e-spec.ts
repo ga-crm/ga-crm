@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import {
   demoEmail,
@@ -96,6 +97,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     await head
       .post(`${API}/clients`)
       .send({
+        successCode: newClientCode(),
         policyNo: '500000091',
         role: 'PO',
         name: 'Khách Của Tư Vấn Mới',

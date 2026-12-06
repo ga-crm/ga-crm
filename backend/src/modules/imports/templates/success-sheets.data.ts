@@ -68,7 +68,7 @@ export const CLIENTS_SHEET: SheetTemplate = {
       type: 'list',
       requiredColumn: false,
       list: MARITAL_STATUSES,
-      note: 'Độc thân, Đã kết hôn hoặc Ly hôn. Không bắt buộc.',
+      note: 'Độc thân, Đã kết hôn, Ly thân, Ly hôn hoặc Góa. Không bắt buộc.',
     },
     {
       header: 'Điểm Thưởng',
@@ -89,6 +89,7 @@ export const CLIENTS_SHEET: SheetTemplate = {
       field: 'ekycRegistered',
       type: 'yesNo',
       requiredColumn: false,
+      aliases: ['Đăng ký eKYC (có/chưa)'],
       note: 'Có hoặc Chưa. Không bắt buộc.',
     },
     {
@@ -96,7 +97,8 @@ export const CLIENTS_SHEET: SheetTemplate = {
       field: 'ekycRegisteredAt',
       type: 'datetime',
       requiredColumn: false,
-      note: 'Định dạng dd/mm/yyyy hh:mm. Không bắt buộc.',
+      aliases: ['Thời gian đăng ký eKYC (23/9/26 08:11)'],
+      note: 'Định dạng dd/mm/yyyy hh:mm hoặc d/m/yy hh:mm (ví dụ 23/9/26 08:11). Không bắt buộc.',
     },
     {
       header: 'birth_day_month',
@@ -160,6 +162,16 @@ export const CLIENTS_SHEET: SheetTemplate = {
       maxLength: 4000,
       note: 'Ghi chú chăm sóc khách. Không ghi thông tin sức khỏe.',
     },
+    // Decided 07/12/2026: the 24 columns of the client file name the owner's province
+    {
+      header: 'Tỉnh/ Thành phố',
+      field: 'province',
+      type: 'text',
+      requiredColumn: false,
+      maxLength: 100,
+      aliases: ['Tỉnh/Thành phố', 'Tỉnh / Thành phố', 'Tỉnh/TP'],
+      note: 'Tỉnh / thành phố của khách. Không bắt buộc.',
+    },
   ],
   examples: [
     [
@@ -183,6 +195,7 @@ export const CLIENTS_SHEET: SheetTemplate = {
       'Có',
       '01/12/2026',
       'Khách thích được gọi buổi tối.',
+      'Hà Nội',
     ],
   ],
 };
@@ -232,6 +245,8 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'insuredName',
       type: 'text',
       requiredColumn: true,
+      // Decided 07/12/2026: a blank cell stays blank, to fill in by hand later (POL-2)
+      allowBlank: true,
       maxLength: 200,
       note: 'Họ tên người được bảo hiểm chính.',
     },
@@ -240,6 +255,8 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'status',
       type: 'text',
       requiredColumn: true,
+      // Decided 07/12/2026: a blank cell stays blank, to fill in by hand later (POL-2)
+      allowBlank: true,
       maxLength: 100,
       note: 'Ghi như trên Success, ví dụ Đang hiệu lực.',
     },
@@ -248,6 +265,8 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'effectiveDate',
       type: 'date',
       requiredColumn: true,
+      // Decided 07/12/2026: a blank cell stays blank, to fill in by hand later (POL-2)
+      allowBlank: true,
       note: 'Định dạng dd/mm/yyyy.',
     },
     {
@@ -255,6 +274,8 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'maturityDate',
       type: 'date',
       requiredColumn: true,
+      // Decided 07/12/2026: a blank cell stays blank, to fill in by hand later (POL-2)
+      allowBlank: true,
       note: 'Định dạng dd/mm/yyyy.',
     },
     {
@@ -269,6 +290,8 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'premiumFrequency',
       type: 'list',
       requiredColumn: true,
+      // Decided 07/12/2026: a blank cell stays blank, to fill in by hand later (POL-2)
+      allowBlank: true,
       list: PREMIUM_FREQUENCIES,
       note: 'Năm, Nửa năm, Quý hoặc Tháng.',
     },
@@ -291,6 +314,8 @@ export const POLICIES_SHEET: SheetTemplate = {
       field: 'basePremiumVnd',
       type: 'int',
       requiredColumn: true,
+      // Decided 07/12/2026: a blank cell stays blank, to fill in by hand later (POL-2)
+      allowBlank: true,
       note: 'Số tiền VND.',
     },
     {

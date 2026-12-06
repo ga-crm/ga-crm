@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
@@ -63,7 +64,7 @@ describe('Client care records and referrals (e2e)', () => {
     clientId = (
       await fc
         .post(`${API}/clients`)
-        .send({ policyNo: POLICY, role: 'PO', name: 'Khách Được Chăm Sóc' })
+        .send({ successCode: newClientCode(), policyNo: POLICY, role: 'PO', name: 'Khách Được Chăm Sóc' })
         .expect(201)
     ).body.id as string;
   });
@@ -265,7 +266,7 @@ describe('Client care records and referrals (e2e)', () => {
     const other = (
       await fc
         .post(`${API}/clients`)
-        .send({ policyNo: '720000002', role: 'PO', name: 'Khách Khác' })
+        .send({ successCode: newClientCode(), policyNo: '720000002', role: 'PO', name: 'Khách Khác' })
         .expect(201)
     ).body.id as string;
     const mine = (await detail(fc)).careRecords[0].id as string;

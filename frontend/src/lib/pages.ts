@@ -50,4 +50,5 @@ export const pages = {
   activityImport: () => import('../pages/ImportNewPage').then((module) => module.ActivityImportPage),
   imports: () => import('../pages/ImportsPage').then((module) => module.ImportsPage),
   importDetail: () => import('../pages/ImportDetailPage').then((module) => module.ImportDetailPage),
+  importSheet: () => import('../pages/ImportSheetPage').then((module) => module.ImportSheetPage),
 }

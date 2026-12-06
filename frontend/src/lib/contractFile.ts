@@ -1,82 +1,101 @@
 import type { Cell, ParsedRow, ParsedSheet, RawSheet } from './spreadsheet'
+import { columnLetter } from './templatePreview'
 
 /**
  * Decided 03/12/2026 (owner): the insurer's "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN" is the client
  * file of the CRM. One sheet: a title, "Ngày báo cáo: dd/mm/yyyy", "FC: <code> - <name>" and
  * "Tổng số sản phẩm: N" above the header row, then a policy per row, its policy owner's details on
- * the same row. Its 28 headers, as the file writes them; the export writes the same ones.
+ * the same row. Decided 07/12/2026 (owner): its 24 columns, in this order; the export writes the
+ * same ones (backend contract-file.constants.ts).
  */
 export const CONTRACT_FILE_HEADERS = [
   'STT',
   'Số HĐBH',
+  'Mã khách hàng',
   'Bên mua BH',
-  'NĐBH chính',
-  'Tình trạng',
+  'Tỉnh/ Thành Phố',
+  'Người được BH chính',
+  'Tình Trạng',
   'Ngày hiệu lực',
   'Ngày đáo hạn',
   'Tỉ lệ chia',
   'Định kỳ đóng phí',
   'Phí dự tính định kỳ',
   'Phí định kỳ/cơ bản định kỳ',
+  'Phí cơ bản các kỳ trước chưa đóng',
+  'Nợ APL(Vay đóng phí + Lãi)',
   'Đã có người thụ hưởng',
-  'Mã Khách Hàng',
-  'Điện thoại di động',
-  'Nhóm Khách Hàng',
-  'Tổng HĐ còn hiệu lực',
-  'Tổng HĐ mất hiệu lực',
-  'Ngày Sinh',
-  'Giới Tính',
+  'Nhóm khách hàng',
+  'Tuổi',
+  'Ngày sinh',
+  'SĐT',
   'Tình Trạng Hôn Nhân',
-  'Email',
-  'Điện Thoại Nhà',
-  'Địa Chỉ',
   'Sử dụng D-Connect',
-  'Thời gian đăng nhập D-Connect gần nhất',
   'Đăng ký eKYC',
   'Thời gian đăng ký eKYC',
-  'thông tin chăm sóc',
 ] as const
 
 /**
- * The file's columns as the Success import's sheets name them: the policy part goes to 03_Policies
- * (the owner's client code as "Mã KH BMBH", the FC of the file as "Mã đại lý"), the owner's part to
- * 02_Clients, once per client.
+ * A column of the Success import's sheet and the names the file may give it, first match wins.
+ * The older 28-column layout (decided 03/12/2026) still reads: its names follow the new ones.
  */
-const POLICY_COLUMNS: readonly [string, string][] = [
+type ColumnMap = readonly [target: string, ...sources: string[]]
+
+/**
+ * The file's columns as the Success import's sheets name them: the policy part goes to 03_Policies
+ * (the owner's client code as "Mã KH BMBH", the uploader as "Mã đại lý"), the owner's part to
+ * 02_Clients, once per client. "Tuổi" is not read: the age follows the birth date.
+ */
+const POLICY_COLUMNS: readonly ColumnMap[] = [
   ['Số HĐBH', 'Số HĐBH'],
-  ['Mã KH BMBH', 'Mã Khách Hàng'],
+  ['Mã KH BMBH', 'Mã khách hàng'],
   ['Bên mua BH', 'Bên mua BH'],
-  ['NĐBH chính', 'NĐBH chính'],
-  ['Tình trạng', 'Tình trạng'],
+  ['NĐBH chính', 'Người được BH chính', 'NĐBH chính'],
+  ['Tình trạng', 'Tình Trạng'],
   ['Ngày hiệu lực', 'Ngày hiệu lực'],
   ['Ngày đáo hạn', 'Ngày đáo hạn'],
   ['Tỉ lệ chia', 'Tỉ lệ chia'],
   ['Định kỳ đóng phí', 'Định kỳ đóng phí'],
   ['Phí dự tính định kỳ', 'Phí dự tính định kỳ'],
   ['Phí định kỳ/cơ bản định kỳ', 'Phí định kỳ/cơ bản định kỳ'],
+  ['Phí cơ bản các kỳ trước chưa đóng', 'Phí cơ bản các kỳ trước chưa đóng'],
+  ['Nợ APL(Vay đóng phí + Lãi)', 'Nợ APL(Vay đóng phí + Lãi)'],
   ['Đã có người thụ hưởng', 'Đã có người thụ hưởng'],
 ]
-const CLIENT_COLUMNS: readonly [string, string][] = [
-  ['Mã Khách Hàng', 'Mã Khách Hàng'],
+
+const CLIENT_COLUMNS: readonly ColumnMap[] = [
+  ['Mã Khách Hàng', 'Mã khách hàng'],
   ['Bên Mua BH', 'Bên mua BH'],
-  ['Điện thoại di động', 'Điện thoại di động'],
-  ['Nhóm Khách Hàng', 'Nhóm Khách Hàng'],
+  ['Tỉnh/ Thành phố', 'Tỉnh/ Thành Phố', 'Tỉnh/Thành phố', 'Tỉnh / Thành phố'],
+  ['Nhóm Khách Hàng', 'Nhóm khách hàng'],
+  ['Ngày Sinh', 'Ngày sinh'],
+  ['Điện thoại di động', 'SĐT', 'Điện thoại di động', 'Số điện thoại'],
+  ['Tình Trạng Hôn Nhân', 'Tình Trạng Hôn Nhân'],
+  ['Sử dụng D-Connect', 'Sử dụng D-Connect'],
+  ['Đăng ký eKYC', 'Đăng ký eKYC', 'Đăng ký eKYC (có/chưa)'],
+  ['Thời gian đăng ký eKYC', 'Thời gian đăng ký eKYC', 'Thời gian đăng ký eKYC (23/9/26 08:11)'],
+  // The 28-column layout's own columns; the 24-column one leaves them to the client page
   ['Tổng HĐ còn hiệu lực', 'Tổng HĐ còn hiệu lực'],
   ['Tổng HĐ mất hiệu lực', 'Tổng HĐ mất hiệu lực'],
-  ['Ngày Sinh', 'Ngày Sinh'],
   ['Giới Tính', 'Giới Tính'],
-  ['Tình Trạng Hôn Nhân', 'Tình Trạng Hôn Nhân'],
   ['Email', 'Email'],
   ['Điện Thoại Nhà', 'Điện Thoại Nhà'],
   ['Địa Chỉ', 'Địa Chỉ'],
-  ['Sử dụng D-Connect', 'Sử dụng D-Connect'],
   ['Thời gian đăng nhập D-Connect gần nhất', 'Thời gian đăng nhập D-Connect gần nhất'],
-  ['Đăng ký eKYC', 'Đăng ký eKYC'],
-  ['Thời gian đăng ký eKYC', 'Thời gian đăng ký eKYC'],
   ['thông tin chăm sóc', 'thông tin chăm sóc'],
 ]
 
+const targetOf = ([target]: ColumnMap) => target
+const sourcesOf = ([, ...sources]: ColumnMap) => sources
+
 export interface ContractFile {
+  /**
+   * `contracts`: the policy list, policies with their owners. `clients`: decided 07/12/2026, the
+   * insurer's "Danh sách khách hàng", the owners' details only, matched by client code.
+   */
+  kind: 'contracts' | 'clients'
+  /** The clients the file names, once per client code. */
+  clients: number
   /** "Ngày báo cáo", as YYYY-MM-DD: the snapshot date of the import. */
   reportDate: string | null
   /** "FC: <code> - <name>": the agent every policy of the file belongs to. */
@@ -96,12 +115,74 @@ const normal = (value: Cell): string =>
 
 const HEADER_SEARCH_ROWS = 10
 
-/** The row of a sheet that heads a contract file: it names the policy number and the client code. */
-function headerRowOf(sheet: RawSheet): number {
+/**
+ * The row of a sheet that heads a contract file: it names the policy number and the client code.
+ * Decided 07/12/2026: with `clients`, the client list instead: the client code and the owner's
+ * name, no policy number.
+ */
+function headerRowOf(sheet: RawSheet, kind: ContractFile['kind'] = 'contracts'): number {
   return sheet.rows.slice(0, HEADER_SEARCH_ROWS).findIndex((row) => {
     const names = row.cells.map(normal)
-    return names.includes('số hđbh') && names.includes('mã khách hàng')
+    if (!names.includes('mã khách hàng')) return false
+    return kind === 'contracts' ? names.includes('số hđbh') : !names.includes('số hđbh') && names.includes('bên mua bh')
   })
+}
+
+/**
+ * Decided 07/12/2026 (owner): the insurer's "Danh sách khách hàng" fills the details the policy list
+ * lacks. Its columns as 02_Clients names them; "Phường/ Xã", "Biệt danh" and "Điểm Thưởng" are not
+ * kept. Its two addresses give the province of the first, or else the second.
+ */
+/** A Success workbook of sheets 01-07 (its 02_Clients has the same columns): it goes in as it is. */
+const isSuccessWorkbook = (sheets: readonly RawSheet[]) => sheets.some((sheet) => /^0\d_/.test(sheet.name.trim()))
+
+const CLIENT_LIST_COLUMNS: readonly ColumnMap[] = [
+  ['Mã Khách Hàng', 'Mã khách hàng'],
+  ['Bên Mua BH', 'Bên mua BH'],
+  ['Tỉnh/ Thành phố', 'Tỉnh/ Thành phố 1', 'Tỉnh/ Thành phố', 'Tỉnh/ Thành phố 2'],
+  ['Nhóm Khách Hàng', 'Nhóm khách hàng'],
+  ['Tổng HĐ còn hiệu lực', 'Tổng HĐ còn hiệu lực'],
+  ['Tổng HĐ mất hiệu lực', 'Tổng HĐ mất hiệu lực'],
+  ['Ngày Sinh', 'Ngày sinh'],
+  ['Điện thoại di động', 'SĐT', 'Điện thoại di động', 'Số điện thoại'],
+  ['Tình Trạng Hôn Nhân', 'Tình Trạng Hôn Nhân'],
+  ['Sử dụng D-Connect', 'Sử dụng D-Connect'],
+  ['Thời gian đăng nhập D-Connect gần nhất', 'Thời gian đăng nhập D-Connect gần nhất'],
+  ['Đã cập nhật Căn cước', 'Đã cập nhật Căn cước'],
+  ['Đăng ký eKYC', 'Đăng ký eKYC', 'Đăng ký eKYC (có/chưa)'],
+  ['Thời gian đăng ký eKYC', 'Thời gian đăng ký eKYC'],
+]
+
+/**
+ * The insurer's client list in a workbook, as a 02_Clients sheet (decided 07/12/2026), or null when
+ * it holds none. One row per client code, the first one when a code repeats; a blank cell stays
+ * blank, so the import never clears what is stored.
+ */
+export function readClientListFile(sheets: readonly RawSheet[]): ContractFile | null {
+  if (isSuccessWorkbook(sheets)) return null
+  for (const sheet of sheets) {
+    const at = headerRowOf(sheet, 'clients')
+    if (at < 0) continue
+    const header = sheet.rows[at].cells.map(normal)
+    const cell = (row: ParsedRow, ...names: string[]): Cell =>
+      names.map((name) => header.indexOf(normal(name))).filter((index) => index >= 0).map((index) => row.cells[index] ?? null).find((value) => value !== null && String(value).trim() !== '') ?? null
+    const seen = new Set<string>()
+    const rows: ParsedRow[] = []
+    for (const row of sheet.rows.slice(at + 1)) {
+      const code = cell(row, 'Mã khách hàng')
+      if (code === null || seen.has(String(code))) continue
+      seen.add(String(code))
+      rows.push({ r: row.r, cells: CLIENT_LIST_COLUMNS.map((map) => cell(row, ...sourcesOf(map))) })
+    }
+    return {
+      kind: 'clients',
+      ...preamble(sheet.rows.slice(0, at)),
+      policies: 0,
+      clients: rows.length,
+      sheets: [{ name: '02_Clients', headers: CLIENT_LIST_COLUMNS.map(targetOf), rows }],
+    }
+  }
+  return null
 }
 
 /** The lines above the header: report date, FC, and the number of policies. */
@@ -130,14 +211,14 @@ function preamble(rows: readonly ParsedRow[]) {
  * (the FC of the file as its agent) and, for the first row of each client code, a 02_Clients row.
  * A row keeps the Excel row number it has in the file, so errors point at the right line.
  */
-export function readContractFile(sheets: readonly RawSheet[]): ContractFile | null {
+export function readContractFile(sheets: readonly RawSheet[], owner?: string | null): ContractFile | null {
   for (const sheet of sheets) {
     const at = headerRowOf(sheet)
     if (at < 0) continue
     const header = sheet.rows[at].cells.map(normal)
     const column = (name: string) => header.indexOf(normal(name))
-    const cell = (row: ParsedRow, name: string): Cell => {
-      const index = column(name)
+    const cell = (row: ParsedRow, ...names: string[]): Cell => {
+      const index = names.map(column).find((found) => found >= 0) ?? -1
       return index < 0 ? null : (row.cells[index] ?? null)
     }
     const info = preamble(sheet.rows.slice(0, at))
@@ -145,24 +226,153 @@ export function readContractFile(sheets: readonly RawSheet[]): ContractFile | nu
     const data = sheet.rows.slice(at + 1).filter((row) => cell(row, 'Số HĐBH') !== null)
     const policyRows = data.map((row) => ({
       r: row.r,
-      cells: [...POLICY_COLUMNS.map(([, source]) => cell(row, source)), info.agentCode],
+      // Decided 06/12/2026 (owner): the policies are the uploader's, whatever FC the file names; the
+      // API holds to it as well
+      cells: [...POLICY_COLUMNS.map((map) => cell(row, ...sourcesOf(map))), owner ?? info.agentCode],
     }))
     const seen = new Set<string>()
     const clientRows: ParsedRow[] = []
     for (const row of data) {
-      const code = cell(row, 'Mã Khách Hàng')
+      const code = cell(row, 'Mã khách hàng')
       if (code === null || seen.has(String(code))) continue
       seen.add(String(code))
-      clientRows.push({ r: row.r, cells: CLIENT_COLUMNS.map(([, source]) => cell(row, source)) })
+      // A blank cell stays blank: the import never clears a field, and people fill it on the client page
+      clientRows.push({ r: row.r, cells: CLIENT_COLUMNS.map((map) => cell(row, ...sourcesOf(map))) })
     }
     return {
+      kind: 'contracts',
       ...info,
       policies: data.length,
+      clients: clientRows.length,
       sheets: [
-        { name: '02_Clients', headers: CLIENT_COLUMNS.map(([target]) => target), rows: clientRows },
-        { name: '03_Policies', headers: [...POLICY_COLUMNS.map(([target]) => target), 'Mã đại lý'], rows: policyRows },
+        { name: '02_Clients', headers: CLIENT_COLUMNS.map(targetOf), rows: clientRows },
+        { name: '03_Policies', headers: [...POLICY_COLUMNS.map(targetOf), 'Mã đại lý'], rows: policyRows },
       ],
     }
   }
   return null
+}
+
+/** One row of the file as the spreadsheet view shows it: every cell as text, in the file's columns. */
+export interface ContractSheetRow {
+  /** The Excel row number in the file, which errors point at. */
+  r: number
+  cells: (string | null)[]
+  /** The policy owner the row belongs to: their client code; without one, their name and date of birth. */
+  owner: string
+}
+
+/** Decided 06/12/2026: the contract file as a spreadsheet, columns as the file writes them. */
+export interface ContractSheet {
+  /** Decided 07/12/2026: the client list shows too, a client per row and no policies. */
+  kind: ContractFile['kind']
+  reportDate: string | null
+  agentCode: string | null
+  agentName: string | null
+  headers: string[]
+  /** Each header's column in the file, as Excel names it (A, B, ...); empty columns are left out. */
+  letters: string[]
+  /** Indexes of the columns that describe the policy owner (merged across their policies). */
+  ownerColumns: number[]
+  rows: ContractSheetRow[]
+}
+
+/** The owner's columns: "Bên mua BH", "Tuổi" and every column the 02_Clients part takes. */
+const OWNER_SOURCES = new Set(['Bên mua BH', 'Tuổi', 'Phường/ Xã', ...CLIENT_COLUMNS.flatMap(sourcesOf)].map((name) => normal(name)))
+
+const text = (value: Cell): string | null => (value === null || String(value).trim() === '' ? null : String(value))
+
+/**
+ * The contract file of a workbook as rows to look at (decided 06/12/2026), or null when it holds
+ * none. Policies of one owner are brought together, owners in the order they first appear, so each
+ * owner's details can be merged across their policies, as the insurer's report does.
+ */
+export function contractSheet(sheets: readonly RawSheet[]): ContractSheet | null {
+  for (const sheet of sheets) {
+    // Decided 07/12/2026: the client list shows the same way, a client per row
+    const kind: ContractFile['kind'] = headerRowOf(sheet) >= 0 ? 'contracts' : 'clients'
+    if (kind === 'clients' && isSuccessWorkbook(sheets)) continue
+    const at = headerRowOf(sheet, kind)
+    if (at < 0) continue
+    const header = sheet.rows[at].cells
+    const used = header.map((cell, index) => (text(cell) === null ? -1 : index)).filter((index) => index >= 0)
+    const headers = used.map((index) => String(header[index]).trim())
+    const at_ = (wanted: string) => headers.findIndex((name) => normal(name) === normal(wanted))
+    const policy = at_('Số HĐBH')
+    const code = at_('Mã khách hàng')
+    const buyer = at_('Bên mua BH')
+    const born = at_('Ngày sinh')
+    const data = sheet.rows
+      .slice(at + 1)
+      .map((row) => ({ r: row.r, cells: used.map((index) => text(row.cells[index] ?? null)) }))
+      .filter((row) => row.cells[policy < 0 ? code : policy] !== null)
+    const groups = new Map<string, ContractSheetRow[]>()
+    for (const row of data) {
+      // No client code (a client entered by hand): the same name and date of birth are one person,
+      // as the CRM decides when adding a client on a policy; a row with no name stands alone
+      const name = buyer < 0 ? null : row.cells[buyer]
+      const owner = row.cells[code] ?? (name ? `name:${normal(name)}|${born < 0 ? '' : (row.cells[born] ?? '')}` : `row:${row.r}`)
+      groups.set(owner, [...(groups.get(owner) ?? []), { ...row, owner }])
+    }
+    return {
+      kind,
+      ...preamble(sheet.rows.slice(0, at)),
+      headers,
+      letters: used.map(columnLetter),
+      ownerColumns: headers.map((name, index) => (OWNER_SOURCES.has(normal(name)) ? index : -1)).filter((index) => index >= 0),
+      rows: [...groups.values()].flat(),
+    }
+  }
+  return null
+}
+
+/** Where each row stands in its owner's run of rows, for merged cells: rows to span, or 0 to skip. */
+export function ownerSpans(rows: readonly ContractSheetRow[]): number[] {
+  return rows.map((row, index) => {
+    if (index > 0 && rows[index - 1].owner === row.owner) return 0
+    let size = 1
+    while (rows[index + size]?.owner === row.owner) size++
+    return size
+  })
+}
+
+/** How many of the given rows each owner holds (the "Số HĐ" column). */
+export function policyCounts(rows: readonly ContractSheetRow[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const row of rows) counts.set(row.owner, (counts.get(row.owner) ?? 0) + 1)
+  return counts
+}
+
+export interface CellProblem {
+  severity: 'error' | 'warning' | 'skipped'
+  message: string
+}
+
+/**
+ * The errors "Kiểm tra file" found, on the cells of the file: rows are already the file's own, and
+ * the column of the 02_Clients / 03_Policies part goes back to the file's header. A problem with no
+ * column, or one the file has no header for (the file's FC), belongs to the whole row (index -1).
+ */
+export function problemsByCell(
+  problems: readonly { sheet: string; row: number; column: string | null; severity: CellProblem['severity']; messageVi: string }[],
+  headers: readonly string[],
+): Map<string, CellProblem[]> {
+  const sourcesBy = new Map<string, string[]>([
+    ...POLICY_COLUMNS.map((map) => [`03_policies:${normal(targetOf(map))}`, sourcesOf(map)] as const),
+    ...CLIENT_COLUMNS.map((map) => [`02_clients:${normal(targetOf(map))}`, sourcesOf(map)] as const),
+  ])
+  const found = new Map<string, CellProblem[]>()
+  for (const problem of problems) {
+    const sources = problem.column === null ? [] : (sourcesBy.get(`${problem.sheet.trim().toLowerCase()}:${normal(problem.column)}`) ?? [])
+    const index = sources.map((source) => headers.findIndex((name) => normal(name) === normal(source))).find((at) => at >= 0) ?? -1
+    const key = `${problem.row}:${index}`
+    found.set(key, [...(found.get(key) ?? []), { severity: problem.severity, message: problem.messageVi }])
+  }
+  return found
+}
+
+/** Rows as tab-separated text with the header line, for pasting into Excel or Google Sheets. */
+export function sheetText(headers: readonly string[], rows: readonly { cells: readonly (string | null)[] }[]): string {
+  const clean = (value: string | null) => (value ?? '').replace(/[\t\r\n]+/g, ' ')
+  return [headers, ...rows.map((row) => row.cells)].map((cells) => cells.map(clean).join('\t')).join('\n')
 }

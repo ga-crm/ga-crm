@@ -21,3 +21,18 @@ export async function clientIdOf(
 /** The ids of the clients the API listed, for comparing with `clientIdOf`. */
 export const idsOf = (body: { items: { id: string }[] }) =>
   body.items.map((item) => item.id);
+
+/**
+ * A fresh Success client code for a client a test adds by hand (decided 07/12/2026: "Mã khách
+ * hàng" is required). Random, so files running side by side never take each other's code.
+ */
+export const newClientCode = (): string =>
+  `77${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+
+/** The body of `POST /clients` with a fresh code for a policy holder that has none (MAN-2). */
+export const withClientCode = <T extends Record<string, unknown>>(
+  body: T,
+): T =>
+  body.role === 'PO' && !('successCode' in body)
+    ? { ...body, successCode: newClientCode() }
+    : body;

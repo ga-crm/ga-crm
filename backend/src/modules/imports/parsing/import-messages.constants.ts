@@ -29,8 +29,10 @@ const MESSAGES: Record<string, string> = {
     'Không tìm thấy hợp đồng này trong file hoặc trong phạm vi của bạn.',
   client_out_of_scope:
     'Khách hàng này đang thuộc đại lý khác và file không có hợp đồng hay hồ sơ nào của bạn cho khách hàng này.',
+  policy_of_other_agent:
+    'Hợp đồng này đã thuộc nhân viên khác nên không nhập được vào dữ liệu của bạn. Nếu hợp đồng đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
   split_total:
-    'Tỉ lệ chia của hợp đồng không hợp lệ: dữ liệu GA phải có đủ các đại lý của hợp đồng với tổng tỉ lệ chia 100%, và tổng không được vượt quá 100%.',
+    'Tỉ lệ chia của hợp đồng không hợp lệ: dữ liệu GA phải có đủ các đại lý của hợp đồng với tổng tỉ lệ chia 100%, và tổng (cộng cả tỉ lệ của các đại lý đang có trên hợp đồng) không được vượt quá 100%.',
   servicing_changed:
     'Đại lý phục vụ của hợp đồng sẽ thay đổi. Thay đổi được ghi vào lịch sử hợp đồng.',
   invalid_key_agent: 'Mã đại lý "{v}" không hợp lệ. Mã chỉ gồm chữ số.',

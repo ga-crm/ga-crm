@@ -193,6 +193,7 @@ const CHILD_SCREENS: { under: string; match: RegExp; label: MessageKey }[] = [
   { under: '/clients', match: /^\/clients\/[^/]+$/, label: 'breadcrumb.clientDetail' },
   { under: '/products', match: /^\/products\/[^/]+$/, label: 'breadcrumb.productDetail' },
   { under: '/imports', match: /^\/imports\/[^/]+$/, label: 'breadcrumb.importDetail' },
+  { under: '/clients/import', match: /^\/clients\/import\/sheet\/[^/]+$/, label: 'breadcrumb.importSheet' },
 ]
 
 export interface Crumb {

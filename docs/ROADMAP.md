@@ -35,6 +35,30 @@ Nhánh `feature/lead-client-excel`. Quyết định ở `docs/decisions.md` mụ
 | 7 (04/12) | Giao diện: form Thêm lead bỏ Xã / phường; bảng lead cố định Tên khách hàng; bảng hợp đồng cố định STT, Bên mua BH; cột số điện thoại hiện số trơn; tooltip cho chữ bị cắt; cột cố định chỉ trên desktop (từ 1024 px); nút "Xem các cột" của file mẫu | Xong |
 | Còn lại | Commit, PR và CI cho nhánh; dạng thẻ cho bảng hợp đồng trên điện thoại; hạn đóng phí cho hợp đồng từ file này (file không có cột đó); bộ ẩn danh AI chưa xóa địa chỉ trong ghi chú | Chưa làm |
 
+## File khách hàng dạng bảng tính (06/12/2026)
+
+Nhánh `feature/import-sheet`. Quyết định ở `docs/decisions.md` mục 2026-12-06.
+
+| Việc | Trạng thái |
+|---|---|
+| Trang bảng tính cho file danh sách hợp đồng: gom theo bên mua, Số HĐ, lọc / sắp xếp từng cột, sao chép | Xong |
+| Ô lỗi / cảnh báo của "Kiểm tra file" trên bảng | Xong |
+| Bảng tính cho file Success nhiều sheet, file lead, đại lý | Chưa làm |
+| Commit, PR, CI, merge | Chưa làm |
+
+## Ai nhập dữ liệu khách hàng thì đó là dữ liệu của người đó (06/12/2026)
+
+Nhánh `feature/import-sheet`. Quyết định ở `docs/decisions.md` mục 2026-12-06.
+
+| Việc | Trạng thái |
+|---|---|
+| Hợp đồng của file ghi theo mã người nhập; khách trong file thuộc người nhập, trùng khách thì cùng sở hữu | Xong |
+| Không nhận được hợp đồng nhân viên khác đang giữ; tỉ lệ chia cộng cả phần đã có không quá 100% | Xong |
+| Giám đốc / Quản trị viên: "Data khách hàng của tôi" và "Tổng data của GA" | Xong |
+| Đọc file "HDBH_con_hieu_luc_ca_nhan" 17 cột (nợ phí, nợ APL, địa chỉ từ Phường / Tỉnh) | Xong |
+| Ghép cột tự động cho định dạng file lạ khác | Chưa làm |
+| Commit, PR, CI, merge | Chưa làm |
+
 ## Quyền Quản trị viên như Giám đốc (04/12/2026)
 
 Nhánh `fix/table-wheel-scroll`. Quyết định ở `docs/decisions.md` mục 2026-12-04.

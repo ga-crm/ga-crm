@@ -3,7 +3,10 @@ import type { Client, Policy } from '../shared/client.entities.js';
 /** What a row needs beyond the policy and its owner. */
 export interface ContractLookups {
   /** PDP-3: the owner's contact data as this person may see it. */
-  contactOf: (client: Client) => Pick<Client, 'phone' | 'email' | 'homePhone' | 'address'>;
+  /** PDP-3: contact data and the care note, masked unless the viewer looks after the client. */
+  contactOf: (
+    client: Client,
+  ) => Pick<Client, 'phone' | 'email' | 'homePhone' | 'address' | 'careInfo'>;
   /** Whose share "Tỉ lệ chia" gives; the servicing agent's when null or not on the policy. */
   shareOf: string | null;
 }
@@ -12,7 +15,10 @@ export interface ContractLookups {
  * "Tỉ lệ chia" (A6, 03/12/2026): the share of the file's FC as written, or of the servicing agent
  * when the list is not one FC's.
  */
-export function shareOf(policy: Policy, agentCode: string | null): number | null {
+export function shareOf(
+  policy: Policy,
+  agentCode: string | null,
+): number | null {
   const current = policy.agents.filter((agent) => !agent.endedAt);
   const agent =
     (agentCode && current.find((item) => item.agentCode === agentCode)) ||
@@ -21,7 +27,7 @@ export function shareOf(policy: Policy, agentCode: string | null): number | null
   return agent?.splitPercent ?? null;
 }
 
-/** The policy's own columns of a row (1-12 of the client file, without the owner's name). */
+/** The policy's own columns of a row (decided 07/12/2026: the client file's 24 columns). */
 export function contractPolicy(policy: Policy, lookups: ContractLookups) {
   return {
     policyNo: policy.policyNo,
@@ -33,14 +39,18 @@ export function contractPolicy(policy: Policy, lookups: ContractLookups) {
     premiumFrequency: policy.premiumFrequency,
     plannedPremiumVnd: policy.plannedPremiumVnd,
     basePremiumVnd: policy.basePremiumVnd,
+    // Decided 07/12/2026: the client file's columns 14 and 15
+    unpaidPremiumVnd: policy.unpaidPremiumVnd,
+    aplDebtVnd: policy.aplDebtVnd,
     hasBeneficiary: policy.hasBeneficiary,
   };
 }
 
-/** The owner's columns of a row (13-28 of the client file). */
+/** The owner's columns of a row; the list also shows those the file no longer carries. */
 export function contractHolder(holder: Client, lookups: ContractLookups) {
   return {
     successCode: holder.successCode,
+    province: holder.province,
     ...lookups.contactOf(holder),
     tier: holder.tier,
     activePolicies: holder.activePolicies,
@@ -52,7 +62,6 @@ export function contractHolder(holder: Client, lookups: ContractLookups) {
     dconnectLastLoginAt: holder.dconnectLastLoginAt,
     ekycRegistered: holder.ekycRegistered,
     ekycRegisteredAt: holder.ekycRegisteredAt,
-    careInfo: holder.careInfo,
   };
 }
 

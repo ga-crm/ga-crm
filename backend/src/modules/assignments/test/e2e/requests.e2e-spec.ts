@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
@@ -241,7 +242,7 @@ describe('Assignments wait for the GA director (e2e)', () => {
       (
         await by
           .post(`${API}/clients`)
-          .send({ policyNo, role: 'PO', name: 'Khách Hợp Đồng Duyệt' })
+          .send({ successCode: newClientCode(), policyNo, role: 'PO', name: 'Khách Hợp Đồng Duyệt' })
           .expect(201)
       ).body.id as string;
     const stored = async (clientId: string) =>

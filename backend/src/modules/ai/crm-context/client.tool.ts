@@ -1,4 +1,4 @@
-import { hasClientBook } from '../../access/access.api.js';
+import { hasClientBook, seesPhoneOf } from '../../access/access.api.js';
 import type {
   ClientDetailService,
   ListClientsQueryDto,
@@ -7,6 +7,7 @@ import {
   agentToken,
   ageOf,
   compact,
+  freeText,
   idOf,
   notFoundText,
 } from './crm-format.rules.js';
@@ -51,6 +52,12 @@ export async function clientData(
         ? ctx.names.tokenFor('N', `name:${name}`, name)
         : null;
   ctx.reads.push({ entity: 'client', id: client.id });
+  // Decided 06/12/2026 (owner): the care note is read like the phone, only for the agent who looks
+  // after the client; people as tokens, numbers blanked and health sentences removed (AI-4, PDP-1)
+  const ownCareNote = seesPhoneOf(
+    ctx.actor,
+    client.agents.map((agent) => agent.agentCode),
+  );
   return JSON.stringify(
     compact({
       client: self,
@@ -58,6 +65,7 @@ export async function clientData(
       gender: client.gender,
       age: ageOf(client.dob, ctx.today),
       maritalStatus: client.maritalStatus,
+      careNote: ownCareNote ? freeText(ctx.names, client.careInfo) : null,
       activePolicies: client.activePolicies,
       lapsedPolicies: client.lapsedPolicies,
       agents: client.agents.map((agent) =>

@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { withClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
@@ -69,7 +70,7 @@ describe('Notes and contacts on a client (e2e)', () => {
       policies: { products: { group: string }[] }[];
     };
   const add = async (agent: Agent, body: Record<string, unknown>) =>
-    (await agent.post(`${API}/clients`).send(body).expect(201)).body
+    (await agent.post(`${API}/clients`).send(withClientCode(body)).expect(201)).body
       .id as string;
 
   beforeAll(async () => {

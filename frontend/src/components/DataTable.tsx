@@ -130,10 +130,22 @@ interface DataTableProps<T extends object> {
   /** A totals row, fixed at the bottom: `Table.Summary.Cell`s. */
   summary?: ReactNode
   /** One column sorted by the server, named by the column's `key`. */
-  sort?: { key: string; order: SortOrder; onChange: (order: SortOrder) => void }
+  sort?: {
+    key: string
+    order: SortOrder
+    /** Also gives the column chosen, for a table whose every column sorts (`keys`). */
+    onChange: (order: SortOrder, key: string) => void
+    /** Columns that may be sorted, when more than the one in `key` (the spreadsheet view, 06/12/2026). */
+    keys?: readonly string[]
+  }
   rowSelection?: TableProps<T>['rowSelection']
   /** Rows that open to show more under them, such as a policy owner's policies. */
   expandable?: TableProps<T>['expandable']
+  /**
+   * Draws only the rows in view, for lists of thousands of rows (the spreadsheet view of a file,
+   * decided 06/12/2026). Needs `fill`: the table measures the box it fills for the list's height.
+   */
+  virtual?: boolean
   rowClassName?: TableProps<T>['rowClassName']
   onRow?: TableProps<T>['onRow']
   className?: string
@@ -145,7 +157,7 @@ const TO_ANTD = { asc: 'ascend', desc: 'descend' } as const
  * The app's table: Ant Design's Table in a frame, rules between every cell, a grey header, the pager
  * (`Pagination`) of the list below it. Pages render their own empty state, so this never shows antd's.
  */
-export function DataTable<T extends object>({ columns: given, rows, rowKey, minWidth, loading = false, fill = true, summary, sort, rowSelection: givenSelection, expandable: givenExpandable, rowClassName, onRow, className }: DataTableProps<T>) {
+export function DataTable<T extends object>({ columns: given, rows, rowKey, minWidth, loading = false, fill = true, summary, sort, rowSelection: givenSelection, expandable: givenExpandable, virtual = false, rowClassName, onRow, className }: DataTableProps<T>) {
   // Decided 04/12/2026 (owner): columns stay fixed while the table scrolls sideways on a desktop
   // screen only; below it (the sidebar's drawer width) every column scrolls with the rest
   const mobile = useIsMobile()
@@ -154,10 +166,28 @@ export function DataTable<T extends object>({ columns: given, rows, rowKey, minW
   const expandable = mobile && givenExpandable ? { ...givenExpandable, fixed: false } : givenExpandable
   const sorted = sort
     ? columns.map((column) =>
-        column.key === sort.key ? { ...column, sorter: true, sortDirections: ['descend', 'ascend'] as const, sortOrder: sort.order ? TO_ANTD[sort.order] : null, showSorterTooltip: false } : column,
+        column.key === sort.key || sort.keys?.includes(String(column.key))
+          ? { ...column, sorter: true, sortDirections: ['descend', 'ascend'] as const, sortOrder: column.key === sort.key && sort.order ? TO_ANTD[sort.order] : null, showSorterTooltip: false }
+          : column,
       )
     : columns
   const frame = useRef<HTMLDivElement>(null)
+  // A virtual list needs its height in pixels: the box the table fills, less its header row
+  const [listHeight, setListHeight] = useState(400)
+  useEffect(() => {
+    const element = frame.current
+    if (!virtual || !element) return
+    const measure = () => {
+      const head = element.querySelector<HTMLElement>('.ant-table-header')?.getBoundingClientRect().height ?? 0
+      setListHeight(Math.max(160, Math.floor(element.getBoundingClientRect().height - head)))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [virtual])
   // The horizontal scrollbar runs only under the columns that move, not under fixed ones (index.css)
   useEffect(() => {
     const element = frame.current
@@ -187,7 +217,8 @@ export function DataTable<T extends object>({ columns: given, rows, rowKey, minW
         pagination={false}
         tableLayout="fixed"
         // A list's header stays while its rows scroll; the height comes from the card (index.css)
-        scroll={{ x: minWidth ?? 'max-content', y: fill ? 400 : undefined }}
+        scroll={{ x: minWidth ?? 'max-content', y: virtual ? listHeight : fill ? 400 : undefined }}
+        virtual={virtual}
         rowSelection={rowSelection}
         expandable={expandable}
         rowClassName={rowClassName}
@@ -205,7 +236,7 @@ export function DataTable<T extends object>({ columns: given, rows, rowKey, minW
         onChange={(_pagination, _filters, sorter) => {
           if (!sort) return
           const one = Array.isArray(sorter) ? sorter[0] : sorter
-          sort.onChange(one?.order === 'ascend' ? 'asc' : one?.order === 'descend' ? 'desc' : null)
+          sort.onChange(one?.order === 'ascend' ? 'asc' : one?.order === 'descend' ? 'desc' : null, String(one?.columnKey ?? sort.key))
         }}
       />
     </div>

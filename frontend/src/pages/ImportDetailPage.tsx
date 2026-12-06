@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { Download, Table2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Container, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner, LinkButton } from '../components/ui'
 import { DataTable } from '../components/DataTable'
@@ -8,6 +9,8 @@ import type { BadgeTone } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
+import { sheetLabel } from '../lib/importLabels'
+import { dropStaged, stagedKeyOf } from '../lib/stagedFiles'
 import { toast } from '../lib/toast'
 import type { ImportDetail, ImportProblem, ImportProgress, ImportSheet } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
@@ -82,7 +85,7 @@ function SheetTable({ sheets }: { sheets: ImportSheet[] }) {
       minWidth={760}
       fill={false}
       columns={[
-        { key: 'sheet', title: t('imports.sheet'), width: 220, ellipsis: true, className: 'font-medium text-ink', render: (_value, sheet) => <span title={sheet.name}>{sheet.name}</span> },
+        { key: 'sheet', title: t('imports.sheet'), width: 220, ellipsis: true, className: 'font-medium text-ink', render: (_value, sheet) => <span title={sheetLabel(sheet.name)}>{sheetLabel(sheet.name)}</span> },
         {
           key: 'status',
           title: t('imports.sheetStatus'),
@@ -169,6 +172,21 @@ export function ImportDetailPage() {
     refetchInterval: pollWhileCommitting(detail.data?.status),
   })
   useLeaveEmptyPage(url, errors.data?.items.length)
+  // Decided 06/12/2026: the file this import came from, if this browser keeps it, as a spreadsheet
+  // with the refused cells marked; once the import is written, the copy is no longer needed
+  const [sheetKey, setSheetKey] = useState<string | null>(null)
+  const status = detail.data?.status
+  useEffect(() => {
+    let live = true
+    void stagedKeyOf(id).then((key) => {
+      if (!live) return
+      if (key && status === 'COMMITTED') void dropStaged(key)
+      else setSheetKey(key)
+    })
+    return () => {
+      live = false
+    }
+  }, [id, status])
 
   if (detail.isPending) return <Spinner />
   if (detail.isError) {
@@ -191,11 +209,22 @@ export function ImportDetailPage() {
           user: data.userName ?? '-',
           at: formatDateTime(data.createdAt),
         })}
-        action={<Badge tone={IMPORT_STATUS_TONES[data.status]}>{tDynamic(`imports.status.${data.status}`, data.status)}</Badge>}
+        action={
+          <span className="flex flex-wrap items-center gap-3">
+            {sheetKey && data.status !== 'COMMITTED' && (
+              <LinkButton to={`/clients/import/sheet/${sheetKey}`} variant="secondary">
+                <Table2 aria-hidden size={16} />
+                {t('imports.openSheet')}
+              </LinkButton>
+            )}
+            <Badge tone={IMPORT_STATUS_TONES[data.status]}>{tDynamic(`imports.status.${data.status}`, data.status)}</Badge>
+          </span>
+        }
       />
       <Container className="flex-none space-y-3 pb-4">
         <SheetTable sheets={data.sheets} />
-        {data.status === 'VALIDATED' && <Notice>{t('imports.previewNotice')}</Notice>}
+        {/* Decided 06/12/2026 (owner): whoever uploads confirms their own data; nobody approves it */}
+        {data.status === 'VALIDATED' && <Notice>{data.canCommit ? t('imports.previewNotice') : t('imports.previewNoticeOther', { user: data.userName ?? '-' })}</Notice>}
         {data.status === 'VALIDATED' && data.sheets.reduce((sum, sheet) => sum + sheet.found, 0) >= BATCH_THRESHOLD && (
           <Notice>{t('imports.batchNotice', { threshold: BATCH_THRESHOLD.toLocaleString('vi-VN'), size: BATCH_SIZE })}</Notice>
         )}

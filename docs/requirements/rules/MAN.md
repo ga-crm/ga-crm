@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:50`
 
-Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/profile/client-profile.rules.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/pages/ClientsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-placement.service.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/profile/client-profile.rules.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/pages/ClientsPage.tsx`
 
 - **MAN-1** "Thêm khách hàng" (trên danh sách khách hàng): dùng khi khách đã có hợp đồng ở Dai-ichi nhưng chưa nhập file Success. Người có reach khác NONE mới thêm được (Marketing, Admin → `403`).
 
@@ -16,7 +16,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:50`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:51`
 
-Đã trích dẫn trong: `backend/src/migrations/1765814400000-drop-dconnect.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1765814400000-drop-dconnect.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/test/support/clients.ts`, `frontend/src/components/ClientForms.tsx`, `frontend/src/lib/types.ts`
 
 - **MAN-2** Trường: **Mã khách hàng (bắt buộc, đúng 10 chữ số** → `400 invalid_input` với gợi ý "Mã khách hàng gồm đúng 10 chữ số" [QĐ 11/2026]), họ tên (bắt buộc), số điện thoại, hạng, ngày sinh, nhóm tuổi (để trống thì tự tính theo ngày sinh), giới tính (Nam / Nữ), hôn nhân, điểm thưởng, dùng D-Connect (không rõ / Có / Chưa), lần đăng nhập D-Connect gần nhất, đăng ký eKYC + thời điểm, "Đã cập nhật Căn cước" (chỉ Có / Chưa, gợi ý "hệ thống không lưu số căn cước"). `birthDayMonth` suy từ ngày sinh. Số HĐ còn / mất hiệu lực để cho file nhập (màn hình tự đếm hợp đồng).
 
@@ -56,7 +56,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:55`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:56`
 
-Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-placement.service.ts`, `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`
 
 - **MAN-7** Mọi thao tác có audit (`CREATE` / `UPDATE client`; số điện thoại che).
 
@@ -64,6 +64,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:56`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:57`
 
-Đã trích dẫn trong: `backend/src/modules/clients/success-import/success-import.queries.ts`, `backend/src/modules/clients/success-import/success-import.service.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/success-import/success-stored.queries.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/imports/planning/success-adoption.rules.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/profile/client-profile.service.ts`, `backend/src/modules/clients/profile/client.dto.ts`, `backend/src/modules/clients/success-import/success-import.queries.ts`, `backend/src/modules/clients/success-import/success-import.service.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/success-import/success-stored.queries.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/imports/planning/success-adoption.rules.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`
 
 - **MAN-8** Lần nhập 02_Clients sau tìm đúng bản ghi theo mã và ghi đè mọi cột sheet có (trừ trường GA tự quản lý).

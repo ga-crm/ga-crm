@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
@@ -54,7 +55,7 @@ describe('Deleting a hand-entered policy (e2e)', () => {
     CLIENT = (
       await fc
         .post(`${API}/clients`)
-        .send({ policyNo: '600000000', role: 'PO', name: 'Khách Nhập Tay', dob: '1985-03-02' })
+        .send({ successCode: newClientCode(), policyNo: '600000000', role: 'PO', name: 'Khách Nhập Tay', dob: '1985-03-02' })
         .expect(201)
     ).body.id;
   });
@@ -120,7 +121,7 @@ describe('Deleting a hand-entered policy (e2e)', () => {
     const other = (
       await fc
         .post(`${API}/clients`)
-        .send({ policyNo: '600000009', role: 'PO', name: 'Khách Khác', dob: '1990-01-01' })
+        .send({ successCode: newClientCode(), policyNo: '600000009', role: 'PO', name: 'Khách Khác', dob: '1990-01-01' })
         .expect(201)
     ).body.id as string;
     await fc.post(`${API}/clients/${other}/policies`).send(policyBody('600000006')).expect(201);

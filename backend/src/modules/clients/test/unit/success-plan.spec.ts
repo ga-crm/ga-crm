@@ -13,8 +13,14 @@ import type {
   ParsedPolicyRow,
   SuccessPlanInput,
 } from '../../success-import/success-plan.types.js';
-import { agentsText, planSuccess } from '../../success-import/success-plan.rules.js';
-import { CLIENTS_SHEET } from '../../../imports/templates/success-sheets.data.js';
+import {
+  agentsText,
+  planSuccess,
+} from '../../success-import/success-plan.rules.js';
+import {
+  CLIENTS_SHEET,
+  POLICIES_SHEET,
+} from '../../../imports/templates/success-sheets.data.js';
 
 const NOW = new Date('2026-11-10T03:00:00Z');
 const FC = '9000001';
@@ -130,6 +136,10 @@ describe('Success cells', () => {
       '2026-11-01T01:30:00.000Z',
     );
     expect(parseDateTime('31/02/2026 08:30')).toBeNull();
+    // Decided 07/12/2026: the client file writes "Thời gian đăng ký eKYC" as d/m/yy hh:mm
+    expect(parseDateTime('23/9/26 08:11')).toBe('2026-09-23T01:11:00.000Z');
+    expect(parseDateTime('23/9/26')).toBe('2026-09-22T17:00:00.000Z');
+    expect(parseDateTime('31/2/26 08:11')).toBeNull();
     expect(parseDayMonth('9/5')).toBe('09/05');
     expect(parseDayMonth('29/02')).toBe('29/02');
     expect(parseDayMonth('31/04')).toBeNull();
@@ -165,6 +175,50 @@ describe('Success cells', () => {
       'invalid_list',
       'invalid_yes_no',
     ]);
+  });
+
+  it('decided 07/12/2026: a blank policy cell stays blank; a phone Excel stored as a number keeps its 0', () => {
+    const fields = [
+      'policyNo',
+      'holderClientCode',
+      'agentCode',
+      'holderName',
+      'insuredName',
+      'status',
+      'effectiveDate',
+      'maturityDate',
+      'premiumFrequency',
+      'basePremiumVnd',
+    ];
+    const policy = parseSuccessRow(
+      POLICIES_SHEET,
+      fields,
+      ['000000101', '0000000001', '00100004', 'Khách', '', '', '', '', '', ''],
+      'policyNo',
+    );
+    expect(policy.issues).toEqual([]);
+    expect(policy.data).toEqual({
+      policyNo: '000000101',
+      holderClientCode: '0000000001',
+      agentCode: '00100004',
+      holderName: 'Khách',
+    });
+    // The holder's name and code are still required
+    expect(
+      parseSuccessRow(
+        POLICIES_SHEET,
+        fields,
+        ['000000101', '', '00100004', '', '', '', '', '', '', ''],
+        'policyNo',
+      ).issues.map((issue) => issue.code),
+    ).toEqual(['required', 'required']);
+    const client = parseSuccessRow(
+      CLIENTS_SHEET,
+      ['clientCode', 'name', 'phone'],
+      ['0000000001', 'Khách', 912345678],
+      'clientCode',
+    );
+    expect(client.data).toMatchObject({ phone: '0912345678' });
   });
 
   it('02_Clients: known gender spellings become the form values; anything else is kept', () => {
@@ -239,20 +293,91 @@ describe('planSuccess: 03_Policies', () => {
     );
     const plan = planSuccess(
       input({
-        policies: rows(policyRow({ splitPercent: 50 })),
+        policies: rows(policyRow({ splitPercent: 30 })),
         existingPolicies: new Map([['000000001', existing]]),
       }),
     );
     const { state } = plan.policies[0];
-    expect(agentsText(state.agents)).toBe(`${FC}:50;${UM}:60`);
+    expect(agentsText(state.agents)).toBe(`${FC}:30;${UM}:60`);
     expect(state.servicingAgentCode).toBe(UM);
     expect(plan.changes).toContainEqual(
       expect.objectContaining({
         field: 'agents',
         oldValue: `${FC}:40;${UM}:60`,
-        newValue: `${FC}:50;${UM}:60`,
+        newValue: `${FC}:30;${UM}:60`,
       }),
     );
+  });
+
+  it('IMP-16, decided 06/12/2026: the shares of stored agents the file does not name count towards 100%', () => {
+    const existing = existingPolicy(
+      [
+        { agentCode: UM, splitPercent: 60 },
+        { agentCode: FC, splitPercent: 40 },
+        { agentCode: FC2, splitPercent: 30, endedAt: new Date('2025-01-01') },
+      ],
+      UM,
+    );
+    const plan = planSuccess(
+      input({
+        policies: rows(policyRow({ splitPercent: 50 })),
+        existingPolicies: new Map([['000000001', existing]]),
+      }),
+    );
+    // 50 + UM's 60 goes over 100%; FC2 has left the policy and does not count
+    expect(codes(plan, '03_Policies')).toEqual([[2, 'split_total']]);
+    expect(plan.policies).toEqual([]);
+  });
+
+  it("decided 06/12/2026: an agent's file cannot join a policy other agents hold; one whose agents all left is free", () => {
+    const plan = planSuccess(
+      input({
+        policies: rows(
+          policyRow({ policyNo: '000000001' }),
+          policyRow({ policyNo: '000000002' }),
+          policyRow({ policyNo: '000000003' }),
+        ),
+        existingPolicies: new Map([
+          [
+            '000000001',
+            {
+              ...existingPolicy([{ agentCode: UM, splitPercent: 100 }], UM),
+              policyNo: '000000001',
+            },
+          ],
+          [
+            '000000002',
+            {
+              ...existingPolicy([
+                { agentCode: UM, endedAt: new Date('2025-01-01') },
+              ]),
+              policyNo: '000000002',
+            },
+          ],
+        ]),
+      }),
+    );
+    expect(codes(plan, '03_Policies')).toEqual([[2, 'policy_of_other_agent']]);
+    expect(plan.policies.map((item) => item.state.policyNo)).toEqual([
+      '000000002',
+      '000000003',
+    ]);
+    // The policy whose agent left becomes the uploader's; the old link stays as history
+    expect(plan.policies[0].state.currentAgentCodes).toEqual([FC]);
+    // A GA file without an agent code still manages the agents of any policy
+    const ga = planSuccess(
+      input({
+        uploader: gaUploader,
+        policies: rows(policyRow({ agentCode: FC, splitPercent: 100 })),
+        existingPolicies: new Map([
+          [
+            '000000001',
+            existingPolicy([{ agentCode: UM, splitPercent: 100 }], UM),
+          ],
+        ]),
+      }),
+    );
+    expect(codes(ga, '03_Policies')).toEqual([[2, 'servicing_changed']]);
   });
 
   it('IMP-16: a GA file must add up to 100%; a single row may leave the split blank', () => {
@@ -514,32 +639,24 @@ describe('planSuccess: 04, 05 and 02', () => {
     expect(codes(plan, '05_Applications')).toEqual([[2, 'owned_by_other']]);
   });
 
-  it("CUS-4 + section 12.2: a FC file makes clients theirs; a stranger's client needs a policy of theirs in the file", () => {
+  it("decided 06/12/2026: a file makes its clients the uploader's own, a client another agent holds included (both own it)", () => {
     const stranger = {
       clientCode: '0000000005',
       name: 'Khách Lạ',
       visibleAgentCodes: [UM],
     };
-    const refused = planSuccess(
-      input({
-        clients: rows({ clientCode: '0000000005', name: 'Khách Lạ' }),
-        existingClients: new Map([['0000000005', stranger]]),
-      }),
-    );
-    expect(codes(refused, '02_Clients')).toEqual([[2, 'client_out_of_scope']]);
-
-    const accepted = planSuccess(
+    const plan = planSuccess(
       input({
         clients: rows({
           clientCode: '0000000005',
           name: 'Khách Lạ',
           dob: '1985-05-12',
         }),
-        policies: rows(policyRow({ holderClientCode: '0000000005' })),
         existingClients: new Map([['0000000005', stranger]]),
       }),
     );
-    expect(accepted.clients[0]).toMatchObject({
+    expect(codes(plan, '02_Clients')).toEqual([]);
+    expect(plan.clients[0]).toMatchObject({
       clientCode: '0000000005',
       link: { agentCode: FC, source: 'CLIENTS_SHEET' },
       set: { birthMonth: 5, nameNorm: 'KHACH LA' },
@@ -569,7 +686,7 @@ describe('planSuccess: 04, 05 and 02', () => {
     ]);
   });
 
-  it('CUS-4: a manager or GA file only lets them see the clients; a file without an agent code adds no link', () => {
+  it('decided 06/12/2026: a manager or GA file makes the clients theirs too; a file without an agent code adds no link', () => {
     const manager = planSuccess(
       input({
         uploader: {
@@ -583,7 +700,7 @@ describe('planSuccess: 04, 05 and 02', () => {
     );
     expect(manager.clients[0].link).toEqual({
       agentCode: UM,
-      source: 'CLIENTS_SHEET_SCOPE',
+      source: 'CLIENTS_SHEET',
     });
     const marketing = planSuccess(
       input({

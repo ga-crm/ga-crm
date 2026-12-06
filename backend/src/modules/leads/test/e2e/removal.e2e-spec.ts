@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { LeadPurgeJob } from '../../removal/lead-purge.job.js';
@@ -378,7 +379,7 @@ describe('Deleting and merging leads (e2e)', () => {
       (
         await fc
           .post(`${API}/clients`)
-          .send({ policyNo, role: 'PO', name })
+          .send({ successCode: newClientCode(), policyNo, role: 'PO', name })
           .expect(201)
       ).body.id as string;
     await connection

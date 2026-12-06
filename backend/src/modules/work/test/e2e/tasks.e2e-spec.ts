@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { newClientCode } from '../../../../../test/support/clients.js';
 import {
   demoEmail,
   seedDemoData,
@@ -77,6 +78,7 @@ describe('Tasks (e2e)', () => {
       await fc
         .post(`${API}/clients`)
         .send({
+          successCode: newClientCode(),
           policyNo: '920000001',
           role: 'PO',
           name: 'Khách Tuần Này',

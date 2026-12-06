@@ -14,6 +14,7 @@ import { Agent } from '../../src/modules/agents/shared/agent.entities.js';
 import { Tenant } from '../../src/modules/tenants/shared/tenant.entities.js';
 import { TenantRegistryService } from '../../src/modules/tenants/tenants.api.js';
 import { UserLifecycleService } from '../../src/modules/users/lifecycle/user-lifecycle.service.js';
+import { ownerDb } from './owner-db.js';
 
 const HIERARCHY: {
   key: string;
@@ -74,6 +75,34 @@ export const DEMO_TENANTS = [
 
 export const demoEmail = (ga: number, key: string): string =>
   `${key}@ga${ga}.gacrm.local`;
+
+/**
+ * Decided 06/12/2026: whoever imports customer data owns it, unless the uploader has no agent code;
+ * then a Success file keeps the agents it names and links no client to the uploader. Every demo
+ * account has a code (decided 29/11/2026), so a test clears it for `run` and puts it back after.
+ * The API reads the account on every request, so a signed-in session sees the change at once.
+ */
+export async function withoutAgentCode<T>(
+  email: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  const {
+    rows: [user],
+  } = await ownerDb().query<{ agent_code: string }>(
+    `UPDATE users u SET agent_code = NULL FROM users old
+      WHERE u.id = old.id AND u.email = $1 RETURNING old.agent_code`,
+    [email],
+  );
+  if (!user?.agent_code) throw new Error(`${email} has no agent code to clear`);
+  try {
+    return await run();
+  } finally {
+    await ownerDb().query(`UPDATE users SET agent_code = $2 WHERE email = $1`, [
+      email,
+      user.agent_code,
+    ]);
+  }
+}
 
 /**
  * TENANT-5: a demo product catalogue. The first three keep the codes of the programmes GAs started

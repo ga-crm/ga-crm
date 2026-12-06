@@ -77,6 +77,7 @@ export const router = createBrowserRouter([
                   { path: 'imports/new', element: <Navigate to="/imports" replace /> },
                   // Decided 30/11/2026: one screen per kind of data, and no two import the same data
                   { path: 'clients/import', lazy: screen(pages.clientImport, canImport) },
+                  { path: 'clients/import/sheet/:key', lazy: screen(pages.importSheet, canImport) },
                   { path: 'agents/import', lazy: screen(pages.agentImport, canImport) },
                   { path: 'activities/import', lazy: screen(pages.activityImport, canImport) },
                   { path: 'imports/:id', lazy: screen(pages.importDetail, canReadImports) },

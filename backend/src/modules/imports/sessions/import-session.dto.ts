@@ -116,9 +116,14 @@ export class CreateImportDto {
   @MaxLength(255)
   fileName: string;
 
-  @ApiProperty({ example: '2026-11-06' })
+  /**
+   * Decided 06/12/2026 (owner): the day of the data is the day it is imported, in Vietnam time, set
+   * by the server. Older clients may still send a day; it is accepted and ignored.
+   */
+  @ApiPropertyOptional({ example: '2026-11-06', deprecated: true, description: 'Ignored: the server uses the day of the import' })
+  @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  snapshotDate: string;
+  snapshotDate?: string;
 
   @ApiProperty({ enum: IMPORT_KINDS })
   @IsIn(IMPORT_KINDS)

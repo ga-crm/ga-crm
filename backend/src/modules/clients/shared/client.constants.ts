@@ -2,8 +2,14 @@
 
 /** CUS-2 */
 export const CLIENT_TIERS = ['Thân thiết', 'Bạc', 'Vàng', 'Kim Cương'] as const;
-/** CUS-2 */
-export const MARITAL_STATUSES = ['Độc thân', 'Đã kết hôn', 'Ly hôn'] as const;
+/** CUS-2. Decided 07/12/2026: the insurer's client list also writes Ly thân and Góa. */
+export const MARITAL_STATUSES = [
+  'Độc thân',
+  'Đã kết hôn',
+  'Ly thân',
+  'Ly hôn',
+  'Góa',
+] as const;
 /** MAN-2 */
 export const GENDERS = ['Nam', 'Nữ'] as const;
 
@@ -18,6 +24,16 @@ export const CLIENT_CONTACT_FIELDS = [
   'address',
 ] as const;
 export type ClientContactField = (typeof CLIENT_CONTACT_FIELDS)[number];
+/**
+ * Decided 06/12/2026 (owner): the care note ("Thông tin chăm sóc") is private like the contact data:
+ * only the agent who looks after the client reads it, on screen, in files, in the history and
+ * through the AI assistant. Unlike contact data, a newer file still replaces it (CUS-3).
+ */
+export const CLIENT_PRIVATE_FIELDS = [
+  ...CLIENT_CONTACT_FIELDS,
+  'careInfo',
+] as const;
+export type ClientPrivateField = (typeof CLIENT_PRIVATE_FIELDS)[number];
 /** CUS-10 */
 export const PREMIUM_FREQUENCIES = ['Năm', 'Nửa năm', 'Quý', 'Tháng'] as const;
 /**
@@ -31,6 +47,8 @@ export const HIDDEN_FIELDS: ReadonlySet<string> = new Set([
   'email',
   'homePhone',
   'address',
+  // Decided 06/12/2026: the care note too
+  'careInfo',
 ]);
 /**
  * Decided 26/11/2026: what a GA records about caring for a client. A claim says when and where,

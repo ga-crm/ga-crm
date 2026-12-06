@@ -522,6 +522,17 @@ body {
   scrollbar-color: auto;
 }
 
+/* Decided 06/12/2026: a cell "Kiểm tra file" refused, or warned about, on the spreadsheet view of a file */
+.data-grid .ant-table-wrapper .ant-table-cell.sheet-error {
+  background: var(--color-alert-band);
+  outline: 1px solid var(--color-alert);
+  outline-offset: -1px;
+}
+
+.data-grid .ant-table-wrapper .ant-table-cell.sheet-warning {
+  background: var(--color-warning-band);
+}
+
 /*
  * A table that grows with its rows (`fill={false}`) has no rows of its own to scroll: whatever holds
  * it does (a dialog's list, the row of a list that opens). `contain` there stopped the mouse wheel

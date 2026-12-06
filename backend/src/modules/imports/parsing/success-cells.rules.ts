@@ -80,9 +80,13 @@ export function parsePercent(cell: Cell | undefined): number | null {
 /**
  * IMP-8: `dd/mm/yyyy hh:mm` in Vietnam time, or an ISO timestamp with its zone. Returns an ISO
  * string, so staged rows stay plain JSON. Decided 03/12/2026: a date alone (`dd/mm/yyyy`, as the
- * client file writes "Thời gian đăng ký eKYC") is that day at 00:00.
+ * client file writes "Thời gian đăng ký eKYC") is that day at 00:00; decided 07/12/2026: so is a
+ * two-digit year (`23/9/26 08:11`), read as 20yy.
  */
 export function parseDateTime(value: string): string | null {
+  // Decided 07/12/2026: the client file writes "23/9/26 08:11", a two-digit year of this century
+  const short = /^(\d{1,2}\/\d{1,2}\/)(\d{2})(\s.*)?$/.exec(value.trim());
+  if (short) return parseDateTime(`${short[1]}20${short[2]}${short[3] ?? ''}`);
   if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(value.trim()))
     return parseDateTime(`${value.trim()} 00:00`);
   const local =
@@ -276,8 +280,11 @@ function readSuccessCell(
       break;
     }
     case 'phone': {
-      // IMP-32: an optional column; a number that cannot be read is left out, not fatal
-      const parsed = parsePhone(text);
+      // IMP-32: an optional column; a number that cannot be read is left out, not fatal. Decided
+      // 07/12/2026: a mobile number Excel stored as a number lost its leading 0 (912345678)
+      const parsed =
+        parsePhone(text) ??
+        (/^[35789]\d{8}$/.test(text) ? parsePhone(`0${text}`) : null);
       if (parsed) values[column.field] = parsed;
       else
         issues.push({

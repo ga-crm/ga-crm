@@ -47,7 +47,7 @@ export function ImportsPage() {
               rows={imports.data.items}
               rowKey="id"
               loading={imports.isPlaceholderData}
-              minWidth={1110}
+              minWidth={1150}
               columns={[
                 {
                   key: 'fileName',
@@ -68,7 +68,8 @@ export function ImportsPage() {
                 {
                   key: 'status',
                   title: t('imports.sheetStatus'),
-                  width: 160,
+                  // Wide enough for "Đã kiểm tra, chưa ghi" in full (06/12/2026)
+                  width: 200,
                   render: (_value, item) => <Badge tone={STATUS_TONES[item.status]}>{tDynamic(`imports.status.${item.status}`, item.status)}</Badge>,
                 },
                 {
