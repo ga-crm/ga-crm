@@ -522,6 +522,15 @@ body {
   scrollbar-color: auto;
 }
 
+/*
+ * A table that grows with its rows (`fill={false}`) has no rows of its own to scroll: whatever holds
+ * it does (a dialog's list, the row of a list that opens). `contain` there stopped the mouse wheel
+ * from reaching that box, so the list could not be scrolled over the table (decided 04/12/2026).
+ */
+.data-grid:not(.is-fill) .ant-table-content {
+  overscroll-behavior-y: auto;
+}
+
 /* The horizontal bar runs only under the columns that scroll: fixed columns stay put (DataTable measures them) */
 .data-grid .ant-table-body::-webkit-scrollbar-track:horizontal,
 .data-grid .ant-table-content::-webkit-scrollbar-track:horizontal {
