@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { ApiException, ErrorCode, notFound } from '../../../common/errors.js';
 import { isId } from '../../../common/pagination.js';
-import { Role } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 import { ObjectStorage } from '../../../core/storage/object-storage.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
@@ -24,6 +23,7 @@ import {
   storageUsed,
 } from './chat-files.queries.js';
 import type { ChatFileInfo, UploadedFile } from './chat-files.types.js';
+import { runsGa } from '../../access/access.api.js';
 
 const MB = 1024 * 1024;
 
@@ -146,7 +146,7 @@ export class ChatFilesService {
     const allowed = sent
       ? (row.joined_seq !== null &&
           Number(row.message_seq) > Number(row.joined_seq)) ||
-        actor.roles.includes(Role.GAD)
+        runsGa(actor)
       : row.uploader_id === actor.id;
     if (!allowed) throw notFound();
     return {

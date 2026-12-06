@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { hasRole } from '../auth/access'
+import { runsGa } from '../auth/access'
 import { useContactDeadlineHours, useMe } from '../auth/useMe'
 import { t } from '../i18n'
 import { normalizeName } from '../lib/agentTree'
@@ -30,7 +30,8 @@ export function LeadAssignDialog({
   const deadlineHours = useContactDeadlineHours()
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<string | null>(null)
-  const director = hasRole(useMe().data, 'GAD')
+  // Decided 04/12/2026: Admin assigns outright too
+  const director = runsGa(useMe().data)
   const assignees = useQuery({ ...queries.leadAssignees(), enabled: open })
 
   const shown = useMemo(() => {

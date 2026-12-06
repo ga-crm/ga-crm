@@ -59,6 +59,35 @@ export function ProvincePicker(props: PickerProps) {
   return <PlacePicker {...props} unit="province" places={provinces.data?.items ?? []} loading={provinces.isPending} failed={provinces.isError} />
 }
 
+/** A province as written anywhere: no marks, any case, with or without "Tỉnh", "Thành phố" or "TP.". */
+const provinceKey = (text: string) =>
+  normalizeName(text.replace(/[.,]/g, ' '))
+    .replace(/^(THANH PHO|TINH|TP)\s+/, '')
+    .trim()
+
+/**
+ * Decided 07/12/2026: a client's "Tỉnh/ Thành phố", kept as text as the client file writes it. The
+ * picker offers the 34 provinces and gives back the official name; a stored name it does not know
+ * (an old province) still shows as written until someone picks another.
+ */
+export function ProvinceNamePicker({ value, onChange, ...props }: Omit<PickerProps, 'value' | 'onChange'> & { value: string; onChange: (name: string) => void }) {
+  const provinces = useQuery(queries.provinces())
+  const places = provinces.data?.items ?? []
+  const known = value ? places.find((place) => provinceKey(place.fullName) === provinceKey(value) || provinceKey(place.name) === provinceKey(value)) : undefined
+  const shown = known ? places : value ? [...places, { code: value, name: value, fullName: value }] : places
+  return (
+    <PlacePicker
+      {...props}
+      unit="province"
+      places={shown}
+      loading={provinces.isPending}
+      failed={provinces.isError}
+      value={known?.code ?? value}
+      onChange={(code) => onChange(places.find((place) => place.code === code)?.fullName ?? (code === value ? value : ''))}
+    />
+  )
+}
+
 /** A commune, ward or special zone of `provinceCode`; disabled until a province is chosen. */
 export function WardPicker({ provinceCode, ...props }: PickerProps & { provinceCode: string }) {
   const wards = useQuery({ ...queries.wards(provinceCode), enabled: !!provinceCode })

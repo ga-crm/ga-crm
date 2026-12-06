@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Columns3 } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../i18n'
+import { sheetLabel } from '../lib/importLabels'
 import { readWorkbook } from '../lib/spreadsheet'
 import { templateSheets } from '../lib/templatePreview'
 import type { TemplateColumnPreview } from '../lib/templatePreview'
@@ -43,7 +44,7 @@ export function TemplatePreview({ url: fileUrl }: { url: string }) {
           {preview.isError && <Alert>{t('imports.templatePreviewFailed')}</Alert>}
           {sheet && (
             <div className="flex flex-col gap-3">
-              {sheets.length > 1 && <Segmented label={t('imports.templateSheet')} value={sheet.name} options={sheets.map((item) => ({ value: item.name, label: item.name }))} onValueChange={setChosen} className="flex-wrap" />}
+              {sheets.length > 1 && <Segmented label={t('imports.templateSheet')} value={sheet.name} options={sheets.map((item) => ({ value: item.name, label: sheetLabel(item.name) }))} onValueChange={setChosen} className="flex-wrap" />}
               <p className="text-caption text-ink-meta">{t('imports.templateColumnCount', { count: sheet.columns.length, row: sheet.headerRow })}</p>
               {/* A list inside a modal keeps a fixed height and scrolls on its own */}
               <div className="h-[min(48dvh,420px)] overflow-y-auto">

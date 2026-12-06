@@ -15,7 +15,7 @@ function isCalendarDate(value: unknown): value is string {
   );
 }
 
-const todayInVietnam = () =>
+export const todayInVietnam = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
     new Date(),
   );

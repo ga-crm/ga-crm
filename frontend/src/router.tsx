@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import { hasPermission, hasRole } from './auth/access'
+import { hasPermission, hasRole, runsGa } from './auth/access'
 import { Allow, RequireAuth } from './auth/guards'
 import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
@@ -77,16 +77,17 @@ export const router = createBrowserRouter([
                   { path: 'imports/new', element: <Navigate to="/imports" replace /> },
                   // Decided 30/11/2026: one screen per kind of data, and no two import the same data
                   { path: 'clients/import', lazy: screen(pages.clientImport, canImport) },
+                  { path: 'clients/import/sheet/:key', lazy: screen(pages.importSheet, canImport) },
                   { path: 'agents/import', lazy: screen(pages.agentImport, canImport) },
                   { path: 'activities/import', lazy: screen(pages.activityImport, canImport) },
                   { path: 'imports/:id', lazy: screen(pages.importDetail, canReadImports) },
                   { path: 'users', lazy: screen(pages.users, (me) => hasPermission(me, 'users.manage')) },
                   { path: 'chat', lazy: screen(pages.chat, (me) => !!me.tenant) },
-                  { path: 'chat/review', lazy: screen(pages.chatReview, (me) => hasRole(me, 'GAD')) },
+                  { path: 'chat/review', lazy: screen(pages.chatReview, runsGa) },
                   // Decided 27/11/2026: the director decides; whoever may ask follows their requests
                   { path: 'assignment-requests', lazy: screen(pages.assignmentRequests, canSeeAssignments) },
                   { path: 'users/activity', lazy: screen(pages.userActivity, (me) => !!me.tenant && hasPermission(me, 'users.manage')) },
-                  { path: 'permissions', lazy: screen(pages.permissions, (me) => hasRole(me, 'GAD')) },
+                  { path: 'permissions', lazy: screen(pages.permissions, runsGa) },
                   // Section 16.8: GAD edits, Admin reads (section 4.3)
                   { path: 'catalog', lazy: screen(pages.catalog, canSeeCatalog) },
                   // Decided 29/11/2026: the director adds lead sources here; Admin reads them

@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { Controller, useFieldArray, useForm } from 'react-hook-form'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 import { z } from 'zod'
-import { hasRole } from '../auth/access'
+import { runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { t } from '../i18n'
 import { api, ApiError, errorMessage } from '../lib/api'
@@ -16,10 +17,15 @@ import { optionalBirthDate, optionalDate, optionalEmail, optionalText, requiredT
 import { ProductPicker } from './ProductPicker'
 import { Button, DialogForm, Field, IconButton, Input, Select, Textarea, WIDE_FORM_GRID } from './ui'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
+import { ProvinceNamePicker } from './PlacePicker'
 
 const money = z.string().trim().regex(/^\d*$/, t('validation.money'))
 // POL-2: exactly 9 digits, kept as a string so leading zeros stay
 const policyNo = z.string().trim().regex(/^\d{9}$/, t('errors.invalid_policy_no'))
+// MAN-2 (decided 07/12/2026): the Success "Mã Khách Hàng", 10 digits kept as text; required on
+// create, and never removed once a client has one
+const successCode = z.string().trim().regex(/^(\d{10})?$/, t('errors.invalid_client_code'))
+const requiredSuccessCode = z.string().trim().min(1, t('validation.required')).regex(/^\d{10}$/, t('errors.invalid_client_code'))
 const POLICY_ROLES = ['PO', 'LI', 'BEN'] as const satisfies readonly PolicyRole[]
 const yesNoUnknown = z.enum(['', 'yes', 'no'])
 
@@ -64,12 +70,17 @@ type PolicyValues = z.infer<typeof policySchema>
 
 const clientSchema = z.object({
   name: requiredText(200),
+  successCode,
   phone: optionalText(30),
   // Decided 03/12/2026: the client file's contact data and care note
   email: optionalEmail,
   homePhone: optionalText(30),
   address: optionalText(500),
   careInfo: optionalText(4000),
+  // Decided 07/12/2026: the client file's "Tỉnh/ Thành Phố", "Sử dụng D-Connect" and eKYC time
+  province: optionalText(100),
+  usesDconnect: yesNoUnknown,
+  ekycRegisteredAt: z.string(),
   tier: z.string(),
   dob: optionalBirthDate,
   gender: z.string(),
@@ -81,11 +92,27 @@ const clientSchema = z.object({
 type ClientValues = z.infer<typeof clientSchema>
 
 // MAN-1 [25/11/2026]: a client is added on a policy, by its number and the role they hold there
-const createSchema = clientSchema.extend({
-  policyNo,
-  role: z.string().min(1, t('validation.required')),
-  agentCode: z.string(),
-})
+const createSchema = clientSchema
+  .extend({
+    policyNo,
+    role: z.string().min(1, t('validation.required')),
+    agentCode: z.string(),
+    // Decided 07/12/2026: the policy columns of the client file, entered with the client
+    policyInsured: optionalText(200),
+    policyStatus: optionalText(100),
+    policyEffective: optionalDate,
+    policyMaturity: optionalDate,
+    policyFrequency: z.string(),
+    policyPlanned: money,
+    policyBase: money,
+    policyUnpaid: money,
+    policyApl: money,
+    policyBeneficiary: yesNoUnknown,
+  })
+  // Decided 07/12/2026: the client code identifies the client; the policy holder must have one
+  .superRefine((values, ctx) => {
+    if (values.role === 'PO' && !values.successCode.trim()) ctx.addIssue({ code: 'custom', path: ['successCode'], message: t('validation.required') })
+  })
 type CreateValues = z.infer<typeof createSchema>
 
 const emptyProduct = (): PolicyValues['products'][number] => ({
@@ -124,11 +151,15 @@ const emptyPolicy = (): PolicyValues => ({
 })
 const emptyClient = (): ClientValues => ({
   name: '',
+  successCode: '',
   phone: '',
   email: '',
   homePhone: '',
   address: '',
   careInfo: '',
+  province: '',
+  usesDconnect: '',
+  ekycRegisteredAt: '',
   tier: '',
   dob: '',
   gender: '',
@@ -141,6 +172,14 @@ const emptyClient = (): ClientValues => ({
 const num = (value: string) => (value === '' ? undefined : Number(value))
 const bool = (value: string) => (value === '' ? undefined : value === 'yes')
 const text = (value: string) => value.trim() || undefined
+/** A moment as `<input type="datetime-local">` takes it, in Vietnam time (DATA-2). */
+const localMoment = (value: string | null) => {
+  if (!value) return ''
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value)).map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+}
+/** Back from the input, read as Vietnam time. */
+const moment = (value: string) => (value ? new Date(`${value}:00+07:00`).toISOString() : undefined)
 const choice = (value: boolean | null) => (value === null ? '' : value ? 'yes' : 'no')
 
 /** POL-2 + PRD-1: the body the API takes for a policy; a blank field is left out. */
@@ -194,81 +233,122 @@ function YesNoSelect({ id, label, register }: { id: string; label: string; regis
 /** A stored gender the form does not offer, such as free text from an old Success file. */
 const oddGender = (value: string | null | undefined): string | null => (value && !(GENDERS as readonly string[]).includes(value) ? value : null)
 
-const CONTACT_FIELDS = ['phone', 'email', 'homePhone', 'address'] as const
+/** PDP-3: fields only the client's own agent reads; the care note too since 06/12/2026. */
+const CONTACT_FIELDS = ['phone', 'email', 'homePhone', 'address', 'careInfo'] as const
 /** How the API writes contact data the viewer may not see (PDP-3). */
 const MASKED = '**********'
 
-function ClientFields({ register, errors, prefix = 'client', storedGender, masked = [] }: { register: UseFormRegister<ClientValues>; errors: FieldErrors<ClientValues>; prefix?: string; storedGender?: string | null; /** Contact fields shown masked: read only (PDP-3). */ masked?: readonly (typeof CONTACT_FIELDS)[number][] }) {
+/** MAN-2 (decided 07/12/2026): "Mã khách hàng", the Success client code. */
+function SuccessCodeField({ register, error, id, required }: { register: UseFormRegister<ClientValues>; error?: string; id: string; required: boolean }) {
+  return (
+    <Field label={t('clients.successCode')} htmlFor={id} required={required} error={error} hint={t('clients.successCodeHint')}>
+      <Input id={id} inputMode="numeric" maxLength={10} placeholder={t('placeholder.successCode')} aria-invalid={!!error} {...register('successCode')} />
+    </Field>
+  )
+}
+
+/** A titled group of the client form; a thin rule under the title separates the groups. */
+function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-3 first:mt-0">
+      <h3 className="mb-3 border-b border-band pb-1.5 text-caption font-medium text-ink">{title}</h3>
+      <div className={WIDE_FORM_GRID}>{children}</div>
+    </section>
+  )
+}
+
+function ClientFields({ register, control, errors, prefix = 'client', storedGender, masked = [], codeRequired }: { register: UseFormRegister<ClientValues>; control: Control<ClientValues>; errors: FieldErrors<ClientValues>; prefix?: string; storedGender?: string | null; /** Contact fields shown masked: read only (PDP-3). */ masked?: readonly (typeof CONTACT_FIELDS)[number][]; /** Shows "Mã khách hàng" here (edit); the create form puts it beside the policy. */ codeRequired?: boolean }) {
   const extraGender = oddGender(storedGender)
   const reg = register as unknown as UseFormRegister<Record<string, string>>
   return (
-    <div className={WIDE_FORM_GRID}>
-      <Field label={t('clients.name')} htmlFor={`${prefix}-name`} required error={errors.name?.message}>
-        <Input id={`${prefix}-name`} placeholder={t('placeholder.name')} aria-invalid={!!errors.name} {...register('name')} />
-      </Field>
-      <Field label={t('clients.phone')} htmlFor={`${prefix}-phone`} error={errors.phone?.message} hint={masked.includes('phone') ? t('clients.contactHidden') : t('clients.phoneKept')}>
-        <Input id={`${prefix}-phone`} placeholder={t('agents.phonePlaceholder')} inputMode="tel" readOnly={masked.includes('phone')} aria-invalid={!!errors.phone} {...register('phone')} />
-      </Field>
-      <Field label={t('clients.email')} htmlFor={`${prefix}-email`} error={errors.email?.message} hint={masked.includes('email') ? t('clients.contactHidden') : undefined}>
-        <Input id={`${prefix}-email`} type={masked.includes('email') ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={masked.includes('email')} aria-invalid={!!errors.email} {...register('email')} />
-      </Field>
-      <Field label={t('clients.homePhone')} htmlFor={`${prefix}-home-phone`} error={errors.homePhone?.message} hint={masked.includes('homePhone') ? t('clients.contactHidden') : undefined}>
-        <Input id={`${prefix}-home-phone`} placeholder={t('placeholder.homePhone')} inputMode="tel" readOnly={masked.includes('homePhone')} aria-invalid={!!errors.homePhone} {...register('homePhone')} />
-      </Field>
-      <Field label={t('clients.tier')} htmlFor={`${prefix}-tier`}>
-        <Select id={`${prefix}-tier`} {...register('tier')}>
-          <option value="">{t('clients.none')}</option>
-          {CLIENT_TIERS.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t('clients.dob')} htmlFor={`${prefix}-dob`} error={errors.dob?.message}>
-        <Input id={`${prefix}-dob`} type="date" aria-invalid={!!errors.dob} {...register('dob')} />
-      </Field>
-      <Field label={t('clients.gender')} htmlFor={`${prefix}-gender`}>
-        <Select id={`${prefix}-gender`} {...register('gender')}>
-          <option value="">{t('clients.none')}</option>
-          {GENDERS.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-          {/* Shown as stored, so the select does not pretend it is blank */}
-          {extraGender && <option value={extraGender}>{extraGender}</option>}
-        </Select>
-      </Field>
-      <Field label={t('clients.marital')} htmlFor={`${prefix}-marital`}>
-        <Select id={`${prefix}-marital`} {...register('maritalStatus')}>
-          <option value="">{t('clients.none')}</option>
-          {MARITAL_STATUSES.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </Select>
-      </Field>
-      {SHOW_SUCCESS_FLAGS && (
-        <Field label={t('clients.loyalty')} htmlFor={`${prefix}-loyalty`} error={errors.loyaltyPoints?.message}>
-          <Input id={`${prefix}-loyalty`} inputMode="numeric" placeholder="0" aria-invalid={!!errors.loyaltyPoints} {...register('loyaltyPoints')} />
+    <>
+      <FormSection title={t('clients.sectionPerson')}>
+        {codeRequired !== undefined && <SuccessCodeField register={register} error={errors.successCode?.message} id={`${prefix}-success-code`} required={codeRequired} />}
+        <Field label={t('clients.name')} htmlFor={`${prefix}-name`} required error={errors.name?.message}>
+          <Input id={`${prefix}-name`} placeholder={t('placeholder.name')} aria-invalid={!!errors.name} {...register('name')} />
         </Field>
-      )}
-      <Field label={t('clients.ekyc')} htmlFor={`${prefix}-ekyc`}>
-        <YesNoSelect id={`${prefix}-ekyc`} label={t('clients.ekyc')} register={reg('ekycRegistered')} />
-      </Field>
-      {/* PDP-1: only whether it was updated */}
-      {SHOW_SUCCESS_FLAGS && (
-        <Field label={t('clients.idUpdated')} htmlFor={`${prefix}-id`} hint={t('clients.idUpdatedHint')}>
-          <YesNoSelect id={`${prefix}-id`} label={t('clients.idUpdated')} register={reg('idUpdated')} />
+        <Field label={t('clients.dob')} htmlFor={`${prefix}-dob`} error={errors.dob?.message}>
+          <Input id={`${prefix}-dob`} type="date" aria-invalid={!!errors.dob} {...register('dob')} />
         </Field>
-      )}
-      <div className="sm:col-span-2 md:col-span-3">
-        <Field label={t('clients.address')} htmlFor={`${prefix}-address`} error={errors.address?.message} hint={masked.includes('address') ? t('clients.contactHidden') : undefined}>
-          <Input id={`${prefix}-address`} placeholder={t('placeholder.address')} readOnly={masked.includes('address')} aria-invalid={!!errors.address} {...register('address')} />
+        <Field label={t('clients.gender')} htmlFor={`${prefix}-gender`}>
+          <Select id={`${prefix}-gender`} {...register('gender')}>
+            <option value="">{t('clients.none')}</option>
+            {GENDERS.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+            {/* Shown as stored, so the select does not pretend it is blank */}
+            {extraGender && <option value={extraGender}>{extraGender}</option>}
+          </Select>
         </Field>
-      </div>
-      <div className="sm:col-span-2 md:col-span-3">
-        <Field label={t('clients.careInfo')} htmlFor={`${prefix}-care-info`} error={errors.careInfo?.message} hint={t('clients.careInfoHint')}>
-          <Textarea id={`${prefix}-care-info`} rows={3} maxLength={4000} placeholder={t('placeholder.careInfo')} aria-invalid={!!errors.careInfo} {...register('careInfo')} />
+        <Field label={t('clients.province')} htmlFor={`${prefix}-province`} error={errors.province?.message}>
+          {/* Decided 07/12/2026: the 34 provinces of the geo API, kept by their official name */}
+          <Controller
+            control={control}
+            name="province"
+            render={({ field }) => (
+              <ProvinceNamePicker id={`${prefix}-province`} label={t('clients.province')} value={field.value} onChange={field.onChange} onBlur={field.onBlur} ref={field.ref} invalid={!!errors.province} emptyLabel={t('clients.none')} />
+            )}
+          />
         </Field>
-      </div>
-    </div>
+        <Field label={t('clients.tier')} htmlFor={`${prefix}-tier`}>
+          <Select id={`${prefix}-tier`} {...register('tier')}>
+            <option value="">{t('clients.none')}</option>
+            {CLIENT_TIERS.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('clients.marital')} htmlFor={`${prefix}-marital`}>
+          <Select id={`${prefix}-marital`} {...register('maritalStatus')}>
+            <option value="">{t('clients.none')}</option>
+            {MARITAL_STATUSES.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('clients.dconnect')} htmlFor={`${prefix}-dconnect`}>
+          <YesNoSelect id={`${prefix}-dconnect`} label={t('clients.dconnect')} register={reg('usesDconnect')} />
+        </Field>
+        <Field label={t('clients.ekyc')} htmlFor={`${prefix}-ekyc`}>
+          <YesNoSelect id={`${prefix}-ekyc`} label={t('clients.ekyc')} register={reg('ekycRegistered')} />
+        </Field>
+        <Field label={t('clients.ekycAt')} htmlFor={`${prefix}-ekyc-at`}>
+          <Input id={`${prefix}-ekyc-at`} type="datetime-local" {...register('ekycRegisteredAt')} />
+        </Field>
+        {SHOW_SUCCESS_FLAGS && (
+          <Field label={t('clients.loyalty')} htmlFor={`${prefix}-loyalty`} error={errors.loyaltyPoints?.message}>
+            <Input id={`${prefix}-loyalty`} inputMode="numeric" placeholder="0" aria-invalid={!!errors.loyaltyPoints} {...register('loyaltyPoints')} />
+          </Field>
+        )}
+        {/* PDP-1: only whether it was updated */}
+        {SHOW_SUCCESS_FLAGS && (
+          <Field label={t('clients.idUpdated')} htmlFor={`${prefix}-id`} hint={t('clients.idUpdatedHint')}>
+            <YesNoSelect id={`${prefix}-id`} label={t('clients.idUpdated')} register={reg('idUpdated')} />
+          </Field>
+        )}
+      </FormSection>
+      <FormSection title={t('clients.sectionContact')}>
+        <Field label={t('clients.phone')} htmlFor={`${prefix}-phone`} error={errors.phone?.message} hint={masked.includes('phone') ? t('clients.contactHidden') : t('clients.phoneKept')}>
+          <Input id={`${prefix}-phone`} placeholder={t('agents.phonePlaceholder')} inputMode="tel" readOnly={masked.includes('phone')} aria-invalid={!!errors.phone} {...register('phone')} />
+        </Field>
+        <Field label={t('clients.email')} htmlFor={`${prefix}-email`} error={errors.email?.message} hint={masked.includes('email') ? t('clients.contactHidden') : undefined}>
+          <Input id={`${prefix}-email`} type={masked.includes('email') ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={masked.includes('email')} aria-invalid={!!errors.email} {...register('email')} />
+        </Field>
+        <Field label={t('clients.homePhone')} htmlFor={`${prefix}-home-phone`} error={errors.homePhone?.message} hint={masked.includes('homePhone') ? t('clients.contactHidden') : undefined}>
+          <Input id={`${prefix}-home-phone`} placeholder={t('placeholder.homePhone')} inputMode="tel" readOnly={masked.includes('homePhone')} aria-invalid={!!errors.homePhone} {...register('homePhone')} />
+        </Field>
+        <div className="sm:col-span-2 md:col-span-3">
+          <Field label={t('clients.address')} htmlFor={`${prefix}-address`} error={errors.address?.message} hint={masked.includes('address') ? t('clients.contactHidden') : undefined}>
+            <Input id={`${prefix}-address`} placeholder={t('placeholder.address')} readOnly={masked.includes('address')} aria-invalid={!!errors.address} {...register('address')} />
+          </Field>
+        </div>
+        <div className="sm:col-span-2 md:col-span-3">
+          <Field label={t('clients.careInfo')} htmlFor={`${prefix}-care-info`} error={errors.careInfo?.message} hint={masked.includes('careInfo') ? t('clients.contactHidden') : t('clients.careInfoHint')}>
+            <Textarea id={`${prefix}-care-info`} rows={3} maxLength={4000} placeholder={t('placeholder.careInfo')} readOnly={masked.includes('careInfo')} aria-invalid={!!errors.careInfo} {...register('careInfo')} />
+          </Field>
+        </div>
+      </FormSection>
+    </>
   )
 }
 
@@ -457,8 +537,30 @@ const CLIENT_ERRORS = {
   holder_exists: 'role',
   person_on_policy: 'name',
   invalid_phone: 'phone',
+  invalid_client_code: 'successCode',
+  client_code_exists: 'successCode',
   agent_required: 'agentCode',
   agent_not_found: 'agentCode',
+}
+
+/**
+ * Decided 07/12/2026: the policy columns of the client file typed with the client; left out when
+ * none is filled. A new number starts its policy with them; a stored one takes only what it lacks.
+ */
+function policyDetails(values: CreateValues) {
+  const details = {
+    insuredName: text(values.policyInsured),
+    status: text(values.policyStatus),
+    effectiveDate: text(values.policyEffective),
+    maturityDate: text(values.policyMaturity),
+    premiumFrequency: text(values.policyFrequency),
+    plannedPremiumVnd: num(values.policyPlanned),
+    basePremiumVnd: num(values.policyBase),
+    unpaidPremiumVnd: num(values.policyUnpaid),
+    aplDebtVnd: num(values.policyApl),
+    hasBeneficiary: bool(values.policyBeneficiary),
+  }
+  return Object.values(details).some((value) => value !== undefined) ? details : undefined
 }
 
 /** MAN-1 to MAN-5 + section 16.6: "Thêm khách hàng", on a policy given by its number; the policy's details come later. */
@@ -467,14 +569,31 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
   const queryClient = useQueryClient()
   // MAN-3: managers and GAD pick the agent from the tree (AGT-9); a FC's client is theirs
   // Changed 27/11/2026: only the GA director gives a new client to another agent
-  const picksAgent = hasRole(me, 'GAD')
+  const picksAgent = runsGa(me)
   const tree = useQuery({ ...queries.agentTree(), enabled: picksAgent })
   const form = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
     mode: 'onTouched',
-    defaultValues: { ...emptyClient(), policyNo: '', role: '', agentCode: me?.user.agentCode ?? '' },
+    defaultValues: {
+      ...emptyClient(),
+      policyNo: '',
+      role: '',
+      agentCode: me?.user.agentCode ?? '',
+      policyInsured: '',
+      policyStatus: '',
+      policyEffective: '',
+      policyMaturity: '',
+      policyFrequency: '',
+      policyPlanned: '',
+      policyBase: '',
+      policyUnpaid: '',
+      policyApl: '',
+      policyBeneficiary: '',
+    },
   })
   const { errors } = form.formState
+  // Decided 07/12/2026: the policy holder must carry a client code
+  const role = useWatch({ control: form.control, name: 'role' })
   const save = useMutation({
     mutationFn: (values: CreateValues) =>
       api.post<{ id: string }>('/clients', {
@@ -482,6 +601,7 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
         role: values.role as PolicyRole,
         ...clientBody(values, false),
         agentCode: text(values.agentCode),
+        policy: policyDetails(values),
       }),
     onSuccess: async ({ id }, values) => {
       await queryClient.invalidateQueries({ queryKey: keys.clients })
@@ -495,7 +615,7 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
   return (
     <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('clients.saveClient')} pending={save.isPending} error={formError}>
       <p className="mb-3 text-caption text-ink-meta">{t('clients.policyNoHint')}</p>
-      <div className={WIDE_FORM_GRID}>
+      <FormSection title={t('clients.sectionPolicy')}>
         <Field label={t('clients.policyNoLabel')} htmlFor="client-policy-no" required error={errors.policyNo?.message}>
           <Input id="client-policy-no" inputMode="numeric" maxLength={9} placeholder={t('placeholder.policyNo')} aria-invalid={!!errors.policyNo} {...form.register('policyNo')} />
         </Field>
@@ -509,7 +629,50 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
             ))}
           </Select>
         </Field>
-        {picksAgent && (
+        <SuccessCodeField register={form.register as never} error={errors.successCode?.message} id="client-success-code" required={role === 'PO'} />
+        {/* Decided 07/12/2026: the policy columns of the client file, in its order */}
+        <Field label={t('contracts.col.insured')} htmlFor="client-policy-insured" hint={t('clients.policyInsuredHint')} error={errors.policyInsured?.message}>
+          <Input id="client-policy-insured" placeholder={t('placeholder.name')} aria-invalid={!!errors.policyInsured} {...form.register('policyInsured')} />
+        </Field>
+        <Field label={t('contracts.col.status')} htmlFor="client-policy-status" error={errors.policyStatus?.message}>
+          <Input id="client-policy-status" placeholder={t('placeholder.policyStatus')} aria-invalid={!!errors.policyStatus} {...form.register('policyStatus')} />
+        </Field>
+        <Field label={t('contracts.col.frequency')} htmlFor="client-policy-frequency">
+          <Select id="client-policy-frequency" {...form.register('policyFrequency')}>
+            <option value="">{t('clients.none')}</option>
+            {PREMIUM_FREQUENCIES.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('contracts.col.effective')} htmlFor="client-policy-effective" error={errors.policyEffective?.message}>
+          <Input id="client-policy-effective" type="date" aria-invalid={!!errors.policyEffective} {...form.register('policyEffective')} />
+        </Field>
+        <Field label={t('contracts.col.maturity')} htmlFor="client-policy-maturity" error={errors.policyMaturity?.message}>
+          <Input id="client-policy-maturity" type="date" aria-invalid={!!errors.policyMaturity} {...form.register('policyMaturity')} />
+        </Field>
+        <Field label={t('contracts.col.split')} htmlFor="client-policy-split" hint={t('clients.policySplitHint')}>
+          <Input id="client-policy-split" value="100%" readOnly />
+        </Field>
+        <Field label={t('contracts.col.planned')} htmlFor="client-policy-planned" error={errors.policyPlanned?.message}>
+          <Input id="client-policy-planned" inputMode="numeric" placeholder={t('placeholder.money')} aria-invalid={!!errors.policyPlanned} {...form.register('policyPlanned')} />
+        </Field>
+        <Field label={t('contracts.col.base')} htmlFor="client-policy-base" error={errors.policyBase?.message}>
+          <Input id="client-policy-base" inputMode="numeric" placeholder={t('placeholder.money')} aria-invalid={!!errors.policyBase} {...form.register('policyBase')} />
+        </Field>
+        <Field label={t('contracts.col.unpaid')} htmlFor="client-policy-unpaid" error={errors.policyUnpaid?.message}>
+          <Input id="client-policy-unpaid" inputMode="numeric" placeholder={t('placeholder.money')} aria-invalid={!!errors.policyUnpaid} {...form.register('policyUnpaid')} />
+        </Field>
+        <Field label={t('contracts.col.apl')} htmlFor="client-policy-apl" error={errors.policyApl?.message}>
+          <Input id="client-policy-apl" inputMode="numeric" placeholder={t('placeholder.money')} aria-invalid={!!errors.policyApl} {...form.register('policyApl')} />
+        </Field>
+        <Field label={t('contracts.col.beneficiary')} htmlFor="client-policy-beneficiary">
+          <YesNoSelect id="client-policy-beneficiary" label={t('contracts.col.beneficiary')} register={(form.register as unknown as UseFormRegister<Record<string, string>>)('policyBeneficiary')} />
+        </Field>
+      </FormSection>
+      <ClientFields register={form.register as never} control={form.control as never} errors={errors as never} />
+      {picksAgent && (
+        <FormSection title={t('clients.sectionAgent')}>
           <Field label={t('clients.belongsTo')} htmlFor="client-agent" required={!me?.user.agentCode} error={errors.agentCode?.message}>
             <Select id="client-agent" aria-invalid={!!errors.agentCode} {...form.register('agentCode')}>
               <option value="">{me?.user.agentCode ? t('clients.belongsToMe') : t('clients.chooseAgent')}</option>
@@ -520,9 +683,8 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
               ))}
             </Select>
           </Field>
-        )}
-      </div>
-      <ClientFields register={form.register as never} errors={errors as never} />
+        </FormSection>
+      )}
     </DialogForm>
   )
 }
@@ -539,11 +701,16 @@ function clientBody(values: ClientValues, editing: boolean) {
   const clear = (value: unknown) => (value === undefined && editing ? null : value)
   return {
     name: values.name.trim(),
+    // Decided 07/12/2026: the code is never removed, so a blank one is left out
+    successCode: text(values.successCode),
     phone: clear(text(values.phone)),
     email: clear(text(values.email)),
     homePhone: clear(text(values.homePhone)),
     address: clear(text(values.address)),
     careInfo: clear(text(values.careInfo)),
+    province: clear(text(values.province)),
+    usesDconnect: clear(bool(values.usesDconnect)),
+    ekycRegisteredAt: clear(moment(values.ekycRegisteredAt)),
     tier: clear(text(values.tier)),
     dob: clear(text(values.dob)),
     gender: clear(text(values.gender)),
@@ -557,20 +724,28 @@ function clientBody(values: ClientValues, editing: boolean) {
   }
 }
 
+const EDIT_ERRORS = { invalid_phone: 'phone', invalid_client_code: 'successCode', client_code_exists: 'successCode' }
+
 /** MAN-6: "Sửa thông tin". */
 export function EditClientForm({ detail, onClose }: { detail: ClientDetail; onClose: () => void }) {
   const queryClient = useQueryClient()
   const { client } = detail
+  // A client that has a code keeps one; one from before 07/12/2026 without a code may get one later
+  const hasCode = !!client.successCode
   const form = useForm<ClientValues>({
-    resolver: zodResolver(clientSchema),
+    resolver: zodResolver(hasCode ? clientSchema.extend({ successCode: requiredSuccessCode }) : clientSchema),
     mode: 'onTouched',
     defaultValues: {
       name: client.name,
+      successCode: client.successCode ?? '',
       phone: client.phone ?? '',
       email: client.email ?? '',
       homePhone: client.homePhone ?? '',
       address: client.address ?? '',
       careInfo: client.careInfo ?? '',
+      province: client.province ?? '',
+      usesDconnect: choice(client.usesDconnect),
+      ekycRegisteredAt: localMoment(client.ekycRegisteredAt),
       tier: client.tier ?? '',
       dob: client.dob ?? '',
       gender: client.gender ?? '',
@@ -596,12 +771,12 @@ export function EditClientForm({ detail, onClose }: { detail: ClientDetail; onCl
       toast.success(t('toast.clientUpdated', { name: values.name }))
       onClose()
     },
-    onError: (error) => placeError(error, form.setError as never, { invalid_phone: 'phone' }),
+    onError: (error) => placeError(error, form.setError as never, EDIT_ERRORS),
   })
   return (
-    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !(save.error instanceof ApiError && save.error.code === 'invalid_phone') ? errorMessage(save.error) : undefined}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !(save.error instanceof ApiError && (save.error.issues?.length || EDIT_ERRORS[save.error.code as keyof typeof EDIT_ERRORS])) ? errorMessage(save.error) : undefined}>
       <p className="mb-3 text-caption text-ink-meta">{t('clients.editHint')}</p>
-      <ClientFields register={form.register} errors={form.formState.errors} prefix="edit-client" storedGender={client.gender} masked={CONTACT_FIELDS.filter((field) => client[field] === MASKED)} />
+      <ClientFields register={form.register} control={form.control} errors={form.formState.errors} prefix="edit-client" storedGender={client.gender} masked={CONTACT_FIELDS.filter((field) => client[field] === MASKED)} codeRequired={hasCode} />
     </DialogForm>
   )
 }

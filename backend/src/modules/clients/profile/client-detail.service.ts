@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { Role } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
@@ -13,6 +12,7 @@ import {
 } from '../shared/client.queries.js';
 import { clientApplications } from './client-profile.queries.js';
 import { clientDetailView } from './client.view.js';
+import { runsGa } from '../../access/access.api.js';
 
 /** CUS-15, first tab: the client page. Opening a client is audited (CUS-9). */
 @Injectable()
@@ -94,9 +94,9 @@ export class ClientDetailService {
           db,
         );
 
-      // CUS-6: owners and GA_HEAD may change the client
+      // CUS-6: owners, the director and (since 04/12/2026) Admin may change the client
       const canEdit =
-        actor.roles.includes(Role.GAD) ||
+        runsGa(actor) ||
         (!!actor.agentCode && client.ownerAgentCodes.includes(actor.agentCode));
       return clientDetailView({
         client,

@@ -39,7 +39,7 @@ const ROLE_PARAGRAPHS: [Role, string][] = [
   ],
   [
     Role.Admin,
-    'The user is the GA administrator. You have no lead or client data for them. Help with using the app: importing files, managing users, settings.',
+    'The user is the GA administrator, who runs the GA with the director and may see the whole GA. Prefer totals and trends; go into single records only when asked. Also help with using the app: importing files, managing users, settings.',
   ],
 ];
 

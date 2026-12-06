@@ -57,7 +57,8 @@ const BY_SCREEN: Record<Exclude<AiContext, 'GENERAL'>, QuickPrompt[]> = {
 }
 
 function groupOf(roles: readonly string[]): Group {
-  if (roles.includes('GAD')) return 'director'
+  // Decided 04/12/2026: Admin runs the GA with the director
+  if (roles.includes('GAD') || roles.includes('ADMIN')) return 'director'
   if (roles.includes('BM') || roles.includes('UM')) return 'manager'
   if (roles.includes('FC')) return 'agent'
   return 'admin'

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { hasRole } from '../auth/access'
+import { hasRole, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { Alert, Badge, Button, Card, ConfirmDialog, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, PageHeader, PickField, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
@@ -78,7 +78,8 @@ const tone = (status: AssignmentStatus) => (status === 'PENDING' ? 'warning' : s
  */
 export function AssignmentRequestsPage() {
   const { data: me } = useMe()
-  const director = hasRole(me, 'GAD')
+  // Decided 04/12/2026: the director and Admin decide every request
+  const director = runsGa(me)
   // Decided 29/11/2026: Admin answers requests for a supporter too
   const supportDecider = director || hasRole(me, 'ADMIN')
   const [picking, setPicking] = useState<AssignmentRequest | null>(null)

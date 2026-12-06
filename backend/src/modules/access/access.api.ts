@@ -11,7 +11,10 @@ export {
 export {
   actorOf,
   DEFAULT_GRANTS,
+  DIRECTOR_ONLY_PERMISSIONS,
+  directsGa,
   resolvePermissions,
+  runsGa,
 } from './permissions/permissions.rules.js';
 export { resolveReach } from './reach/reach.rules.js';
 export { hasClientBook, seesPhoneOf } from './privacy/contact-privacy.rules.js';

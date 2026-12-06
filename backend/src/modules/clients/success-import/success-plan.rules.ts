@@ -169,21 +169,16 @@ function planClients(
   sheet: SheetResult,
   listed: Set<string>,
 ): void {
-  const { input, plan, touched, clientsOfMine } = ctx;
+  const { input, plan, touched } = ctx;
   const { uploader } = input;
   const link = clientsSheetLink(uploader);
   for (const row of input.clients) {
     const { clientCode } = row.data;
     const report = reporter(sheet, row.rowNo, clientCode);
     const existing = input.existingClients.get(clientCode);
+    // Decided 06/12/2026 (owner): a client someone else already holds is not refused; whoever imports
+    // it owns it too (both see its contact data)
     if (listed.has(clientCode)) report.error('duplicate_key', 'Mã Khách Hàng');
-    else if (
-      !uploader.tenantWide &&
-      existing &&
-      !existing.visibleAgentCodes.some((code) => uploader.scope.has(code)) &&
-      !clientsOfMine.has(clientCode)
-    )
-      report.error('client_out_of_scope', 'Mã Khách Hàng');
     listed.add(clientCode);
     if (report.rejected) continue;
 
@@ -222,18 +217,15 @@ function planClients(
   }
 }
 
-/** A FC's file is their own client book; anyone wider only gets to see the clients */
+/**
+ * Decided 06/12/2026 (owner): the clients of a file are the uploader's own, whoever uploads it (the
+ * GA director and Admin included); before, anyone wider than a FC only got to see them.
+ */
 function clientsSheetLink(
   uploader: SuccessUploader,
 ): { agentCode: string; source: LinkSource } | undefined {
   return uploader.agentCode
-    ? {
-        agentCode: uploader.agentCode,
-        source:
-          !uploader.tenantWide && uploader.reach === 'OWN'
-            ? 'CLIENTS_SHEET'
-            : 'CLIENTS_SHEET_SCOPE',
-      }
+    ? { agentCode: uploader.agentCode, source: 'CLIENTS_SHEET' }
     : undefined;
 }
 

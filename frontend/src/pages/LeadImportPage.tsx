@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
-import { Alert, Button, Container, Field, Input, Notice, PageHeader, Select, Spinner, LinkButton } from '../components/ui'
+import { Alert, Button, Container, Field, Notice, PageHeader, Select, Spinner, LinkButton } from '../components/ui'
 import { TemplatePreview } from '../components/TemplatePreview'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
@@ -23,7 +23,6 @@ const NOT_MAPPED = ''
 /** Decided 30/11/2026: sheets 01_ to 07_ are Success data, imported on their own screens, never as leads. */
 const isSuccessSheet = (sheet: { name: string }) => /^0[1-7]_/.test(sheet.name.trim())
 
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
 /** Section 16.5: file, sheet, header row, columns, agents, then upload and check. */
 export function LeadImportPage() {
@@ -38,7 +37,6 @@ export function LeadImportPage() {
   const [headerIndex, setHeaderIndex] = useState(0)
   const [mapping, setMapping] = useState<Record<string, number>>({})
   const [agentChoices, setAgentChoices] = useState<Record<string, string>>({})
-  const [snapshotDate, setSnapshotDate] = useState(today)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -113,7 +111,6 @@ export function LeadImportPage() {
     try {
       const plan = await api.post<ImportPlan>('/imports', {
         fileName,
-        snapshotDate,
         kind: 'LEADS',
         sheets: [{ name: sheet.name, headers }],
         mapping: {
@@ -247,9 +244,6 @@ export function LeadImportPage() {
                     ))}
                   </Select>
                 </Field>
-                <Field label={t('imports.snapshotDate')} htmlFor="lead-snapshot" required>
-                  <Input id="lead-snapshot" type="date" value={snapshotDate} disabled={running} onChange={(event) => setSnapshotDate(event.target.value)} />
-                </Field>
               </div>
             </section>
 
@@ -357,7 +351,7 @@ export function LeadImportPage() {
                   <p className="mt-1 text-caption text-ink-meta">{t('imports.progress', { done: progress.done, total: progress.total })}</p>
                 </div>
               )}
-              <Button disabled={missing.length > 0 || !snapshotDate || running} onClick={() => void run()}>
+              <Button disabled={missing.length > 0 || running} onClick={() => void run()}>
                 {running ? t('imports.checking') : t('imports.check')}
               </Button>
             </section>

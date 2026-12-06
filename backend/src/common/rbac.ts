@@ -31,9 +31,11 @@ export const TENANT_ROLES = [
  */
 export const AGENT_ROLES: readonly Role[] = TENANT_ROLES;
 
-/** PERM-1: roles editable in the permission matrix. The GA director is fixed and holds everything. */
+/**
+ * PERM-1: roles editable in the permission matrix. The GA director is fixed and holds everything;
+ * since 04/12/2026 Admin is fixed too and holds everything but the director's own setups.
+ */
 const CONFIGURABLE_ROLES = [
-  Role.Admin,
   Role.BM,
   Role.UM,
   Role.FC,
@@ -53,7 +55,7 @@ export enum Permission {
   LeadsImport = 'leads.import',
   /**
    * Open question 4 (decided 14/11/2026): line managers reassign leads among the agents of their own
-   * line. Granted to GAD, BM and UM by default.
+   * line. Decided 04/12/2026: no longer granted by default; the director and Admin assign leads.
    */
   LeadsAssignLine = 'leads.assign_line',
   CampaignsManage = 'campaigns.manage',

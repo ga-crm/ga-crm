@@ -3,7 +3,8 @@
 export const TENANT_ROLES = ['GAD', 'ADMIN', 'BM', 'UM', 'FC'] as const
 /** ROLE-2 as widened 29/11/2026: every role of a GA carries an agent code, its business code. */
 export const AGENT_ROLES: readonly string[] = ['GAD', 'ADMIN', 'BM', 'UM', 'FC']
-export const CONFIGURABLE_ROLES = ['ADMIN', 'BM', 'UM', 'FC'] as const
+/** PERM-1: the director and (since 04/12/2026) Admin are fixed, so the matrix edits only these. */
+export const CONFIGURABLE_ROLES = ['BM', 'UM', 'FC'] as const
 
 export type Role = (typeof TENANT_ROLES)[number] | 'PLATFORM_ADMIN'
 export type UserStatus = 'INVITED' | 'ACTIVE' | 'DISABLED' | 'ARCHIVED'
@@ -579,12 +580,15 @@ export interface ContractPolicy {
   premiumFrequency: string | null
   plannedPremiumVnd: number | null
   basePremiumVnd: number | null
+  unpaidPremiumVnd: number | null
+  aplDebtVnd: number | null
   hasBeneficiary: boolean | null
 }
 
-/** The policy owner's columns in the contract list (13-28 of the client file). */
+/** The policy owner's columns in the contract list (decided 07/12/2026: the client file's 24). */
 export interface ContractHolder {
   successCode: string | null
+  province: string | null
   /** PDP-3: masked unless the viewer looks after the client. */
   phone: string | null
   email: string | null
@@ -621,6 +625,8 @@ export interface ClientDetail {
     name: string
     /** Decided 03/12/2026: "Mã Khách Hàng" (Success). */
     successCode: string | null
+    /** Decided 07/12/2026: the client file's "Tỉnh/ Thành Phố". */
+    province: string | null
     /** PDP-3 (03/12/2026): contact data, masked unless the viewer looks after the client. */
     phone: string | null
     email: string | null
@@ -697,7 +703,8 @@ export const CLIENT_TIERS = ['Thân thiết', 'Bạc', 'Vàng', 'Kim Cương'] a
 export const PRODUCT_ROLES = ['Chính', 'Bổ trợ'] as const
 /** MAN-2 */
 export const GENDERS = ['Nam', 'Nữ'] as const
-export const MARITAL_STATUSES = ['Độc thân', 'Đã kết hôn', 'Ly hôn'] as const
+/** Decided 07/12/2026: as the insurer's client list writes them. */
+export const MARITAL_STATUSES = ['Độc thân', 'Đã kết hôn', 'Ly thân', 'Ly hôn', 'Góa'] as const
 export const PREMIUM_FREQUENCIES = ['Năm', 'Nửa năm', 'Quý', 'Tháng'] as const
 
 /** TENANT-5: a product of the shared catalogue, as everyone in a GA sees it. */

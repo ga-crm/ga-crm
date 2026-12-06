@@ -73,6 +73,8 @@ function acceptedPolicyRows(
       report.error('agent_not_found', 'Mã đại lý');
     else if (!inScope(input.uploader, agentCode))
       report.error('out_of_scope', 'Mã đại lý');
+    else if (heldByOthers(input, policyNo, agentCode))
+      report.error('policy_of_other_agent', 'Số HĐBH');
     seen.add(rowKey);
     if (report.rejected) continue;
     groups.set(policyNo, [...(groups.get(policyNo) ?? []), row]);
@@ -81,17 +83,50 @@ function acceptedPolicyRows(
 }
 
 /**
+ * Decided 06/12/2026 (owner): whoever imports a customer's data owns it, but a policy that other
+ * agents already hold stays theirs. An agent's own file (the uploader has an agent code) cannot join
+ * a stored policy whose current agents do not include them, so a policy number never hands one agent
+ * another's customer, phone included. A policy whose agents have all ended is free to take.
+ */
+function heldByOthers(
+  input: PlanContext['input'],
+  policyNo: string,
+  agentCode: string,
+): boolean {
+  if (!input.uploader.agentCode) return false;
+  const current = (input.existingPolicies.get(policyNo)?.agents ?? []).filter(
+    (agent) => !agent.endedAt,
+  );
+  return (
+    current.length > 0 &&
+    !current.some((agent) => agent.agentCode === agentCode)
+  );
+}
+
+/**
  * IMP-16: a GA file lists every agent and adds up to 100%; nobody may go over 100%. Decided
  * 03/12/2026: a contract list is one agent's file whoever uploads it, so it is never the full set.
+ * Decided 06/12/2026: a file that is not the full set keeps the stored agents it does not name, so
+ * their shares count towards the 100% too.
  */
 function checkSplits(
   uploader: SuccessUploader,
   agentFile: string | undefined,
   rows: readonly Row<ParsedPolicyRow>[],
+  existing: ExistingPolicy | undefined,
 ): { complete: boolean; invalid: boolean } {
   const wholeGa = uploader.tenantWide && !agentFile;
   const splits = rows.map((row) => row.data.splitPercent);
-  const total = splits.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const inFile = new Set(rows.map((row) => row.data.agentCode));
+  const kept = wholeGa
+    ? []
+    : (existing?.agents ?? []).filter(
+        (agent) => !agent.endedAt && !inFile.has(agent.agentCode),
+      );
+  const total = [
+    ...splits,
+    ...kept.map((agent) => agent.splitPercent),
+  ].reduce<number>((sum, value) => sum + (value ?? 0), 0);
   const allBlank = splits.every((value) => value === undefined);
   const complete =
     wholeGa &&
@@ -109,10 +144,12 @@ function planPolicy(
   rows: Row<ParsedPolicyRow>[],
 ): void {
   const { input } = ctx;
+  const existing = input.existingPolicies.get(policyNo);
   const { complete, invalid } = checkSplits(
     input.uploader,
     input.agentFile,
     rows,
+    existing,
   );
   if (invalid) {
     for (const row of rows)
@@ -120,7 +157,6 @@ function planPolicy(
     return;
   }
 
-  const existing = input.existingPolicies.get(policyNo);
   const first = rows[0].data;
   const state = policyStateOf(policyNo, existing);
   let changed = !existing;
@@ -128,7 +164,9 @@ function planPolicy(
   // IMP-18: the first row of a policy carries its fields
   if (applyPolicyFields(ctx, policyNo, state, existing, first)) changed = true;
   state.holderNameNorm = normalizeName(first.holderName);
-  state.insuredNameNorm = normalizeName(first.insuredName);
+  // Decided 07/12/2026: a blank insured name keeps the one stored
+  if (first.insuredName)
+    state.insuredNameNorm = normalizeName(first.insuredName);
 
   const before = agentsText(state.agents);
   joinAgents(state, rows, complete, input.now);

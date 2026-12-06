@@ -7,7 +7,7 @@ import {
   forbidden,
   notFound,
 } from '../../../common/errors.js';
-import { Permission, Role } from '../../../common/rbac.js';
+import { Permission } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
@@ -26,6 +26,7 @@ import { ClientLinksService } from '../shared/client-links.service.js';
 import { requestClientNames } from '../shared/client-lookups.queries.js';
 import type { AssignClientsDto } from './client-assignment.dto.js';
 import { lockSeenClients, setAgentLinks } from './client-assignment.queries.js';
+import { runsGa } from '../../access/access.api.js';
 
 /** ASG-1 to ASG-7: "Phân công khách hàng". */
 @Injectable()
@@ -56,9 +57,10 @@ export class ClientAssignmentService implements OnModuleInit {
     actor: Actor,
     dto: AssignClientsDto,
   ): Promise<{ assigned: number; requested: number; requestId?: string }> {
-    // ASG-1: GA_HEAD, or someone granted clients.assign; agents never assign, even their own
+    // ASG-1: the director or Admin (04/12/2026), or someone granted clients.assign; agents never
+    // assign, even their own
     if (
-      !actor.roles.includes(Role.GAD) &&
+      !runsGa(actor) &&
       !actor.permissions.includes(Permission.ClientsAssign)
     )
       throw forbidden();

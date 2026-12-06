@@ -6,9 +6,11 @@ import type { LucideIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClientAssignDialog } from '../components/ClientAssignDialog'
 import { CreateClientForm } from '../components/ClientForms'
-import { hasPermission, hasRole } from '../auth/access'
+import { hasPermission, hasRole, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
+import type { DataColumns } from '../components/DataTable'
+import { columnsWidth, fitTitles } from '../lib/columnTitles'
 import { TierBadge } from '../components/TierBadge'
 import { ContractList } from '../components/ContractList'
 import { Alert, Badge, Button, Card, Container, Dialog, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Segmented, Select, Spinner, TabBar, LinkButton } from '../components/ui'
@@ -28,16 +30,13 @@ import { pickerLabel, pickerRows } from '../lib/agentTree'
 /** The client, first in the row: their name, then the phone with a button that copies it. */
 function ClientCell({ client }: { client: ClientRow }) {
   return (
-    <>
-      <span className="flex min-w-0 items-center gap-1">
-        <Link to={`/clients/${client.id}`} title={client.name} className="truncate font-medium text-primary hover:underline">
-          {client.name}
-        </Link>
-        {/* Decided 30/11/2026: the verified check of the client's page, on the list too */}
-        {client.verified && <VerifiedMark size={16} />}
-      </span>
-      <PhoneLine phone={client.phone} name={client.name} />
-    </>
+    <span className="flex min-w-0 items-center gap-1">
+      <Link to={`/clients/${client.id}`} title={client.name} className="truncate font-medium text-primary hover:underline">
+        {client.name}
+      </Link>
+      {/* Decided 30/11/2026: the verified check of the client's page, on the list too */}
+      {client.verified && <VerifiedMark size={16} />}
+    </span>
   )
 }
 
@@ -100,9 +99,14 @@ export function ClientsPage() {
   const tier = url.oneOf('tier', CLIENT_TIERS)
   // CUS-14: "Khách hàng của" is hidden from a FC, whose book is only their own
   // Changed 27/11/2026: only who sees every client filters by owner
-  const canPickAgents = hasRole(me, 'GAD') || hasRole(me, 'ADMIN')
+  // Decided 06/12/2026 (owner): the GA director and Admin keep two books apart: "Data khách hàng của
+  // tôi" (the clients they imported or hold) and "Tổng data của GA" (everyone's). Contact data stays
+  // with whoever holds the client in both (PDP-3)
+  const runs = runsGa(me)
+  const mine = runs && url.oneOf('scope', ['all']) !== 'all'
+  const canPickAgents = runs && !mine
   const tree = useQuery({ ...queries.agentTree(), enabled: canPickAgents })
-  const agents = canPickAgents ? url.get('agents') : ''
+  const agents = mine ? 'MINE' : canPickAgents ? url.get('agents') : ''
 
   const signal = url.oneOf('signal', LIST_SIGNALS)
   // Decided 03/12/2026 (owner): the page opens on the client file's layout, a policy per row. The
@@ -141,6 +145,35 @@ export function ClientsPage() {
   // CUS-14: "nothing in this list" differs from "the GA has no clients yet"
   const emptyText = signal && !filtered ? t('clients.noSignalMatch') : agents === 'MINE' || (!canPickAgents && me?.user.agentCode && !filtered) ? t('clients.emptyMine') : filtered ? t('clients.noMatch') : t('clients.empty')
 
+  // Decided 07/12/2026 (owner): widths fit what each column holds; every title shows whole
+  const columns: DataColumns<ClientRow> = fitTitles([
+    { key: 'client', title: t('clients.client'), width: 240, fixed: 'left', render: (_value, client) => <ClientCell client={client} /> },
+    // Decided 07/12/2026 (owner): the phone in a column of its own (masked unless the viewer looks after the client)
+    { key: 'phone', title: t('clients.phone'), width: 170, render: (_value, client) => (client.phone ? <PhoneLine phone={client.phone} name={client.name} label={false} /> : <NotSet />) },
+    { key: 'policies', title: t('clients.policiesCol'), width: 140, render: (_value, client) => <PoliciesCell client={client} /> },
+    { key: 'tier', title: t('clients.tier'), width: 168, render: (_value, client) => (client.tier ? <TierBadge tier={client.tier} /> : <NotSet tag />) },
+    {
+      key: 'origin',
+      title: t('clients.originCol'),
+      width: 148,
+      render: (_value, client) => (client.manual ? <Badge tone="muted">{t('clients.badgeManual')}</Badge> : <Badge tone="info">{t('clients.badgeSuccess')}</Badge>),
+    },
+    { key: 'gender', title: t('clients.gender'), width: 144, className: 'whitespace-nowrap text-ink-meta', render: (_value, client) => client.gender || <NotSet /> },
+    { key: 'activePolicies', title: t('clients.activePolicies'), width: 120, align: 'right', className: 'tabular-nums', render: (_value, client) => client.activePolicies },
+    { key: 'nextDue', title: t('clients.nextDue'), width: 150, className: 'whitespace-nowrap', render: (_value, client) => showDate(client.nextDue) ?? <NotSet /> },
+    {
+      key: 'agents',
+      title: t('clients.agents'),
+      width: 230,
+      ellipsis: true,
+      render: (_value, client) => {
+        const names = client.agents.map((agent) => agent.name ?? agent.agentCode).join(', ')
+        return <span title={names}>{names || <NotSet>{t('leads.unassigned')}</NotSet>}</span>
+      },
+    },
+    { key: 'signal', title: t('clients.signalCol'), width: 200, render: (_value, client) => <SignalFlags client={client} /> },
+  ])
+
   return (
     <>
       <PageHeader
@@ -162,7 +195,21 @@ export function ClientsPage() {
           </span>
         }
       />
-      <Container className="flex-none pb-3">
+      <Container className="flex flex-none flex-wrap gap-2 pb-3">
+        {runs && (
+          <Segmented
+            label={t('clients.scopeLabel')}
+            value={mine ? 'mine' : 'all'}
+            options={[
+              { value: 'mine', label: t('clients.scopeMine') },
+              { value: 'all', label: t('clients.scopeAll') },
+            ]}
+            onValueChange={(next) => {
+              setSelected(new Set())
+              url.set({ scope: next === 'all' ? 'all' : null, page: null, agents: null, agent: null })
+            }}
+          />
+        )}
         <Segmented
           label={t('contracts.view')}
           value={byClient ? 'clients' : 'contracts'}
@@ -176,7 +223,7 @@ export function ClientsPage() {
           }}
         />
       </Container>
-      {!byClient && <ContractList />}
+      {!byClient && <ContractList ownerCode={mine ? (me?.user.agentCode ?? null) : undefined} />}
       {byClient && (
         <>
       <Container className="flex-none">
@@ -237,7 +284,7 @@ export function ClientsPage() {
               rows={items}
               rowKey="id"
               loading={clients.isPlaceholderData}
-              minWidth={1544}
+              minWidth={columnsWidth(columns, canAssign ? 44 : 0)}
               rowClassName={(client) => (selected.has(client.id) ? 'is-selected' : '')}
               rowSelection={
                 canAssign
@@ -251,31 +298,7 @@ export function ClientsPage() {
                     }
                   : undefined
               }
-              columns={[
-                { key: 'client', title: t('clients.client'), width: 260, fixed: 'left', render: (_value, client) => <ClientCell client={client} /> },
-                { key: 'policies', title: t('clients.policiesCol'), width: 260, render: (_value, client) => <PoliciesCell client={client} /> },
-                { key: 'tier', title: t('clients.tier'), width: 132, render: (_value, client) => (client.tier ? <TierBadge tier={client.tier} /> : <NotSet tag />) },
-                {
-                  key: 'origin',
-                  title: t('clients.originCol'),
-                  width: 140,
-                  render: (_value, client) => (client.manual ? <Badge tone="muted">{t('clients.badgeManual')}</Badge> : <Badge tone="info">{t('clients.badgeSuccess')}</Badge>),
-                },
-                { key: 'gender', title: t('clients.gender'), width: 96, className: 'text-ink-meta', render: (_value, client) => client.gender || <NotSet /> },
-                { key: 'activePolicies', title: t('clients.activePolicies'), width: 112, align: 'right', className: 'tabular-nums', render: (_value, client) => client.activePolicies },
-                { key: 'nextDue', title: t('clients.nextDue'), width: 156, className: 'whitespace-nowrap', render: (_value, client) => showDate(client.nextDue) ?? <NotSet /> },
-                {
-                  key: 'agents',
-                  title: t('clients.agents'),
-                  width: 170,
-                  ellipsis: true,
-                  render: (_value, client) => {
-                    const names = client.agents.map((agent) => agent.name ?? agent.agentCode).join(', ')
-                    return <span title={names}>{names || <NotSet>{t('leads.unassigned')}</NotSet>}</span>
-                  },
-                },
-                { key: 'signal', title: t('clients.signalCol'), width: 180, render: (_value, client) => <SignalFlags client={client} /> },
-              ]}
+              columns={columns}
             />
             <Pagination page={clients.data.page} pageSize={clients.data.pageSize} total={clients.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>

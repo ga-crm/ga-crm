@@ -12,12 +12,8 @@ const permissionList = (example: Permission[]) =>
     example,
   });
 
+/** Decided 04/12/2026: Admin is no longer in the matrix, as the GA director is not. */
 export class GrantsDto {
-  @permissionList(DEFAULT_GRANTS.ADMIN)
-  @IsArray()
-  @IsEnum(Permission, { each: true })
-  ADMIN: Permission[];
-
   @permissionList(DEFAULT_GRANTS.BM)
   @IsArray()
   @IsEnum(Permission, { each: true })
