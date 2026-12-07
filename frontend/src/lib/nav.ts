@@ -92,6 +92,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Files coming in, one row per kind of data, and no two rows import the same data (decided 30/11/2026)
   { to: '/leads/import', label: 'nav.leadImport', icon: FileInput, group: 'nav.groupData', visible: canImportLeads, chunk: pages.leadImport },
   { to: '/clients/import', label: 'nav.clientImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientImport },
+  { to: '/products/import', label: 'nav.productImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.productImport },
   { to: '/agents/import', label: 'nav.agentImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.agentImport },
   { to: '/activities/import', label: 'nav.activityImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.activityImport },
   { to: '/imports', label: 'nav.imports', icon: History, group: 'nav.groupData', visible: canReadImports, chunk: pages.imports, prefetch: () => queries.imports(FIRST_PAGE_WITH_FILTERS.imports) },

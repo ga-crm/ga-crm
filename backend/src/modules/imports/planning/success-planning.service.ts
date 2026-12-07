@@ -27,6 +27,7 @@ import type {
   Policy,
   SuccessPlan,
 } from '../../clients/clients.api.js';
+import { ProductsService } from '../../products/products.api.js';
 import type { StagedRows } from './import-plan.types.js';
 import {
   adoptionsFrom,
@@ -76,6 +77,7 @@ export class SuccessPlanningService {
     private readonly agentsService: AgentsService,
     private readonly agentImports: AgentImportService,
     private readonly geo: GeoService,
+    private readonly products: ProductsService,
   ) {}
 
   /** Decided 07/12/2026: a client's province as its official name, so files that write it differently agree. */
@@ -137,7 +139,7 @@ export class SuccessPlanningService {
         ...products.map((row) => row.data.policyNo),
       ]),
     ];
-    const clientCodes = codesOfFile({ clients, policies, applications });
+    const clientCodes = codesOfFile({ ...parsed, policies });
     const existingPolicies = await storedPolicies(
       db,
       scope.tenantId,
@@ -228,7 +230,15 @@ export class SuccessPlanningService {
       input.clientCodes,
       [...adoptions.values()],
     );
+    // Decided 07/12/2026: a product file names products; those the catalogue has are linked to it
+    const productCodes = await this.products.matchText(
+      db,
+      input.products.flatMap((row) =>
+        row.data.lineNo === undefined ? [] : (row.data.productName ?? []),
+      ),
+    );
     return planSuccess({
+      productCodes,
       clients: input.clients,
       policies: input.policies,
       products: input.products,

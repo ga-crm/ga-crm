@@ -31,6 +31,8 @@ import { ClientDetailService } from './profile/client-detail.service.js';
 import { ClientProfileController } from './profile/client-profile.controller.js';
 import { ClientProfileService } from './profile/client-profile.service.js';
 import { ClientPlacementService } from './profile/client-placement.service.js';
+import { ProductLinesController } from './product-lines/product-line.controller.js';
+import { ProductLinesService } from './product-lines/product-line.service.js';
 import { ProgramsController } from './programs/programs.controller.js';
 import { ProgramsService } from './programs/programs.service.js';
 import { ClientRecordsController } from './records/client-records.controller.js';
@@ -44,16 +46,13 @@ import { SuccessImportService } from './success-import/success-import.service.js
 /** Chapter 10: clients, policies, family, care and the lead-to-client link. */
 @Module({
   imports: [
-    AgentsModule,
-    LeadsModule,
-    NotificationsModule,
-    ProductsModule,
-    AssignmentsModule,
-    UsersModule,
+    AgentsModule, LeadsModule, NotificationsModule,
+    ProductsModule, AssignmentsModule, UsersModule,
   ],
   // Express matches routes in this order: the list's `clients/counts` comes before `clients/:clientId`
   controllers: [
     ContractListController,
+    ProductLinesController,
     ClientListController,
     ClientAssignmentController,
     ClientProfileController,
@@ -71,6 +70,7 @@ import { SuccessImportService } from './success-import/success-import.service.js
     ClientLinksService,
     ClientListService,
     ContractListService,
+    ProductLinesService,
     ClientProfileService,
     ClientPlacementService,
     ClientDetailService,

@@ -9,7 +9,7 @@ import type { BadgeTone } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
-import { sheetLabel } from '../lib/importLabels'
+import { importKind, sheetLabel } from '../lib/importLabels'
 import { dropStaged, stagedKeyOf } from '../lib/stagedFiles'
 import { toast } from '../lib/toast'
 import type { ImportDetail, ImportProblem, ImportProgress, ImportSheet } from '../lib/types'
@@ -50,8 +50,6 @@ function BatchProgress({ status, progress }: { status: string; progress: ImportP
   return <Alert>{t('imports.batchesFailed', { batches: progress.failedBatches, rows: progress.failedRows })}</Alert>
 }
 
-/** Decided 30/11/2026: what an import took in; a Success import made before scopes took several kinds. */
-const importScopeKey = (item: Pick<ImportDetail, 'kind' | 'scope'>) => `imports.scope.${item.kind === 'LEADS' ? 'LEADS' : (item.scope ?? 'SUCCESS')}`
 
 const IMPORT_STATUS_TONES: Record<string, BadgeTone> = {
   PARSING: 'muted',
@@ -108,6 +106,7 @@ const DONE_TOASTS = {
   LEADS: 'toast.importLeadsDone',
   AGENTS: 'toast.importAgentsDone',
   CLIENTS: 'toast.importClientsDone',
+  PRODUCTS: 'toast.importProductsDone',
   ACTIVITIES: 'toast.importActivitiesDone',
   SUCCESS: 'toast.importDone',
 } as const
@@ -115,7 +114,7 @@ const DONE_TOASTS = {
 function Actions({ detail }: { detail: ImportDetail }) {
   const queryClient = useQueryClient()
   const refresh = () =>
-    Promise.all([queryClient.invalidateQueries({ queryKey: keys.imports }), queryClient.invalidateQueries({ queryKey: keys.agents }), queryClient.invalidateQueries({ queryKey: keys.leads })])
+    Promise.all([queryClient.invalidateQueries({ queryKey: keys.imports }), queryClient.invalidateQueries({ queryKey: keys.agents }), queryClient.invalidateQueries({ queryKey: keys.leads }), queryClient.invalidateQueries({ queryKey: keys.clients })])
   const commit = useMutation({
     mutationFn: () => api.post<ImportDetail>(`/imports/${detail.id}/commit`),
     onSuccess: async (done) => {
@@ -127,7 +126,7 @@ function Actions({ detail }: { detail: ImportDetail }) {
       const written = done.sheets.reduce((sum, sheet) => sum + sheet.inserted + sheet.updated, 0)
       const refused = done.sheets.reduce((sum, sheet) => sum + sheet.rejected, 0)
       if (refused > 0) toast.warning(t('toast.importPartial', { written, refused }), t('toast.importPartialDetail'))
-      else toast.success(t(DONE_TOASTS[detail.kind === 'LEADS' ? 'LEADS' : (detail.scope ?? 'SUCCESS')], { written }))
+      else toast.success(t(DONE_TOASTS[importKind(detail)], { written }))
     },
     onError: (error) => toast.error(t('toast.importCommitFailed'), errorMessage(error)),
   })
@@ -204,7 +203,7 @@ export function ImportDetailPage() {
       <PageHeader
         title={data.fileName}
         subtitle={t('imports.summary', {
-          scope: tDynamic(importScopeKey(data), data.kind),
+          scope: tDynamic(`imports.scope.${importKind(data)}`, data.kind),
           date: data.snapshotDate.split('-').reverse().join('/'),
           user: data.userName ?? '-',
           at: formatDateTime(data.createdAt),
@@ -281,7 +280,12 @@ export function ImportDetailPage() {
         </>
       )}
 
-      <Container className="flex-none py-3">
+      <Container className="flex flex-none flex-wrap gap-x-6 gap-y-2 py-3">
+        {data.status === 'COMMITTED' && importKind(data) === 'PRODUCTS' && (
+          <Link to="/products" className="text-link text-primary hover:underline">
+            {t('imports.openProducts')}
+          </Link>
+        )}
         <Link to={data.kind === 'LEADS' ? '/leads' : '/imports'} className="text-link text-primary hover:underline">
           {t(data.kind === 'LEADS' ? 'leads.back' : 'imports.backToHistory')}
         </Link>

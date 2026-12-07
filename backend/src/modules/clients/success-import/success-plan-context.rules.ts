@@ -20,6 +20,8 @@ export interface PlanContext {
   fromFile: Set<string>;
   /** Clients the uploader's own accepted rows name, for the 02_Clients scope rule. */
   clientsOfMine: Set<string>;
+  /** Phones of policy holders from the product file, by client code (07/12/2026). */
+  holderPhones: Map<string, string>;
 }
 
 export function newSheet(): SheetResult {

@@ -21,8 +21,11 @@ export interface ProgrammeRow {
   key: string
   policyNo: string
   policyActive: boolean
-  /** Null for a policy with no product detail yet (COV-4). */
+  /** False for a policy with no product detail yet (COV-4). */
+  hasDetail: boolean
   productCode: string | null
+  lineNo: number | null
+  productType: string | null
   name: string | null
   /** The catalogue has the product, so its page exists (TENANT-5). */
   inCatalogue: boolean
@@ -30,8 +33,12 @@ export interface ProgrammeRow {
   group: ClientPolicy['products'][number]['group'] | null
   role: string | null
   sumAssuredVnd: number | null
+  sumAssuredNote: string | null
+  premiumVnd: number | null
   annualPremiumVnd: number | null
   status: string | null
+  /** The product and its policy are both in force. */
+  active: boolean
   startDate: string | null
 }
 
@@ -46,12 +53,18 @@ export function programmeRows(policies: readonly ClientPolicy[]): ProgrammeRow[]
       const base = { policyNo: policy.policyNo, policyActive: policy.active }
       if (policy.products.length === 0)
         return [
-          { ...base, key: policy.policyNo, productCode: null, name: null, inCatalogue: false, insuredName: policy.insuredName, group: null, role: null, sumAssuredVnd: policy.sumAssuredVnd, annualPremiumVnd: null, status: policy.status, startDate: policy.effectiveDate },
+          { ...base, key: policy.policyNo, hasDetail: false, productCode: null, lineNo: null, productType: null, active: policy.active, sumAssuredNote: null, premiumVnd: null, name: null, inCatalogue: false, insuredName: policy.insuredName, group: null, role: null, sumAssuredVnd: policy.sumAssuredVnd, annualPremiumVnd: null, status: policy.status, startDate: policy.effectiveDate },
         ]
       return policy.products.map((product, index) => ({
         ...base,
         key: `${policy.policyNo}-${index}`,
+        hasDetail: true,
         productCode: product.productCode,
+        lineNo: product.lineNo,
+        productType: product.productType,
+        active: product.active,
+        sumAssuredNote: product.sumAssuredNote,
+        premiumVnd: product.premiumVnd,
         name: product.catalogueName ?? product.productName ?? product.productCode,
         inCatalogue: !!product.catalogueName,
         insuredName: product.insuredName,

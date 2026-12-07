@@ -71,7 +71,7 @@ export class ClientDetailService {
       // TENANT-5: the catalogue names the products and decides their benefit group (COV-3)
       const catalogue = await this.products.byCode(db, [
         ...policies.flatMap((policy) =>
-          policy.products.map((product) => product.productCode),
+          policy.products.flatMap((product) => product.productCode ?? []),
         ),
         ...applications.flatMap((item) => item.productCode ?? []),
       ]);

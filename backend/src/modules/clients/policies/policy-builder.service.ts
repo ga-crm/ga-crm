@@ -55,7 +55,7 @@ export class PolicyBuilderService {
         code: line.productCode,
         path: `products.${index}.productCode`,
       })),
-      new Set(kept.keys()),
+      new Set(existing.flatMap((line) => line.productCode ?? [])),
     );
     return new Map(
       lines.map((line): [string, ProductRef] => {
