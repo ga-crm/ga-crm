@@ -31,6 +31,12 @@ const MESSAGES: Record<string, string> = {
     'Khách hàng này đang thuộc đại lý khác và file không có hợp đồng hay hồ sơ nào của bạn cho khách hàng này.',
   policy_of_other_agent:
     'Hợp đồng này đã thuộc nhân viên khác nên không nhập được vào dữ liệu của bạn. Nếu hợp đồng đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
+  product_policy_missing:
+    'Hợp đồng này chưa có trong dữ liệu khách hàng của bạn trên CRM. Hãy nhập file khách hàng có hợp đồng này trước, rồi nhập lại file sản phẩm.',
+  product_holder_differs:
+    'Bên mua trong file sản phẩm khác với hợp đồng này trên CRM. Sản phẩm vẫn được nhập; bên mua trên CRM giữ nguyên. Hãy kiểm tra lại file khách hàng.',
+  product_insured_differs:
+    'Người được BH chính trong file sản phẩm khác với hợp đồng này trên CRM. Sản phẩm vẫn được nhập; hợp đồng trên CRM giữ nguyên.',
   split_total:
     'Tỉ lệ chia của hợp đồng không hợp lệ: dữ liệu GA phải có đủ các đại lý của hợp đồng với tổng tỉ lệ chia 100%, và tổng (cộng cả tỉ lệ của các đại lý đang có trên hợp đồng) không được vượt quá 100%.',
   servicing_changed:

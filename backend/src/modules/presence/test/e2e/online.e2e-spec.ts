@@ -196,11 +196,18 @@ describe('Presence: online and last seen (e2e)', () => {
     // K5: how long they have been away is known at once, and kept in PostgreSQL
     const told = toHead.find((change) => change.offline.includes(fcId))!;
     expect(told.lastSeen[fcId]).toBeGreaterThanOrEqual(before);
-    const { rows } = await ownerDb().query<{ last_seen_at: Date }>(
-      `SELECT last_seen_at FROM users WHERE id = $1`,
-      [fcId],
-    );
-    expect(rows[0].last_seen_at.getTime()).toBe(told.lastSeen[fcId]);
+    // Browsers are told first and the copy is written after, so it may land a moment later
+    const stored = async () => {
+      const { rows } = await ownerDb().query<{ last_seen_at: Date | null }>(
+        `SELECT last_seen_at FROM users WHERE id = $1`,
+        [fcId],
+      );
+      return rows[0].last_seen_at?.getTime();
+    };
+    await vi.waitFor(async () => expect(await stored()).toBe(told.lastSeen[fcId]), {
+      timeout: 2_000,
+      interval: 25,
+    });
   });
 
   it('K5: last-seen times come from Redis, else from PostgreSQL; another GA\'s users are not found (TEN-7)', async () => {

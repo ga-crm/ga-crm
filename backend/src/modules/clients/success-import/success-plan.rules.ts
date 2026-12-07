@@ -6,7 +6,7 @@ import {
 import type { LinkSource } from '../shared/client.constants.js';
 import { birthDayMonthOf } from '../shared/client.rules.js';
 import { planPolicies } from './policy-plan.rules.js';
-import { planProducts } from './product-plan.rules.js';
+import { planProducts } from '../product-import/product-plan.rules.js';
 import {
   inScope,
   newSheet,
@@ -69,6 +69,7 @@ export function planSuccess(input: SuccessPlanInput): SuccessPlan {
     states: new Map<string, PolicyState>(),
     fromFile: new Set<string>(),
     clientsOfMine: new Set<string>(),
+    holderPhones: new Map<string, string>(),
   };
   const { plan } = ctx;
 
@@ -101,6 +102,7 @@ export function planSuccess(input: SuccessPlanInput): SuccessPlan {
     planClients(ctx, sheet, listed);
   }
 
+  planHolderPhones(ctx, listed);
   planImplicitClients(ctx, listed);
 
   plan.touchedClients = [...ctx.touched];
@@ -227,6 +229,19 @@ function clientsSheetLink(
   return uploader.agentCode
     ? { agentCode: uploader.agentCode, source: 'CLIENTS_SHEET' }
     : undefined;
+}
+
+/**
+ * Decided 07/12/2026: the product file repeats the holder's phone. It fills a client who has none
+ * and never replaces one (CUS-3); it gives the uploader no link to the client.
+ */
+function planHolderPhones(ctx: PlanContext, listed: Set<string>): void {
+  for (const [clientCode, phone] of ctx.holderPhones) {
+    const existing = ctx.input.existingClients.get(clientCode);
+    if (!existing || existing.phone || listed.has(clientCode)) continue;
+    recordChange(ctx, 'client', clientCode, 'phone', undefined, phone);
+    ctx.plan.clients.push({ clientCode, isNew: false, set: { phone } });
+  }
 }
 
 /** CUS-1: a holder or applicant with no client record yet gets one from the file */

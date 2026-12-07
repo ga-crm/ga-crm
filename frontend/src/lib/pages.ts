@@ -46,6 +46,7 @@ export const pages = {
   leadImport: () => import('../pages/LeadImportPage').then((module) => module.LeadImportPage),
   agents: () => import('../pages/AgentsPage').then((module) => module.AgentsPage),
   clientImport: () => import('../pages/ImportNewPage').then((module) => module.ClientImportPage),
+  productImport: () => import('../pages/ImportNewPage').then((module) => module.ProductImportPage),
   agentImport: () => import('../pages/ImportNewPage').then((module) => module.AgentImportPage),
   activityImport: () => import('../pages/ImportNewPage').then((module) => module.ActivityImportPage),
   imports: () => import('../pages/ImportsPage').then((module) => module.ImportsPage),

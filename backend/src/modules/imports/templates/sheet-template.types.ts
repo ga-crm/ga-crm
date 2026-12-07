@@ -18,7 +18,9 @@ export type CellType =
   | 'datetime'
   | 'dayMonth'
   // IMP-31
-  | 'activityType';
+  | 'activityType'
+  // Decided 07/12/2026: a sum in VND, or the insurer's "Chi tiết theo điều khoản Hợp đồng"
+  | 'sumAssured';
 
 export interface TemplateColumn {
   header: string;

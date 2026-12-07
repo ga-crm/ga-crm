@@ -160,7 +160,7 @@ export const mainSumAssured = (
 ): number | null =>
   policy.products.find(
     (line) =>
-      (catalogue.get(line.productCode)?.productRole ?? line.productRole) ===
+      (catalogue.get(line.productCode ?? '')?.productRole ?? line.productRole) ===
         'Chính' &&
       (!line.insuredClientId ||
         line.insuredClientId === policy.insuredClientId) &&

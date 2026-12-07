@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileSpreadsheet, PencilLine, Table2 } from 'lucide-react'
+import { Download, FileInput, FileSpreadsheet, PencilLine, Table2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { api, errorMessage } from '../lib/api'
 import { keys } from '../lib/queries'
 import { dropOldStaged, linkImport, stageFile, stagedFile } from '../lib/stagedFiles'
 import { useUrlState } from '../lib/useUrlState'
-import { readClientListFile, readContractFile } from '../lib/contractFile'
+import { readClientListFile, readContractFile, readProductFile } from '../lib/contractFile'
 import type { ContractFile } from '../lib/contractFile'
 import { parseWorkbook, pickCells, readWorkbook } from '../lib/spreadsheet'
 import type { ImportPlan, ImportScope } from '../lib/types'
@@ -23,18 +23,22 @@ import type { ImportPlan, ImportScope } from '../lib/types'
  * API keeps to the scope it is sent; this screen sends only Success sheets, so the preview names the
  * ones another screen imports.
  */
+/** Decided 07/12/2026 (owner): the product file has its own screen; the API takes it in the CLIENTS scope. */
+type ImportScreen = ImportScope | 'PRODUCTS'
+
 const SCOPES: Record<
-  ImportScope,
+  ImportScreen,
   {
     template: string
     sheets: readonly string[]
-    title: 'imports.clientsTitle' | 'imports.agentsTitle' | 'imports.activitiesTitle'
-    hint: 'imports.clientsHint' | 'imports.agentsHint' | 'imports.activitiesHint'
+    title: 'imports.clientsTitle' | 'imports.productsTitle' | 'imports.agentsTitle' | 'imports.activitiesTitle'
+    hint: 'imports.clientsHint' | 'imports.productsHint' | 'imports.agentsHint' | 'imports.activitiesHint'
     /** The first two steps; the client template is the contract list, with no 00_README sheet. */
-    steps: readonly ['imports.step1' | 'imports.clientsStep1', 'imports.step2' | 'imports.clientsStep2']
+    steps: readonly ['imports.step1' | 'imports.clientsStep1' | 'imports.productsStep1', 'imports.step2' | 'imports.clientsStep2']
   }
 > = {
   CLIENTS: { template: '/api/v1/clients/contracts/template.xlsx', sheets: ['02_Clients', '03_Policies', '04_Policy_Products', '05_Applications'], title: 'imports.clientsTitle', hint: 'imports.clientsHint', steps: ['imports.clientsStep1', 'imports.clientsStep2'] },
+  PRODUCTS: { template: '/api/v1/clients/product-lines/template.xlsx', sheets: ['04_Policy_Products'], title: 'imports.productsTitle', hint: 'imports.productsHint', steps: ['imports.productsStep1', 'imports.clientsStep2'] },
   AGENTS: { template: '/api/v1/imports/templates/AGENTS.xlsx', sheets: ['01_Agents'], title: 'imports.agentsTitle', hint: 'imports.agentsHint', steps: ['imports.step1', 'imports.step2'] },
   ACTIVITIES: { template: '/api/v1/imports/templates/ACTIVITIES.xlsx', sheets: ['07_Activities'], title: 'imports.activitiesTitle', hint: 'imports.activitiesHint', steps: ['imports.step1', 'imports.step2'] },
 }
@@ -46,8 +50,10 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024
 
 
 /** IMP-3: plan, send in chunks, check. Nothing is written until the next screen confirms it. */
-export function ImportNewPage({ scope }: { scope: ImportScope }) {
-  const config = SCOPES[scope]
+export function ImportNewPage({ screen }: { screen: ImportScreen }) {
+  const config = SCOPES[screen]
+  const forProducts = screen === 'PRODUCTS'
+  const scope: ImportScope = forProducts ? 'CLIENTS' : screen
   const { data: me } = useMe()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -133,7 +139,7 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
         .then((data) => {
           const sheets = readWorkbook(data)
           // Decided 07/12/2026: the insurer's client list as well
-          setContract(readContractFile(sheets) ?? readClientListFile(sheets))
+          setContract(readProductFile(sheets) ?? readContractFile(sheets) ?? readClientListFile(sheets))
         })
         .catch(() => setContract(null))
   }
@@ -154,9 +160,16 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
         // Decided 06/12/2026: the uploader owns the file's policies, so their code fills the agent column
         const book = scope === 'CLIENTS' ? readWorkbook(data) : null
         // Decided 07/12/2026: the insurer's client list goes in as the 02_Clients it holds
-        const found = book ? (readContractFile(book, me?.user.agentCode) ?? readClientListFile(book)) : null
-        agentFile = found?.kind === 'clients' ? undefined : (me?.user.agentCode ?? found?.agentCode) || undefined
+        // and the product file as the 04_Policy_Products it holds
+        const found = book ? (readProductFile(book) ?? readContractFile(book, me?.user.agentCode) ?? readClientListFile(book)) : null
+        agentFile = found && found.kind !== 'contracts' ? undefined : (me?.user.agentCode ?? found?.agentCode) || undefined
         contractFile = !!found
+        // Each kind of file has its own screen (decided 30/11/2026); a Success workbook goes in with the clients
+        if (forProducts ? found?.kind !== 'products' : found?.kind === 'products') {
+          setError(t(forProducts ? 'imports.notProductFile' : 'imports.productFileElsewhere'))
+          setProgress(null)
+          return
+        }
         sheets = found ? found.sheets : parseWorkbook(data)
       } catch {
         setError(t('imports.unreadable'))
@@ -219,6 +232,8 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
   }
 
   const running = progress !== null
+  // A recognised file that another screen imports: say so and take it there
+  const misplaced = !!contract && (contract.kind === 'products') !== forProducts
   const onDrop = (event: DragEvent) => {
     event.preventDefault()
     setDragging(false)
@@ -262,16 +277,26 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
           {contract && (
             <div className="mt-4">
               <Notice>
-                {contract.kind === 'clients'
+                {misplaced
+                  ? t(forProducts ? 'imports.clientFileElsewhere' : 'imports.productFileElsewhere')
+                  : contract.kind === 'products'
+                  ? t('imports.productFile', { products: contract.products, policies: contract.policies })
+                  : contract.kind === 'clients'
                   ? t('imports.clientListFile', { clients: contract.clients })
                   : t('imports.contractFile', { policies: contract.policies, agent: contract.agentCode ? ` (FC ${contract.agentCode}${contract.agentName ? ` - ${contract.agentName}` : ''})` : '' })}
-                {contract.kind === 'contracts' && contract.stated !== null && contract.stated !== contract.policies && ` ${t('imports.contractCountDiffers', { stated: contract.stated })}`}
+                {!misplaced && contract.kind === 'contracts' && contract.stated !== null && contract.stated !== contract.policies && ` ${t('imports.contractCountDiffers', { stated: contract.stated })}`}
               </Notice>
-              {/* Decided 06/12/2026: the whole file as a spreadsheet, on its own page */}
-              <Button variant="secondary" className="mt-3" disabled={running} onClick={() => void openSheet()}>
-                <Table2 aria-hidden size={16} />
-                {t('imports.openSheet')}
-              </Button>
+              {misplaced ? (
+                <LinkButton to={`${forProducts ? '/clients/import' : '/products/import'}${fileKey ? `?file=${encodeURIComponent(fileKey)}` : ''}`} className="mt-3">
+                  {t(forProducts ? 'imports.openClientImport' : 'imports.openProductImport')}
+                </LinkButton>
+              ) : (
+                // Decided 06/12/2026: the whole file as a spreadsheet, on its own page
+                <Button variant="secondary" className="mt-3" disabled={running} onClick={() => void openSheet()}>
+                  <Table2 aria-hidden size={16} />
+                  {t('imports.openSheet')}
+                </Button>
+              )}
             </div>
           )}
           <div className="mt-4">
@@ -284,13 +309,22 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
                 <p className="mt-1 text-caption text-ink-meta">{t('imports.progress', { done: progress.done, total: progress.total })}</p>
               </div>
             )}
-            <Button disabled={!file || running} onClick={() => void run()}>
+            <Button disabled={!file || running || misplaced} onClick={() => void run()}>
               {running ? t('imports.checking') : t('imports.check')}
             </Button>
           </div>
         </section>
 
-        {scope === 'CLIENTS' ? (
+        {forProducts ? (
+          <section className="rounded-lg border border-band bg-canvas p-5">
+            <h2 className="text-subhead text-ink">{t('imports.noClientsYet')}</h2>
+            <p className="mt-3 mb-4 text-caption text-ink-list">{t('imports.noClientsYetHint')}</p>
+            <LinkButton to="/clients/import" variant="secondary">
+              <FileInput aria-hidden size={16} />
+              {t('imports.openClientImport')}
+            </LinkButton>
+          </section>
+        ) : scope === 'CLIENTS' ? (
           <section className="rounded-lg border border-band bg-canvas p-5">
             <h2 className="text-subhead text-ink">{t('imports.optionManualClient')}</h2>
             <p className="mt-3 mb-4 text-caption text-ink-list">{t('imports.manualClientHint')}</p>
@@ -317,8 +351,10 @@ export function ImportNewPage({ scope }: { scope: ImportScope }) {
 }
 
 /** Decided 27/11/2026: "Nhập khách hàng" (02-05). */
-export const ClientImportPage = () => <ImportNewPage scope="CLIENTS" />
+export const ClientImportPage = () => <ImportNewPage screen="CLIENTS" />
+/** Decided 07/12/2026: "Nhập sản phẩm", the products of customers already in the CRM. */
+export const ProductImportPage = () => <ImportNewPage screen="PRODUCTS" />
 /** Decided 30/11/2026: "Nhập đại lý" is the agent tree only (01). */
-export const AgentImportPage = () => <ImportNewPage scope="AGENTS" />
+export const AgentImportPage = () => <ImportNewPage screen="AGENTS" />
 /** Decided 30/11/2026: "Nhập hoạt động" (07). */
-export const ActivityImportPage = () => <ImportNewPage scope="ACTIVITIES" />
+export const ActivityImportPage = () => <ImportNewPage screen="ACTIVITIES" />

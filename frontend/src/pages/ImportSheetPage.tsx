@@ -117,7 +117,7 @@ export function ImportSheetPage() {
 
   // The page title names the file, so the tab is found among others
   useEffect(() => {
-    if (file.data) document.title = `${file.data.name} - ${t('importSheet.title')}`
+    if (file.data) document.title = `${file.data.name} - ${t(file.data.sheet?.kind === 'products' ? 'importSheet.productTitle' : 'importSheet.title')}`
   }, [file.data])
 
   if (file.isPending) return <Spinner fullPage />
@@ -174,7 +174,7 @@ export function ImportSheetPage() {
 
   const countColumn: DataColumns<ContractSheetRow>[number] = {
     key: 'count',
-    title: t('importSheet.count'),
+    title: t(sheet.kind === 'products' ? 'importSheet.productCount' : 'importSheet.count'),
     width: 96,
     align: 'right',
     fixed: 'left',
@@ -203,6 +203,9 @@ export function ImportSheetPage() {
   ]
 
   const owners = counts.size
+  /** What the rows are, in the words of the file's kind. */
+  const totals = (count: number, groups: number) =>
+    sheet.kind === 'clients' ? t('importSheet.clientTotals', { clients: count }) : sheet.kind === 'products' ? t('importSheet.productTotals', { products: count, policies: groups }) : t('importSheet.totals', { policies: count, owners: groups })
   const filtered = !!(search || onlyProblems || filters.some(Boolean))
   const copy = async () => {
     const value = sheetText(headers, rows)
@@ -220,17 +223,17 @@ export function ImportSheetPage() {
   return (
     <>
       <PageHeader
-        title={t('importSheet.title')}
+        title={t(sheet.kind === 'products' ? 'importSheet.productTitle' : 'importSheet.title')}
         subtitle={[
           file.data.name,
           sheet.reportDate && t('importSheet.reportDate', { date: sheet.reportDate.split('-').reverse().join('/') }),
           sheet.agentCode && t('importSheet.agent', { agent: [sheet.agentCode, sheet.agentName].filter(Boolean).join(' - ') }),
-          sheet.kind === 'clients' ? t('importSheet.clientTotals', { clients: sheet.rows.length }) : t('importSheet.totals', { policies: sheet.rows.length, owners: policyCounts(sheet.rows).size }),
+          totals(sheet.rows.length, policyCounts(sheet.rows).size),
         ]
           .filter(Boolean)
           .join(' · ')}
         action={
-          <LinkButton to={importId ? `/imports/${importId}` : `/clients/import?file=${encodeURIComponent(key)}`} variant="secondary">
+          <LinkButton to={importId ? `/imports/${importId}` : `${sheet.kind === 'products' ? '/products/import' : '/clients/import'}?file=${encodeURIComponent(key)}`} variant="secondary">
             <ArrowLeft aria-hidden size={16} />
             {t(importId ? 'importSheet.backToCheck' : 'importSheet.back')}
           </LinkButton>
@@ -248,7 +251,7 @@ export function ImportSheetPage() {
         )}
         <ClearFilters active={filtered} onClear={() => url.set(Object.fromEntries([['q', null], ['errors', null], ...headers.map((_, index) => [`c${index}`, null])]))} />
         <span className="flex items-center gap-3 sm:ml-auto">
-          <span className="text-caption text-ink-meta">{sheet.kind === 'clients' ? t('importSheet.clientTotals', { clients: rows.length }) : t('importSheet.shown', { rows: rows.length, owners })}</span>
+          <span className="text-caption text-ink-meta">{totals(rows.length, owners)}</span>
           <Button variant="secondary" disabled={rows.length === 0} onClick={() => void copy()}>
             <Copy aria-hidden size={16} />
             {t('importSheet.copy')}

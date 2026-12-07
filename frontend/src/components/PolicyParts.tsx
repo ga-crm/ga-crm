@@ -1,9 +1,15 @@
 import { Link } from 'react-router-dom'
 import { DataTable } from './DataTable'
-import { Badge, FoldPanel, TruncatedText } from './ui'
+import type { DataColumns } from './DataTable'
+import { ProductName, ProductStatus, SumAssured } from './ProductCells'
+import { Badge, FoldPanel, NotSet, TruncatedText } from './ui'
 import { formatVnd, t } from '../i18n'
 import { groupLabel, rolesLabel } from '../lib/clientLabels'
+import { columnsWidth, fitTitles } from '../lib/columnTitles'
 import type { ClientPolicy } from '../lib/types'
+
+type ProductLine = ClientPolicy['products'][number]
+const MONEY = 'whitespace-nowrap tabular-nums'
 
 /** A row of a fact list; the list's `FACT_GRID` (lib/factGrid.ts) lines the rows up. */
 export function Fact({ label, value, children }: { label: string; value?: string | number | null; /** Kept for callers; the list sets the width now. */ narrow?: boolean; children?: React.ReactNode }) {
@@ -73,43 +79,30 @@ export function PolicyAgents({ policy }: { policy: ClientPolicy }) {
 
 /** PRD-1 + TENANT-5: the policy's product lines, each linked to the catalogue when it knows the product. */
 export function PolicyProducts({ policy }: { policy: ClientPolicy }) {
+  const annual = policy.products.some((product) => product.annualPremiumVnd !== null)
+  const columns: DataColumns<ProductLine> = fitTitles([
+    { key: 'lineNo', title: t('productLines.col.lineNo'), width: 76, align: 'right', className: 'tabular-nums text-ink-meta', render: (_value, product) => product.lineNo ?? '-' },
+    { key: 'type', title: t('productLines.col.type'), width: 190, render: (_value, product) => <TruncatedText text={product.productType ?? product.productRole} /> },
+    { key: 'product', title: t('productLines.col.name'), width: 300, render: (_value, product) => <ProductName name={product.catalogueName ?? product.productName ?? product.productCode} code={product.productCode} inCatalogue={!!product.catalogueName} /> },
+    { key: 'insured', title: t('clients.productInsured'), width: 180, render: (_value, product) => (product.insuredName ? <TruncatedText text={product.insuredName} /> : <NotSet />) },
+    { key: 'sumAssured', title: t('clients.sumAssured'), width: 140, align: 'right', className: MONEY, render: (_value, product) => <SumAssured value={product.sumAssuredVnd} note={product.sumAssuredNote} /> },
+    { key: 'premium', title: t('productLines.col.premium'), width: 140, align: 'right', className: MONEY, render: (_value, product) => (product.premiumVnd === null ? '-' : formatVnd(product.premiumVnd)) },
+    ...(annual ? [{ key: 'annualPremium', title: t('clients.annualPremium'), width: 120, align: 'right' as const, className: MONEY, render: (_value: unknown, product: ProductLine) => (product.annualPremiumVnd === null ? '-' : formatVnd(product.annualPremiumVnd)) }] : []),
+    { key: 'status', title: t('clients.productStatus'), width: 230, render: (_value, product) => <ProductStatus status={product.status} active={product.active} /> },
+    { key: 'group', title: t('clients.productGroup'), width: 210, className: 'whitespace-nowrap', render: (_value, product) => groupLabel(product.group) },
+  ])
   return (
     <FoldPanel title={t('clients.products')}>
       {policy.products.length === 0 ? (
         // COV-4: without product detail only the policy count is known
         <p className="text-caption text-ink-meta">{t('clients.noProducts')}</p>
       ) : (
-        <DataTable<ClientPolicy['products'][number]>
+        <DataTable<ProductLine>
           rows={policy.products}
-          rowKey={(product) => `${product.productCode}-${product.insuredClientId ?? product.insuredName ?? ''}`}
-          minWidth={860}
+          rowKey={(product) => String(policy.products.indexOf(product))}
+          minWidth={columnsWidth(columns)}
           fill={false}
-          columns={[
-            {
-              key: 'product',
-              title: t('clients.product'),
-              width: 200,
-              render: (_value, product) => (
-                <TruncatedText text={product.catalogueName ?? product.productName ?? product.productCode}>
-                  {/* TENANT-5: a product of the catalogue opens its page */}
-                  {product.catalogueName ? (
-                    <Link to={`/products/${encodeURIComponent(product.productCode)}`} className="text-primary hover:underline">
-                      {product.catalogueName}
-                    </Link>
-                  ) : (
-                    (product.productName ?? product.productCode)
-                  )}
-                  <span className="ml-1 text-ink-meta">{product.productCode}</span>
-                </TruncatedText>
-              ),
-            },
-            { key: 'insured', title: t('clients.productInsured'), width: 140, ellipsis: true, render: (_value, product) => product.insuredName ?? '-' },
-            { key: 'group', title: t('clients.productGroup'), width: 120, ellipsis: true, render: (_value, product) => groupLabel(product.group) },
-            { key: 'role', title: t('clients.productRole'), width: 72, render: (_value, product) => product.productRole },
-            { key: 'sumAssured', title: t('clients.sumAssured'), width: 120, align: 'right', className: 'tabular-nums', render: (_value, product) => formatVnd(product.sumAssuredVnd) },
-            { key: 'annualPremium', title: t('clients.annualPremium'), width: 104, align: 'right', className: 'tabular-nums', render: (_value, product) => formatVnd(product.annualPremiumVnd) },
-            { key: 'status', title: t('clients.productStatus'), width: 104, ellipsis: true, render: (_value, product) => product.status ?? '-' },
-          ]}
+          columns={columns}
         />
       )}
     </FoldPanel>

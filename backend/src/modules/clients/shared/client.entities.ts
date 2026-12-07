@@ -51,7 +51,19 @@ export interface PolicyClient {
 
 /** PRD-1 to PRD-6: one programme for one insured person. */
 export interface PolicyProduct {
-  productCode: string;
+  /** Absent on a line of the insurer's product file whose name the catalogue does not have. */
+  productCode?: string;
+  /**
+   * Decided 07/12/2026 (owner): the insurer's product file ("STT SP"), counted from 1 on each
+   * policy; with the policy number it is the line's key, so the same file never adds a line twice.
+   */
+  lineNo?: number;
+  /** "Loại sản phẩm" as the file writes it, e.g. BẢO HIỂM CHÍNH. */
+  productType?: string;
+  /** "Phí định kỳ/cơ bản định kỳ" of this product; the policy keeps its own total. */
+  premiumVnd?: number;
+  /** What the file writes instead of a sum assured: "Chi tiết theo điều khoản Hợp đồng". */
+  sumAssuredNote?: string;
   /** PRD-3: absent = the main insured, or a person known only by name. */
   insuredClientId?: string;
   productName?: string;

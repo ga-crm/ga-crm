@@ -88,7 +88,7 @@ function acceptedPolicyRows(
  * a stored policy whose current agents do not include them, so a policy number never hands one agent
  * another's customer, phone included. A policy whose agents have all ended is free to take.
  */
-function heldByOthers(
+export function heldByOthers(
   input: PlanContext['input'],
   policyNo: string,
   agentCode: string,

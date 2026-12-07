@@ -91,9 +91,12 @@ const sourcesOf = ([, ...sources]: ColumnMap) => sources
 export interface ContractFile {
   /**
    * `contracts`: the policy list, policies with their owners. `clients`: decided 07/12/2026, the
-   * insurer's "Danh sách khách hàng", the owners' details only, matched by client code.
+   * insurer's "Danh sách khách hàng", the owners' details only, matched by client code. `products`:
+   * decided 07/12/2026, the products of each policy, matched by policy number.
    */
-  kind: 'contracts' | 'clients'
+  kind: 'contracts' | 'clients' | 'products'
+  /** The products the file lists; 0 unless it is the product file. */
+  products: number
   /** The clients the file names, once per client code. */
   clients: number
   /** "Ngày báo cáo", as YYYY-MM-DD: the snapshot date of the import. */
@@ -123,7 +126,10 @@ const HEADER_SEARCH_ROWS = 10
 function headerRowOf(sheet: RawSheet, kind: ContractFile['kind'] = 'contracts'): number {
   return sheet.rows.slice(0, HEADER_SEARCH_ROWS).findIndex((row) => {
     const names = row.cells.map(normal)
-    if (!names.includes('mã khách hàng')) return false
+    // The product file repeats the policy number and the client code, so it is told apart first
+    const products = names.includes('số hđbh') && names.includes('tên sản phẩm') && PRODUCT_NUMBER.some((name) => names.includes(normal(name)))
+    if (kind === 'products') return products
+    if (products || !names.includes('mã khách hàng')) return false
     return kind === 'contracts' ? names.includes('số hđbh') : !names.includes('số hđbh') && names.includes('bên mua bh')
   })
 }
@@ -135,6 +141,63 @@ function headerRowOf(sheet: RawSheet, kind: ContractFile['kind'] = 'contracts'):
  */
 /** A Success workbook of sheets 01-07 (its 02_Clients has the same columns): it goes in as it is. */
 const isSuccessWorkbook = (sheets: readonly RawSheet[]) => sheets.some((sheet) => /^0\d_/.test(sheet.name.trim()))
+
+/** "STT SP": the product's place on its policy, with the policy number its key. */
+const PRODUCT_NUMBER = ['STT SP', 'Số thứ tự sản phẩm', 'STT sản phẩm']
+
+/**
+ * Decided 07/12/2026 (owner): the insurer's product file as 04_Policy_Products names its columns. The
+ * client code, the owner, the main insured and the phone are in the client file already: the API checks
+ * them against it and never stores them twice.
+ */
+const PRODUCT_COLUMNS: readonly ColumnMap[] = [
+  ['Số HĐBH', 'Số HĐBH'],
+  ['Mã Khách Hàng', 'Mã khách hàng'],
+  ['Bên mua BH', 'Bên mua BH', 'Bên mua bảo hiểm'],
+  ['NĐBH chính', 'NĐBH chính', 'Người được BH chính', 'Người được bảo hiểm chính'],
+  ['Điện thoại di động', 'Điện thoại di động', 'Số điện thoại', 'SĐT'],
+  ['STT SP', ...PRODUCT_NUMBER],
+  ['Loại sản phẩm', 'Loại sản phẩm'],
+  ['Tên sản phẩm', 'Tên sản phẩm'],
+  ['Người được BH của sản phẩm', 'Người được BH của sản phẩm', 'Người được bảo hiểm của sản phẩm'],
+  ['Số tiền bảo hiểm', 'Số tiền bảo hiểm'],
+  ['Phí định kỳ/cơ bản định kỳ', 'Phí định kỳ/cơ bản định kỳ'],
+  ['Tình trạng', 'Tình trạng sản phẩm', 'Tình trạng'],
+]
+/** The digits of each code; the file stores them as numbers, which lose their leading zeros (DATA-1). */
+const PRODUCT_CODES: Readonly<Record<string, number>> = { 'Số HĐBH': 9, 'Mã Khách Hàng': 10 }
+
+/** The insurer's product file in a workbook, as a 04_Policy_Products sheet, or null when it holds none. */
+export function readProductFile(sheets: readonly RawSheet[]): ContractFile | null {
+  if (isSuccessWorkbook(sheets)) return null
+  for (const sheet of sheets) {
+    const at = headerRowOf(sheet, 'products')
+    if (at < 0) continue
+    const header = sheet.rows[at].cells.map(normal)
+    const places = PRODUCT_COLUMNS.map((map) => sourcesOf(map).map((name) => header.indexOf(normal(name))).find((index) => index >= 0) ?? -1)
+    const rows = sheet.rows
+      .slice(at + 1)
+      .map((row) => ({
+        r: row.r,
+        cells: PRODUCT_COLUMNS.map((map, index): Cell => {
+          const value = places[index] < 0 ? null : (row.cells[places[index]] ?? null)
+          const digits = PRODUCT_CODES[targetOf(map)]
+          return digits && typeof value === 'number' ? String(value).padStart(digits, '0') : value
+        }),
+      }))
+      .filter((row) => row.cells[0] !== null)
+    const distinct = (index: number) => new Set(rows.flatMap((row) => row.cells[index] ?? [])).size
+    return {
+      kind: 'products',
+      ...preamble(sheet.rows.slice(0, at)),
+      products: rows.length,
+      policies: distinct(0),
+      clients: distinct(1),
+      sheets: [{ name: '04_Policy_Products', headers: PRODUCT_COLUMNS.map(targetOf), rows }],
+    }
+  }
+  return null
+}
 
 const CLIENT_LIST_COLUMNS: readonly ColumnMap[] = [
   ['Mã Khách Hàng', 'Mã khách hàng'],
@@ -177,6 +240,7 @@ export function readClientListFile(sheets: readonly RawSheet[]): ContractFile | 
     return {
       kind: 'clients',
       ...preamble(sheet.rows.slice(0, at)),
+      products: 0,
       policies: 0,
       clients: rows.length,
       sheets: [{ name: '02_Clients', headers: CLIENT_LIST_COLUMNS.map(targetOf), rows }],
@@ -242,6 +306,7 @@ export function readContractFile(sheets: readonly RawSheet[], owner?: string | n
     return {
       kind: 'contracts',
       ...info,
+      products: 0,
       policies: data.length,
       clients: clientRows.length,
       sheets: [
@@ -280,6 +345,9 @@ export interface ContractSheet {
 /** The owner's columns: "Bên mua BH", "Tuổi" and every column the 02_Clients part takes. */
 const OWNER_SOURCES = new Set(['Bên mua BH', 'Tuổi', 'Phường/ Xã', ...CLIENT_COLUMNS.flatMap(sourcesOf)].map((name) => normal(name)))
 
+/** The policy's columns of the product file: the first five, the same on each of its products. */
+const PRODUCT_POLICY_SOURCES = new Set(PRODUCT_COLUMNS.slice(0, 5).flatMap(sourcesOf).map((name) => normal(name)))
+
 const text = (value: Cell): string | null => (value === null || String(value).trim() === '' ? null : String(value))
 
 /**
@@ -290,8 +358,8 @@ const text = (value: Cell): string | null => (value === null || String(value).tr
 export function contractSheet(sheets: readonly RawSheet[]): ContractSheet | null {
   for (const sheet of sheets) {
     // Decided 07/12/2026: the client list shows the same way, a client per row
-    const kind: ContractFile['kind'] = headerRowOf(sheet) >= 0 ? 'contracts' : 'clients'
-    if (kind === 'clients' && isSuccessWorkbook(sheets)) continue
+    const kind: ContractFile['kind'] = headerRowOf(sheet) >= 0 ? 'contracts' : headerRowOf(sheet, 'products') >= 0 ? 'products' : 'clients'
+    if (kind !== 'contracts' && isSuccessWorkbook(sheets)) continue
     const at = headerRowOf(sheet, kind)
     if (at < 0) continue
     const header = sheet.rows[at].cells
@@ -311,7 +379,8 @@ export function contractSheet(sheets: readonly RawSheet[]): ContractSheet | null
       // No client code (a client entered by hand): the same name and date of birth are one person,
       // as the CRM decides when adding a client on a policy; a row with no name stands alone
       const name = buyer < 0 ? null : row.cells[buyer]
-      const owner = row.cells[code] ?? (name ? `name:${normal(name)}|${born < 0 ? '' : (row.cells[born] ?? '')}` : `row:${row.r}`)
+      // The product file groups by policy: its products share the policy's cells
+      const owner = (kind === 'products' ? row.cells[policy] : null) ?? row.cells[code] ?? (name ? `name:${normal(name)}|${born < 0 ? '' : (row.cells[born] ?? '')}` : `row:${row.r}`)
       groups.set(owner, [...(groups.get(owner) ?? []), { ...row, owner }])
     }
     return {
@@ -319,7 +388,7 @@ export function contractSheet(sheets: readonly RawSheet[]): ContractSheet | null
       ...preamble(sheet.rows.slice(0, at)),
       headers,
       letters: used.map(columnLetter),
-      ownerColumns: headers.map((name, index) => (OWNER_SOURCES.has(normal(name)) ? index : -1)).filter((index) => index >= 0),
+      ownerColumns: headers.map((name, index) => ((kind === 'products' ? PRODUCT_POLICY_SOURCES : OWNER_SOURCES).has(normal(name)) ? index : -1)).filter((index) => index >= 0),
       rows: [...groups.values()].flat(),
     }
   }
@@ -360,6 +429,7 @@ export function problemsByCell(
   const sourcesBy = new Map<string, string[]>([
     ...POLICY_COLUMNS.map((map) => [`03_policies:${normal(targetOf(map))}`, sourcesOf(map)] as const),
     ...CLIENT_COLUMNS.map((map) => [`02_clients:${normal(targetOf(map))}`, sourcesOf(map)] as const),
+    ...PRODUCT_COLUMNS.map((map) => [`04_policy_products:${normal(targetOf(map))}`, sourcesOf(map)] as const),
   ])
   const found = new Map<string, CellProblem[]>()
   for (const problem of problems) {

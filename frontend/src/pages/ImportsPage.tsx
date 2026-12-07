@@ -7,6 +7,7 @@ import { DataTable } from '../components/DataTable'
 import type { BadgeTone } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
+import { importKind } from '../lib/importLabels'
 import { queries } from '../lib/queries'
 import type { ImportSummary } from '../lib/types'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
@@ -20,8 +21,6 @@ const STATUS_TONES: Record<string, BadgeTone> = {
   FAILED: 'muted',
 }
 
-/** Decided 30/11/2026: what an import took in; a Success import made before scopes took several kinds. */
-const importScopeKey = (item: Pick<ImportSummary, 'kind' | 'scope'>) => `imports.scope.${item.kind === 'LEADS' ? 'LEADS' : (item.scope ?? 'SUCCESS')}`
 
 /** IMP-12. Each "Dữ liệu" screen starts its own imports (decided 30/11/2026), so this one only lists them. */
 export function ImportsPage() {
@@ -63,7 +62,7 @@ export function ImportsPage() {
                     </span>
                   ),
                 },
-                { key: 'scope', title: t('imports.scopeColumn'), width: 150, ellipsis: true, render: (_value, item) => tDynamic(importScopeKey(item), item.kind) },
+                { key: 'scope', title: t('imports.scopeColumn'), width: 150, ellipsis: true, render: (_value, item) => tDynamic(`imports.scope.${importKind(item)}`, item.kind) },
                 { key: 'snapshotDate', title: t('imports.snapshotDate'), width: 130, render: (_value, item) => item.snapshotDate.split('-').reverse().join('/') },
                 {
                   key: 'status',

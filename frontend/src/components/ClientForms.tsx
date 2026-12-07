@@ -790,7 +790,7 @@ export function PolicyForm({ clientId, policy, onClose }: { clientId: string; po
   // Lines from a Success file are left as they are: POL-4 replaces only lines entered by hand
   const editableLines = !policy || policy.manual
   // TENANT-5: a line keeps its product even if the catalogue hides it now, under the name it had
-  const kept = new Map((policy?.products ?? []).map((product) => [product.productCode, product.catalogueName ?? product.productName ?? product.productCode]))
+  const kept = new Map((policy?.products ?? []).flatMap((product) => (product.productCode ? [[product.productCode, product.catalogueName ?? product.productName ?? product.productCode] as const] : [])))
   const form = useForm<PolicyValues>({
     resolver: zodResolver(editing ? policySchema : policySchema.extend({ policyNo })),
     mode: 'onTouched',
@@ -816,10 +816,11 @@ export function PolicyForm({ clientId, policy, onClose }: { clientId: string; po
           topUpPremiumVnd: numText(policy.topUpPremiumVnd),
           // POL-2: blank when the holder is also the main insured
           insuredName: policy.insuredClientId && policy.insuredClientId === policy.holderClientId ? '' : (policy.insuredName ?? ''),
-          products: policy.products.map((product) => ({
+          // Lines of a file are not edited here, and one may have no catalogue code (07/12/2026)
+          products: (editableLines ? policy.products : []).map((product) => ({
             ...emptyProduct(),
             insuredName: product.insuredName === policy.insuredName ? '' : (product.insuredName ?? ''),
-            productCode: product.productCode,
+            productCode: product.productCode ?? '',
             sumAssuredVnd: numText(product.sumAssuredVnd),
             termYears: product.termYears === null ? '' : String(product.termYears),
             status: product.status ?? '',

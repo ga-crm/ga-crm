@@ -45,7 +45,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:12`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:13`
 
-Đã trích dẫn trong: `backend/src/core/persistence/upsert.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/success-import/activity-import.service.ts`, `backend/src/modules/clients/success-import/activity-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/parsing/success-cells.rules.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/products/test/e2e/catalog.e2e-spec.ts`, `frontend/src/lib/productFile.ts`
+Đã trích dẫn trong: `backend/src/core/persistence/upsert.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/product-import/product-file-plan.rules.ts`, `backend/src/modules/clients/success-import/activity-import.service.ts`, `backend/src/modules/clients/success-import/activity-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/parsing/success-cells.rules.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/products/test/e2e/catalog.e2e-spec.ts`, `frontend/src/lib/productFile.ts`
 
 - **IMP-5** Thiếu cột tùy chọn không bao giờ xóa giá trị đã lưu. **Trường GA tự quản lý** (số điện thoại khách hàng; tên / ngày sinh / giới tính người được bảo hiểm và thời hạn trên dòng chương trình) không bao giờ bị nhập file ghi hay xóa [Cooked].
 
@@ -93,7 +93,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:18`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:19`
 
-Đã trích dẫn trong: `backend/src/modules/clients/contracts/contract.controller.ts`, `backend/src/modules/clients/contracts/contract.service.ts`, `backend/src/modules/imports/shared/import-workbook.util.ts`, `backend/src/modules/imports/templates/agent-sheet.data.ts`, `backend/src/modules/imports/templates/import-templates.controller.ts`, `backend/src/modules/imports/templates/import-templates.service.ts`, `backend/src/modules/imports/templates/template-files.constants.ts`, `backend/src/modules/imports/test/e2e/templates.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/contracts/contract.controller.ts`, `backend/src/modules/clients/contracts/contract.service.ts`, `backend/src/modules/clients/product-lines/product-file.util.ts`, `backend/src/modules/clients/product-lines/product-line.controller.ts`, `backend/src/modules/clients/test/e2e/product-lines.e2e-spec.ts`, `backend/src/modules/imports/shared/import-workbook.util.ts`, `backend/src/modules/imports/templates/agent-sheet.data.ts`, `backend/src/modules/imports/templates/import-templates.controller.ts`, `backend/src/modules/imports/templates/import-templates.service.ts`, `backend/src/modules/imports/templates/template-files.constants.ts`, `backend/src/modules/imports/test/e2e/templates.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **IMP-11** Mỗi màn hình nhập có "Tải file mẫu (Excel)" sinh từ chính định nghĩa cột.
 
@@ -157,7 +157,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:39`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:40`
 
-Đã trích dẫn trong: `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/success-import/product-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/product-import/product-policy.rules.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
 
 - **IMP-19** Liên kết hợp đồng - khách: PO từ `Mã KH BMBH` (nhận cả tiêu đề `Mã KH`), LI từ `Mã NĐBH chính` và `Mã NĐBH` của từng sản phẩm.
 
@@ -173,7 +173,7 @@ Chưa có trong code
 
 Nguồn: `requirement/12-nhap-du-lieu.md:42`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/policies/policy.rules.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.queries.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/success-import/product-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan-context.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/commit/import-commit.rules.ts`, `backend/src/modules/imports/commit/write-steps.service.ts`, `backend/src/modules/imports/test/e2e/commit-batches.e2e-spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `frontend/src/components/ClientHistory.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/policies/policy.rules.ts`, `backend/src/modules/clients/product-import/product-file-plan.rules.ts`, `backend/src/modules/clients/product-import/product-plan.rules.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.queries.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan-context.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`, `backend/src/modules/imports/commit/import-commit.rules.ts`, `backend/src/modules/imports/commit/write-steps.service.ts`, `backend/src/modules/imports/test/e2e/commit-batches.e2e-spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `frontend/src/components/ClientHistory.tsx`, `frontend/src/lib/types.ts`
 
 - **IMP-21** Mọi cột thay đổi trên bản ghi đã có được ghi `recordChanges` (thực thể, khóa, trường, cũ, mới, lần nhập, ai, khi nào); với tập đại lý của hợp đồng, trường `agents` lưu dạng `9000001:60;9000003:40` → `9000003:100`. Bản ghi mới và trường không đổi không ghi.
 

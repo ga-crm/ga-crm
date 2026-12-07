@@ -27,6 +27,11 @@ describe('breadcrumb', () => {
       ['nav.groupData', null],
       ['nav.activityImport', null],
     ])
+    // Not a product named "import" (07/12/2026)
+    expect(trail('/products/import')).toEqual([
+      ['nav.groupData', null],
+      ['nav.productImport', null],
+    ])
     expect(trail('/agents/import')).toEqual([
       ['nav.groupData', null],
       ['nav.agentImport', null],

@@ -1,3 +1,4 @@
+import { fileLine } from '../shared/product-line.view.js';
 import { coverageGroup } from '../care/coverage.rules.js';
 import type { Application, Client, Policy } from '../shared/client.entities.js';
 import { isActiveStatus } from '../shared/client-links.rules.js';
@@ -193,17 +194,20 @@ function detailProduct(
   catalogue: ReadonlyMap<string, CatalogueProduct>,
   clientNames: Record<string, string>,
 ) {
+  const known = catalogue.get(product.productCode ?? '');
   return {
-    productCode: product.productCode,
+    productCode: product.productCode ?? null,
     productName: product.productName ?? null,
     productRole: product.productRole,
+    // Decided 07/12/2026: the insurer's product file
+    ...fileLine(policy, product),
     // COV-3, with the catalogue's category when the product is in it
     group: coverageGroup({
       ...product,
-      category: catalogue.get(product.productCode)?.category,
+      category: known?.category,
     }),
     // TENANT-5: the catalogue's name, and whether the product page exists
-    catalogueName: catalogue.get(product.productCode)?.productName ?? null,
+    catalogueName: known?.productName ?? null,
     // PRD-3: none is the main insured; a GA-entered name wins when there is one
     insuredClientId: product.insuredClientId ?? null,
     insuredName:

@@ -89,7 +89,7 @@ export interface InsightPolicy {
     endedAt?: Date | string | null;
   }[];
   products: {
-    productCode: string;
+    productCode?: string;
     insuredClientId?: string | null;
     productName?: string | null;
     productRole: string;

@@ -140,7 +140,7 @@ function PolicyCard({ policy, defaultOpen, onOpen, onEdit, onDelete }: { policy:
         <Fact narrow label={t('clients.frequency')} value={policy.premiumFrequency} />
         <Fact narrow label={t('clients.premium')} value={money(policy.basePremiumVnd)} />
         <Fact narrow label={t('clients.dueDate')} value={showDate(policy.premiumDueDate)} />
-        <Fact narrow label={t('clients.products')} value={policy.products.map((product) => product.catalogueName ?? product.productName ?? product.productCode).join(', ') || null} />
+        <Fact narrow label={t('clients.products')} value={policy.products.length > 0 ? t('clients.productCount', { count: policy.products.length, active: policy.products.filter((product) => product.active).length }) : null} />
       </dl>
       <button type="button" className="mt-3 inline-flex cursor-pointer items-center gap-1 text-caption text-primary hover:underline" onClick={onOpen}>
         {t('clients.viewPolicy')}

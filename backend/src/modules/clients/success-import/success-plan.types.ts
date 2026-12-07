@@ -68,12 +68,26 @@ export interface ParsedPolicyRow {
   topUpPremiumVnd?: number;
 }
 
-/** Section 19.5 */
+/**
+ * Section 19.5, and since 07/12/2026 the insurer's product file: a row names its product by code
+ * (`productCode`, `productRole`) or by its place on the policy (`lineNo`, `productName`).
+ */
 export interface ParsedProductRow {
   policyNo: string;
-  productCode: string;
+  productCode?: string;
   productName?: string;
-  productRole: string;
+  productRole?: string;
+  lineNo?: number;
+  productType?: string;
+  insuredName?: string;
+  premiumVnd?: number;
+  sumAssuredNote?: string;
+  /** The policy as the product file repeats it: checked against the CRM, never written. */
+  holderCode?: string;
+  holderName?: string;
+  mainInsuredName?: string;
+  /** The holder's phone: fills a client who has none (CUS-3). */
+  phone?: string;
   insuredCode?: string;
   sumAssuredVnd?: number;
   annualPremiumVnd?: number;
@@ -150,6 +164,8 @@ export interface SuccessPlanInput {
   existingClients: ReadonlyMap<string, ExistingClient>;
   existingPolicies: ReadonlyMap<string, ExistingPolicy>;
   existingApplications: ReadonlyMap<string, ExistingApplication>;
+  /** The catalogue's code of each product name the file writes, when it has the name (TENANT-5). */
+  productCodes?: ReadonlyMap<string, string>;
   /** Agents on the tree, plus those the file's 01_Agents adds. */
   knownAgents: ReadonlySet<string>;
   uploader: SuccessUploader;
