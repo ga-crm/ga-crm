@@ -18,7 +18,8 @@ export const hidden = (field: string, value: string | undefined) =>
 /** A summary of product lines for the change history (IMP-21 style). */
 export const productsText = (
   products: readonly {
-    productCode: string;
+    productCode?: string;
+    productName?: string;
     insuredName?: string;
     sumAssuredVnd?: number;
   }[],
@@ -26,7 +27,7 @@ export const productsText = (
   products
     .map(
       (item) =>
-        `${item.productCode}:${item.insuredName ?? ''}:${item.sumAssuredVnd ?? ''}`,
+        `${item.productCode ?? item.productName ?? ''}:${item.insuredName ?? ''}:${item.sumAssuredVnd ?? ''}`,
     )
     .join(';');
 

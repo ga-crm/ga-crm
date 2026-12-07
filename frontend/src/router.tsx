@@ -69,6 +69,7 @@ export const router = createBrowserRouter([
                   { path: 'products', lazy: screen(pages.products, inTenant) },
                   // Decided 03/12/2026: the director's catalogue screen moved to its own menu entry
                   { path: 'products/manage', element: <Navigate to="/product-catalog" replace /> },
+                  { path: 'products/import', lazy: screen(pages.productImport, canImport) },
                   { path: 'products/:code', lazy: screen(pages.productDetail, inTenant) },
                   { path: 'product-catalog', lazy: screen(pages.platformProducts, canEditProducts) },
                   { path: 'agents', lazy: screen(pages.agents, inTenant) },

@@ -261,6 +261,16 @@ function readSuccessCell(
       else values[column.field] = parsed;
       break;
     }
+    case 'sumAssured': {
+      // Decided 07/12/2026: the insurer writes "Chi tiết theo điều khoản Hợp đồng" for a benefit
+      // without one sum; any other text is still a mistake
+      const parsed = parseWholeNumber(cell);
+      if (parsed !== null) values[column.field] = parsed;
+      else if (normalizeName(text).includes('THEO DIEU KHOAN'))
+        values.sumAssuredNote = text;
+      else fail(column, 'invalid_number', text);
+      break;
+    }
     case 'percent': {
       const parsed = parsePercent(cell);
       if (parsed === null) fail(column, 'invalid_percent', text);

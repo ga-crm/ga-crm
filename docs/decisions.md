@@ -1820,6 +1820,26 @@ Chủ dự án đồng ý ngày 07/12/2026: màn hình Nhập khách hàng đọ
 
 Kiểm tra trên file thật `Danh_sach_khach_hang_20261204_153139.xlsx` (đọc trên máy, không ghi vào DB): 80 khách, 80/80 qua luật kiểm tra ô sau khi thêm "Ly thân" / "Góa" (trước đó 2 dòng bị từ chối). File này không có ngày sinh và số điện thoại (cột Ngày Sinh trống ở mọi dòng), nên hai trường đó vẫn chờ nhập tay.
 
+
+## 2026-12-07: File sản phẩm bảo hiểm của Success, ghép với danh sách khách hàng
+
+Chủ dự án yêu cầu ngày 07/12/2026: nhập file sản phẩm (`SanPhamBH.xlsx`, một sheet, tiêu đề cột ở dòng 2, 12 cột), ghép với danh sách khách hàng, hiện ở chi tiết khách hàng và trang Sản phẩm, không lưu trùng trường đã có ở file khách hàng.
+
+| Mục | Quyết định | Lý do |
+|---|---|---|
+| Định danh | **Số HĐBH + STT SP** là một sản phẩm trên hợp đồng. Nhập lại file thì cập nhật, không sinh dòng mới. Nếu STT đổi, hoặc sản phẩm đã có từ nhập tay / sheet 04 (cùng tên, cùng loại, cùng người được BH), dòng cũ được nhận lại. Không có mã sản phẩm nên `productCode` của dòng nay không bắt buộc (khác mục 19.5) | File thật: STT từ 1 trong mỗi hợp đồng, không trùng; cùng sản phẩm cùng người có thể lặp trên một hợp đồng nên không dùng tên làm khóa |
+| Trường trùng với file khách hàng | Mã khách hàng, Bên mua, NĐBH chính **không lưu lần hai**: chỉ đối chiếu, lệch thì cảnh báo (`product_holder_differs`, `product_insured_differs`) và giữ dữ liệu CRM. Điện thoại chỉ điền khi khách chưa có (CUS-3) và chỉ khi mã khách khớp; vẫn che theo PDP-3 | Yêu cầu tránh trùng trường |
+| Trường của sản phẩm | STT SP, Loại sản phẩm (giữ đúng chữ: BẢO HIỂM CHÍNH, SONG HÀNH BẢO VỆ, BẢO HIỂM BỔ SUNG), Tên, Người được BH, Số tiền bảo hiểm, **Phí định kỳ của riêng sản phẩm** (`premiumVnd`, khác phí của hợp đồng), Tình trạng sản phẩm. Chỉ "BẢO HIỂM CHÍNH" có vai trò Chính (PRD-6). Nằm trong `policies.products`, không cần migration | Phí các sản phẩm đang hiệu lực cộng lại đúng bằng phí hợp đồng ở 89/89 hợp đồng của file thật |
+| "Chi tiết theo điều khoản Hợp đồng" | Ô Số tiền bảo hiểm ghi câu này (214/427 dòng) được nhận và lưu nguyên chữ, hiện "Theo điều khoản". Chữ khác vẫn báo lỗi | File thật |
+| Tên sản phẩm chưa có trong danh mục | **Giữ tên như file**, không tự thêm vào danh mục dùng chung; trùng tên (bỏ dấu, hoa thường) thì tự nối | Chủ dự án chọn |
+| Hợp đồng chưa có trong CRM | **Báo lỗi dòng** (`product_policy_missing`): nhập file khách hàng trước. Hợp đồng nhân viên khác đang giữ: `policy_of_other_agent` như file hợp đồng (06/12/2026) | Chủ dự án chọn |
+| Người được BH của sản phẩm | Trùng tên bên mua hoặc NĐBH chính thì nối với khách đó trên hợp đồng; người khác chỉ giữ tên (PRD-3, CUS-6). Ô trống: hiểu là NĐBH chính như sheet 04 (mục 19.5) | Nêu tên không được mở khách của người khác |
+| Sản phẩm file không còn liệt kê | Giữ lại, không xóa | Success vẫn ghi sản phẩm đã chấm dứt kèm tình trạng |
+| Màn hình | **Trang Sản phẩm** mở ở "Sản phẩm của khách" (`GET /clients/product-lines`, phân trang theo hợp đồng, lọc theo loại, hiệu lực, FC, tìm không dấu); danh mục là cách xem thứ hai (`?view=catalogue`). Phạm vi theo CUS-8. **Chi tiết khách hàng**: bảng sản phẩm và trang hợp đồng theo cột của file; tình trạng chỉ màu xanh khi cả sản phẩm và hợp đồng đang hiệu lực. Có "Xem dạng bảng tính" | Yêu cầu của chủ dự án |
+| Màn hình **Nhập sản phẩm** (`/products/import`) | Chủ dự án yêu cầu thêm chỗ tải file sản phẩm cho khách đã có trong CRM: mục riêng trong nhóm "Dữ liệu", mở được từ trang Sản phẩm và từ bảng sản phẩm ở chi tiết khách. Chỉ ghép vào hợp đồng đã có, không tạo khách hay hợp đồng. Có file mẫu 12 cột (`GET /clients/product-lines/template.xlsx`). Chọn file sản phẩm ở Nhập khách hàng, hoặc ngược lại, thì màn hình báo và mở đúng màn hình kèm file đã chọn. API vẫn dùng phạm vi `CLIENTS`; lịch sử nhập ghi "Sản phẩm" | Mỗi màn hình nhập một loại dữ liệu (30/11/2026) |
+
+DB dev: đã nhập `SanPhamBH.xlsx` ngày 07/12/2026 (427 sản phẩm trên 89 hợp đồng, 0 lỗi; nhập lần hai 427 dòng không đổi); 78/85 khách của file có số điện thoại từ file này.
+
 ## 2026-12-07: Form "Thêm khách hàng" theo 24 cột, chọn tỉnh từ danh mục, bảng "Theo khách hàng"
 
 | Mục | Quyết định | Lý do |

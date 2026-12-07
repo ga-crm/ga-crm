@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/03-quy-tac-chung.md:46`
 
-Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/users/shared/user.entities.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/clients/product-lines/product-file.util.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/users/shared/user.entities.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `backend/test/tenancy.int-spec.ts`, `frontend/src/lib/contractFile.ts`
 
 - **DATA-1** Khóa tự nhiên từ DLVN là **chuỗi** và giữ số 0 đầu: mã khách hàng (**đúng 10 chữ số, áp dụng cả khi nhập tay** [QĐ 11/2026]), số hợp đồng (đúng 9 chữ số), số hồ sơ YCBH (4-20 chữ và số), mã đại lý (chữ số), mã sản phẩm. Không bao giờ ép sang số.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:49`
 
 Nguồn: `requirement/03-quy-tac-chung.md:50`
 
-Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/tree/agent-tree.queries.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/lib/agentTree.ts`
+Đã trích dẫn trong: `backend/src/common/normalize.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/tree/agent-tree.queries.ts`, `backend/src/modules/clients/product-lines/product-line.queries.ts`, `frontend/src/components/GlobalSearch.tsx`, `frontend/src/lib/agentTree.ts`
 
 - **DATA-5** So khớp tên tiếng Việt dùng dạng chuẩn hóa: bỏ dấu, `đ` → `d`, viết hoa, gộp khoảng trắng (`nameNorm`).
 

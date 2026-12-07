@@ -20,7 +20,7 @@ describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () =
       ['nav.groupSales', ['/leads', '/clients', '/campaigns', '/products']],
       ['nav.groupComms', ['/chat', '/notifications']],
       ['nav.groupTeam', ['/agents', '/users', '/users/activity', '/permissions']],
-      ['nav.groupData', ['/leads/import', '/clients/import', '/agents/import', '/activities/import', '/imports']],
+      ['nav.groupData', ['/leads/import', '/clients/import', '/products/import', '/agents/import', '/activities/import', '/imports']],
       ['nav.groupOversight', ['/audit', '/chat/review']],
       ['nav.groupSetup', ['/lead-sources', '/catalog', '/product-catalog', '/ai', '/ga-settings']],
     ])

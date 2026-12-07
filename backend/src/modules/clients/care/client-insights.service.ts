@@ -168,7 +168,7 @@ export class ClientInsightsService {
     const catalogue = await this.products.byCode(
       db,
       policies.flatMap((policy) =>
-        policy.products.map((product) => product.productCode),
+        policy.products.flatMap((product) => product.productCode ?? []),
       ),
     );
     return coverage(
@@ -176,7 +176,7 @@ export class ClientInsightsService {
         ...policy,
         products: policy.products.map((product) => ({
           ...product,
-          category: catalogue.get(product.productCode)?.category,
+          category: catalogue.get(product.productCode ?? '')?.category,
         })),
       })),
       [

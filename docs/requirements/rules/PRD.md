@@ -24,7 +24,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:70`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:71`
 
-Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/care/coverage.rules.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/profile/client-profile.rules.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1764259200000-client-id.ts`, `backend/src/modules/clients/care/coverage.rules.ts`, `backend/src/modules/clients/policies/policy-builder.service.ts`, `backend/src/modules/clients/product-import/product-file-plan.rules.ts`, `backend/src/modules/clients/product-lines/product-line.view.ts`, `backend/src/modules/clients/profile/client-profile.rules.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/clients/test/e2e/profile.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/clients/test/unit/product-file-plan.spec.ts`
 
 - **PRD-3** Người được bảo hiểm có thể không phải khách hàng của GA: lưu tên, ngày sinh, giới tính dạng chữ. `insuredCode` (khóa, là mã khách hàng) chỉ chứa mã người được bảo hiểm chính khi tên trên dòng là của họ, ngược lại để `''` (không tự tạo liên kết khách hàng cho một cái tên).
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:72`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:73`
 
-Đã trích dẫn trong: `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/product-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/product-import/product-plan.rules.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/success-plan.spec.ts`
 
 - **PRD-5** Các cột `insuredName`, `insuredDob`, `insuredGender`, `termYears` là trường GA tự quản lý: sheet 04_Policy_Products không có, nên không lần nhập nào ghi hay xóa.
 
@@ -48,6 +48,6 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:73`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:74`
 
-Đã trích dẫn trong: `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/product-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/products/shared/product.constants.ts`, `frontend/src/lib/products.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/product-import/product-file-plan.rules.ts`, `backend/src/modules/clients/product-import/product-plan.rules.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/shared/client.rules.ts`, `backend/src/modules/clients/success-import/success-plan.rules.ts`, `backend/src/modules/clients/test/unit/client-rules.spec.ts`, `backend/src/modules/products/shared/product.constants.ts`, `frontend/src/lib/products.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/ProductsPage.tsx`
 
 - **PRD-6** Dòng sản phẩm từ file Success: mã sản phẩm, tên, vai trò, mã người được bảo hiểm (trống = người được bảo hiểm chính), số tiền bảo hiểm, phí năm, chương trình (plan), ngày bắt đầu, trạng thái.

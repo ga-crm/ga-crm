@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AgentsModule } from '../agents/agents.api.js';
 import { AuthModule } from '../auth/auth.api.js';
 import { ClientsModule } from '../clients/clients.api.js';
+import { ProductsModule } from '../products/products.api.js';
 import { LeadsModule } from '../leads/leads.api.js';
 import { ImportBatchesService } from './commit/import-batches.service.js';
 import { ImportCommitController } from './commit/import-commit.controller.js';
@@ -24,7 +25,13 @@ import { ImportTemplatesService } from './templates/import-templates.service.js'
 
 /** Chapter 12: Success files, lead files and the agent tree, through one flow. */
 @Module({
-  imports: [AgentsModule, LeadsModule, ClientsModule, AuthModule],
+  imports: [
+    AgentsModule,
+    LeadsModule,
+    ClientsModule,
+    AuthModule,
+    ProductsModule,
+  ],
   // Express matches routes in this order: `imports/lead-setup` comes before `imports/:id`
   controllers: [
     ImportTemplatesController,

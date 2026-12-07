@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:93`
 
-Đã trích dẫn trong: `backend/src/modules/clients/care/coverage.rules.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/shared/client-links.rules.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-insights.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/care/coverage.rules.ts`, `backend/src/modules/clients/product-lines/product-line.queries.ts`, `backend/src/modules/clients/profile/client-profile.controller.ts`, `backend/src/modules/clients/shared/client-links.rules.ts`, `backend/src/modules/clients/shared/product-line.view.ts`, `backend/src/modules/clients/test/e2e/family.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-insights.spec.ts`
 
 - **COV-1** Quyền lợi mỗi người = các sản phẩm đang hiệu lực (trạng thái sản phẩm trống hoặc "Đang hiệu lực", trên hợp đồng "Đang hiệu lực") mà người đó là người được bảo hiểm của sản phẩm (hoặc LI chính khi sản phẩm không ghi), cộng theo nhóm.
 

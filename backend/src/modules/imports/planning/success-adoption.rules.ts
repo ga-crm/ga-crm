@@ -4,6 +4,7 @@ import type {
   ParsedApplicationRow,
   ParsedClientRow,
   ParsedPolicyRow,
+  ParsedProductRow,
   Policy,
   SuccessPlan,
 } from '../../clients/clients.api.js';
@@ -12,6 +13,7 @@ import type {
 export function codesOfFile(rows: {
   clients: { data: ParsedClientRow }[];
   policies: { data: ParsedPolicyRow }[];
+  products: { data: ParsedProductRow }[];
   applications: { data: ParsedApplicationRow }[];
 }): string[] {
   return [
@@ -21,6 +23,7 @@ export function codesOfFile(rows: {
         row.data.holderClientCode,
         ...(row.data.insuredClientCode ? [row.data.insuredClientCode] : []),
       ]),
+      ...rows.products.flatMap((row) => row.data.holderCode ?? []),
       ...rows.applications.flatMap((row) => row.data.clientCode ?? []),
     ]),
   ];

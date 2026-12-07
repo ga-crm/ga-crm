@@ -4,10 +4,11 @@ import { Link } from 'react-router-dom'
 import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import { ProductForm } from '../components/ProductForms'
-import { Alert, Badge, Button, Card, ClearFilters, Dialog, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
+import { ProductLines } from '../components/ProductLines'
+import { Alert, Badge, Button, Card, ClearFilters, Container, Dialog, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import { errorMessage } from '../lib/api'
-import { canEditProducts } from '../lib/nav'
+import { canEditProducts, canUseClients } from '../lib/nav'
 import { entryAgeLabel, filterProducts } from '../lib/products'
 import { queries } from '../lib/queries'
 import { PRODUCT_ROLES } from '../lib/types'
@@ -19,7 +20,7 @@ import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
  * TENANT-5: the shared product catalogue as a GA reads it, shown products only, by name. Decided
  * 30/11/2026: a table of the catalogue's facts, filtered by role and benefit group.
  */
-export function ProductsPage() {
+function ProductCatalogue() {
   const { data: me } = useMe()
   const url = useUrlState()
   const search = useListSearch(url)
@@ -35,11 +36,9 @@ export function ProductsPage() {
   const filtered = !!search.input || !!role || !!category
   // Decided 30/11/2026: the director keeps the shared catalogue, as the Platform Admin does (TENANT-5)
   const edits = !!me && canEditProducts(me)
-  const creating = edits && url.get('create') === '1'
 
   return (
     <>
-      <PageHeader title={t('products.title')} subtitle={t('products.subtitle')} />
       <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterField label={t('common.search')} className="sm:max-w-sm sm:min-w-52 sm:flex-1">
           <SearchInput label={t('common.search')} placeholder={t('products.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />
@@ -130,6 +129,38 @@ export function ProductsPage() {
           </>
         )}
       </Card>
+
+    </>
+  )
+}
+
+/**
+ * Decided 07/12/2026 (owner): the products page shows first the products customers hold, for whoever has
+ * a client book; the shared catalogue is its other view. Marketing sees the catalogue only (CUS-5).
+ */
+export function ProductsPage() {
+  const { data: me } = useMe()
+  const url = useUrlState()
+  const held = !!me && canUseClients(me) && url.get('view') !== 'catalogue'
+  const creating = !!me && canEditProducts(me) && url.get('create') === '1'
+
+  return (
+    <>
+      <PageHeader title={t('products.title')} subtitle={t('products.subtitle')} />
+      {me && canUseClients(me) && (
+        <Container className="flex-none pb-3">
+          <Segmented
+            label={t('productLines.view')}
+            value={held ? 'held' : 'catalogue'}
+            options={[
+              { value: 'held', label: t('productLines.viewHeld') },
+              { value: 'catalogue', label: t('productLines.viewCatalogue') },
+            ]}
+            onValueChange={(next) => url.set({ view: next === 'catalogue' ? 'catalogue' : null, page: null, q: null, type: null, state: null, agent: null, role: null, category: null })}
+          />
+        </Container>
+      )}
+      {held ? <ProductLines /> : <ProductCatalogue />}
 
       <Dialog size="xl" title={t('platformProducts.add')} open={creating} onClose={() => url.set({ create: null })}>
         {creating && <ProductForm onClose={() => url.set({ create: null })} />}

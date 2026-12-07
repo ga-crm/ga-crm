@@ -514,7 +514,18 @@ export interface ClientPolicy {
   servicingAgentCode: string | null
   agents: { agentCode: string; name: string | null; splitPercent: number | null; isServicing: boolean }[]
   products: {
-    productCode: string
+    /** Null for a product of the insurer's file that the catalogue does not have (07/12/2026). */
+    productCode: string | null
+    /** "STT SP" of the insurer's product file. */
+    lineNo: number | null
+    /** "Loại sản phẩm" as the file writes it. */
+    productType: string | null
+    /** The product's own "Phí định kỳ/cơ bản định kỳ". */
+    premiumVnd: number | null
+    /** What the file writes instead of a sum: "Chi tiết theo điều khoản Hợp đồng". */
+    sumAssuredNote: string | null
+    /** The product and its policy are both in force. */
+    active: boolean
     productName: string | null
     /** TENANT-5: the catalogue's name when the code is in it; the product page exists then. */
     catalogueName: string | null
@@ -755,6 +766,26 @@ export interface ProductRow {
 }
 
 /** A policy in the viewer's scope that carries a product, with that product's lines. */
+/** Decided 07/12/2026: a policy of the products page, with its products that match the filters. */
+export interface ProductLinePolicy {
+  policyNo: string
+  policyStatus: string | null
+  /** Null when the viewer may not open the holder. */
+  holderClientId: string | null
+  holderName: string | null
+  holderCode: string | null
+  /** PDP-3: masked unless the viewer looks after the holder. */
+  phone: string | null
+  insuredName: string | null
+  lines: (Pick<ClientPolicy['products'][number], 'productCode' | 'lineNo' | 'productType' | 'premiumVnd' | 'sumAssuredNote' | 'active' | 'productName' | 'insuredName' | 'sumAssuredVnd' | 'status'> & { inCatalogue: boolean })[]
+}
+export interface ProductLinePage extends Page<ProductLinePolicy> {
+  /** The products of every page, and how many are in force. */
+  lines: number
+  activeLines: number
+  types: { type: string; count: number }[]
+}
+
 export interface ProductPolicy {
   policyNo: string
   status: string | null
