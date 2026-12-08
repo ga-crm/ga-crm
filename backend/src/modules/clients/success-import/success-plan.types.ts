@@ -1,4 +1,5 @@
 import type { Reach } from '../../../common/rbac.js';
+import type { ProductMatcher } from '../../products/products.api.js';
 import type { LinkSource } from '../shared/client.constants.js';
 import type {
   PolicyAgent,
@@ -164,8 +165,8 @@ export interface SuccessPlanInput {
   existingClients: ReadonlyMap<string, ExistingClient>;
   existingPolicies: ReadonlyMap<string, ExistingPolicy>;
   existingApplications: ReadonlyMap<string, ExistingApplication>;
-  /** The catalogue's code of each product name the file writes, when it has the name (TENANT-5). */
-  productCodes?: ReadonlyMap<string, string>;
+  /** The catalogue's code of a product the file names, by type and name (TENANT-5). */
+  productCodeOf?: ProductMatcher;
   /** Agents on the tree, plus those the file's 01_Agents adds. */
   knownAgents: ReadonlySet<string>;
   uploader: SuccessUploader;

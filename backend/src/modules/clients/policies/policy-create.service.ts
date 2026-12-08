@@ -4,6 +4,7 @@ import { ApiException, ErrorCode, pgError } from '../../../common/errors.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { ClientAccess } from '../shared/client.access.js';
 import { POLICY_NO } from '../shared/client.constants.js';
 import { ClientLinksService } from '../shared/client-links.service.js';
@@ -21,6 +22,7 @@ export class PolicyCreateService {
     private readonly builder: PolicyBuilderService,
     private readonly links: ClientLinksService,
     private readonly audit: AuditService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /** POL-2: 9 digits, not in the GA yet. `path` points the error at the right field of a form. */
@@ -131,6 +133,8 @@ export class PolicyCreateService {
           now,
           db,
         );
+        // Decided 09/12/2026: the direct manager, the GA director and Admin hear of it
+        await this.team.tell(actor, { kind: 'POLICY_NEW' }, db);
       });
     } catch (error) {
       if (pgError(error)?.constraint === 'policies_no_key')

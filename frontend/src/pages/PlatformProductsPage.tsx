@@ -3,7 +3,8 @@ import { FileUp, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Card, ClearFilters, ConfirmDialog, Dialog, EmptyState, FilterBand, FilterField, PageHeader, Pagination, RowMenu, SearchInput, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
-import { ProductFileForm, ProductForm } from '../components/ProductForms'
+import { ProductFileForm } from '../components/ProductFileImport'
+import { ProductForm } from '../components/ProductForms'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { filterProducts } from '../lib/products'
@@ -98,10 +99,11 @@ export function PlatformProductsPage() {
             <DataTable<Product>
               rows={rows}
               rowKey="productCode"
-              minWidth={942}
+              minWidth={1132}
               columns={[
                 { key: 'name', title: t('products.name'), width: 240, ellipsis: true, className: 'font-medium text-ink', render: (_value, product) => <span title={product.productName}>{product.productName}</span> },
                 { key: 'code', title: t('products.code'), width: 210, ellipsis: true, className: 'tabular-nums', render: (_value, product) => <span title={product.productCode}>{product.productCode}</span> },
+                { key: 'type', title: t('products.type'), width: 190, ellipsis: true, render: (_value, product) => <span title={product.productType ?? undefined}>{product.productType ?? '-'}</span> },
                 { key: 'role', title: t('products.role'), width: 96, render: (_value, product) => product.productRole },
                 { key: 'category', title: t('products.category'), width: 150, ellipsis: true, render: (_value, product) => <span title={product.category ?? undefined}>{product.category ?? '-'}</span> },
                 {

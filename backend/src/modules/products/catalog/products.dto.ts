@@ -47,6 +47,18 @@ export class ProductRowDto {
   @IsIn(PRODUCT_ROLES)
   productRole: (typeof PRODUCT_ROLES)[number];
 
+  /** Decided 09/12/2026: with the name, how a file's product finds its code. */
+  @ApiPropertyOptional({
+    nullable: true,
+    example: 'BẢO HIỂM CHÍNH',
+    description: 'Loại sản phẩm, đúng chữ như Success ghi',
+  })
+  @Transform(blankIsNull)
+  @ValidateIf(given)
+  @IsString()
+  @MaxLength(100)
+  productType?: string | null;
+
   /** COV-3: decides the benefit group, e.g. "Sức khỏe", "Tai nạn", "Bệnh hiểm nghèo". */
   @ApiPropertyOptional({ nullable: true, example: 'Sức khỏe' })
   @Transform(blankIsNull)

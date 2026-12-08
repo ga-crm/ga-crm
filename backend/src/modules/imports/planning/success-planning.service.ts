@@ -231,14 +231,9 @@ export class SuccessPlanningService {
       [...adoptions.values()],
     );
     // Decided 07/12/2026: a product file names products; those the catalogue has are linked to it
-    const productCodes = await this.products.matchText(
-      db,
-      input.products.flatMap((row) =>
-        row.data.lineNo === undefined ? [] : (row.data.productName ?? []),
-      ),
-    );
+    const productCodeOf = await this.products.matcher(db);
     return planSuccess({
-      productCodes,
+      productCodeOf,
       clients: input.clients,
       policies: input.policies,
       products: input.products,

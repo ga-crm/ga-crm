@@ -6,6 +6,8 @@
 export { NotificationsService } from './delivery/notifications.service.js';
 export type { NotificationInput } from './delivery/notifications.service.js';
 export { NotificationsModule } from './notifications.module.js';
+export { TeamActivityService } from './team/team-activity.service.js';
+export type { TeamActivity } from './team/team-activity.rules.js';
 export { NotificationUsersService } from './shared/notification-users.service.js';
 export type {
   ActiveUserRow,

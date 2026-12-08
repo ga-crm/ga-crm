@@ -189,7 +189,7 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | 6a | R1 chuyển đổi, R2 hoạt động đại lý, R8 bàn giao lead | Xong | Màn hình `/reports` |
 | 6b | R3 phễu theo nguồn / chiến dịch, R5 pipeline theo đội, R7 khối lượng chăm sóc | Xong | Ba tab mới trên `/reports` |
 | 6c | "Hôm nay", việc cần làm ngoài lead, lịch, feed ICS, việc từ tín hiệu (SIG-2) | Xong | TASK-5, 6. Nhắc việc (TASK-7) chuyển sang 6d |
-| 6d | Thông báo trong app (chuông, trang, tùy chọn), nhắc việc (TASK-7), báo tín hiệu mới (SIG-2), giờ yên lặng | Xong | NTF-1 đến 5 phần trong app. Chưa có web push, email tóm tắt, ngân sách AI. @nhắc tên và góp ý trên khách làm xong sau đó |
+| 6d | Thông báo trong app (chuông, trang, tùy chọn), nhắc việc (TASK-7), báo tín hiệu mới (SIG-2), giờ yên lặng | Xong | NTF-1 đến 5 phần trong app. Chưa có web push, email tóm tắt, ngân sách AI. @nhắc tên và góp ý trên khách làm xong sau đó. Hoạt động báo quản lý trực tiếp theo cây đại lý, Giám đốc GA và Quản trị viên nhận tất cả, xong 09/12/2026 |
 | - | R4 hoạt động so với mục tiêu, R6 sản lượng | Chờ | Cần cột sheet 06, 08-10 (IMP-33 OPEN) |
 
 ## Lát cắt 7: chi tiết
@@ -215,7 +215,7 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 |---|---|---|---|
 | 8a | Gói dịch vụ và giới hạn (người dùng, token AI, dung lượng), chặn khi vượt, GA xem gói; Platform Admin đặt lại MFA người dùng GA | Xong | Mục 5.2, 16.17, M13. Cách tính cước vẫn chờ câu 9 |
 | 8b | Yêu cầu của chủ thể dữ liệu: ghi nhận, xuất, xóa | Chưa làm | PDP-6, `dsrRequests` |
-| 8c | Danh mục sản phẩm 11_Products; xuất dữ liệu GA khi rời nền tảng | Một phần: danh mục sản phẩm xong 25/11/2026 (form, file 11_Products, nối hợp đồng và lead); còn xuất dữ liệu GA | TENANT-5, TENANT-6 |
+| 8c | Danh mục sản phẩm 11_Products; xuất dữ liệu GA khi rời nền tảng | Một phần: danh mục sản phẩm xong 25/11/2026 (form, file 11_Products, nối hợp đồng và lead), file mã và loại sản phẩm của khách 09/12/2026; còn xuất dữ liệu GA | TENANT-5, TENANT-6 |
 | 8d | Gia cố: correlation id, Idempotency-Key, kiểm thử tải, CI | Chưa làm | Mục 22. Audit mã nguồn 17/11/2026: 3 lỗi mức cao và 11 lỗi mức trung bình đã sửa; các lỗi còn lại ở [viec-con-lai.md](viec-con-lai.md), mục 1b CI xong 18/11/2026 (`ci.yml` trên PR và push vào `main`, Promote chờ CI xanh, hook pre-push); còn correlation id, `Idempotency-Key`, kiểm thử tải, Playwright |
 | - | Kho kiến thức toàn DLVN, bảng giá AI trên console | Chờ AI | Theo lát cắt 7 |
 

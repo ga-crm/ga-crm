@@ -17,6 +17,9 @@ export const NOTIFICATION_TYPES = [
   'CLIENT_COMMENT',
   'CLIENT_SIGNALS',
   'TEAM_OVERDUE',
+  'TEAM_CONTACT',
+  'TEAM_LEAD',
+  'TEAM_CLIENT',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',
   'CHAT_MENTION',
@@ -64,6 +67,15 @@ export function notificationText(item: NotificationItem): string {
       return t('notification.tasksOverdue', { count })
     case 'TEAM_OVERDUE':
       return t('notification.teamOverdue', { count })
+    // Decided 09/12/2026: what an agent did, for their direct manager; never the customer's name
+    case 'TEAM_CONTACT':
+      return t('notification.teamContact', { name, count })
+    case 'TEAM_LEAD':
+      if (item.data.kind === 'LEAD_NEW') return t('notification.teamLeadNew', { name, count })
+      if (item.data.kind === 'LEAD_DROPPED') return t('notification.teamLeadDropped', { name, count })
+      return t('notification.teamLeadStage', { name, count, stage: tDynamic(`stage.${item.data.stage}`, String(item.data.stage)) })
+    case 'TEAM_CLIENT':
+      return t(item.data.kind === 'POLICY_NEW' ? 'notification.teamPolicyNew' : 'notification.teamClientNew', { name, count })
     case 'CLIENT_SIGNALS': {
       const parts = [
         Number(item.data.premiumDue) > 0 && t('notification.signalPremium', { count: item.data.premiumDue }),

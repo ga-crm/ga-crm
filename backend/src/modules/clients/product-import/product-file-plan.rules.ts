@@ -165,7 +165,7 @@ function matchLines(
       free.delete(line);
     });
   const sameProduct = (line: CodedPolicyProduct, row: ParsedProductRow) => {
-    const code = ctx.input.productCodes?.get(row.productName!);
+    const code = ctx.input.productCodeOf?.(row);
     return (
       norm(line.productName) === norm(row.productName) ||
       (!!code && line.productCode === code)
@@ -210,7 +210,11 @@ function applyRow(
   if (!stored) state.products.push(line);
   if (row.insuredName) line.insuredCode = codeOfInsured(state, row.insuredName);
   const renamed = norm(line.productName) !== norm(row.productName);
-  const code = ctx.input.productCodes?.get(row.productName!);
+  // A blank type cell keeps the stored type (IMP-5), which the code goes by
+  const code = ctx.input.productCodeOf?.({
+    productName: row.productName,
+    productType: row.productType ?? line.productType,
+  });
   if (code) line.productCode = code;
   else if (renamed) delete line.productCode;
 

@@ -399,6 +399,18 @@ describe('Lead catalogue (e2e)', () => {
     ).toBe('Hội chợ');
   });
 
+  it('decided 09/12/2026: every GA has "KH hội thảo" and "KH thị trường"; a lead picks them, and the director may hide or remove them', async () => {
+    for (const agent of [head, await as('head', 2)])
+      for (const label of ['KH hội thảo', 'KH thị trường'])
+        expect(await find(agent, 'source', label)).toMatchObject({ label, active: true, builtIn: false });
+    const id = await newLead(fc, { source: 'KH thị trường' });
+    expect((await rawLead(id))?.source).toBe('KH thị trường');
+    const seminar = await find(head, 'source', 'KH hội thảo');
+    await head.delete(`${API}/lead-options/${seminar.id}`).expect(204);
+    // Reading the catalogue again does not bring it back
+    expect((await options(head)).some((item) => item.label === 'KH hội thảo')).toBe(false);
+  });
+
   it('OPT-3: a renamed source is found by its new label or its code', async () => {
     await add(head, { kind: 'source', label: 'Hàng xóm' }).expect(201);
     const own = await newLead(fc, { source: 'Hàng xóm' });

@@ -168,7 +168,7 @@ Nguồn: `requirement/08-lead-pipeline.md:47`
 
 Nguồn: `requirement/08-lead-pipeline.md:52`
 
-Đã trích dẫn trong: `backend/src/modules/leads/activity/lead-notes.service.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/activity/lead-notes.service.ts`, `backend/src/modules/notifications/test/e2e/team-activity.e2e-spec.ts`
 
 - **LEAD-18** Ghi một liên hệ chuyển `NEW` → `CONTACTED`.
 
