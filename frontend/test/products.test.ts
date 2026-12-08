@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { utils, write } from 'xlsx'
-import { batches, findProductSheet, headerKey, previewProducts } from '../src/lib/productFile'
+import { batches, findProductSheet, headerKey, previewProducts, replacedProducts } from '../src/lib/productFile'
 import { entryAgeLabel, filterProducts, matchProducts } from '../src/lib/products'
 import { readWorkbook } from '../src/lib/spreadsheet'
-import type { ProductView } from '../src/lib/types'
+import type { Product, ProductView } from '../src/lib/types'
 
 const HEADERS = ['product_code', 'product_name', 'product_role', 'category', 'min_entry_age', 'max_entry_age', 'max_cover_age', 'gender', 'waiting_period', 'key_benefits', 'fit_rule', 'trigger_event', 'rule_status']
 const row = (r: number, cells: (string | number | null)[]) => ({ r, cells })
@@ -104,6 +104,7 @@ const product = (productCode: string, productName: string, productRole = 'Chính
   productCode,
   productName,
   productRole,
+  productType: null,
   category: null,
   minEntryAge: null,
   maxEntryAge: null,
@@ -112,6 +113,46 @@ const product = (productCode: string, productName: string, productRole = 'Chính
   waitingPeriod: null,
   keyBenefits: null,
   active: true,
+})
+
+describe('The customer’s category file (decided 09/12/2026)', () => {
+  const VI = ['Mã sản phẩm', 'Loại sản phẩm', 'Tên sản phẩm', 'Nguồn mã', 'Số dòng trong CRM']
+  const NAME = 'An Phát Đầu Tư Thịnh Vượng'
+
+  it('is read under its empty title row: the type gives the role, the notes are left out', () => {
+    const book = utils.book_new()
+    utils.book_append_sheet(book, utils.aoa_to_sheet([[' '], VI, ['BHC-APDT', 'BẢO HIỂM CHÍNH', NAME, 'Mã đã có (đang bán)', 7], ['SH-APDT', 'SONG HÀNH BẢO VỆ', NAME, 'Mã mới tạo', 6]]), 'Sheet1')
+    const preview = findProductSheet(readWorkbook(write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer))!
+    expect(preview).toMatchObject({ sheet: 'Sheet1', found: 2, problems: [], missingHeaders: [] })
+    // IMP-5: nothing else is sent, so an update keeps the ages and benefits a product has
+    expect(preview.rows).toEqual([
+      { productCode: 'BHC-APDT', productName: NAME, productRole: 'Chính', productType: 'BẢO HIỂM CHÍNH' },
+      { productCode: 'SH-APDT', productName: NAME, productRole: 'Bổ trợ', productType: 'SONG HÀNH BẢO VỆ' },
+    ])
+  })
+
+  it('leaves out a row with no type and a second code for one type and name', () => {
+    const preview = previewProducts('Sheet1', VI, [row(3, ['A', 'BẢO HIỂM CHÍNH', NAME]), row(4, ['B', null, 'Khác']), row(5, ['C', 'bảo hiểm chính', NAME.toUpperCase()])])
+    expect(preview.problems.map((problem) => [problem.r, problem.reasons])).toEqual([
+      [4, ['missingType']],
+      [5, ['duplicateName']],
+    ])
+    expect(previewProducts('Sheet1', ['Mã sản phẩm', 'Nguồn mã'], []).missingHeaders).toEqual(['Tên sản phẩm', 'Loại sản phẩm'])
+  })
+
+  it('finds the shown products it replaces: the same name under another code, with the same type or none', () => {
+    const { rows } = previewProducts('Sheet1', VI, [row(3, ['BHC-APDT', 'BẢO HIỂM CHÍNH', NAME])])
+    const known = (code: string, name: string, patch: Partial<ProductView> = {}) => ({ ...product(code, name), ...patch }) as Product
+    const old = replacedProducts(rows, [
+      known('DEMO-ULP-01', NAME),
+      known('SAME', NAME, { productType: 'BẢO HIỂM CHÍNH' }),
+      known('SH-APDT', NAME, { productType: 'SONG HÀNH BẢO VỆ' }),
+      known('HIDDEN', NAME, { active: false }),
+      known('BHC-APDT', NAME),
+      known('OTHER', 'Khác'),
+    ])
+    expect(old.map((item) => item.productCode)).toEqual(['DEMO-ULP-01', 'SAME'])
+  })
 })
 
 describe('product search (TENANT-5)', () => {

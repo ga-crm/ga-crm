@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileInput, FileSpreadsheet, PencilLine, Table2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { DragEvent } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Button, Container, Notice, PageHeader, LinkButton } from '../components/ui'
+import { ProductTypeImport } from '../components/ProductFileImport'
+import { Alert, Button, Container, Notice, PageHeader, LinkButton, TabBar } from '../components/ui'
 import { TemplatePreview } from '../components/TemplatePreview'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
+import { canEditProducts, canImport } from '../lib/nav'
 import { keys } from '../lib/queries'
 import { dropOldStaged, linkImport, stageFile, stagedFile } from '../lib/stagedFiles'
 import { useUrlState } from '../lib/useUrlState'
@@ -50,7 +52,7 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024
 
 
 /** IMP-3: plan, send in chunks, check. Nothing is written until the next screen confirms it. */
-export function ImportNewPage({ screen }: { screen: ImportScreen }) {
+export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The tab row of a screen with more than one file. */ tabs?: ReactNode }) {
   const config = SCOPES[screen]
   const forProducts = screen === 'PRODUCTS'
   const scope: ImportScope = forProducts ? 'CLIENTS' : screen
@@ -243,6 +245,7 @@ export function ImportNewPage({ screen }: { screen: ImportScreen }) {
   return (
     <>
       <PageHeader title={t(config.title)} subtitle={t(config.hint)} />
+      {tabs}
       <Container className="grid gap-6 pb-8 lg:grid-cols-2">
         <section className="rounded-lg border border-band bg-canvas p-5">
           <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
@@ -352,8 +355,39 @@ export function ImportNewPage({ screen }: { screen: ImportScreen }) {
 
 /** Decided 27/11/2026: "Nhập khách hàng" (02-05). */
 export const ClientImportPage = () => <ImportNewPage screen="CLIENTS" />
-/** Decided 07/12/2026: "Nhập sản phẩm", the products of customers already in the CRM. */
-export const ProductImportPage = () => <ImportNewPage screen="PRODUCTS" />
+/**
+ * Decided 07/12/2026: "Nhập sản phẩm", the products of customers already in the CRM. Decided 09/12/2026
+ * (owner): a second tab, "Nhập loại sản phẩm", loads the codes and types of the shared catalogue, for
+ * whoever keeps it (TENANT-5). Someone with one of the two rights sees that one, without tabs.
+ */
+export function ProductImportPage() {
+  const { data: me } = useMe()
+  const url = useUrlState()
+  const importsLines = !!me && canImport(me)
+  const keepsTypes = !!me && canEditProducts(me)
+  const types = keepsTypes && (!importsLines || url.get('tab') === 'types')
+  const tabs = importsLines && keepsTypes && (
+    <Container className="flex-none">
+      <TabBar
+        label={t('imports.productsTitle')}
+        value={types ? 'types' : 'products'}
+        onValueChange={(value) => url.set({ tab: value === 'types' ? 'types' : null, columns: null })}
+        items={[
+          { value: 'products', label: t('imports.productsTitle') },
+          { value: 'types', label: t('imports.typesTitle') },
+        ]}
+      />
+    </Container>
+  )
+  if (!types) return <ImportNewPage screen="PRODUCTS" tabs={tabs} />
+  return (
+    <>
+      <PageHeader title={t('imports.typesTitle')} subtitle={t('imports.typesHint')} />
+      {tabs}
+      <ProductTypeImport />
+    </>
+  )
+}
 /** Decided 30/11/2026: "Nhập đại lý" is the agent tree only (01). */
 export const AgentImportPage = () => <ImportNewPage screen="AGENTS" />
 /** Decided 30/11/2026: "Nhập hoạt động" (07). */

@@ -146,7 +146,10 @@ describe("the insurer's product file (decided 07/12/2026)", () => {
     const result = plan(
       [main, row(2, { productName: 'Bảo Hiểm Hỗ Trợ Viện Phí' }), row(3)],
       policy(stored),
-      { productCodes: new Map([[MAIN, 'P001']]) },
+      {
+        productCodeOf: ({ productName }) =>
+          productName === MAIN ? 'P001' : undefined,
+      },
     );
     const lines = linesOf(result);
     expect(lines.map((line) => [line.lineNo, line.productName])).toEqual([

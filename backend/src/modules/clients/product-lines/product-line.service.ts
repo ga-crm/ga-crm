@@ -10,7 +10,7 @@ import {
   policyQuery,
 } from '../shared/client.queries.js';
 import type { ListProductLinesQueryDto } from './product-line.dto.js';
-import { productLinePage } from './product-line.queries.js';
+import { productLinePage, productUsage } from './product-line.queries.js';
 import { productLinePolicy } from './product-line.view.js';
 
 /**
@@ -25,6 +25,18 @@ export class ProductLinesService {
     private readonly access: ClientAccess,
     private readonly products: ProductsService,
   ) {}
+
+  /** Decided 09/12/2026 (owner): how many customers use each product, of the policies the viewer sees. */
+  async usage(actor: Actor) {
+    const scope = this.access.scopeOf(actor);
+    return this.tenantDb.run(scope, async (db) => ({
+      items: await productUsage(
+        db,
+        scope,
+        await this.access.reach(actor, db),
+      ),
+    }));
+  }
 
   async list(actor: Actor, query: ListProductLinesQueryDto) {
     const scope = this.access.scopeOf(actor);

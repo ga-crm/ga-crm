@@ -4,7 +4,9 @@
  */
 export { ProductCatalogService } from './catalog/product-catalog.service.js';
 export type { ProductPageReader } from './catalog/product-catalog.service.js';
+export type { ProductMatcher } from './catalog/product-match.rules.js';
 export { toProductView } from './catalog/product.view.js';
 export { ProductsService } from './catalog/products.service.js';
+export type { LinkedLines } from './catalog/products.service.js';
 export { PRODUCT_KEY, PRODUCT_ROLES } from './shared/product.constants.js';
 export { ProductsModule } from './products.module.js';

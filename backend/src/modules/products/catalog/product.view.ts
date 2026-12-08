@@ -6,6 +6,7 @@ export type ProductView = Pick<
   | 'productCode'
   | 'productName'
   | 'productRole'
+  | 'productType'
   | 'category'
   | 'minEntryAge'
   | 'maxEntryAge'
@@ -20,6 +21,7 @@ export const toProductView = (product: Product): ProductView => ({
   productCode: product.productCode,
   productName: product.productName,
   productRole: product.productRole,
+  productType: product.productType,
   category: product.category,
   minEntryAge: product.minEntryAge,
   maxEntryAge: product.maxEntryAge,

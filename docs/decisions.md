@@ -1885,3 +1885,46 @@ DB dev (07/12/2026): thêm 20 khách mẫu (mã khách `00910xxxxx`, số HĐ `0
 | AUD-1 | DB account limited to insert and find on `auditEvents`; development uses the root account and only the Mongoose model refuses changes | Yes |
 | Section 5.2 | Secondary lists (lost reasons, needs, phone sources, regions, campaign types), logo, working calendar on the GA settings screen | With the features that use them; default list values wait on open question D |
 | Section 2.2 | i18n English catalogue, PWA, Playwright E2E, CI | Later slices |
+
+## 2026-12-09: File mã và loại sản phẩm của khách, hai tab ở "Nhập sản phẩm"
+
+Chủ dự án gửi file `CategoryProductCRM.xlsx` ngày 09/12/2026 (một sheet, tiêu đề ở dòng 2, 59 mã) và yêu cầu nhập được, đặt ở tab thứ hai của màn hình Nhập sản phẩm.
+
+| Mục | Quyết định | Lý do |
+|---|---|---|
+| Cột của file | Đọc **Mã sản phẩm, Loại sản phẩm, Tên sản phẩm**. "Nguồn mã" và "Số dòng trong CRM" là ghi chú, không lưu. File 11_Products vẫn đọc được như trước. Vai trò suy từ loại: chỉ "BẢO HIỂM CHÍNH" là Chính (PRD-6) | File khách không có cột vai trò |
+| Loại sản phẩm | Cột mới `products.product_type`, giữ đúng chữ của Success, **tách khỏi `category`** (nhóm quyền lợi, COV-3) | Loại không nói sản phẩm là sức khỏe hay tai nạn; nhóm quyền lợi vẫn suy từ `category` rồi tên |
+| Khớp sản phẩm của khách với mã | Theo **loại + tên** (bỏ dấu, hoa thường), thay cho chỉ theo tên (`productMatcher`). Mã chưa ghi loại đại diện cho mọi loại cùng tên, trừ loại đã có mã riêng. Chữ không ghi loại (file lead) hiểu là sản phẩm chính. Hai mã khớp như nhau thì không nối | 3 tên trong file có hai mã: sản phẩm chính (`BHC-`) và song hành (`SH-`) |
+| Gắn mã cho sản phẩm đã có | Lưu danh mục (file hoặc form) là gắn mã ngay cho dòng sản phẩm đã nhập từ file sản phẩm, **ở mọi GA** vì danh mục dùng chung, trong cùng giao dịch. Chỉ đổi mã, không đổi trường khác. Dòng nhập tay (không có loại) giữ mã người nhập đã chọn. Nhật ký từng GA có ghi; GA khác không thấy tên người làm, và người làm chỉ thấy số dòng của GA mình (TEN-3) | Không phải nhập lại file sản phẩm |
+| Mã cũ trùng tên | Màn hình liệt kê và có ô "Ẩn mã cũ" (chọn sẵn, bỏ được). Chỉ ẩn, không xóa | Tránh hai sản phẩm cùng tên khi thêm hợp đồng |
+| Dòng lỗi | Thiếu loại, hoặc một loại + tên có hai mã trong file: bỏ qua dòng đó và báo lý do | Hai mã cho một sản phẩm thì không nối được |
+| Màn hình | `/products/import` có hai tab: **Nhập sản phẩm** và **Nhập loại sản phẩm** (`?tab=types`), kèm file mẫu (`GET /platform/products/template.xlsx`) và bảng xem trước. Tab thứ hai chỉ Giám đốc GA thấy, đúng quyền của API danh mục (30/11/2026). Quản trị nền tảng nhập ở màn hình Danh mục sản phẩm | Yêu cầu của chủ dự án |
+| Ai đang dùng sản phẩm nào | Danh mục ở trang Sản phẩm có thêm cột Loại sản phẩm (lọc được) và **Khách đang dùng** (sắp xếp được): số bên mua có sản phẩm đang hiệu lực, trong phạm vi người xem (CUS-8), `GET /clients/product-lines/usage` | Mục đích của file là biết khách dùng loại nào |
+
+Đối chiếu với DB dev: 427/427 dòng sản phẩm khớp đúng một mã, số dòng từng mã trùng cột "Số dòng trong CRM". Đã nhập vào DB dev ngày 09/12/2026: thêm 59 mã, gắn mã cho 427 dòng, ẩn 4 mã DEMO trùng tên.
+
+## 2026-12-09: Thông báo hoạt động theo cây đại lý: quản lý trực tiếp, Giám đốc GA, Quản trị viên (mở rộng NTF-2)
+
+Chủ dự án yêu cầu 09/12/2026: người nhận thông báo theo sơ đồ cây đại lý, và hoạt động của cấp dưới báo cho quản lý trực tiếp. Ba điểm đầu là câu trả lời của chủ dự án cùng ngày.
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Hoạt động được báo | **Liên hệ khách** (gọi, Zalo, gặp ghi trên lead); **tiến độ lead** (thêm lead, chuyển giai đoạn, đánh dấu Chốt xịt / Không quan tâm); **khách và hợp đồng** (thêm khách, thêm hợp đồng). Không báo việc cần làm | Ba loại thông báo mới `TEAM_CONTACT`, `TEAM_LEAD`, `TEAM_CLIENT`, mỗi loại một công tắc ở Cài đặt thông báo (NTF-3), mặc định bật |
+| Thời điểm | Báo ngay. Hoạt động tiếp theo cùng loại (cùng giai đoạn, với chuyển giai đoạn) của cùng một người trong ngày **cộng dồn** vào thông báo chưa đọc và đưa nó lên đầu; đã đọc rồi thì mở thông báo mới | Một trưởng nhóm 10 người có thể có khoảng 100 hoạt động mỗi ngày |
+| Tên khách | **Không hiện**: chỉ tên cấp dưới, loại hoạt động, số lượng. Bấm vào mở báo cáo (hoạt động, chuyển đổi, pipeline, khối lượng chăm sóc), không mở lead hay khách | Giữ quyết định 27/11/2026: quản lý tuyến không xem khách của tuyến |
+| Ai nhận | **Quản lý trực tiếp**: người đứng ngay trên người làm thao tác trong cây (phần tử cuối của `agents.ancestors`, AGT-3): hoạt động của tư vấn viên báo Trưởng nhóm, của Trưởng nhóm báo Trưởng ban; Trưởng ban không nhận hoạt động của tư vấn viên thuộc nhóm. **Giám đốc GA và Quản trị viên** nhận hoạt động của mọi người trong GA, không theo nhóm hay ban. Không ai nhận thông báo về việc chính mình làm; người vừa là quản lý trực tiếp vừa là Giám đốc chỉ nhận một. Đổi quản lý trên cây thì người mới nhận ngay | Chủ dự án nêu cụ thể 09/12/2026. "Toàn bộ" gồm cả hoạt động của Giám đốc (báo Quản trị viên) và của Quản trị viên (báo Giám đốc). Không bao giờ sang GA khác (TEN-7) |
+| Quản lý không có tài khoản hoạt động | Không ai nhận thay; Giám đốc GA và Quản trị viên vẫn nhận như thường | NTF-5 |
+| Không báo | Nhập file (lead, khách, hợp đồng, sản phẩm), form công khai, vòng quét tự động. Thêm khách kèm hợp đồng mới chỉ báo một lần (thêm khách); liên hệ đầu tiên làm lead sang "Đã liên hệ" chỉ báo là liên hệ | Nhập file là nạp dữ liệu hàng loạt; một thao tác một thông báo |
+| Lead quá hạn của tuyến (`TEAM_OVERDUE`) | Trưởng ban, Trưởng nhóm nhận số lead quá hạn của **cả tuyến** theo cây, bấm vào mở báo cáo chuyển đổi 90 ngày | Từ 27/11/2026 số này chỉ còn đếm lead của chính họ, dù câu chữ ghi "Tuyến của bạn" |
+| Danh sách chi tiết của báo cáo hoạt động (R2, 26/11/2026) | **Giữ như hiện tại**: bấm vào một số, quản lý tuyến vẫn thấy tên khách trong hoạt động của tuyến, không thấy số điện thoại. Chủ dự án quyết định 09/12/2026 | Ngoại lệ của quyết định 27/11/2026, chỉ cho danh sách này; thông báo vẫn không có tên khách và không mở danh sách này |
+
+## 2026-12-09: Hai nguồn khách "KH hội thảo" và "KH thị trường" có sẵn ở mọi GA
+
+Chủ dự án yêu cầu 09/12/2026. Thay dòng "GA mới: danh sách nguồn gốc trống" ngày 29/11/2026.
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Chỗ thêm | Danh sách "Nguồn gốc lead" của GA: form thêm / sửa lead, bộ lọc và báo cáo theo nguồn dùng ngay | Đây là danh sách nguồn khách duy nhất của CRM; "Nguồn SĐT" là danh sách khác |
+| GA đã có, GA mới | Migration `CustomerSources1767283200000` thêm vào cuối danh sách của mọi GA đã có; GA mới có sẵn (`DEFAULT_SOURCES`). GA đã có nguồn cùng tên (khác hoa thường, dấu) thì giữ nguyên | Staging và production có ngay khi triển khai, không phải nhập tay |
+| Sửa được | Không phải giá trị hệ thống: Giám đốc GA, Quản trị viên đổi tên, ẩn, xóa như nguồn tự thêm; xóa rồi không tự thêm lại | OPT-5 chỉ khóa giá trị mà pipeline và báo cáo cần |
+| Nguồn "Hội thảo" đã có | Giữ nguyên, không gộp với "KH hội thảo" | Yêu cầu là bổ sung; lead cũ đang dùng nguồn "Hội thảo" |

@@ -62,6 +62,8 @@ export const canManageProducts = (me: Me) => hasRole(me, 'PLATFORM_ADMIN')
  * screen of its own under "Thiết lập", apart from the Products page that sales read.
  */
 export const canEditProducts = (me: Me) => !!me.tenant && hasRole(me, 'GAD')
+/** "Nhập sản phẩm": customers' products, or the types and codes of the catalogue (decided 09/12/2026). */
+export const canImportProducts = (me: Me) => canImport(me) || canEditProducts(me)
 
 /**
  * PERM-4: hides entries the user cannot open. The API still checks every permission.
@@ -92,7 +94,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Files coming in, one row per kind of data, and no two rows import the same data (decided 30/11/2026)
   { to: '/leads/import', label: 'nav.leadImport', icon: FileInput, group: 'nav.groupData', visible: canImportLeads, chunk: pages.leadImport },
   { to: '/clients/import', label: 'nav.clientImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientImport },
-  { to: '/products/import', label: 'nav.productImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.productImport },
+  { to: '/products/import', label: 'nav.productImport', icon: FileInput, group: 'nav.groupData', visible: canImportProducts, chunk: pages.productImport },
   { to: '/agents/import', label: 'nav.agentImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.agentImport },
   { to: '/activities/import', label: 'nav.activityImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.activityImport },
   { to: '/imports', label: 'nav.imports', icon: History, group: 'nav.groupData', visible: canReadImports, chunk: pages.imports, prefetch: () => queries.imports(FIRST_PAGE_WITH_FILTERS.imports) },

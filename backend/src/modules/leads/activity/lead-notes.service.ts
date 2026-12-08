@@ -4,6 +4,7 @@ import { ApiException, ErrorCode, notFound } from '../../../common/errors.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { insertHistory, updateLead } from '../shared/lead.queries.js';
@@ -27,6 +28,7 @@ export class LeadNotesService {
     private readonly leadAccess: LeadAccess,
     private readonly audit: AuditService,
     private readonly taskStore: TaskStoreService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /**
@@ -211,6 +213,8 @@ export class LeadNotesService {
         },
         db,
       );
+      // Decided 09/12/2026: the direct manager, the GA director and Admin hear of it
+      await this.team.tell(actor, { kind: 'CONTACT' }, db);
       return { id: activity.id };
     });
   }

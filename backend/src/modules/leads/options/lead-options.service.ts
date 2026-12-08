@@ -7,6 +7,7 @@ import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import type { LeadOption, LeadOptionKind } from '../shared/lead.entities.js';
 import {
+  DEFAULT_SOURCES,
   DEFAULTS,
   type DefaultOption,
   SOURCE_LABEL_MAX,
@@ -36,7 +37,7 @@ export class LeadOptionsService {
 
   /**
    * OPT-9: everyone in the GA reads the catalogue. A GA without one gets the defaults first, with
-   * the sources its leads already use (OPT-2), so existing GAs need no separate migration.
+   * the sources its leads already use (OPT-2) and the two every GA has (DEFAULT_SOURCES), so existing GAs need no separate migration.
    */
   list(scope: Scope, outer?: EntityManager): Promise<LeadOption[]> {
     return this.tenantDb.run(
@@ -68,8 +69,13 @@ export class LeadOptionsService {
           sortOrder: index + 1,
         })),
       ),
-      ...[...new Set(sources.filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b))
+      // What leads already use comes first, so a near-duplicate keeps the spelling they store
+      ...[
+        ...[...new Set(sources.filter(Boolean))].sort((a, b) =>
+          a.localeCompare(b),
+        ),
+        ...DEFAULT_SOURCES,
+      ]
         .map((label, index) => ({
           kind: 'source' as const,
           code: label,

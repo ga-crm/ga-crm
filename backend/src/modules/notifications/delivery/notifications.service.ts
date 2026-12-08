@@ -16,13 +16,15 @@ import {
   NOTIFICATION_REQUESTED,
   outboxNoticeKey,
 } from './delivery.constants.js';
-import { claimKeys, insertNotifications } from './delivery.queries.js';
+import { addToUnread, claimKeys, insertNotifications } from './delivery.queries.js';
 
 export interface NotificationInput {
   type: NotificationType;
   /** Counts and ids only (NTF-4). */
   data?: Record<string, string | number>;
   link: string;
+  /** `data.count` is added to the person's unread notice with the same other data, if any. */
+  adds?: boolean;
 }
 
 /** What a `notification.requested` outbox row carries: ids, a type, a link, counts (NTF-4). */
@@ -100,16 +102,19 @@ export class NotificationsService {
           wantsInApp(user.notification_prefs ?? undefined, input.type),
         );
         if (wanted.length === 0) return 0;
-        await insertNotifications(
-          db,
-          wanted.map((user) => ({
+        const fresh = [];
+        // In one order: addToUnread locks per person, and two jobs must not wait for each other
+        for (const user of wanted.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
+          const row = {
             tenantId: scope.tenantId,
             userId: user.id,
             type: input.type,
             data: input.data ?? {},
             link: input.link,
-          })),
-        );
+          };
+          if (!input.adds || !(await addToUnread(db, row))) fresh.push(row);
+        }
+        if (fresh.length > 0) await insertNotifications(db, fresh);
         // NTF-1: the bell updates at once instead of at its next poll
         afterCommit(db, () =>
           this.realtime.toUsers(
@@ -141,6 +146,7 @@ export class NotificationsService {
       type: input.type,
       data: input.data ?? {},
       link: input.link,
+      ...(input.adds && { adds: true }),
     };
     await this.tenantDb.run(
       scope,

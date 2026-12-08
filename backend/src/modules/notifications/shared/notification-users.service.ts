@@ -36,6 +36,13 @@ export interface NotificationUsers {
     tenantId: string,
     codes: string[],
   ): Promise<{ id: string; agent_code: string }[]>;
+  /** The active users holding one of these roles, but one person. */
+  withRoles(
+    db: EntityManager,
+    tenantId: string,
+    exceptUserId: string,
+    roles: readonly string[],
+  ): Promise<{ id: string }[]>;
   /** NTF-3: one person's preferences; `lock` holds the row until the transaction ends. */
   prefsOf(
     db: EntityManager,

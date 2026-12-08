@@ -6,7 +6,7 @@ import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
 import { RouteError } from './components/RouteError'
 import { Spinner } from './components/ui'
-import { canSeeAssignments, canImport, canImportLeads, canEditProducts, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
+import { canSeeAssignments, canImport, canImportProducts, canImportLeads, canEditProducts, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
 import { pages } from './lib/pages'
 import type { Me } from './lib/types'
 import { NotFoundPage } from './pages/ForbiddenPage'
@@ -69,7 +69,7 @@ export const router = createBrowserRouter([
                   { path: 'products', lazy: screen(pages.products, inTenant) },
                   // Decided 03/12/2026: the director's catalogue screen moved to its own menu entry
                   { path: 'products/manage', element: <Navigate to="/product-catalog" replace /> },
-                  { path: 'products/import', lazy: screen(pages.productImport, canImport) },
+                  { path: 'products/import', lazy: screen(pages.productImport, canImportProducts) },
                   { path: 'products/:code', lazy: screen(pages.productDetail, inTenant) },
                   { path: 'product-catalog', lazy: screen(pages.platformProducts, canEditProducts) },
                   { path: 'agents', lazy: screen(pages.agents, inTenant) },

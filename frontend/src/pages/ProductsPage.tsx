@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { FileUp, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import { ProductForm } from '../components/ProductForms'
 import { ProductLines } from '../components/ProductLines'
-import { Alert, Badge, Button, Card, ClearFilters, Container, Dialog, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '../components/ui'
+import { Alert, Badge, Button, Card, ClearFilters, Container, Dialog, EmptyState, FilterBand, FilterField, LinkButton, NotSet, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { canEditProducts, canUseClients } from '../lib/nav'
@@ -29,11 +29,20 @@ function ProductCatalogue() {
   const role = url.oneOf('role', PRODUCT_ROLES)
   const categories = [...new Set(all.flatMap((product) => (product.category ? [product.category] : [])))].sort((a, b) => a.localeCompare(b, 'vi'))
   const category = url.get('category')
+  const types = [...new Set(all.flatMap((product) => (product.productType ? [product.productType] : [])))].sort((a, b) => a.localeCompare(b, 'vi'))
+  const type = url.get('type')
+  // Decided 09/12/2026: who uses each product, for whoever has a client book (CUS-5)
+  const counts = !!me && canUseClients(me)
+  const usage = useQuery({ ...queries.productUsage(), enabled: counts })
+  const clientsOf = new Map(usage.data?.items.map((item) => [item.productCode, item.clients]))
+  const chosen = url.oneOf('order', ['asc', 'desc']) as 'asc' | 'desc' | ''
+  const order = counts && chosen ? chosen : null
   // The list is small enough to filter here, so it follows every keystroke
-  const found = filterProducts(all, search.input).filter((product) => (!role || product.productRole === role) && (!category || product.category === category))
+  const found = filterProducts(all, search.input).filter((product) => (!role || product.productRole === role) && (!category || product.category === category) && (!type || product.productType === type))
+  if (order) found.sort((a, b) => ((clientsOf.get(a.productCode) ?? 0) - (clientsOf.get(b.productCode) ?? 0)) * (order === 'asc' ? 1 : -1))
   const rows = found.slice((url.page - 1) * url.pageSize, url.page * url.pageSize)
   useLeaveEmptyPage(url, products.data ? rows.length : undefined)
-  const filtered = !!search.input || !!role || !!category
+  const filtered = !!search.input || !!role || !!category || !!type
   // Decided 30/11/2026: the director keeps the shared catalogue, as the Platform Admin does (TENANT-5)
   const edits = !!me && canEditProducts(me)
 
@@ -42,6 +51,16 @@ function ProductCatalogue() {
       <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterField label={t('common.search')} className="sm:max-w-sm sm:min-w-52 sm:flex-1">
           <SearchInput label={t('common.search')} placeholder={t('products.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />
+        </FilterField>
+        <FilterField label={t('products.type')} className="sm:w-52 sm:flex-none">
+          <Select value={type} onChange={(event) => url.set({ type: event.target.value || null, page: null })}>
+            <option value="">{t('productLines.allTypes')}</option>
+            {types.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </Select>
         </FilterField>
         <FilterField label={t('products.role')} className="sm:w-40 sm:flex-none">
           <Select value={role} onChange={(event) => url.set({ role: event.target.value || null, page: null })}>
@@ -67,15 +86,21 @@ function ProductCatalogue() {
           active={filtered}
           onClear={() => {
             search.onChange('')
-            url.set({ role: null, category: null, page: null })
+            url.set({ role: null, category: null, type: null, page: null })
           }}
         />
-        {/* Adding a product sits at the end of the search bar; the rest of the catalogue has its own screen */}
+        {/* Adding products sits at the end of the search bar; the rest of the catalogue has its own screen */}
         {edits && (
-          <Button className="w-full sm:ml-auto sm:w-auto" onClick={() => url.set({ create: 1 }, { push: true })}>
-            <Plus size={16} aria-hidden />
-            {t('platformProducts.add')}
-          </Button>
+          <span className="flex flex-col gap-2 sm:ml-auto sm:flex-row">
+            <LinkButton to="/products/import?tab=types" variant="secondary" className="w-full sm:w-auto">
+              <FileUp size={16} aria-hidden />
+              {t('imports.typesTitle')}
+            </LinkButton>
+            <Button className="w-full sm:w-auto" onClick={() => url.set({ create: 1 }, { push: true })}>
+              <Plus size={16} aria-hidden />
+              {t('platformProducts.add')}
+            </Button>
+          </span>
         )}
       </FilterBand>
       <Card>
@@ -87,7 +112,8 @@ function ProductCatalogue() {
             <DataTable<ProductView>
               rows={rows}
               rowKey="productCode"
-              minWidth={1260}
+              minWidth={counts ? 1610 : 1450}
+              sort={counts ? { key: 'clients', order, onChange: (next) => url.set({ order: next, page: null }) } : undefined}
               columns={[
                 {
                   key: 'name',
@@ -101,6 +127,8 @@ function ProductCatalogue() {
                   ),
                 },
                 { key: 'code', title: t('products.code'), width: 200, ellipsis: true, className: 'tabular-nums text-ink-meta', render: (_value, product) => <span title={product.productCode}>{product.productCode}</span> },
+                { key: 'type', title: t('products.type'), width: 190, ellipsis: true, render: (_value, product) => (product.productType ? <span title={product.productType}>{product.productType}</span> : <NotSet />) },
+                ...(counts ? [{ key: 'clients', title: t('products.clients'), width: 160, align: 'right' as const, className: 'tabular-nums', render: (_value: unknown, product: ProductView) => (usage.data ? (clientsOf.get(product.productCode) ?? 0) : <NotSet />) }] : []),
                 {
                   key: 'role',
                   title: t('products.role'),
@@ -156,7 +184,7 @@ export function ProductsPage() {
               { value: 'held', label: t('productLines.viewHeld') },
               { value: 'catalogue', label: t('productLines.viewCatalogue') },
             ]}
-            onValueChange={(next) => url.set({ view: next === 'catalogue' ? 'catalogue' : null, page: null, q: null, type: null, state: null, agent: null, role: null, category: null })}
+            onValueChange={(next) => url.set({ view: next === 'catalogue' ? 'catalogue' : null, page: null, q: null, type: null, state: null, agent: null, role: null, category: null, order: null })}
           />
         </Container>
       )}

@@ -6,6 +6,7 @@ import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { GeoService } from '../../geo/geo.api.js';
+import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { ProductsService } from '../../products/products.api.js';
 import { LeadReleaseService } from '../assignment/lead-release.service.js';
 import { LeadOptionsService } from '../options/lead-options.service.js';
@@ -44,6 +45,7 @@ export class LeadUpdateService {
     private readonly releases: LeadReleaseService,
     private readonly taskStore: TaskStoreService,
     private readonly campaignStore: CampaignStoreService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /** Section 17.7 PATCH, with LEAD-8, LEAD-11, LEAD-13, LEAD-14, LEAD-17, LEAD-19 and LEAD-31. */
@@ -59,6 +61,7 @@ export class LeadUpdateService {
         )
           throw forbidden();
         const now = new Date();
+        const stageBefore = lead.stage;
         const edit = editLead(lead, scope.tenantId, actor.id, now);
 
         await this.applyContact(actor, scope, dto, edit, db);
@@ -82,6 +85,14 @@ export class LeadUpdateService {
           ? (await this.releases.release(scope, [lead], reason, actor, now, db))
               .length > 0
           : false;
+        // Decided 09/12/2026: managers hear of a drop or a move, once per change
+        if (reason) await this.team.tell(actor, { kind: 'LEAD_DROPPED' }, db);
+        else if (lead.stage !== stageBefore)
+          await this.team.tell(
+            actor,
+            { kind: 'LEAD_STAGE', stage: lead.stage },
+            db,
+          );
         return {
           id,
           stage: lead.stage,

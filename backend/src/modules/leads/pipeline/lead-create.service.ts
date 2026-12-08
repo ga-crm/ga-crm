@@ -8,7 +8,10 @@ import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { GeoService } from '../../geo/geo.api.js';
-import { NotificationsService } from '../../notifications/notifications.api.js';
+import {
+  NotificationsService,
+  TeamActivityService,
+} from '../../notifications/notifications.api.js';
 import { ProductsService } from '../../products/products.api.js';
 import { LeadAssignmentService } from '../assignment/lead-assignment.service.js';
 import { LeadOptionsService } from '../options/lead-options.service.js';
@@ -40,6 +43,7 @@ export class LeadCreateService {
     private readonly geo: GeoService,
     private readonly assignment: LeadAssignmentService,
     private readonly campaignStore: CampaignStoreService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /**
@@ -136,6 +140,8 @@ export class LeadCreateService {
             db,
             { keepSeen: !manages },
           );
+        // Decided 09/12/2026: the direct manager, the GA director and Admin hear of it
+        await this.team.tell(actor, { kind: 'LEAD_NEW' }, db);
         return { id: lead.id };
       });
     } catch (error) {

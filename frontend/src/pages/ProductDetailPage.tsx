@@ -32,6 +32,7 @@ function ProductInfo({ product }: { product: ProductView }) {
       <h2 className="mb-2 text-subhead text-ink">{t('products.info')}</h2>
       <dl>
         <Fact label={t('products.code')} value={product.productCode} />
+        <Fact label={t('products.type')} value={product.productType} />
         <Fact label={t('products.role')} value={product.productRole} />
         <Fact label={t('products.category')} value={product.category} />
         <Fact label={t('products.entryAge')} value={entryAgeLabel(product)} />

@@ -41,6 +41,7 @@ interface Page {
     phone: string | null;
     lines: {
       lineNo: number | null;
+      productCode: string | null;
       productName: string;
       insuredName: string;
       active: boolean;
@@ -233,6 +234,61 @@ describe('Products on customers’ policies (e2e)', () => {
       .expect(401);
   });
 
+  it('decided 09/12/2026: a catalogue file gives codes by type and name to the products customers have, in every GA', async () => {
+    const COMPANION = 'SONG HÀNH BẢO VỆ';
+    // The same name twice on the policy, as the main product and beside it
+    await send(fc, [...FILE, row(3, COMPANION, MAIN)]);
+    await send(head2, [row(1, 'BẢO HIỂM CHÍNH', MAIN, { 2: 'Khách GA Hai', 3: 'Khách GA Hai' })]);
+    const save = async (agent: Agent) =>
+      (
+        await agent
+          .post(`${API}/platform/products`)
+          .send({
+            fromFile: true,
+            rows: [
+              { productCode: 'BHC-TN', productName: MAIN, productRole: 'Chính', productType: 'BẢO HIỂM CHÍNH' },
+              { productCode: 'SH-TN', productName: MAIN, productRole: 'Bổ trợ', productType: COMPANION },
+              { productCode: 'BS-TNVP', productName: RIDER.toUpperCase(), productRole: 'Bổ trợ', productType: 'BẢO HIỂM BỔ SUNG' },
+            ],
+          })
+          .expect(200)
+      ).body as object;
+    // Only the director's own GA is counted for them
+    expect(await save(head)).toEqual({ inserted: 3, updated: 0, linked: 3 });
+    const codes = async (agent: Agent) =>
+      (await list(agent)).items[0].lines.map((line) => line.productCode);
+    expect(await codes(fc)).toEqual(['BHC-TN', 'BS-TNVP', 'SH-TN']);
+    expect(await codes(head2)).toEqual(['BHC-TN']);
+    // Again changes nothing, and the product file keeps the codes
+    expect(await save(head)).toEqual({ inserted: 0, updated: 3, linked: 0 });
+    expect((await send(fc, FILE)).counts).toMatchObject({ inserted: 0, updated: 0 });
+    expect(await codes(fc)).toEqual(['BHC-TN', 'BS-TNVP', 'SH-TN']);
+    // AUD-3 + TEN-3: each GA's log has it; another GA's does not name the director
+    const { rows } = await ownerDb().query<{ named: boolean; linked: number }>(
+      `SELECT user_id IS NOT NULL AS named, (meta->>'linked')::int AS linked
+       FROM audit_events WHERE entity = 'policy_product' ORDER BY linked`,
+    );
+    expect(rows).toEqual([
+      { named: false, linked: 1 },
+      { named: true, linked: 3 },
+    ]);
+  });
+
+  it('CUS-8 + TEN-7: how many customers use each product, of the policies the viewer sees', async () => {
+    const usage = async (agent: Agent) =>
+      ((await agent.get(`${API}/clients/product-lines/usage`).expect(200)).body as { items: object[] }).items;
+    // The rider ended, so nobody uses it
+    const both = [
+      { productCode: 'BHC-TN', clients: 1, activeLines: 1 },
+      { productCode: 'SH-TN', clients: 1, activeLines: 1 },
+    ];
+    expect(await usage(fc)).toEqual(both);
+    expect(await usage(head)).toEqual(both);
+    expect(await usage(um)).toEqual([]);
+    expect(await usage(head2)).toEqual([both[0]]);
+    await request(app.getHttpServer()).get(`${API}/clients/product-lines/usage`).expect(401);
+  });
+
   it('CUS-8 + PDP-3: the director sees the products without the phone; a line manager and another GA see nothing (TEN-7)', async () => {
     const all = await list(head);
     expect(all.items[0]).toMatchObject({ policyNo: POLICY, phone: MASKED });
@@ -240,7 +296,7 @@ describe('Products on customers’ policies (e2e)', () => {
     // A number never finds a customer whose phone the searcher cannot see
     expect((await list(head, { q: PHONE })).total).toBe(0);
     expect((await list(um)).total).toBe(0);
-    expect((await list(head2)).total).toBe(0);
+    expect((await list(head2)).items.map((item) => item.holderName)).toEqual(['Khách GA Hai']);
     await request(app.getHttpServer()).get(`${API}/clients/product-lines`).expect(401);
   });
 });

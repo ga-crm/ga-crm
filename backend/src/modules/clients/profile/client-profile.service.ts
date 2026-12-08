@@ -8,6 +8,7 @@ import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { GeoService } from '../../geo/geo.api.js';
 import { maskPhone } from '../../leads/leads.api.js';
+import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { lockPolicyNo } from '../policies/policy.queries.js';
 import { ClientAccess } from '../shared/client.access.js';
 import { CLIENT_CODE, POLICY_NO } from '../shared/client.constants.js';
@@ -88,6 +89,7 @@ export class ClientProfileService {
     private readonly links: ClientLinksService,
     private readonly audit: AuditService,
     private readonly geo: GeoService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /** MAN-2 + MAN-6 + CUS-3: the stored values for the fields a person sent; null clears one. */
@@ -276,6 +278,8 @@ export class ClientProfileService {
           },
           db,
         );
+        // Decided 09/12/2026: managers hear of the client, not also of the policy it starts
+        await this.team.tell(actor, { kind: 'CLIENT_NEW' }, db);
       });
     } catch (error) {
       // Two people starting the same new number at once: the second one is told it exists

@@ -4,6 +4,7 @@ import { AgentAccountsService } from '../../agents/agents.api.js';
 import { AuditPeopleService } from '../../audit/audit.api.js';
 import { NotificationUsersService } from '../../notifications/notifications.api.js';
 import { SeatCountService } from '../../tenants/tenants.api.js';
+import { activeUserIdsWithRoles } from './user-lookups.queries.js';
 import {
   activeRecipients,
   activeUsersByAgent,
@@ -46,6 +47,7 @@ export class UserHooksService implements OnModuleInit {
       active: activeUsersFor,
       recipients: activeRecipients,
       activeByAgent: activeUsersByAgent,
+      withRoles: activeUserIdsWithRoles,
       prefsOf: notificationPrefsOf,
       writePrefs: writeNotificationPrefs,
     });

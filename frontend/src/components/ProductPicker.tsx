@@ -41,7 +41,8 @@ export function ProductPicker({
   const options: PickOption[] = matchProducts(shown, search).map((product) => ({
     value: product.productCode,
     label: product.productName,
-    meta: product.productRole,
+    // One name may be sold as two types, each with its own code (decided 09/12/2026)
+    meta: product.productType ?? product.productRole,
   }))
   const keptOption = kept && !shown.some((product) => product.productCode === kept.code) ? kept : null
   if (keptOption && !search) options.unshift({ value: keptOption.code, label: keptOption.name, meta: t('products.keptShort') })

@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { newClientCode } from '../../../../../test/support/clients.js';
@@ -89,7 +90,7 @@ describe('Product catalogue (e2e)', () => {
           true,
         ).expect(200)
       ).body,
-    ).toEqual({ inserted: 2, updated: 0 });
+    ).toEqual({ inserted: 2, updated: 0, linked: 0 });
     // The same code again updates it; a blank cell clears nothing it did not name
     expect(
       (
@@ -99,7 +100,7 @@ describe('Product catalogue (e2e)', () => {
           true,
         ).expect(200)
       ).body,
-    ).toEqual({ inserted: 0, updated: 1 });
+    ).toEqual({ inserted: 0, updated: 1, linked: 0 });
     expect(
       await connection.collection('products').findOne({ productCode: 'HV-01' }),
     ).toMatchObject({
@@ -136,11 +137,35 @@ describe('Product catalogue (e2e)', () => {
     await save(platform, [product('bad code!', 'A')]).expect(400);
   });
 
+  it('IMP-11: the template has the columns of the category file, for whoever keeps the catalogue', async () => {
+    const path = `${API}/platform/products/template.xlsx`;
+    for (const agent of [head, platform]) {
+      const res = await agent
+        .get(path)
+        .buffer(true)
+        .parse((response, done) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => chunks.push(chunk));
+          response.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(res.body as ArrayBuffer);
+      const row = workbook.worksheets[0].getRow(1);
+      expect([1, 2, 3].map((index) => row.getCell(index).value)).toEqual([
+        'Mã sản phẩm',
+        'Loại sản phẩm',
+        'Tên sản phẩm',
+      ]);
+    }
+    await fc.get(path).expect(403);
+  });
+
   it("decided 30/11/2026: a GA director edits the shared catalogue too, audited in their GA's log", async () => {
     expect(
       (await save(head, [product('GD-01', 'Sản Phẩm Giám Đốc Thêm')]).expect(200))
         .body,
-    ).toEqual({ inserted: 1, updated: 0 });
+    ).toEqual({ inserted: 1, updated: 0, linked: 0 });
     await head
       .patch(`${API}/platform/products/GD-01`)
       .send({ active: false })
