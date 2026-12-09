@@ -26,6 +26,7 @@ function FileSummary({ state }: { state: ProductFileState }) {
     <>
       <p aria-live="polite" className="mt-3 min-h-[42px] text-caption text-ink-body">
         {preview && t('platformProducts.summary', { sheet: preview.sheet, found: preview.found, valid: rows.length, invalid: preview.problems.length })}
+        {preview && preview.repeated > 0 && <span className="block">{t('platformProducts.repeated', { count: preview.repeated })}</span>}
         {preview && <span className="block text-ink-meta">{pending ? t('platformProducts.progress', { done: state.sent, total: rows.length }) : typeCounts(rows)}</span>}
       </p>
       <label className="mb-3 flex min-h-[42px] items-start gap-2 text-caption text-ink-body">

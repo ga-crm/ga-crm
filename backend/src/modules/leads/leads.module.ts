@@ -10,11 +10,13 @@ import { LeadCommentsService } from './activity/lead-comments.service.js';
 import { LeadNotesService } from './activity/lead-notes.service.js';
 import { LeadTasksService } from './activity/lead-tasks.service.js';
 import { DepartedLeadsService } from './assignment/departed-leads.service.js';
+import { RemovedAgentLeadsService } from './assignment/removed-agent-leads.service.js';
 import { LeadAssignmentController } from './assignment/lead-assignment.controller.js';
 import { LeadAssignmentService } from './assignment/lead-assignment.service.js';
 import { LeadReleaseService } from './assignment/lead-release.service.js';
 import { LeadImportService } from './import/lead-import.service.js';
 import { LeadCountsService } from './list/lead-counts.service.js';
+import { LeadAgentOverviewService } from './list/lead-agent-overview.service.js';
 import { LeadExportController } from './export/lead-export.controller.js';
 import { LeadExportService } from './export/lead-export.service.js';
 import { LeadListController } from './list/lead-list.controller.js';
@@ -57,6 +59,7 @@ const EXPORTED = [
   LeadRemovalService,
   LeadOptionsService,
   LeadImportService,
+  LeadUpdateService,
 ];
 
 @Module({
@@ -78,10 +81,10 @@ const EXPORTED = [
   ],
   providers: [
     ...EXPORTED,
-    LeadUpdateService,
     LeadExportService,
     LeadAssignmentService,
     DepartedLeadsService,
+    RemovedAgentLeadsService,
     LeadNotesService,
     LeadCommentsService,
     LeadTasksService,
@@ -90,6 +93,7 @@ const EXPORTED = [
     LeadMergeService,
     LeadPurgeJob,
     LeadOptionsEditorService,
+    LeadAgentOverviewService,
   ],
   exports: EXPORTED,
 })

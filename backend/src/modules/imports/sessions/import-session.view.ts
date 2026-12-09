@@ -1,4 +1,5 @@
 import type { Actor } from '../../../common/rbac.js';
+import { seesEveryContact } from '../../access/access.api.js';
 import { maskPhone, PHONE_HIDDEN } from '../../leads/leads.api.js';
 import { importMessage } from '../parsing/import-messages.constants.js';
 import type { Import, ImportError } from '../shared/import.entities.js';
@@ -24,11 +25,12 @@ export function toSummary(item: Import, userNames: Map<string, string>) {
 
 /**
  * CLAUDE.md rule 3 (changed 03/12/2026): a lead file's rows are keyed by the customer's phone, and
- * an error can quote a phone it refused. Only the uploader, who holds the file anyway, sees them;
- * anyone else reading the import (Admin with `imports.view_all`, the GA director) gets them masked.
+ * an error can quote a phone it refused. Only the uploader, who holds the file anyway, and the GA
+ * director, who sees every customer's contact data (09/12/2026), see them; anyone else reading the
+ * import (Admin with `imports.view_all`) gets them masked.
  */
 export function problemView(actor: Actor, found: Import) {
-  const sees = found.userId === actor.id;
+  const sees = found.userId === actor.id || seesEveryContact(actor);
   // The messages that quote a customer's phone: a lead's, or the customer of an activity (an
   // agent's own phone on 01_Agents is not one)
   const quotesPhone = (item: ImportError) =>

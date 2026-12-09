@@ -97,7 +97,8 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
   const tabs = only ? [only] : LEAD_OPTION_KINDS.filter((item) => item !== "source");
   const tab = url.oneOf("kind", tabs) || tabs[0];
   const kind = tab as LeadOptionKind;
-  const canEdit = hasRole(me, "GAD");
+  // Decided 10/12/2026 (owner): Admin keeps the lost reasons with the GA director
+  const canEdit = hasRole(me, "GAD") || (kind === "lost_reason" && hasRole(me, "ADMIN"));
   const [newLabel, setNewLabel] = useState("");
   const [deleting, setDeleting] = useState<LeadOption | null>(null);
 

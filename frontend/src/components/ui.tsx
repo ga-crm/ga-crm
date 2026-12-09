@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState } from 'react'
 import { Button as AntButton } from 'antd'
 import type { ButtonProps as AntButtonProps } from 'antd'
-import { useHref, useNavigate } from 'react-router-dom'
+import { Link, useHref, useNavigate } from 'react-router-dom'
 import type { ComponentProps, ElementType, FormEvent, ReactNode, Ref } from 'react'
 import { Alert as AlertBox } from '@/components/shadcn/alert'
 import {
@@ -403,6 +403,20 @@ export function IconButton({
         >
           {children}
         </button>
+      </TooltipTrigger>
+      <TooltipContent className={TOOLTIP_CLASS}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** IconButton's look for a link to another page: a tooltip names it, and it opens in a new tab like any link. */
+export function IconLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link to={to} aria-label={label} className="inline-flex size-11 flex-none items-center justify-center rounded-md text-primary hover:bg-band-blue md:size-9">
+          {children}
+        </Link>
       </TooltipTrigger>
       <TooltipContent className={TOOLTIP_CLASS}>{label}</TooltipContent>
     </Tooltip>
@@ -1060,15 +1074,18 @@ export const WIDE_FORM_GRID = 'grid gap-x-4 sm:grid-cols-2 md:grid-cols-3'
  *
  * A dialog that is not a form uses <DialogBody> (scrolls) and <DialogFooter> (stays) instead.
  * Sizes: sm for a short message or link, md (default) for a form, lg for a form with a list,
- * xl for a long form laid out with WIDE_FORM_GRID.
+ * xl for a long form laid out with WIDE_FORM_GRID, 2xl for a view in two columns.
  */
-export type DialogSize = 'sm' | 'md' | 'lg' | 'xl'
+/** `full` fills the window less its margin, for content that needs room, such as the org chart. */
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full'
 
 const DIALOG_WIDTH: Record<DialogSize, string> = {
   sm: 'sm:max-w-md',
   md: 'sm:max-w-lg',
   lg: 'sm:max-w-2xl',
   xl: 'sm:max-w-4xl',
+  '2xl': 'sm:max-w-5xl',
+  full: 'h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)]',
 }
 const DIALOG_SHELL = 'flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0 text-ink-body'
 const DIALOG_HEADER = 'flex-none border-b border-band py-4 pr-12 pl-6'

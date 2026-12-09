@@ -2,7 +2,10 @@ import type { SelectQueryBuilder } from 'typeorm';
 import { escapeLike } from '../../../common/pagination.js';
 import { normalizeName } from '../../../common/normalize.js';
 import type { Actor } from '../../../common/rbac.js';
-import { departedCodesSql } from '../../access/access.api.js';
+import {
+  departedCodesSql,
+  seesEveryContact,
+} from '../../access/access.api.js';
 import { STOPPED_AGENT_STATUS } from '../../agents/agents.api.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { SUPPORTED_BY_VIEWER } from '../shared/lead.queries.js';
@@ -23,8 +26,14 @@ export function filterLeads(
     const name = `%${escapeLike(normalizeName(query.q))}%`;
     const digits = query.q.replace(/\D/g, '');
     // PDP-3: searching by phone would let others confirm a number they only see masked, so a
-    // number finds only the leads whose phone the person sees: their own (03/12/2026)
-    if (digits.length >= 3 && actor.agentCode)
+    // number finds only the leads whose phone the person sees: their own (03/12/2026), or any
+    // lead for the GA director (09/12/2026)
+    if (digits.length >= 3 && seesEveryContact(actor))
+      builder.andWhere('(lead.nameNorm LIKE :name OR lead.phone LIKE :digits)', {
+        name,
+        digits: `%${digits}%`,
+      });
+    else if (digits.length >= 3 && actor.agentCode)
       builder.andWhere(
         '(lead.nameNorm LIKE :name OR (lead.phone LIKE :digits AND lead.assignedAgentCode = :ownCode))',
         { name, digits: `%${digits}%`, ownCode: actor.agentCode },
@@ -245,4 +254,82 @@ export async function distinctValues(
       .andWhere(`lead.${column} IS NOT NULL`)
       .getRawMany<{ value: string }>()
   ).map((row) => row.value);
+}
+
+/** Decided 09/12/2026 (owner): one agent's leads in one stage, for the overview by agent. */
+export interface AgentStageTally {
+  code: string | null;
+  stage: string;
+  total: number;
+  overdue: number;
+  unseen: number;
+  newThisMonth: number;
+  potential: number;
+  contacted: number;
+  reported: number;
+}
+
+/**
+ * Decided 09/12/2026 (owner): the leads of the query counted by agent (null for unassigned) and
+ * stage, with how many are overdue (LEAD-29) and how many their agent has not opened yet.
+ */
+export async function tallyByAgent(
+  builder: SelectQueryBuilder<Lead>,
+  now: Date,
+  deadline: number,
+  monthStart: string,
+): Promise<AgentStageTally[]> {
+  const rows = await builder
+    .select('lead.assignedAgentCode', 'code')
+    .addSelect('lead.stage', 'stage')
+    .addSelect('COUNT(*)', 'total')
+    .addSelect(
+      `COUNT(*) FILTER (WHERE lead.assignedAgentCode IS NOT NULL AND lead.assignedAt < :overdueAfter
+        AND lead.firstContactAt IS NULL AND lead.interest IS NULL AND lead.careStatus IS NULL)`,
+      'overdue',
+    )
+    .addSelect(
+      'COUNT(*) FILTER (WHERE lead.assignedAgentCode IS NOT NULL AND lead.assigneeSeenAt IS NULL)',
+      'unseen',
+    )
+    // Decided 10/12/2026 (owner): received this month, open and interested, contacted, reported
+    .addSelect('COUNT(*) FILTER (WHERE lead.leadDate >= :monthStart)', 'newThisMonth')
+    .addSelect(
+      `COUNT(*) FILTER (WHERE lead.stage NOT IN ('ISSUED', 'LOST') AND lead.interest IN (
+        SELECT opt.code FROM lead_options opt
+        WHERE opt.kind = 'interest' AND opt.is_opportunity))`,
+      'potential',
+    )
+    .addSelect('COUNT(*) FILTER (WHERE lead.firstContactAt IS NOT NULL)', 'contacted')
+    .addSelect(
+      `COUNT(*) FILTER (WHERE lead.interest IS NOT NULL OR lead.careStatus IS NOT NULL
+        OR NULLIF(BTRIM(lead.progressNote), '') IS NOT NULL)`,
+      'reported',
+    )
+    .setParameter('overdueAfter', new Date(now.getTime() - deadline))
+    .setParameter('monthStart', monthStart)
+    .groupBy('lead.assignedAgentCode')
+    .addGroupBy('lead.stage')
+    .getRawMany<{
+      code: string | null;
+      stage: string;
+      total: string;
+      overdue: string;
+      unseen: string;
+      newThisMonth: string;
+      potential: string;
+      contacted: string;
+      reported: string;
+    }>();
+  return rows.map((row) => ({
+    code: row.code,
+    stage: row.stage,
+    total: Number(row.total),
+    overdue: Number(row.overdue),
+    unseen: Number(row.unseen),
+    newThisMonth: Number(row.newThisMonth),
+    potential: Number(row.potential),
+    contacted: Number(row.contacted),
+    reported: Number(row.reported),
+  }));
 }

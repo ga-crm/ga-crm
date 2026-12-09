@@ -403,8 +403,14 @@ describe('Clients from Success files (e2e)', () => {
     expect(stored?.ownerAgentCodes).toEqual([UM]);
     expect(await codesOf(await list(um))).toContain('1000000009');
     expect((await open(um, '1000000009')).body.client.phone).toBe('0912600009');
-    // PDP-3: the director does not look after the client, so the number is masked
-    expect((await open(head, '1000000009')).body.client.phone).toBe(MASKED);
+    // PDP-3 (changed 09/12/2026): the director sees every client's number; Admin, who does not
+    // look after the client, gets it masked
+    expect((await open(head, '1000000009')).body.client.phone).toBe(
+      '0912600009',
+    );
+    expect(
+      (await open(await as('admin'), '1000000009')).body.client.phone,
+    ).toBe(MASKED);
     // The FC below sees nothing of it
     await open(fc, '1000000009', 404);
   });
@@ -464,7 +470,13 @@ describe('Clients from Success files (e2e)', () => {
       [...(shared?.ownerAgentCodes ?? [])].sort((a, b) => a.localeCompare(b)),
     ).toEqual([FC, PEER]);
     expect((await open(fc, '2000000001')).body.client.phone).toBe('0912700001');
-    expect((await open(head, '2000000001')).body.client.phone).toBe(MASKED);
+    // PDP-3 (changed 09/12/2026): the director sees it too; Admin gets it masked
+    expect((await open(head, '2000000001')).body.client.phone).toBe(
+      '0912700001',
+    );
+    expect(
+      (await open(await as('admin'), '2000000001')).body.client.phone,
+    ).toBe(MASKED);
     // CUS-7: the UM is not an owner, and a line manager does not see the clients of the line
     await open(um, '2000000001', 404);
     const policyOf = (policyNo: string) =>
@@ -710,24 +722,37 @@ describe('Clients from Success files (e2e)', () => {
       expect(body.client.ekycRegisteredAt).toBe('2026-12-01T17:00:00.000Z');
     });
 
-    it('PDP-3 (changed 03/12/2026): only the agent of the client sees its contact data; the history is masked', async () => {
+    it('PDP-3 (changed 09/12/2026): only the agent of the client and the director see its contact data; the history is masked', async () => {
       const id = await clientIdOf('3000000001');
-      for (const viewer of [head, await as('admin')]) {
-        const { body } = await viewer.get(`${API}/clients/${id}`).expect(200);
-        expect(body.client).toMatchObject({
-          phone: '**********',
-          email: '**********',
-          homePhone: '**********',
-          address: '**********',
-          // Decided 06/12/2026: the care note too
-          careInfo: '**********',
-          successCode: '3000000001',
-        });
-        // The body holds the history tab too: the file's change of the care note never shows it
-        expect(JSON.stringify(body)).not.toMatch(
-          /0912300002|tay@example|Gọi buổi/,
-        );
-      }
+      // The director sees every client's contact data, the care note included
+      expect(
+        (await head.get(`${API}/clients/${id}`).expect(200)).body.client,
+      ).toMatchObject({
+        phone: '0912300002',
+        email: 'tay@example.com',
+        homePhone: '02438000001',
+        address: 'Số 1 Hà Nội',
+        careInfo: 'Gọi buổi sáng',
+        successCode: '3000000001',
+      });
+      const { body } = await (
+        await as('admin')
+      )
+        .get(`${API}/clients/${id}`)
+        .expect(200);
+      expect(body.client).toMatchObject({
+        phone: '**********',
+        email: '**********',
+        homePhone: '**********',
+        address: '**********',
+        // Decided 06/12/2026: the care note too
+        careInfo: '**********',
+        successCode: '3000000001',
+      });
+      // The body holds the history tab too: the file's change of the care note never shows it
+      expect(JSON.stringify(body)).not.toMatch(
+        /0912300002|tay@example|Gọi buổi/,
+      );
       expect(
         (await fc.get(`${API}/clients/${id}`).expect(200)).body.client.careInfo,
       ).toBe('Gọi buổi sáng');
@@ -912,9 +937,11 @@ describe('Clients from Success files (e2e)', () => {
       const shared = await connection
         .collection('policies')
         .findOne({ policyNo: '300000051' });
-      expect([...(shared?.currentAgentCodes ?? [])].sort()).toEqual(
-        [FC, PEER].sort(),
-      );
+      expect(
+        [...(shared?.currentAgentCodes ?? [])].sort((x: string, y: string) =>
+          x.localeCompare(y),
+        ),
+      ).toEqual([FC, PEER].sort((x, y) => x.localeCompare(y)));
       const half = await connection
         .collection('policies')
         .findOne({ policyNo: '300000052' });

@@ -90,6 +90,20 @@ describe('11_Products file (TENANT-5)', () => {
     expect(findProductSheet(readWorkbook('agent_code,name\n00100001,A\n'))).toBeNull()
   })
 
+  it('reads the catalogue, not the customers’ products, from a workbook that holds both (decided 10/12/2026)', () => {
+    const book = utils.book_new()
+    const lines = [['Số HĐBH', 'Mã Khách Hàng', 'STT SP', 'Loại sản phẩm', 'Mã sản phẩm', 'Tên sản phẩm'], ['003232524', '0001894715', 1, 'BẢO HIỂM CHÍNH', 'BHC-ATHTTD', 'An Tâm Hưng Thịnh Toàn Diện']]
+    utils.book_append_sheet(book, utils.aoa_to_sheet(lines), 'Sản phẩm')
+    utils.book_append_sheet(book, utils.aoa_to_sheet([['Mã sản phẩm', 'Loại sản phẩm', 'Tên sản phẩm'], ['BHC-ATHTTD', 'BẢO HIỂM CHÍNH', 'An Tâm Hưng Thịnh Toàn Diện']]), 'Loại sản phẩm')
+    const preview = findProductSheet(readWorkbook(write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer))
+    expect(preview?.sheet).toBe('Loại sản phẩm')
+    expect(preview?.rows.map((product) => [product.productCode, product.productRole])).toEqual([['BHC-ATHTTD', 'Chính']])
+    // "Nhập tất cả thông tin khách hàng" never reads the customers' products as the catalogue
+    const linesOnly = utils.book_new()
+    utils.book_append_sheet(linesOnly, utils.aoa_to_sheet(lines), 'Sản phẩm')
+    expect(findProductSheet(readWorkbook(write(linesOnly, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer), true)).toBeNull()
+  })
+
   it('a CSV keeps leading zeros in codes and Vietnamese marks without a BOM', () => {
     const preview = findProductSheet(readWorkbook('product_code,product_name,product_role,min_entry_age\n0012,Bảo Hiểm Tai Nạn,Bổ trợ,18\n'))
     expect(preview?.rows[0]).toMatchObject({ productCode: '0012', productName: 'Bảo Hiểm Tai Nạn', productRole: 'Bổ trợ', minEntryAge: 18 })

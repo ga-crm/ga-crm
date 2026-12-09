@@ -56,10 +56,19 @@ export class AgentTreeService {
       const userByCode = new Map(
         users.map((user) => [user.agent_code, user.id]),
       );
+      // Decided 09/12/2026: the screen keeps the GA director at the head of the tree; named only to
+      // those who see them on it
+      const director = await this.accounts
+        .get()
+        .directorCode(db, scope.tenantId);
       return {
         items: items.map((agent) =>
           toTreeItem(agent, userByCode.get(agent.agentCode) ?? null),
         ),
+        directorCode:
+          director && items.some((agent) => agent.agentCode === director)
+            ? director
+            : null,
       };
     });
   }

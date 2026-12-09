@@ -35,6 +35,8 @@ export interface ExistingAgent {
   startDate?: string;
   endDate?: string;
   officeCode?: string;
+  /** Decided 09/12/2026: removed from the tree; a file never brings them back. */
+  removed?: boolean;
 }
 
 export interface UploaderScope {
@@ -43,6 +45,11 @@ export interface UploaderScope {
   agentCode?: string;
   /** The uploader's own branch, computed on the server (SCOPE-2). */
   downline: ReadonlySet<string>;
+  /**
+   * Decided 09/12/2026 (owner): the GA director's agent, who alone heads the tree. An agent on the
+   * tree keeps their manager when a row leaves it empty; without a director on the tree, nothing changes.
+   */
+  directorCode?: string | null;
 }
 
 /**
@@ -186,6 +193,13 @@ function planRow(
     return;
   }
   const current = existing.get(code);
+  // Decided 09/12/2026 (owner): an agent removed from the tree is not created again from a file;
+  // their customers went to the GA director
+  if (current?.removed) {
+    warn(state, rowNo, code, 'agent_removed', 'Mã đại lý');
+    counts.skipped++;
+    return;
+  }
   if (!scope.canEditTree) {
     // AGT-4: an agent's own row may be created once; anything else must already be in their branch
     const own = code === scope.agentCode;
@@ -198,8 +212,19 @@ function planRow(
   seen.add(code);
   rowOf.set(code, rowNo);
 
+  // Decided 09/12/2026 (owner): the tree is multi-level under the GA director, who alone heads it,
+  // so an agent on the tree keeps their manager when the row leaves it empty. A new agent without
+  // one still starts at the top until the owner decides (open question M)
+  const mayHead = !scope.directorCode || code === scope.directorCode;
   let managerCode = data.managerCode ?? undefined;
-  if (current && managerCode !== current.managerCode) {
+  if (!managerCode && !mayHead && current?.managerCode) {
+    warn(state, rowNo, code, 'manager_missing_kept', 'Quản lý');
+    managerCode = current.managerCode;
+  } else if (managerCode && existing.get(managerCode)?.removed) {
+    // Decided 09/12/2026: nobody goes back under a removed agent; their team moved up the tree
+    warn(state, rowNo, code, 'manager_removed', 'Quản lý');
+    managerCode = current?.managerCode;
+  } else if (current && managerCode !== current.managerCode) {
     if (current.managerFixed) {
       // AGT-5
       warn(state, rowNo, code, 'manager_fixed_kept', 'Quản lý');
@@ -273,7 +298,7 @@ function warnCycles(
 ): void {
   const nodes = new Map<string, string | undefined>();
   for (const agent of existing.values())
-    nodes.set(agent.agentCode, agent.managerCode);
+    if (!agent.removed) nodes.set(agent.agentCode, agent.managerCode);
   for (const [code, manager] of state.finalManager) nodes.set(code, manager);
   const { cycles } = buildTree(
     [...nodes].map(([agentCode, managerCode]) => ({ agentCode, managerCode })),

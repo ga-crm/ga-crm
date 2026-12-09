@@ -16,7 +16,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:41`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:42`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/assignment/client-assignment.queries.ts`, `backend/src/modules/clients/assignment/client-assignment.service.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/assignment/client-assignment.queries.ts`, `backend/src/modules/clients/assignment/client-assignment.service.ts`, `backend/src/modules/clients/assignment/removed-agent-clients.queries.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`
 
 - **ASG-2** Mỗi khách hàng có **tối đa một** liên kết `MANUAL`: phân công lại thay thế liên kết cũ, không cộng thêm.
 
@@ -48,7 +48,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:45`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:46`
 
-Đã trích dẫn trong: `backend/src/modules/clients/assignment/client-assignment.service.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `frontend/src/pages/ClientsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/assignment/client-assignment.service.ts`, `backend/src/modules/clients/assignment/removed-agent-clients.service.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `frontend/src/pages/ClientsPage.tsx`
 
 - **ASG-6** Thanh phân công cố định ở chân màn hình ("Đã chọn n khách hàng", "Chọn tất cả trong trang", "Bỏ chọn"). Có audit `ASSIGN client` (đại lý, số khách).
 

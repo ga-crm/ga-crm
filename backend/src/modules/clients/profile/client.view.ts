@@ -20,7 +20,7 @@ type CatalogueProduct = {
 export function clientDetailView(input: {
   client: Client;
   clientId: string;
-  /** PDP-3 (03/12/2026): masked unless the viewer looks after the client; the care note too (06/12/2026). */
+  /** PDP-3 (03/12/2026): masked unless the viewer looks after the client or is the GA director (09/12/2026); the care note too (06/12/2026). */
   contact: Pick<
     Client,
     'phone' | 'email' | 'homePhone' | 'address' | 'careInfo'

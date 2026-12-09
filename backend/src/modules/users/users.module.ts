@@ -9,6 +9,7 @@ import { UserInvitationsService } from './invitations/user-invitations.service.j
 import { UserLifecycleController } from './lifecycle/user-lifecycle.controller.js';
 import { UserDepartureService } from './lifecycle/user-departure.service.js';
 import { UserLifecycleService } from './lifecycle/user-lifecycle.service.js';
+import { RemovedAgentAccountsService } from './lifecycle/removed-agent-accounts.service.js';
 import { UserPasswordsController } from './passwords/user-passwords.controller.js';
 import { UserPasswordsService } from './passwords/user-passwords.service.js';
 import { UserProfileController } from './profile/user-profile.controller.js';
@@ -34,6 +35,7 @@ import { UserHooksService } from './shared/user-hooks.service.js';
     UserInvitationsService,
     UserProfileService,
     UserLifecycleService,
+    RemovedAgentAccountsService,
     UserPasswordsService,
   ],
   exports: [

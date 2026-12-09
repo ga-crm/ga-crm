@@ -3,6 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { normalizeName } from '../../../common/normalize.js';
 import type { Scope } from '../../../common/rbac.js';
 import { withoutNulls } from '../../../core/persistence/ids.js';
+import { AgentAccountsService } from '../shared/agent-accounts.service.js';
 import { downlineCodes } from '../tree/agent-tree.queries.js';
 import type { AgentPlan, ExistingAgent } from './agent-import-plan.rules.js';
 import {
@@ -19,6 +20,13 @@ import {
  */
 @Injectable()
 export class AgentImportService {
+  constructor(private readonly accounts: AgentAccountsService) {}
+
+  /** Decided 09/12/2026: the GA director's agent, who alone heads the tree, when on it. */
+  directorCode(scope: Scope, db: EntityManager): Promise<string | null> {
+    return this.accounts.get().directorCode(db, scope.tenantId);
+  }
+
   /** The agents of the GA by code, for the plan to compare with. */
   async existing(
     scope: Scope,
@@ -28,7 +36,10 @@ export class AgentImportService {
     return new Map(
       current.map((agent) => [
         agent.agentCode,
-        withoutNulls(agent) as unknown as ExistingAgent,
+        {
+          ...(withoutNulls(agent) as unknown as ExistingAgent),
+          removed: agent.removedAt !== null,
+        },
       ]),
     );
   }

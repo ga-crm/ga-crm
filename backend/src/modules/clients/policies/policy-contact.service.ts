@@ -34,7 +34,7 @@ export class PolicyContactService {
         db,
       );
       // PDP-3, changed 03/12/2026: contact data, like the phone, is only for whoever looks after
-      // the client; the GA director and Admin see the client without it
+      // the client, and since 09/12/2026 the GA director; Admin sees the client without it
       if (!seesPhoneOf(actor, client.ownerAgentCodes)) throw forbidden();
       const [policy] = await visibleClientPolicies(
         db,

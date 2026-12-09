@@ -186,7 +186,10 @@ export class ImportPlanningService {
     return planAgents(
       rows as { rowNo: number; data: ParsedAgentRow }[],
       await this.agentImports.existing(scope, db),
-      await this.uploaderScope(actor, db),
+      {
+        ...(await this.uploaderScope(actor, db)),
+        directorCode: await this.agentImports.directorCode(scope, db),
+      },
     );
   }
 

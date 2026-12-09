@@ -6,6 +6,7 @@ import type { Actor } from '../../../common/rbac.js';
 import { fileDate } from '../../../common/xlsx.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
+import { runsGa } from '../../access/access.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { ClientAccess } from '../shared/client.access.js';
 import type { ListContractsQueryDto } from './contract.dto.js';
@@ -93,6 +94,10 @@ export class ContractListService {
     return {
       contactOf: (client) => this.access.contactOf(actor, client),
       shareOf: this.shareOf(actor, query),
+      // CUS-6: owners, the director and Admin, as on the client page
+      canEdit: (client) =>
+        runsGa(actor) ||
+        (!!actor.agentCode && client.ownerAgentCodes.includes(actor.agentCode)),
     };
   }
 
@@ -119,7 +124,7 @@ export class ContractListService {
     });
   }
 
-  /** IMP-11: the client file to fill in, with one masked sample row. */
+  /** IMP-11: the client file to fill in (decided 10/12/2026: its 30 columns), with one sample row. */
   template(): Promise<Buffer> {
     const sample: ContractRow = {
       policyNo: '000000123',
@@ -142,7 +147,7 @@ export class ContractListService {
         phone: '0900000201',
         email: 'mau@example.com',
         homePhone: null,
-        address: 'Hà Nội',
+        address: 'Số 1 Phố Mẫu, Hà Nội',
         tier: 'Vàng',
         activePolicies: 1,
         lapsedPolicies: 0,
@@ -150,7 +155,7 @@ export class ContractListService {
         gender: 'Nam',
         maritalStatus: 'Đã kết hôn',
         usesDconnect: true,
-        dconnectLastLoginAt: null,
+        dconnectLastLoginAt: new Date('2026-10-06T09:16:00Z'),
         ekycRegistered: true,
         ekycRegisteredAt: new Date('2026-09-23T01:11:00Z'),
         careInfo: 'Khách thích được gọi buổi tối.',
@@ -200,7 +205,7 @@ export class ContractListService {
           ? { code: agentCode, name: names.get(agentCode) ?? null }
           : null,
       },
-      items.map((row, index) => contractFileRow(row, index, now)),
+      items.map((row, index) => contractFileRow(row, index)),
     );
     const day = fileDate(now).split('/').reverse().join('');
     return { fileName: `${CONTRACT_FILE_NAME}_${day}.xlsx`, content };

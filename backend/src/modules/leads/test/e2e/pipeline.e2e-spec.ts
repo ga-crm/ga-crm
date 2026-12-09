@@ -73,6 +73,8 @@ describe('Leads (e2e)', () => {
     await seedDemoData(app, PASSWORD);
 
     head = await as('head');
+    // Decided 10/12/2026: a lost reason comes from the GA's list, which the director keeps
+    await head.post(`${API}/lead-options/bulk`).send({ kind: 'lost_reason', labels: ['Đã mua bên khác', 'Hết nhu cầu', 'Không liên lạc được', 'Không đủ tài chính', 'Không còn nhu cầu'] }).expect(201);
     marketing = await as('admin');
     fc = await as('fc');
     um = await as('um');
@@ -320,7 +322,7 @@ describe('Leads (e2e)', () => {
   });
 
   describe('who sees what', () => {
-    it('LEAD-6 (changed 27/11/2026) + PDP-3 (03/12/2026): each sees their own leads; Admin and the director see all, masked', async () => {
+    it('LEAD-6 (changed 27/11/2026) + PDP-3 (changed 09/12/2026): each sees their own leads; Admin sees all, masked; the director sees all with the phone', async () => {
       const { id, phone } = await newLead(fc);
       const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
       // Decided 29/11/2026: a hidden phone shows no digit at all
@@ -349,8 +351,14 @@ describe('Leads (e2e)', () => {
         ).phone,
       ).toBe(masked);
       expect((await open(fc, id)).lead.phone).toBe(phone);
-      // The director sees every lead, never another agent's number (03/12/2026)
-      expect((await open(head, peer.id)).lead.phone).toBe(masked);
+      // PDP-3 (changed 09/12/2026): the director sees every lead with its number
+      expect((await open(head, peer.id)).lead.phone).toBe(peer.phone);
+      expect(
+        (await list(head)).items.find(
+          (item: { id: string }) => item.id === peer.id,
+        ).phone,
+      ).toBe(peer.phone);
+      expect((await open(marketing, peer.id)).lead.phone).toBe(masked);
     });
 
     it('LEAD-4: an unassigned lead is only for lead managers', async () => {
@@ -360,14 +368,20 @@ describe('Leads (e2e)', () => {
       await head.get(`${API}/leads/${id}`).expect(200);
     });
 
-    it('PDP-3 (changed 03/12/2026): a number finds a lead only for the agent it belongs to', async () => {
-      const { phone } = await newLead(fc);
+    it('PDP-3 (changed 09/12/2026): a number finds a lead only for the agent it belongs to and the director', async () => {
+      const { id, phone } = await newLead(fc);
       const found = async (agent: Agent) =>
-        (await list(agent, { q: phone })).total;
-      expect(await found(fc)).toBe(1);
-      expect(await found(head)).toBe(0);
-      expect(await found(marketing)).toBe(0);
-      expect(await found(um)).toBe(0);
+        (await list(agent, { q: phone })).items.map(
+          (item: { id: string }) => item.id,
+        );
+      expect(await found(fc)).toEqual([id]);
+      expect(await found(head)).toEqual([id]);
+      // Admin, a line manager and another agent still do not find it
+      expect(await found(marketing)).toEqual([]);
+      expect(await found(um)).toEqual([]);
+      expect(await found(await as('bm'))).toEqual([]);
+      // TEN-7: nor does the director of another GA
+      expect(await found(await as('head', 2))).toEqual([]);
     });
 
     it('PDP-3: history of a phone change is masked for Admin', async () => {
@@ -1348,8 +1362,8 @@ describe('Leads (e2e)', () => {
         recordKey: string;
       }[];
     const byPhone = async (phone: string) => {
-      // PDP-3 (03/12/2026): nobody finds another agent's lead by its number, the director
-      // included, so the test finds it in the database and opens it as the director
+      // PDP-3 (03/12/2026): only the agent and, since 09/12/2026, the director find a lead by
+      // its number, so the test finds it in the database and opens it as the director
       const found = await connection
         .collection('leads')
         .find({ phone, deletedAt: null })
@@ -1687,7 +1701,7 @@ describe('Leads (e2e)', () => {
       expect((await byPhone(phone)).lead.assignedAgentCode).toBe(FC);
     });
 
-    it('section 20.5: refuses bad rows one by one, and restores phones Excel broke', async () => {
+    it('section 20.5: refuses bad rows one by one, and restores phones Excel broke (PDP-3, changed 09/12/2026)', async () => {
       const goodPhone = nextPhone();
       const restored = nextPhone();
       const { id, sheet, preview } = await run(marketing, [
@@ -1723,8 +1737,13 @@ describe('Leads (e2e)', () => {
       ]);
       expect(listed[0].messageVi).toContain('"123"');
       await marketing.post(`${API}/imports/${id}/commit`).expect(200);
-      // The director sees the restored number masked; the database holds it whole
-      expect((await byPhone(restored)).lead.phone).toBe('**********');
+      // The database holds the restored number whole; the director sees it (PDP-3, changed
+      // 09/12/2026), Admin, who does not look after the lead, gets it masked
+      const { lead } = await byPhone(restored);
+      expect(lead.phone).toBe(restored);
+      expect((await open(marketing, lead.id as string)).lead.phone).toBe(
+        '**********',
+      );
       expect(
         await connection.collection('leads').findOne({ phone: restored }),
       ).toBeTruthy();

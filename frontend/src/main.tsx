@@ -10,10 +10,12 @@ import { t } from './i18n'
 import { keys } from './lib/queries'
 import { queryClient, setSessionUser } from './lib/queryClient'
 import { toast } from './lib/toast'
+import { showScrollbarsWhileScrolling } from './lib/scrollbars'
 import { applyAppearance, readCachedAppearance } from './lib/theme'
 import { router } from './router'
 
 applyAppearance(readCachedAppearance())
+showScrollbarsWhileScrolling()
 
 // A session can end at any time (disabled user, suspended GA): RequireAuth then redirects to /login.
 setUnauthenticatedHandler(() => {

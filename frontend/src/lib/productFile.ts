@@ -89,6 +89,11 @@ export interface ProductFilePreview {
   sheet: string
   /** Rows that hold anything below the header. */
   found: number
+  /**
+   * Rows that say again what a row above them said (same code, type, name and every other column).
+   * The insurer's product file lists a product once per policy that holds it; such rows are read once.
+   */
+  repeated: number
   /** Valid rows, ready to send. */
   rows: ProductFileRow[]
   /** Rows left out, with the Excel row number. */
@@ -160,25 +165,35 @@ export function readProductRow(fields: readonly (Field | null)[], cells: readonl
   return { row, reasons }
 }
 
-/** The data rows below a header row, checked; a code repeated lower down is a problem. */
+/**
+ * The data rows below a header row, checked. A code repeated lower down with the same values is read
+ * once (the insurer's product file has a row per policy); with other values it is a problem.
+ */
 export function previewProducts(sheet: string, headers: readonly Cell[], rows: readonly ParsedRow[]): ProductFilePreview {
   const fields = mapHeaders(headers)
   const missingHeaders = missingOf(headers, fields)
-  const preview: ProductFilePreview = { sheet, found: rows.length, rows: [], problems: [], missingHeaders }
+  const preview: ProductFilePreview = { sheet, found: rows.length, repeated: 0, rows: [], problems: [], missingHeaders }
   if (missingHeaders.length > 0) return preview
-  const seen = new Set<string>()
+  // Each code read, with its first row when that row was valid
+  const seen = new Map<string, string | null>()
   const named = new Set<string>()
   for (const { r, cells } of rows) {
     const { row, reasons } = readProductRow(fields, cells)
-    // The API refuses a request holding one code twice; the first row of a code wins
-    if (row.productCode && seen.has(row.productCode)) reasons.push('duplicate')
-    if (row.productCode) seen.add(row.productCode)
+    if (row.productCode && seen.has(row.productCode)) {
+      if (reasons.length === 0 && seen.get(row.productCode) === JSON.stringify(row)) {
+        preview.repeated += 1
+        continue
+      }
+      // The API refuses a request holding one code twice; the first row of a code wins
+      reasons.push('duplicate')
+    }
     // A customer's product finds its code by type and name, so two codes for one would leave it without
     const key = row.productType && row.productName ? `${headerKey(row.productType)}|${headerKey(row.productName)}` : null
     if (key && reasons.length === 0) {
       if (named.has(key)) reasons.push('duplicateName')
       named.add(key)
     }
+    if (row.productCode && !seen.has(row.productCode)) seen.set(row.productCode, reasons.length === 0 ? JSON.stringify(row) : null)
     if (reasons.length > 0) preview.problems.push({ r, code: row.productCode || null, reasons })
     else preview.rows.push(row)
   }
@@ -189,21 +204,28 @@ export function previewProducts(sheet: string, headers: readonly Cell[], rows: r
  * The sheet that holds the catalogue: the first whose header row (one of the first ten) has
  * product_code or "Mã sản phẩm", preferring a sheet named like "Products". Null when no sheet has one.
  */
-export function findProductSheet(sheets: readonly RawSheet[]): ProductFilePreview | null {
+export function findProductSheet(sheets: readonly RawSheet[], catalogueOnly = false): ProductFilePreview | null {
   const codes = [headerKey('product_code'), headerKey('Mã sản phẩm')]
-  const ordered = [...sheets].sort((a, b) => Number(!/product/i.test(a.name)) - Number(!/product/i.test(b.name)))
-  for (const sheet of ordered) {
+  const policy = headerKey('Số HĐBH')
+  const found = sheets.flatMap((sheet) => {
     const index = sheet.rows.slice(0, 10).findIndex((row) => row.cells.some((cell) => cell !== null && codes.includes(headerKey(String(cell)))))
-    if (index >= 0) return previewProducts(sheet.name, sheet.rows[index].cells, sheet.rows.slice(index + 1))
-  }
-  return null
+    if (index < 0) return []
+    // Decided 10/12/2026 (owner): beside the customers' products, which name a policy and repeat the
+    // codes, the catalogue is the sheet that names none
+    const lines = sheet.rows[index].cells.some((cell) => cell !== null && headerKey(String(cell)) === policy)
+    // "Nhập tất cả thông tin khách hàng" never takes the customers' products for the catalogue
+    if (lines && catalogueOnly) return []
+    return [{ sheet, index, rank: Number(lines) * 2 + Number(!/product/i.test(sheet.name)) }]
+  })
+  const best = found.sort((a, b) => a.rank - b.rank)[0]
+  return best ? previewProducts(best.sheet.name, best.sheet.rows[best.index].cells, best.sheet.rows.slice(best.index + 1)) : null
 }
 
 /** Reads an .xlsx or .csv in the browser; the spreadsheet library loads only when a file is picked. */
-export async function readProductFile(file: File): Promise<ProductFilePreview | null> {
+export async function readProductFile(file: File, catalogueOnly = false): Promise<ProductFilePreview | null> {
   const { readWorkbook } = await import('./spreadsheet')
   const csv = /\.(csv|txt)$/i.test(file.name)
-  return findProductSheet(readWorkbook(csv ? await file.text() : await file.arrayBuffer()))
+  return findProductSheet(readWorkbook(csv ? await file.text() : await file.arrayBuffer()), catalogueOnly)
 }
 
 /**

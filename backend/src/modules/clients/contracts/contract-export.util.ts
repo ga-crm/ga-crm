@@ -35,41 +35,17 @@ const moment = (value: Date | string | null): string => {
   return `${fileDate(date)} ${time}`;
 };
 
-/** Whole years from a `YYYY-MM-DD` birth date to a `YYYY-MM-DD` day. */
-export function ageOn(
-  dob: string | null | undefined,
-  today: string,
-): number | null {
-  if (!dob) return null;
-  const age =
-    Number(today.slice(0, 4)) -
-    Number(dob.slice(0, 4)) -
-    (today.slice(5) < dob.slice(5) ? 1 : 0);
-  return age >= 0 ? age : null;
-}
-
-/** Today in Vietnam, `YYYY-MM-DD`. */
-const vietnamToday = (now: Date) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
-    now,
-  );
-
 /**
- * One policy as a row of the client file, in the order of `CONTRACT_FILE_HEADERS`. "Tuổi" is worked
- * out from the birth date on the day of the file; a blank field stays blank.
+ * One policy as a row of the client file, in the order of `CONTRACT_FILE_HEADERS` (decided
+ * 10/12/2026: the 30 columns). A blank field stays blank. The phone, email, address and care note
+ * come masked unless the viewer looks after the owner or runs the GA (PDP-3, `contactOf`).
  */
-export function contractFileRow(
-  row: ContractRow,
-  index: number,
-  now = new Date(),
-): unknown[] {
+export function contractFileRow(row: ContractRow, index: number): unknown[] {
   const holder = row.holder;
   return [
     index + 1,
     row.policyNo,
-    holder?.successCode ?? '',
     row.holderName ?? '',
-    holder?.province ?? '',
     row.insuredName ?? '',
     row.status ?? '',
     day(row.effectiveDate),
@@ -78,32 +54,46 @@ export function contractFileRow(
     row.premiumFrequency ?? '',
     row.plannedPremiumVnd,
     row.basePremiumVnd,
-    row.unpaidPremiumVnd,
-    row.aplDebtVnd,
     yesNo(row.hasBeneficiary),
-    holder?.tier ?? '',
-    ageOn(holder?.dob, vietnamToday(now)),
-    day(holder?.dob ?? null),
+    holder?.successCode ?? '',
     holder?.phone ?? '',
+    holder?.tier ?? '',
+    holder?.activePolicies ?? null,
+    holder?.lapsedPolicies ?? null,
+    day(holder?.dob ?? null),
+    holder?.gender ?? '',
     holder?.maritalStatus ?? '',
+    holder?.email ?? '',
+    holder?.address ?? '',
     yesNo(holder?.usesDconnect ?? null),
+    moment(holder?.dconnectLastLoginAt ?? null),
     yesNo(holder?.ekycRegistered ?? null, 'Chưa'),
     moment(holder?.ekycRegisteredAt ?? null),
+    holder?.careInfo ?? '',
+    holder?.province ?? '',
+    row.unpaidPremiumVnd,
+    row.aplDebtVnd,
   ];
 }
 
 /** The columns written as dates or numbers; every other one is text, so codes keep their zeros. */
-const DATE_COLUMNS = new Set(['Ngày hiệu lực', 'Ngày đáo hạn', 'Ngày sinh']);
+const DATE_COLUMNS = new Set(['Ngày hiệu lực', 'Ngày đáo hạn', 'Ngày Sinh']);
 const MONEY_COLUMNS = new Set([
   'STT',
   'Phí dự tính định kỳ',
   'Phí định kỳ/cơ bản định kỳ',
+  'Tổng HĐ còn hiệu lực',
+  'Tổng HĐ mất hiệu lực',
   'Phí cơ bản các kỳ trước chưa đóng',
   'Nợ APL(Vay đóng phí + Lãi)',
-  'Tuổi',
 ]);
-/** The policy owner's and the main insured's names. */
-const WIDE_COLUMNS = new Set(['Bên mua BH', 'Người được BH chính']);
+/** The policy owner's and the main insured's names, the address and the care note. */
+const WIDE_COLUMNS = new Set([
+  'Bên mua BH',
+  'NĐBH chính',
+  'Địa Chỉ',
+  'Lịch sử chăm sóc',
+]);
 
 /**
  * The client file as the insurer writes it: the title merged over A1:K1, the report date, the FC

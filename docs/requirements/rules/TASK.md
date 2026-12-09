@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:22`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/activity/lead-task.types.ts`, `backend/src/modules/work/reminders/task-reminders.service.ts`, `backend/src/modules/work/shared/task.entities.ts`, `backend/src/modules/work/shared/task.queries.ts`, `backend/src/modules/work/tasks/task.dto.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`, `backend/src/modules/work/tasks/tasks.service.ts`, `backend/src/modules/work/test/e2e/tasks.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/activity/lead-task.types.ts`, `backend/src/modules/work/reminders/task-reminders.service.ts`, `backend/src/modules/work/shared/removed-agent-tasks.service.ts`, `backend/src/modules/work/shared/task.entities.ts`, `backend/src/modules/work/shared/task.queries.ts`, `backend/src/modules/work/tasks/task.dto.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`, `backend/src/modules/work/tasks/tasks.service.ts`, `backend/src/modules/work/test/e2e/tasks.e2e-spec.ts`, `frontend/src/components/Tasks.tsx`, `frontend/src/lib/types.ts`
 
 - **TASK-1** Việc thuộc một lead (**NEW**: hoặc một khách hàng, hoặc việc cá nhân): tiêu đề (1-200), hạn (ngày giờ), trạng thái `OPEN` / `DONE` / `CANCELLED`, nguồn `APP` (tay), `AUTO_ASSIGN` (liên hệ trong 48 giờ), `NEXT_ACTION` (Hẹn liên hệ tiếp), **NEW** `SIGNAL` (từ cơ hội chăm sóc), mã đại lý (người được giao lead), hoàn thành lúc / bởi, người tạo.
 

@@ -61,6 +61,8 @@ export class UserProfileService {
           await assertAnotherActiveHead(scope, user, db);
 
         const before = await this.save(scope, user, dto, change, db);
+        if (user.agentCode !== (before.agentCode ?? null))
+          await this.agents.assertNotRemoved(scope, user.agentCode, db);
         await this.audit.record(
           {
             tenantId: scope.tenantId,

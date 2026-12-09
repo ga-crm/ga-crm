@@ -19,6 +19,11 @@ export type {
 export type { Agent } from './shared/agent.entities.js';
 export { AgentAccountsService } from './shared/agent-accounts.service.js';
 export type { AgentAccounts } from './shared/agent-accounts.service.js';
+export { AgentRemovalStepsService } from './removal/agent-removal-steps.service.js';
+export type {
+  AgentRemoval,
+  AgentRemovalStep,
+} from './removal/agent-removal-steps.service.js';
 export { agentNames } from './tree/agent-tree.queries.js';
 export {
   AGENT_RANKS,

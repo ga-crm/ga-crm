@@ -36,7 +36,7 @@ export class ClientAccess {
 
   /**
    * CUS-5, changed 27/11/2026: the GA director and Admin see every client (Admin without the
-   * phone, `phoneOf`); everyone else sees only the clients they look after: a line manager no
+   * contact data, `contactOf`; the GA director with it since 09/12/2026); everyone else sees only the clients they look after: a line manager no
    * longer sees the clients of their line. Someone with no agent code and neither role has no book.
    */
   // eslint-disable-next-line @typescript-eslint/require-await
@@ -48,7 +48,7 @@ export class ClientAccess {
     return { all: false, codes: [actor.agentCode] };
   }
 
-  /** PDP-3, changed 03/12/2026: a client's phone is only for whoever looks after them. */
+  /** PDP-3, changed 03/12/2026: a client's phone is only for whoever looks after them and, since 09/12/2026, the GA director. */
   phoneOf(
     actor: Actor,
     client: { phone: string | null; ownerAgentCodes: readonly string[] },
@@ -61,7 +61,7 @@ export class ClientAccess {
 
   /**
    * PDP-3, changed 03/12/2026: the client's contact data as this person may see it. Decided
-   * 06/12/2026: the care note is masked the same way.
+   * 06/12/2026: the care note is masked the same way. 09/12/2026: the GA director sees it all.
    */
   contactOf(
     actor: Actor,
@@ -110,6 +110,14 @@ export class ClientAccess {
     return { reach, client };
   }
 
+  /** CUS-6: the director owns every client (since 04/12/2026 Admin too); an agent, the clients they own. */
+  mayEdit(actor: Actor, client: Client): boolean {
+    return (
+      runsGa(actor) ||
+      (!!actor.agentCode && client.ownerAgentCodes.includes(actor.agentCode))
+    );
+  }
+
   /** CUS-6: owners and GA_HEAD change a client; a line manager only reads (client_not_yours). */
   async ownedClient(
     actor: Actor,
@@ -123,12 +131,7 @@ export class ClientAccess {
         const reach = await this.reach(actor, db);
         const client = await seenClient(db, scope, reach, clientId);
         if (!client) throw notFound();
-        // CUS-6: the director owns every client; since 04/12/2026 Admin too
-        const owns =
-          runsGa(actor) ||
-          (!!actor.agentCode &&
-            client.ownerAgentCodes.includes(actor.agentCode));
-        if (!owns)
+        if (!this.mayEdit(actor, client))
           throw new ApiException(
             HttpStatus.FORBIDDEN,
             ErrorCode.ClientNotYours,
@@ -160,7 +163,7 @@ export class ClientAccess {
       runsGa(actor) ||
       agentCode === actor.agentCode ||
       (!chosen && agentCode === fallback);
-    const known = await this.agents.namesByCode(scope, [agentCode], db);
+    const known = await this.agents.onTree(scope, [agentCode], db);
     if (!allowed || !known.has(agentCode))
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.AgentNotFound);
     return agentCode;

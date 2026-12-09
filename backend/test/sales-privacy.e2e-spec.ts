@@ -16,7 +16,8 @@ type Agent = ReturnType<typeof request.agent>;
 /**
  * Decided 27/11/2026: every role is a sales person; a line manager sees only their own customers,
  * not those of their line. PDP-3, changed 03/12/2026: a customer's phone (lead or client) is only
- * for whoever looks after the customer; the GA director and Admin see every customer without it.
+ * for whoever looks after the customer; Admin sees every customer without it. PDP-3 (changed
+ * 09/12/2026): the GA director sees every customer's contact data.
  */
 describe('Customers stay with whoever looks after them (e2e)', () => {
   let app: INestApplication;
@@ -76,14 +77,14 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     await stopApp(app);
   });
 
-  it('PDP-3: a lead: only its agent sees the phone; the director and Admin see the rest masked; the line manager sees nothing', async () => {
+  it('PDP-3 (changed 09/12/2026): a lead: its agent and the director see the phone; Admin sees the rest masked; the line manager sees nothing', async () => {
     expect(
       (await fc.get(`${API}/leads/${leadId}`).expect(200)).body.lead.phone,
     ).toBe(LEAD_PHONE);
-    const byDirector = (await director.get(`${API}/leads/${leadId}`).expect(200))
-      .body;
-    expect(byDirector.lead.phone).toBe(LEAD_MASKED);
-    expect(JSON.stringify(byDirector)).not.toContain(LEAD_PHONE);
+    expect(
+      (await director.get(`${API}/leads/${leadId}`).expect(200)).body.lead
+        .phone,
+    ).toBe(LEAD_PHONE);
 
     const seen = (await admin.get(`${API}/leads/${leadId}`).expect(200)).body;
     expect(seen.lead).toMatchObject({
@@ -96,11 +97,17 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       (await admin.get(`${API}/leads`).query({ q: LEAD_PHONE }).expect(200))
         .body.items,
     ).toEqual([]);
-    // Nor does it find it for the director (03/12/2026); the agent finds their own
+    // The director finds any lead by number (09/12/2026); the agent finds their own
     expect(
-      (await director.get(`${API}/leads`).query({ q: LEAD_PHONE }).expect(200))
-        .body.items,
-    ).toEqual([]);
+      (
+        (
+          await director
+            .get(`${API}/leads`)
+            .query({ q: LEAD_PHONE })
+            .expect(200)
+        ).body as { items: { id: string }[] }
+      ).items.map((item) => item.id),
+    ).toContain(leadId);
     expect(
       (
         (await fc.get(`${API}/leads`).query({ q: LEAD_PHONE }))
@@ -119,24 +126,25 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     ).not.toContain('Khách Riêng Của FC');
   });
 
-  it('PDP-3: a client: only its agent sees the phone; the director and Admin see it masked; the line manager sees nothing', async () => {
+  it('PDP-3 (changed 09/12/2026): a client: its agent and the director see the phone; Admin sees it masked; the line manager sees nothing', async () => {
     expect(
       (await fc.get(`${API}/clients/${clientId}`).expect(200)).body.client
         .phone,
     ).toBe(CLIENT_PHONE);
-    const byDirector = (
-      await director.get(`${API}/clients/${clientId}`).expect(200)
-    ).body;
-    expect(byDirector.client.phone).toBe(CLIENT_MASKED);
-    expect(JSON.stringify(byDirector)).not.toContain(CLIENT_PHONE);
+    expect(
+      (await director.get(`${API}/clients/${clientId}`).expect(200)).body.client
+        .phone,
+    ).toBe(CLIENT_PHONE);
     expect(
       (
-        await director
-          .get(`${API}/clients`)
-          .query({ agents: 'ALL', q: CLIENT_PHONE })
-          .expect(200)
-      ).body.items,
-    ).toEqual([]);
+        (
+          await director
+            .get(`${API}/clients`)
+            .query({ agents: 'ALL', q: CLIENT_PHONE })
+            .expect(200)
+        ).body as { items: { id: string }[] }
+      ).items.map((item) => item.id),
+    ).toContain(clientId);
 
     const seen = (await admin.get(`${API}/clients/${clientId}`).expect(200))
       .body;
@@ -167,7 +175,7 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     expect(umList.some((item) => item.id === clientId)).toBe(false);
   });
 
-  it("PDP-3 (decided 04/12/2026): email, street address, their history, the bin, the link search and a phone conflict stay with the customer's agent", async () => {
+  it("PDP-3 (decided 04/12/2026, changed 09/12/2026): email, street address, their history, the bin, the link search and a phone conflict stay with the customer's agent and the director", async () => {
     // Two changes, so the history holds old and new values
     await fc
       .patch(`${API}/leads/${leadId}`)
@@ -189,7 +197,15 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       addressLine: '34 Phố Mới',
     });
     expect(JSON.stringify(own)).toContain('khach.rieng@example.com');
-    for (const viewer of [director, admin]) {
+    const byDirector = (
+      await director.get(`${API}/leads/${leadId}`).expect(200)
+    ).body;
+    expect(byDirector.lead).toMatchObject({
+      email: 'moi.rieng@example.com',
+      addressLine: '34 Phố Mới',
+    });
+    expect(JSON.stringify(byDirector)).toContain('khach.rieng@example.com');
+    for (const viewer of [admin]) {
       const seen = (await viewer.get(`${API}/leads/${leadId}`).expect(200))
         .body;
       expect(seen.lead).toMatchObject({
@@ -200,9 +216,9 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
         expect(JSON.stringify(seen)).not.toContain(secret);
     }
 
-    // Typing a number does not tell the director or Admin whose lead holds it
-    for (const viewer of [director, admin]) {
-      const res = await viewer
+    // Typing a number does not tell Admin whose lead holds it; it tells the director (LEAD-1)
+    const probe = (agent: Agent) =>
+      agent
         .post(`${API}/leads`)
         .send({
           fullName: 'Dò Số',
@@ -211,8 +227,11 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
           assignedAgentCode: FC,
         })
         .expect(409);
-      expect(res.body).toEqual({ error: 'phone_exists' });
-    }
+    expect((await probe(admin)).body).toEqual({ error: 'phone_exists' });
+    expect((await probe(director)).body).toEqual({
+      error: 'phone_exists',
+      leadId,
+    });
     expect(
       (
         await fc
@@ -222,7 +241,7 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       ).body,
     ).toEqual({ error: 'phone_exists', leadId });
 
-    // Linking a lead: a number finds only the searcher's own clients, the director's included
+    // Linking a lead: a number finds only the searcher's own clients, or any for the director
     const suggested = async (agent: Agent) =>
       (
         (
@@ -232,10 +251,11 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
             .expect(200)
         ).body as { items: { clientId: string }[] }
       ).items.map((item) => item.clientId);
-    expect(await suggested(director)).not.toContain(clientId);
+    expect(await suggested(admin)).not.toContain(clientId);
+    expect(await suggested(director)).toContain(clientId);
     expect(await suggested(fc)).toContain(clientId);
 
-    // The bin: a deleted lead of the FC keeps its number masked for the director
+    // The bin: a deleted lead of the FC keeps its number masked for Admin, not for the director
     const binned = (
       await admin
         .post(`${API}/leads`)
@@ -251,10 +271,19 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       .delete(`${API}/leads/${binned}`)
       .send({ reason: 'Trùng', mode: 'SOFT' })
       .expect(204);
-    const bin = (await director.get(`${API}/leads/deleted`).expect(200)).body
-      .items as { id: string; phone: string | null }[];
-    expect(bin.find((item) => item.id === binned)?.phone).toBe(LEAD_MASKED);
-    expect(JSON.stringify(bin)).not.toContain('0912000666');
+    const binOf = async (agent: Agent) =>
+      (await agent.get(`${API}/leads/deleted`).expect(200)).body.items as {
+        id: string;
+        phone: string | null;
+      }[];
+    expect(
+      (await binOf(director)).find((item) => item.id === binned)?.phone,
+    ).toBe('0912000666');
+    const adminBin = await binOf(admin);
+    expect(adminBin.find((item) => item.id === binned)?.phone).toBe(
+      LEAD_MASKED,
+    );
+    expect(JSON.stringify(adminBin)).not.toContain('0912000666');
   });
 
   it("only the director sees everyone's tasks, and gives a new client to another agent", async () => {

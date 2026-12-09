@@ -21,10 +21,12 @@ import {
 import { CurrentActor, SESSION_COOKIE } from '../../../common/auth.decorators.js';
 import type { Actor } from '../../../common/rbac.js';
 import {
+  ConvertLeadDto,
   LinkLeadDto,
   LinkSuggestionsQueryDto,
   UnlinkLeadDto,
 } from './lead-link.dto.js';
+import { LeadConvertService } from './lead-convert.service.js';
 import { LeadLinkService } from './lead-link.service.js';
 import { LeadLinkSuggestionsService } from './lead-link-suggestions.service.js';
 
@@ -36,7 +38,24 @@ export class LeadLinksController {
   constructor(
     private readonly links: LeadLinkService,
     private readonly suggested: LeadLinkSuggestionsService,
+    private readonly converts: LeadConvertService,
   ) {}
+
+  @Post(':id/convert')
+  @ApiOperation({
+    summary: 'Chốt lead và chuyển thành khách hàng',
+    description:
+      'Quyết định 10/12/2026: đặt "Đã chốt" với số hợp đồng, thêm khách hàng trên hợp đồng đó cho người phụ trách lead (MAN-1 đến MAN-3) và liên kết lead với khách (LEAD-32), trong một giao dịch. Lỗi: `lead_already_client`, `invalid_policy_no`, `invalid_client_code`, `client_code_exists`, `policy_exists`, `holder_exists`, `person_on_policy`, `agent_required`.',
+  })
+  @ApiParam({ name: 'id' })
+  @ApiConflictResponse({ description: 'lead_already_client' })
+  convert(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() dto: ConvertLeadDto,
+  ) {
+    return this.converts.convert(actor, id, dto);
+  }
 
   @Get(':id/link-suggestions')
   @ApiOperation({

@@ -7,6 +7,7 @@ import { ProductsModule } from '../products/products.api.js';
 import { UsersModule } from '../users/users.api.js';
 import { ClientAssignmentController } from './assignment/client-assignment.controller.js';
 import { ClientAssignmentService } from './assignment/client-assignment.service.js';
+import { RemovedAgentClientsService } from './assignment/removed-agent-clients.service.js';
 import { ClientCareController } from './care/client-care.controller.js';
 import { ClientCommentsService } from './care/client-comments.service.js';
 import { ClientInsightsService } from './care/client-insights.service.js';
@@ -30,6 +31,7 @@ import { ProductPoliciesService } from './policies/product-policies.service.js';
 import { ClientDetailService } from './profile/client-detail.service.js';
 import { ClientProfileController } from './profile/client-profile.controller.js';
 import { ClientProfileService } from './profile/client-profile.service.js';
+import { LeadConvertService } from './lead-link/lead-convert.service.js';
 import { ClientPlacementService } from './profile/client-placement.service.js';
 import { ProductLinesController } from './product-lines/product-line.controller.js';
 import { ProductLinesService } from './product-lines/product-line.service.js';
@@ -80,14 +82,12 @@ import { SuccessImportService } from './success-import/success-import.service.js
     PolicyUpdateService,
     PolicyContactService,
     ProductPoliciesService,
-    ClientAssignmentService,
+    ClientAssignmentService, RemovedAgentClientsService,
     ClientInsightsService,
-    ClientNotesService,
-    ClientCommentsService,
+    ClientNotesService, ClientCommentsService,
     ClientFamilyService,
     ClientRecordsService,
-    LeadLinkService,
-    LeadLinkSuggestionsService,
+    LeadLinkService, LeadLinkSuggestionsService, LeadConvertService,
     SuccessImportService,
     ActivityImportService,
     ProgramsService,

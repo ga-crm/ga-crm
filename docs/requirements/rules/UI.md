@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/03-quy-tac-chung.md:57`
 
-Đã trích dẫn trong: `frontend/src/i18n/index.ts`
+Đã trích dẫn trong: `frontend/src/components/AgentChart.tsx`, `frontend/src/i18n/index.ts`
 
 - **UI-1** Giao diện tiếng Việt mặc định; mọi chuỗi lấy từ catalogue. Code, comment, tài liệu kỹ thuật, commit bằng tiếng Anh.
 

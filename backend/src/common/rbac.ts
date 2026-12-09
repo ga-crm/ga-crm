@@ -68,6 +68,11 @@ export enum Permission {
   CatalogManage = 'catalog.manage',
   /** Section 4.2 + ASG-1: assign clients; granted to nobody by default. */
   ClientsAssign = 'clients.assign',
+  /**
+   * Decided 10/12/2026: decide the product codes a client file named that the shared catalogue
+   * lacks (add, merge, skip). The GA director and Admin hold it; it is granted to no other role.
+   */
+  ProductsReview = 'products.review',
 }
 
 export type Grants = Record<ConfigurableRole, Permission[]>;

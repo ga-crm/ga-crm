@@ -47,7 +47,9 @@ describe('A product of a file finds its code by type and name (decided 09/12/202
   });
 
   it('links nothing when the catalogue lacks the name, has it under another type only, or twice alike', () => {
-    expect(match({ productName: 'Không Có', productType: MAIN })).toBeUndefined();
+    expect(
+      match({ productName: 'Không Có', productType: MAIN }),
+    ).toBeUndefined();
     expect(
       productMatcher(catalogue.slice(0, 1))({
         productName: NAME,

@@ -32,7 +32,7 @@ Cần Product Owner quyết: Admin có được đặt lại MFA của Giám đ�
 | Việc | Nội dung | Ghi chú |
 |---|---|---|
 | Commit nhánh | Mọi thay đổi 03-04/12 chưa commit, lẫn phần của phiên trợ lý AI; commit, `npm run check`, PR, CI | `main` chạy quy tắc liên hệ cũ cho tới khi merge |
-| Ẩn danh AI | `scrub()` trong `ai/privacy/pseudonymizer.rules.ts` chưa xóa địa chỉ nhà trong ghi chú tự do | Đầu file nói có xóa địa chỉ |
+| ~~Ẩn danh AI~~ | ~~`scrub()` chưa xóa địa chỉ nhà trong ghi chú tự do~~ | **Đã sửa 10/12/2026:** `ai/privacy/address.rules.ts` |
 | Hạn đóng phí | File danh sách hợp đồng không có ngày đến hạn đóng phí, nên hợp đồng từ file này không có tín hiệu "Đến hạn phí" | Hỏi chủ dự án nguồn của cột này |
 | Cột 03_Policies | 9 cột thêm ngày 25/11 chưa đối chiếu file Success thật; "Phí bảo hiểm cơ bản" có khác "Phí định kỳ/cơ bản định kỳ" không | Câu hỏi mở I2 |
 | Điện thoại | Bảng hợp đồng trên điện thoại vẫn cuộn ngang, chưa có dạng thẻ | |

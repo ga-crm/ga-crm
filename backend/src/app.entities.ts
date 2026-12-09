@@ -50,6 +50,7 @@ import { User } from './modules/users/shared/user.entities.js';
 import { IdempotencyKey } from './core/persistence/idempotency-key.entity.js';
 import { OutboxMessage } from './core/persistence/outbox-message.entity.js';
 import { Product } from './modules/products/shared/product.entities.js';
+import { ProductCodeRequest } from './modules/products/shared/product-code-request.entities.js';
 
 /**
  * Every entity, listed rather than globbed. The composition root owns this list so core/ knows no
@@ -85,6 +86,7 @@ export const ENTITIES = [
   ClientReferral,
   InsuranceProgram,
   Product,
+  ProductCodeRequest,
   RecordChange,
   Import,
   ImportError,

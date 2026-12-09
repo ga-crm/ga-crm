@@ -46,6 +46,7 @@ export class UserInvitationsService {
       return await this.tenantDb.run(scope, async (db) => {
         // Section 5.2: the plan's number of users
         await this.planLimits.assertSeat(scope, db);
+        await this.agents.assertNotRemoved(scope, dto.agentCode, db);
         const created = await this.createInvited(scope, actor.id, dto, db);
         // Decided 26/11/2026: a staff member added by hand joins the agent tree too
         const addedToTree = await this.agents.addForUser(

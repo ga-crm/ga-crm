@@ -91,3 +91,8 @@ export function pickerRows(items: readonly AgentNode[]): VisibleRow[] {
 
 /** Plain spaces collapse inside an `<option>`, so the indent uses no-break spaces. */
 export const pickerLabel = ({ agent, level }: VisibleRow): string => `${'  '.repeat(level)}${agent.name} (${agent.agentCode})`
+
+/** AGT-5: whether `target` may become the manager of `moving`: not itself, nobody below it, and a change. */
+export function canDropOn(moving: AgentNode, target: AgentNode): boolean {
+  return target.agentCode !== moving.agentCode && !target.ancestors.includes(moving.agentCode) && moving.ancestors.at(-1) !== target.agentCode
+}

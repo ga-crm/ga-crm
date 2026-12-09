@@ -36,6 +36,7 @@ interface Page {
   items: {
     policyNo: string;
     holderClientId: string | null;
+    canEdit: boolean;
     holderName: string;
     holderCode: string;
     phone: string | null;
@@ -60,6 +61,7 @@ describe('Products on customers’ policies (e2e)', () => {
   let fc: Agent;
   let um: Agent;
   let head2: Agent;
+  let admin: Agent;
 
   const as = async (key: string, ga = 1) => {
     const agent = request.agent(app.getHttpServer());
@@ -110,7 +112,20 @@ describe('Products on customers’ policies (e2e)', () => {
     patch: Partial<Record<number, unknown>> = {},
   ) =>
     Object.assign(
-      [POLICY, CODE, 'KHÁCH SẢN PHẨM', 'Khách Sản Phẩm', 912730001, stt, type, name, 'Khách Sản Phẩm', 500000000, 1000000, 'Đang hiệu lực'],
+      [
+        POLICY,
+        CODE,
+        'KHÁCH SẢN PHẨM',
+        'Khách Sản Phẩm',
+        912730001,
+        stt,
+        type,
+        name,
+        'Khách Sản Phẩm',
+        500000000,
+        1000000,
+        'Đang hiệu lực',
+      ],
       patch,
     );
   const FILE = [
@@ -125,13 +140,19 @@ describe('Products on customers’ policies (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
-    [head, fc, um, head2] = await Promise.all([
+    [head, fc, um, head2, admin] = await Promise.all([
       as('head'),
       as('fc'),
       as('um'),
       as('head', 2),
+      as('admin'),
     ]);
-    const add = (agent: Agent, policyNo: string, successCode: string, name: string) =>
+    const add = (
+      agent: Agent,
+      policyNo: string,
+      successCode: string,
+      name: string,
+    ) =>
       agent
         .post(`${API}/clients`)
         .send({
@@ -166,8 +187,20 @@ describe('Products on customers’ policies (e2e)', () => {
       // CUS-3: the holder had no phone
       phone: PHONE,
       lines: [
-        { lineNo: 1, productName: MAIN, active: true, sumAssuredVnd: 500000000, premiumVnd: 1000000 },
-        { lineNo: 2, insuredName: 'Con Của Khách', active: false, sumAssuredVnd: null, sumAssuredNote: 'Chi tiết theo điều khoản Hợp đồng' },
+        {
+          lineNo: 1,
+          productName: MAIN,
+          active: true,
+          sumAssuredVnd: 500000000,
+          premiumVnd: 1000000,
+        },
+        {
+          lineNo: 2,
+          insuredName: 'Con Của Khách',
+          active: false,
+          sumAssuredVnd: null,
+          sumAssuredNote: 'Chi tiết theo điều khoản Hợp đồng',
+        },
       ],
     });
   });
@@ -193,18 +226,34 @@ describe('Products on customers’ policies (e2e)', () => {
     expect(detail.policies[0]).toMatchObject({
       mainSumAssuredVnd: 500000000,
       products: [
-        { lineNo: 1, productCode: null, productName: MAIN, productType: 'BẢO HIỂM CHÍNH', active: true },
+        {
+          lineNo: 1,
+          productCode: null,
+          productName: MAIN,
+          productType: 'BẢO HIỂM CHÍNH',
+          active: true,
+        },
         { lineNo: 2, productName: RIDER, active: false },
       ],
     });
   });
 
   it('filters by type, state and name without marks; types are counted before the filters', async () => {
-    expect((await list(fc, { type: 'BẢO HIỂM CHÍNH' })).items[0].lines.map((line) => line.lineNo)).toEqual([1]);
-    expect((await list(fc, { state: 'ended' })).items[0].lines.map((line) => line.lineNo)).toEqual([2]);
+    expect(
+      (await list(fc, { type: 'BẢO HIỂM CHÍNH' })).items[0].lines.map(
+        (line) => line.lineNo,
+      ),
+    ).toEqual([1]);
+    expect(
+      (await list(fc, { state: 'ended' })).items[0].lines.map(
+        (line) => line.lineNo,
+      ),
+    ).toEqual([2]);
     expect((await list(fc, { state: 'active' })).lines).toBe(1);
     const byName = await list(fc, { q: 'vien phi thu nghiem' });
-    expect(byName.items[0].lines.map((line) => line.productName)).toEqual([RIDER]);
+    expect(byName.items[0].lines.map((line) => line.productName)).toEqual([
+      RIDER,
+    ]);
     expect((await list(fc, { q: 'con cua khach' })).lines).toBe(1);
     expect((await list(fc, { state: 'ended' })).types).toEqual([
       { type: 'BẢO HIỂM BỔ SUNG', count: 1 },
@@ -238,7 +287,9 @@ describe('Products on customers’ policies (e2e)', () => {
     const COMPANION = 'SONG HÀNH BẢO VỆ';
     // The same name twice on the policy, as the main product and beside it
     await send(fc, [...FILE, row(3, COMPANION, MAIN)]);
-    await send(head2, [row(1, 'BẢO HIỂM CHÍNH', MAIN, { 2: 'Khách GA Hai', 3: 'Khách GA Hai' })]);
+    await send(head2, [
+      row(1, 'BẢO HIỂM CHÍNH', MAIN, { 2: 'Khách GA Hai', 3: 'Khách GA Hai' }),
+    ]);
     const save = async (agent: Agent) =>
       (
         await agent
@@ -246,9 +297,24 @@ describe('Products on customers’ policies (e2e)', () => {
           .send({
             fromFile: true,
             rows: [
-              { productCode: 'BHC-TN', productName: MAIN, productRole: 'Chính', productType: 'BẢO HIỂM CHÍNH' },
-              { productCode: 'SH-TN', productName: MAIN, productRole: 'Bổ trợ', productType: COMPANION },
-              { productCode: 'BS-TNVP', productName: RIDER.toUpperCase(), productRole: 'Bổ trợ', productType: 'BẢO HIỂM BỔ SUNG' },
+              {
+                productCode: 'BHC-TN',
+                productName: MAIN,
+                productRole: 'Chính',
+                productType: 'BẢO HIỂM CHÍNH',
+              },
+              {
+                productCode: 'SH-TN',
+                productName: MAIN,
+                productRole: 'Bổ trợ',
+                productType: COMPANION,
+              },
+              {
+                productCode: 'BS-TNVP',
+                productName: RIDER.toUpperCase(),
+                productRole: 'Bổ trợ',
+                productType: 'BẢO HIỂM BỔ SUNG',
+              },
             ],
           })
           .expect(200)
@@ -261,7 +327,10 @@ describe('Products on customers’ policies (e2e)', () => {
     expect(await codes(head2)).toEqual(['BHC-TN']);
     // Again changes nothing, and the product file keeps the codes
     expect(await save(head)).toEqual({ inserted: 0, updated: 3, linked: 0 });
-    expect((await send(fc, FILE)).counts).toMatchObject({ inserted: 0, updated: 0 });
+    expect((await send(fc, FILE)).counts).toMatchObject({
+      inserted: 0,
+      updated: 0,
+    });
     expect(await codes(fc)).toEqual(['BHC-TN', 'BS-TNVP', 'SH-TN']);
     // AUD-3 + TEN-3: each GA's log has it; another GA's does not name the director
     const { rows } = await ownerDb().query<{ named: boolean; linked: number }>(
@@ -276,7 +345,10 @@ describe('Products on customers’ policies (e2e)', () => {
 
   it('CUS-8 + TEN-7: how many customers use each product, of the policies the viewer sees', async () => {
     const usage = async (agent: Agent) =>
-      ((await agent.get(`${API}/clients/product-lines/usage`).expect(200)).body as { items: object[] }).items;
+      (
+        (await agent.get(`${API}/clients/product-lines/usage`).expect(200))
+          .body as { items: object[] }
+      ).items;
     // The rider ended, so nobody uses it
     const both = [
       { productCode: 'BHC-TN', clients: 1, activeLines: 1 },
@@ -286,17 +358,42 @@ describe('Products on customers’ policies (e2e)', () => {
     expect(await usage(head)).toEqual(both);
     expect(await usage(um)).toEqual([]);
     expect(await usage(head2)).toEqual([both[0]]);
-    await request(app.getHttpServer()).get(`${API}/clients/product-lines/usage`).expect(401);
+    await request(app.getHttpServer())
+      .get(`${API}/clients/product-lines/usage`)
+      .expect(401);
   });
 
-  it('CUS-8 + PDP-3: the director sees the products without the phone; a line manager and another GA see nothing (TEN-7)', async () => {
-    const all = await list(head);
-    expect(all.items[0]).toMatchObject({ policyNo: POLICY, phone: MASKED });
-    expect(JSON.stringify(all)).not.toContain(PHONE);
+  it('CUS-8 + PDP-3 (changed 09/12/2026): the director sees the products with the phone, Admin without it; a line manager and another GA see nothing (TEN-7)', async () => {
+    expect((await list(head)).items[0]).toMatchObject({
+      policyNo: POLICY,
+      phone: PHONE,
+    });
+    const byAdmin = await list(admin);
+    expect(byAdmin.items[0]).toMatchObject({ policyNo: POLICY, phone: MASKED });
+    expect(JSON.stringify(byAdmin)).not.toContain(PHONE);
     // A number never finds a customer whose phone the searcher cannot see
-    expect((await list(head, { q: PHONE })).total).toBe(0);
+    expect((await list(admin, { q: PHONE })).total).toBe(0);
     expect((await list(um)).total).toBe(0);
-    expect((await list(head2)).items.map((item) => item.holderName)).toEqual(['Khách GA Hai']);
-    await request(app.getHttpServer()).get(`${API}/clients/product-lines`).expect(401);
+    expect((await list(head2)).items.map((item) => item.holderName)).toEqual([
+      'Khách GA Hai',
+    ]);
+    await request(app.getHttpServer())
+      .get(`${API}/clients/product-lines`)
+      .expect(401);
+  });
+
+  it("CUS-6 (decided 10/12/2026): the row offers editing to the holder's agent, the director and Admin", async () => {
+    expect((await list(fc)).items[0]).toMatchObject({
+      policyNo: POLICY,
+      canEdit: true,
+    });
+    expect((await list(head)).items[0]).toMatchObject({
+      policyNo: POLICY,
+      canEdit: true,
+    });
+    expect((await list(admin)).items[0]).toMatchObject({
+      policyNo: POLICY,
+      canEdit: true,
+    });
   });
 });

@@ -505,6 +505,8 @@ describe('Client assignment, history and Success activities (e2e)', () => {
           rank: 'FC',
           status: 'Đang hoạt động',
           startDate: '2024-01-01',
+          // Decided 09/12/2026: every agent but the GA director has a manager
+          managerCode: '00200001',
         })
         .expect(201);
       const other = await importFile(head2, [
