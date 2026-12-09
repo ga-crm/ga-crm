@@ -26,7 +26,10 @@ import {
 import { Role } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 import { sendXlsx, XLSX_MIME } from '../../../common/xlsx.js';
-import { CATEGORY_TEMPLATE_NAME, categoryTemplate } from './product-template.util.js';
+import {
+  CATEGORY_TEMPLATE_NAME,
+  categoryTemplate,
+} from './product-template.util.js';
 import { SaveProductsDto, UpdateProductDto } from './products.dto.js';
 import { ProductsService } from './products.service.js';
 
@@ -36,7 +39,9 @@ import { ProductsService } from './products.service.js';
  */
 @ApiTags('Platform')
 @ApiCookieAuth(SESSION_COOKIE)
-@ApiForbiddenResponse({ description: 'forbidden: chỉ Quản trị nền tảng hoặc Giám đốc GA' })
+@ApiForbiddenResponse({
+  description: 'forbidden: chỉ Quản trị nền tảng hoặc Giám đốc GA',
+})
 @RequireRoles(Role.PlatformAdmin, Role.GAD)
 @Controller('platform/products')
 export class PlatformProductsController {

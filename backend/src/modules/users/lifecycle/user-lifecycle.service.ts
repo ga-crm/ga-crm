@@ -12,6 +12,7 @@ import { afterCommit } from '../../../core/persistence/after-commit.js';
 import { PlatformDb } from '../../../core/tenancy/platform-db.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { UserAgentService } from '../../agents/agents.api.js';
 import { NotificationsService } from '../../notifications/notifications.api.js';
 import { RealtimeService } from '../../realtime/realtime.api.js';
 import {
@@ -31,6 +32,7 @@ import type { User } from '../shared/user.entities.js';
 import { createUser, updateUser } from '../shared/user.queries.js';
 import { UserDepartureService } from './user-departure.service.js';
 import {
+  accountsUnderCode,
   codeHeldElsewhere,
   otherActiveHeads,
 } from './user-lifecycle.queries.js';
@@ -51,6 +53,7 @@ export class UserLifecycleService {
     private readonly notifications: NotificationsService,
     private readonly links: AccountLinksService,
     private readonly departure: UserDepartureService,
+    private readonly agents: UserAgentService,
   ) {}
 
   /** USER-9, USER-10, USER-12, USER-15 */
@@ -152,6 +155,53 @@ export class UserLifecycleService {
   }
 
   /**
+   * Decided 09/12/2026 (owner): the accounts of an agent removed from the tree are disabled, in the
+   * removal's transaction, an invite included (kept, so its history keeps a name). Their work went to
+   * the GA director already, so nobody is told about it (open question 12e).
+   */
+  async disableUnderCode(
+    scope: Scope,
+    actor: Actor,
+    agentCode: string,
+    db: EntityManager,
+  ): Promise<number> {
+    const accounts = await accountsUnderCode(db, scope, agentCode, true);
+    for (const { id } of accounts) {
+      const user = await userOr404(db, scope, id);
+      if (user.roles.includes(Role.GAD))
+        await assertAnotherActiveHead(scope, user, db);
+      await updateUser(
+        db,
+        { id: user.id, tenantId: scope.tenantId },
+        {
+          status: UserStatus.Disabled,
+          passwordHash: null,
+          ...MFA_CLEARED,
+          authVersion: user.authVersion + 1,
+        },
+      );
+      await this.wipeAccess(scope, user, db);
+      afterCommit(db, () => this.realtime.recheckUsers([user.id]));
+      await this.audit.record(
+        {
+          tenantId: scope.tenantId,
+          userId: actor.id,
+          action: AuditAction.Update,
+          entity: 'user',
+          entityId: user.id,
+          meta: {
+            before: { status: user.status },
+            after: { status: UserStatus.Disabled },
+            reason: 'agent_removed',
+          },
+        },
+        db,
+      );
+    }
+    return accounts.length;
+  }
+
+  /**
    * USER-11: the credentials were wiped, so the user comes back as INVITED and sets a new password
    * through a new invite. The agent code may have gone to someone else meanwhile (agent_code_taken).
    */
@@ -164,6 +214,7 @@ export class UserLifecycleService {
           throw new ApiException(HttpStatus.CONFLICT, ErrorCode.NotInvited);
         if (user.status === UserStatus.Invited)
           throw new ApiException(HttpStatus.CONFLICT, ErrorCode.InvitePending);
+        await this.agents.assertNotRemoved(scope, user.agentCode, db);
         // Section 5.2: an archived user takes a seat again
         if (user.status === UserStatus.Archived)
           await this.planLimits.assertSeat(scope, db);

@@ -246,7 +246,7 @@ export function ClientDetailPage() {
       ) : tab === 'history' ? (
         <ClientHistory detail={detail} />
       ) : tab === 'care' ? (
-        // "Thông tin chăm sóc": what the GA recorded, beside the signals, notes and comments
+        // "Thông tin chăm sóc": what the GA recorded, beside the signals and notes
         <div className="space-y-4">
           {!detail.canEdit && <Notice>{t('clients.readOnly')}</Notice>}
           <p className="text-caption text-ink-meta">{t('care.help')}</p>
@@ -257,7 +257,6 @@ export function ClientDetailPage() {
             <div className="min-w-0 space-y-6">
               <SignalsCard detail={detail} />
               <NotesCard detail={detail} />
-              <CommentsCard detail={detail} />
             </div>
           </div>
         </div>
@@ -306,12 +305,14 @@ export function ClientDetailPage() {
       ) : tab === 'family' ? (
         <FamilyTab detail={detail} />
       ) : (
-        // Decided 26/11/2026: the client in short, then their programmes
+        // Decided 26/11/2026: the client in short, then their programmes. Decided 10/12/2026 (owner):
+        // the comments sit here, under the client's details, not on the care tab
         <div className="space-y-6">
           {!detail.canEdit && <Notice>{t('clients.readOnly')}</Notice>}
           <ClientInfo detail={detail} onEdit={() => url.set({ edit: 1 }, { push: true })} />
           <ClientProgrammes detail={detail} onOpenPolicy={(policyNo) => url.set({ tab: 'policies', no: policyNo }, { push: true })} />
           <CoverageCard detail={detail} />
+          <CommentsCard detail={detail} />
         </div>
       )}
       <Dialog size="xl" title={t('clients.editTitle', { name: detail.client.name })} open={editing && detail.canEdit} onClose={() => url.set({ edit: null })}>

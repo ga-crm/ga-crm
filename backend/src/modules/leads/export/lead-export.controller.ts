@@ -31,7 +31,7 @@ export class LeadExportController {
   @ApiOperation({
     summary: 'Tải danh sách lead theo bộ lọc (file mẫu 11 cột)',
     description:
-      'Cùng bộ lọc và thứ tự với danh sách, tối đa 20.000 lead (`export_too_large`). Số điện thoại bị che trừ lead của chính người tải (PDP-3). Ghi kiểm toán EXPORT.',
+      'Cùng bộ lọc và thứ tự với danh sách, tối đa 20.000 lead (`export_too_large`). Số điện thoại bị che trừ lead của chính người tải; Giám đốc GA thấy hết (PDP-3). Ghi kiểm toán EXPORT.',
   })
   @ApiProduces(XLSX_MIME)
   async export(

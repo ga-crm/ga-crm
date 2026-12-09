@@ -13,7 +13,7 @@ import type { SaveProductsResult } from './types'
  * browser and sent 500 valid rows at a time. Decided 09/12/2026: customers' products then get their
  * codes, and old codes of the same products may be hidden with it (never deleted).
  */
-export function useProductFile(onDone: () => void) {
+export function useProductFile(onDone: () => void, catalogueOnly = false) {
   const queryClient = useQueryClient()
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<ProductFilePreview | null>(null)
@@ -60,7 +60,7 @@ export function useProductFile(onDone: () => void) {
     setFile(picked)
     setPreview(null)
     setReadError(null)
-    const read = await readProductFile(picked).catch(() => undefined)
+    const read = await readProductFile(picked, catalogueOnly).catch(() => undefined)
     // Another file may have been picked meanwhile
     if (latest.current !== picked) return
     if (read === undefined) setReadError(t('platformProducts.readFailed'))
@@ -70,7 +70,7 @@ export function useProductFile(onDone: () => void) {
   }
 
   const failure = upload.isError ? (sent > 0 ? t('platformProducts.partialFailed', { done: sent, total: rows.length, error: errorMessage(upload.error) }) : errorMessage(upload.error)) : undefined
-  return { file, preview, rows, known, replaced, hideOld, setHideOld, sent, pending: upload.isPending, error: readError ?? failure, choose, submit: () => upload.mutate() }
+  return { file, preview, rows, known, replaced, hideOld, setHideOld, sent, pending: upload.isPending, error: readError ?? failure, choose, submit: () => upload.mutate(), save: () => upload.mutateAsync() }
 }
 
 export type ProductFileState = ReturnType<typeof useProductFile>

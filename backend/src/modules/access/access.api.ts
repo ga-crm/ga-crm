@@ -17,4 +17,8 @@ export {
   runsGa,
 } from './permissions/permissions.rules.js';
 export { resolveReach } from './reach/reach.rules.js';
-export { hasClientBook, seesPhoneOf } from './privacy/contact-privacy.rules.js';
+export {
+  hasClientBook,
+  seesEveryContact,
+  seesPhoneOf,
+} from './privacy/contact-privacy.rules.js';

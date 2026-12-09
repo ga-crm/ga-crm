@@ -70,6 +70,13 @@ export class Agent {
   @Column({ type: 'timestamptz', nullable: true })
   lastSeenAt: Date | null;
 
+  /** Decided 09/12/2026: removed from the tree, kept for history (AGT-1, DATA-8). */
+  @Column({ type: 'timestamptz', nullable: true })
+  removedAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  removedBy: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

@@ -3,7 +3,7 @@ import type { Lead } from '../shared/lead.entities.js';
 
 /** What a row of the lead file needs beyond the lead itself. */
 export interface LeadFileLookups {
-  /** PDP-3: the phone as this person may see it (masked unless the lead is theirs). */
+  /** PDP-3: the phone as this person may see it (masked unless the lead is theirs or they are the GA director). */
   phoneOf: (lead: Lead) => string;
   agentNames: ReadonlyMap<string, string>;
   campaignNames: ReadonlyMap<string, string>;

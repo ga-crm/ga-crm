@@ -13,7 +13,7 @@ export function agentsOfTenant(
   return db.getRepository(Agent).findBy({ tenantId });
 }
 
-/** Every agent code on the GA's tree. */
+/** Every agent code on the GA's tree; agents removed from it are not (decided 09/12/2026). */
 export async function agentCodesOf(
   db: EntityManager,
   tenantId: string,
@@ -21,7 +21,7 @@ export async function agentCodesOf(
   return (
     await rowsOf<{ agent_code: string }>(
       db,
-      `SELECT agent_code FROM agents WHERE tenant_id = $1`,
+      `SELECT agent_code FROM agents WHERE tenant_id = $1 AND removed_at IS NULL`,
       [tenantId],
     )
   ).map((row) => row.agent_code);

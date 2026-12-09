@@ -1,19 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, FileUp, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronRight, FileUp, ListTree, Maximize2, Network, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { CONTAINER, Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, Field, FormError, Input, PageHeader, PickList, SearchInput, Select, Spinner, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
+import { AgentChart } from '../components/AgentChart'
+import { CONTAINER, Alert, Badge, Button, ConfirmDialog, Container, Dialog, DialogBody, DialogFooter, EmptyState, Field, FormError, Input, PageHeader, PickList, SearchInput, Segmented, Select, Spinner, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
 import { t } from '../i18n'
 import { indexTree, managerCandidates, searchTree, visibleRows } from '../lib/agentTree'
 import { api, errorField, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { AGENT_RANKS, AGENT_STATUSES } from '../lib/types'
-import type { AgentDetail, AgentNode } from '../lib/types'
+import type { AgentDetail, AgentNode, AgentRemovalPreview } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { useUrlState } from '../lib/useUrlState'
 import { agentCodeField, optionalBirthDate, optionalDate, optionalText, requiredDate, requiredText } from '../lib/validation'
@@ -56,7 +57,8 @@ function ManagerPicker({ items, value, onChange, id }: { items: AgentNode[]; val
       className="h-28"
       search={search}
       onSearchChange={setSearch}
-      options={[{ value: '', label: t('agents.noManager') }, ...shown.map((option) => ({ value: option.agentCode, label: option.name, meta: option.agentCode }))]}
+      // Decided 09/12/2026 (owner): nobody but the GA director heads the tree, so there is no "no manager" choice
+      options={shown.map((option) => ({ value: option.agentCode, label: option.name, meta: option.agentCode }))}
       value={value}
       onChange={onChange}
     />
@@ -67,8 +69,12 @@ function ManagerPicker({ items, value, onChange, id }: { items: AgentNode[]; val
 function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; items: AgentNode[]; onClose: () => void; onSaved: (code: string) => void }) {
   const queryClient = useQueryClient()
   const editing = !!agent
+  const schema = useMemo(
+    () => agentSchema.refine((values) => editing || items.length === 0 || values.managerCode !== '', { path: ['managerCode'], message: t('errors.manager_required') }),
+    [editing, items.length],
+  )
   const form = useForm<AgentValues>({
-    resolver: zodResolver(agentSchema),
+    resolver: zodResolver(schema),
     mode: 'onTouched',
     defaultValues: {
       agentCode: agent?.agentCode ?? '',
@@ -86,6 +92,8 @@ function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; it
   })
   const managerCode = useWatch({ control: form.control, name: 'managerCode' })
   const candidates = useMemo(() => managerCandidates(items), [items])
+  // Decided 09/12/2026 (owner): a new agent always has a manager, unless the tree is still empty
+  const managerRequired = !editing && candidates.length > 0
 
   const save = useMutation({
     mutationFn: ({ agentCode, managerCode: manager, gender, dob, phone, endDate, officeCode, ...required }: AgentValues) => {
@@ -164,8 +172,8 @@ function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; it
         )}
         {!editing && (
           <div className="sm:col-span-2">
-            <Field label={t('agents.manager')} htmlFor="agent-manager" error={errors.managerCode?.message}>
-              <ManagerPicker id="agent-manager" items={candidates} value={managerCode} onChange={(code) => form.setValue('managerCode', code)} />
+            <Field label={t('agents.manager')} htmlFor="agent-manager" required={managerRequired} error={errors.managerCode?.message}>
+              <ManagerPicker id="agent-manager" items={candidates} value={managerCode} onChange={(code) => form.setValue('managerCode', code, { shouldValidate: true })} />
             </Field>
           </div>
         )}
@@ -200,7 +208,7 @@ function ManagerForm({ agent, items, onClose }: { agent: AgentDetail; items: Age
         <Button variant="secondary" onClick={onClose}>
           {t('common.cancel')}
         </Button>
-        <Button disabled={save.isPending} onClick={() => save.mutate()}>
+        <Button disabled={save.isPending || !managerCode} onClick={() => save.mutate()}>
           {t('common.save')}
         </Button>
       </DialogFooter>
@@ -220,7 +228,24 @@ function Fact({ label, value }: { label: string; value?: string | null }) {
 /** DATA-2: stored as YYYY-MM-DD, shown as dd/mm/yyyy. */
 const showDate = (value?: string | null) => (value ? value.split('-').reverse().join('/') : null)
 
-function AgentPanel({ code, canEdit, teamSize, onEdit, onMove }: { code: string; canEdit: boolean; teamSize: number; onEdit: () => void; onMove: () => void }) {
+function AgentPanel({
+  code,
+  canEdit,
+  isDirector,
+  teamSize,
+  onEdit,
+  onMove,
+  onRemove,
+}: {
+  code: string
+  canEdit: boolean
+  /** Decided 09/12/2026: the GA director heads the tree, so they are neither moved nor removed. */
+  isDirector: boolean
+  teamSize: number
+  onEdit: () => void
+  onMove: () => void
+  onRemove: () => void
+}) {
   const agent = useQuery(queries.agent(code))
   if (agent.isPending) return <Spinner />
   if (agent.isError) return <Alert>{errorMessage(agent.error)}</Alert>
@@ -252,13 +277,38 @@ function AgentPanel({ code, canEdit, teamSize, onEdit, onMove }: { code: string;
           <Button variant="secondary" onClick={onEdit}>
             {t('agents.edit')}
           </Button>
-          <Button variant="secondary" onClick={onMove}>
-            {t('agents.changeManager')}
-          </Button>
+          {!isDirector && (
+            <>
+              <Button variant="secondary" onClick={onMove}>
+                {t('agents.changeManager')}
+              </Button>
+              <Button variant="danger" onClick={onRemove}>
+                <Trash2 aria-hidden size={16} />
+                {t('agents.remove')}
+              </Button>
+            </>
+          )}
         </div>
       )}
     </>
   )
+}
+
+/** Decided 09/12/2026: says what removing an agent moves where, before it is confirmed. */
+function removalMessage(name: string, code: string, preview: AgentRemovalPreview | undefined, refused: boolean): string {
+  if (refused) return t('agents.removeConfirm', { name, code })
+  if (!preview) return t('agents.removeChecking', { name, code })
+  const count = (kind: keyof AgentRemovalPreview['counts']) => preview.counts[kind] ?? 0
+  const person = (who: { agentCode: string; name: string | null }) => `${who.name ?? who.agentCode} (${who.agentCode})`
+  return [
+    t('agents.removeConfirm', { name, code }),
+    t('agents.removeMoves', { leads: count('leads'), clients: count('clients'), policies: count('policies'), tasks: count('tasks'), director: person(preview.director) }),
+    preview.reports > 0 && (preview.manager ? t('agents.removeTeam', { count: preview.reports, manager: person(preview.manager) }) : t('agents.removeTeamTop', { count: preview.reports })),
+    count('requests') > 0 && t('agents.removeRequests', { count: count('requests') }),
+    t('agents.removeKeeps'),
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** AGT-8 */
@@ -268,6 +318,7 @@ export function AgentsPage() {
   const search = useListSearch(url)
   const tree = useQuery(queries.agentTree())
   const items = useMemo(() => tree.data?.items ?? [], [tree.data])
+  const directorCode = tree.data?.directorCode ?? null
   const index = useMemo(() => indexTree(items), [items])
   const shown = useMemo(() => searchTree(items, search.committed), [items, search.committed])
 
@@ -281,25 +332,97 @@ export function AgentsPage() {
   const [allOpen, setAllOpen] = useState<boolean | null>(null)
   // A selected agent from the URL stays visible after a reload
   const selectedPath = useMemo(() => new Set(index.byCode.get(selected)?.ancestors ?? []), [index, selected])
-  const isExpanded = (code: string) => {
-    const open = allOpen ?? (index.byCode.get(code)?.depth ?? 0) < 1
-    return (toggled.has(code) ? !open : open) || selectedPath.has(code)
-  }
-  const toggle = (code: string) =>
-    setToggled((current) => {
-      const next = new Set(current)
-      if (next.has(code)) next.delete(code)
-      else next.add(code)
-      return next
-    })
+  // Stable, so the org chart lays its boxes out again only when a branch opens or closes
+  const isExpanded = useCallback(
+    (code: string) => {
+      const open = allOpen ?? (index.byCode.get(code)?.depth ?? 0) < 1
+      return (toggled.has(code) ? !open : open) || selectedPath.has(code)
+    },
+    [allOpen, index, toggled, selectedPath],
+  )
+  const toggle = useCallback(
+    (code: string) =>
+      setToggled((current) => {
+        const next = new Set(current)
+        if (next.has(code)) next.delete(code)
+        else next.add(code)
+        return next
+      }),
+    [],
+  )
   const expandAll = (open: boolean) => {
     setAllOpen(open)
     setToggled(new Set())
   }
 
   const rows = visibleRows(index, isExpanded, shown)
+  // AGT-8 (decided 09/12/2026): the same tree as an org chart, where a box is dragged to move it
+  const chart = url.get('view') === 'chart'
+  const queryClient = useQueryClient()
+  const [moving, setMoving] = useState<{ code: string; managerCode: string } | null>(null)
+  const move = useMutation({
+    mutationFn: ({ code, managerCode }: { code: string; managerCode: string }) => api.patch(`/agents/${code}/manager`, { managerCode }),
+    onSuccess: async (_, { code }) => {
+      await queryClient.invalidateQueries({ queryKey: keys.agents })
+      toast.success(t('toast.managerChanged', { name: index.byCode.get(code)?.name ?? code }), t('toast.managerChangedDetail'))
+      setMoving(null)
+    },
+  })
+  // Decided 09/12/2026 (owner): removing an agent moves their customers to the GA director
+  const [removing, setRemoving] = useState<string | null>(null)
+  const removal = useQuery({ ...queries.agentRemoval(removing ?? ''), enabled: !!removing })
+  const remove = useMutation({
+    mutationFn: (code: string) => api.delete(`/agents/${encodeURIComponent(code)}`),
+    onSuccess: async (_, code) => {
+      const director = removal.data?.director
+      setRemoving(null)
+      url.set({ agent: null })
+      // Leads, clients, tasks and accounts changed hands too
+      await queryClient.invalidateQueries()
+      toast.success(
+        t('toast.agentRemoved', { name: index.byCode.get(code)?.name ?? code }),
+        director ? t('toast.agentRemovedDetail', { director: director.name ?? director.agentCode }) : undefined,
+      )
+    },
+  })
+  const removingAgent = removing ? index.byCode.get(removing) : undefined
+  const movingAgent = moving ? index.byCode.get(moving.code) : undefined
+  const movingTo = moving ? index.byCode.get(moving.managerCode) : undefined
+  // Decided 09/12/2026 (owner): the chart enlarged in a dialog that fills the window
+  const enlarged = url.get('zoom') === '1'
+  const chartProps = {
+    index,
+    isExpanded,
+    toggle,
+    shown,
+    selected,
+    canMove: canEdit,
+    director: directorCode,
+    onMove: (code: string, managerCode: string) => {
+      move.reset()
+      setMoving({ code, managerCode })
+    },
+  }
   const selectedAgent = useQuery({ ...queries.agent(selected), enabled: !!selected && (url.get('edit') === '1' || url.get('move') === '1') })
   const closeDialogs = () => url.set({ edit: null, move: null, create: null })
+  // The selected agent's details, beside the tree on the page and beside the enlarged chart
+  const details = selected ? (
+    <AgentPanel
+      key={selected}
+      code={selected}
+      canEdit={canEdit}
+      isDirector={selected === directorCode}
+      teamSize={index.teamSize.get(selected) ?? 0}
+      onEdit={() => url.set({ edit: 1 }, { push: true })}
+      onMove={() => url.set({ move: 1 }, { push: true })}
+      onRemove={() => {
+        remove.reset()
+        setRemoving(selected)
+      }}
+    />
+  ) : (
+    <p className="text-caption text-ink-meta">{t('agents.selectHint')}</p>
+  )
 
   return (
     <>
@@ -327,24 +450,58 @@ export function AgentsPage() {
       <div className={`${CONTAINER} flex-none pb-3`}>
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-band bg-canvas px-3 py-2.5 md:px-4">
           <SearchInput className="min-w-48 flex-1 sm:max-w-md" label={t('common.search')} placeholder={t('agents.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />
-          <span className="flex gap-1">
+          <Segmented
+            label={t('agents.view')}
+            value={chart ? 'chart' : 'tree'}
+            onValueChange={(key) => url.set({ view: key === 'chart' ? 'chart' : null })}
+            options={[
+              {
+                value: 'tree',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <ListTree aria-hidden size={16} />
+                    {t('agents.viewTree')}
+                  </span>
+                ),
+              },
+              {
+                value: 'chart',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <Network aria-hidden size={16} />
+                    {t('agents.viewChart')}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          <span className="flex flex-wrap gap-1">
             <Button variant="ghost" onClick={() => expandAll(true)}>
               {t('agents.expandAll')}
             </Button>
             <Button variant="ghost" onClick={() => expandAll(false)}>
               {t('agents.collapseAll')}
             </Button>
+            {items.length > 0 && (
+              <Button variant="secondary" onClick={() => url.set({ zoom: 1 }, { push: true })}>
+                <Maximize2 aria-hidden size={16} />
+                {t('agents.enlarge')}
+              </Button>
+            )}
           </span>
         </div>
       </div>
 
       <Container className="flex min-h-0 flex-1 flex-col gap-4 pb-4 lg:flex-row md:pb-6">
-        <div className="min-w-0 flex-1 overflow-auto rounded-lg border border-band bg-canvas p-3 lg:h-full">
+        <div className={`min-w-0 flex-1 rounded-lg border border-band bg-canvas lg:h-full ${chart && rows.length > 0 ? 'h-[65dvh] flex-none overflow-hidden lg:flex-1' : 'overflow-auto p-3'}`}>
           {tree.isPending && <Spinner />}
           {tree.isError && <Alert>{errorMessage(tree.error)}</Alert>}
           {tree.data && items.length === 0 && <EmptyState>{canEdit || canUpload ? t('agents.empty') : t('agents.emptyReadOnly')}</EmptyState>}
           {tree.data && items.length > 0 && rows.length === 0 && <EmptyState>{t('agents.noMatch')}</EmptyState>}
-          {rows.length > 0 && (
+          {rows.length > 0 && chart && (
+            <AgentChart {...chartProps} onSelect={(code) => url.set({ agent: code })} />
+          )}
+          {rows.length > 0 && !chart && (
             <ul role="tree" aria-label={t('agents.title')}>
               {rows.map(({ agent, level }) => {
                 const hasTeam = index.children.has(agent.agentCode)
@@ -376,27 +533,73 @@ export function AgentsPage() {
         </div>
 
         <aside className="flex-none overflow-auto rounded-lg border border-band bg-canvas p-5 lg:h-full lg:w-96">
-          {selected ? (
-            <AgentPanel
-              key={selected}
-              code={selected}
-              canEdit={canEdit}
-              teamSize={index.teamSize.get(selected) ?? 0}
-              onEdit={() => url.set({ edit: 1 }, { push: true })}
-              onMove={() => url.set({ move: 1 }, { push: true })}
-            />
-          ) : (
-            <p className="text-caption text-ink-meta">{t('agents.selectHint')}</p>
-          )}
+          {details}
         </aside>
       </Container>
 
+      <Dialog size="full" title={t('agents.chart')} description={canEdit ? t('agents.chartDragHint') : t('agents.enlargeHint')} open={enlarged} onClose={() => url.set({ zoom: null })}>
+        {/* Decided 09/12/2026 (owner): the chart with one bar of controls and, beside it, the details of the agent clicked */}
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className="min-h-0 min-w-0 flex-1">
+            {enlarged && rows.length > 0 && (
+              <AgentChart
+                {...chartProps}
+                minimap
+                onSelect={(code) => url.set({ agent: code })}
+                toolbar={
+                  <>
+                    <SearchInput className="min-w-56 flex-1 sm:max-w-sm" label={t('common.search')} placeholder={t('agents.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />
+                    <span className="flex gap-1">
+                      <Button variant="ghost" onClick={() => expandAll(true)}>
+                        {t('agents.expandAll')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => expandAll(false)}>
+                        {t('agents.collapseAll')}
+                      </Button>
+                    </span>
+                  </>
+                }
+              />
+            )}
+            {enlarged && tree.data && rows.length === 0 && (
+              <div className="p-4">
+                <EmptyState>{t('agents.noMatch')}</EmptyState>
+              </div>
+            )}
+          </div>
+          {/* A phone shows the details only once an agent is picked, leaving the chart the room */}
+          <aside className={`max-h-[35%] flex-none overflow-auto border-t border-band p-5 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l ${selected ? '' : 'max-lg:hidden'}`}>{details}</aside>
+        </div>
+      </Dialog>
       <Dialog size="xl" title={t('agents.addTitle')} open={creating && canEdit} onClose={closeDialogs}>
         {creating && canEdit && <AgentForm items={items} onClose={closeDialogs} onSaved={(code) => url.set({ create: null, agent: code })} />}
       </Dialog>
       <Dialog size="xl" title={t('agents.editTitle')} open={url.get('edit') === '1' && canEdit && !!selectedAgent.data} onClose={closeDialogs}>
         {url.get('edit') === '1' && canEdit && selectedAgent.data && <AgentForm key={selected} agent={selectedAgent.data} items={items} onClose={closeDialogs} onSaved={closeDialogs} />}
       </Dialog>
+      <ConfirmDialog
+        message={
+          movingAgent && movingTo
+            ? t((index.teamSize.get(movingAgent.agentCode) ?? 0) > 0 ? 'agents.moveConfirm' : 'agents.moveConfirmAlone', {
+                name: movingAgent.name,
+                manager: `${movingTo.name} (${movingTo.agentCode})`,
+                count: index.teamSize.get(movingAgent.agentCode) ?? 0,
+              })
+            : null
+        }
+        pending={move.isPending}
+        error={move.isError ? errorMessage(move.error) : undefined}
+        onConfirm={() => moving && move.mutate(moving)}
+        onClose={() => setMoving(null)}
+      />
+      <ConfirmDialog
+        danger
+        message={removing ? removalMessage(removingAgent?.name ?? removing, removing, removal.data, removal.isError) : null}
+        pending={!removal.data || remove.isPending}
+        error={removal.isError ? errorMessage(removal.error) : remove.isError ? errorMessage(remove.error) : undefined}
+        onConfirm={() => removing && removal.data && remove.mutate(removing)}
+        onClose={() => setRemoving(null)}
+      />
       <Dialog title={t('agents.changeManager')} open={url.get('move') === '1' && canEdit && !!selectedAgent.data} onClose={closeDialogs}>
         {url.get('move') === '1' && canEdit && selectedAgent.data && <ManagerForm key={selected} agent={selectedAgent.data} items={items} onClose={closeDialogs} />}
       </Dialog>

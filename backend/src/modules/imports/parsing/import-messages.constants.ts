@@ -79,6 +79,12 @@ const MESSAGES: Record<string, string> = {
     'Lô ghi chứa dòng này gặp lỗi khi lưu nên dòng này chưa được ghi. Các lô khác vẫn được ghi. Hãy nhập lại các dòng này.',
   import_interrupted:
     'Quá trình ghi bị gián đoạn (máy chủ khởi động lại). Phần đã ghi được giữ; hãy tải file lên lại để ghi nốt phần còn lại.',
+  agent_removed:
+    'Đại lý này đã bị xóa khỏi cây đại lý nên không được tạo lại. Khách hàng của họ đã chuyển cho Giám đốc GA.',
+  manager_missing_kept:
+    'Ô quản lý để trống nên đại lý vẫn giữ quản lý hiện tại trên cây.',
+  manager_removed:
+    'Quản lý trong file đã bị xóa khỏi cây đại lý. Hệ thống giữ nguyên quản lý hiện tại.',
   manager_cycle_split:
     'Đại lý này nằm trong một vòng lặp quản lý nên tạm được coi là cấp cao nhất. Hãy kiểm tra lại cột Quản lý.',
 };

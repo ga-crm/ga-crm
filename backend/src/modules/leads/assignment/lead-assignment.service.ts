@@ -68,7 +68,7 @@ export class LeadAssignmentService implements OnModuleInit {
       // Taking a lead off everyone returns it to the GA's pool, which only lead managers handle
       if (line && !agentCode) throw forbidden();
       if (agentCode) {
-        const known = await this.agents.namesByCode(scope, [agentCode], db);
+        const known = await this.agents.onTree(scope, [agentCode], db);
         if (known.size === 0)
           throw new ApiException(
             HttpStatus.BAD_REQUEST,

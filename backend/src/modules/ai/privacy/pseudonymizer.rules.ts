@@ -1,3 +1,5 @@
+import { blankAddresses } from './address.rules.js';
+
 /**
  * AI-19 to AI-21 (PDP-7): the provider never learns who a person is. People and policies become
  * tokens that stay the same for the whole conversation; numbers and addresses are blanked.
@@ -71,8 +73,8 @@ export class Pseudonymizer {
 
   /**
    * AI-19: free text made safe to send: known names and policy numbers become their tokens
-   * (longest first, on word edges, any case), then e-mails, phone numbers and other long numbers
-   * are blanked. AI-21: a name the CRM does not know cannot be recognised.
+   * (longest first, on word edges, any case), then e-mails, phone numbers, other long numbers and
+   * home addresses (`blankAddresses`) are blanked. AI-21: a name the CRM does not know cannot be recognised.
    */
   scrub(text: string): string {
     let out = text.normalize('NFC');
@@ -86,10 +88,12 @@ export class Pseudonymizer {
         new RegExp(`${EDGE_BEFORE}${escape(form)}${EDGE_AFTER}`, 'giu'),
         `[${token}]`,
       );
-    return out
-      .replace(EMAIL, '[email]')
-      .replace(PHONE, '[sđt]')
-      .replace(LONG_NUMBER, '[số]');
+    return blankAddresses(
+      out
+        .replace(EMAIL, '[email]')
+        .replace(PHONE, '[sđt]')
+        .replace(LONG_NUMBER, '[số]'),
+    );
   }
 
   /** What the conversation stores (AI-35). */

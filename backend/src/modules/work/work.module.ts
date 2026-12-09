@@ -11,6 +11,7 @@ import { LeadRemindersService } from './reminders/lead-reminders.service.js';
 import { RemindersJob } from './reminders/reminders.job.js';
 import { TaskRemindersService } from './reminders/task-reminders.service.js';
 import { TaskHooksService } from './shared/task-hooks.service.js';
+import { RemovedAgentTasksService } from './shared/removed-agent-tasks.service.js';
 import { TaskViewService } from './shared/task-view.service.js';
 import { TasksController } from './tasks/tasks.controller.js';
 import { TasksService } from './tasks/tasks.service.js';
@@ -29,6 +30,7 @@ import { TodayService } from './today/today.service.js';
   controllers: [TasksController, TodayController, CalendarController],
   providers: [
     TaskHooksService,
+    RemovedAgentTasksService,
     TaskViewService,
     TasksService,
     TodayService,

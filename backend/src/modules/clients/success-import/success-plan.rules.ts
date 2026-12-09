@@ -62,6 +62,7 @@ export function planSuccess(input: SuccessPlanInput): SuccessPlan {
       policies: [],
       applications: [],
       changes: [],
+      productCodes: [],
       touchedClients: [],
       adoptions: [],
     },

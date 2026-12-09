@@ -24,7 +24,9 @@ export type CrossTenantReason =
   /** Development only (DEV_ACCOUNT_SWITCHER): list every account and sign in as one. */
   | 'dev-switcher'
   /** Which audit actors are DLVN staff, shown by role and never by name (TEN-3). */
-  | 'audit-names';
+  | 'audit-names'
+  /** Decided 10/12/2026: a GA adds or merges a product code its file named into the shared catalogue. */
+  | 'product-review';
 
 /**
  * TEN-6: role crm_platform, which bypasses row-level security. Each use names its reason, so a

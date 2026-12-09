@@ -25,7 +25,7 @@ import { LEAD_EXPORT_MAX, LEAD_FILE_NAME } from './lead-file.constants.js';
  * Decided 03/12/2026 (owner): "Tải về" on the lead list. The leads of the current filter, in list
  * order, as the customer's lead file (11 columns), which can be uploaded again as it is. Needs
  * `exports.data`; the export is audited in the same transaction (PDP-8); every phone is masked
- * except those of the downloader's own leads (PDP-3).
+ * except those of the downloader's own leads, and none for the GA director (PDP-3, 09/12/2026).
  */
 @Injectable()
 export class LeadExportService {

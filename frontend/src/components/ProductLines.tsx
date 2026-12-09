@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { FileSpreadsheet } from 'lucide-react'
+import { Eye, FileSpreadsheet, Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
@@ -17,7 +17,7 @@ import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { DataTable } from './DataTable'
 import type { DataColumns } from './DataTable'
 import { ProductName, ProductStatus, SumAssured } from './ProductCells'
-import { Alert, Card, ClearFilters, EmptyState, FilterBand, FilterField, LinkButton, NotSet, Pagination, PhoneLine, SearchInput, Select, Spinner, TruncatedText } from './ui'
+import { Alert, Card, ClearFilters, EmptyState, FilterBand, FilterField, IconLink, LinkButton, NotSet, Pagination, PhoneLine, SearchInput, Select, Spinner, TruncatedText } from './ui'
 
 /** One product of the list, with its policy and where it stands in the policy's run of rows. */
 interface LineRow {
@@ -102,6 +102,28 @@ export function ProductLines() {
     { key: 'sumAssured', title: t('productLines.col.sumAssured'), width: 150, align: 'right', className: 'tabular-nums whitespace-nowrap', render: (_value, { line }) => <SumAssured value={line.sumAssuredVnd} note={line.sumAssuredNote} /> },
     { key: 'premium', title: t('productLines.col.premium'), width: 150, align: 'right', className: 'tabular-nums whitespace-nowrap', render: (_value, { line }) => (line.premiumVnd === null ? <NotSet /> : formatVnd(line.premiumVnd)) },
     { key: 'status', title: t('productLines.col.status'), width: 230, render: (_value, { line }) => <ProductStatus status={line.status} active={line.active} /> },
+    // Decided 10/12/2026 (owner): the policy on its holder's page, and its edit form for whoever may change the holder (CUS-6)
+    {
+      key: 'actions',
+      title: t('common.actions'),
+      width: 112,
+      align: 'center',
+      fixed: wide ? 'right' : undefined,
+      ...shared,
+      render: (_value, { policy }) =>
+        policy.holderClientId && (
+          <span className="inline-flex items-center gap-1">
+            <IconLink to={`/clients/${policy.holderClientId}?tab=policies&no=${encodeURIComponent(policy.policyNo)}`} label={t('productLines.openPolicy')}>
+              <Eye className="size-4" aria-hidden />
+            </IconLink>
+            {policy.canEdit && (
+              <IconLink to={`/clients/${policy.holderClientId}?tab=policies&policy=${encodeURIComponent(policy.policyNo)}`} label={t('productLines.editPolicy')}>
+                <Pencil className="size-4" aria-hidden />
+              </IconLink>
+            )}
+          </span>
+        ),
+    },
   ])
 
   return (

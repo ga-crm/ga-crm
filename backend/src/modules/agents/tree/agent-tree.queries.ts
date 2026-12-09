@@ -6,7 +6,10 @@ import { STOPPED_AGENT_STATUS } from '../shared/agent.constants.js';
 import { Agent } from '../shared/agent.entities.js';
 import type { ListAgentsQueryDto } from './agent-tree.dto.js';
 
-/** The agents of the GA, to narrow down with `visible` (agent.access.ts). */
+/**
+ * The agents of the GA, to narrow down with `visible` (agent.access.ts). An agent removed from the
+ * tree is not one of them (decided 09/12/2026); history still finds their name (`agentNames`).
+ */
 export function agentsOf(
   db: EntityManager,
   scope: Scope,
@@ -14,7 +17,9 @@ export function agentsOf(
   return db
     .getRepository(Agent)
     .createQueryBuilder('agent')
-    .where('agent.tenantId = :tenantId', { tenantId: scope.tenantId });
+    .where('agent.tenantId = :tenantId AND agent.removedAt IS NULL', {
+      tenantId: scope.tenantId,
+    });
 }
 
 /** One page of the agent directory, searched by code or name (DATA-5). */
@@ -65,13 +70,16 @@ export function agentWithCode(
   return builder.andWhere('agent.agentCode = :code', { code }).getOne();
 }
 
+/** Names for history and lists, removed agents included; `onTree` leaves them out (09/12/2026). */
 export async function agentNames(
   db: EntityManager,
   tenantId: string,
   codes: string[],
+  onTree = false,
 ): Promise<{ agent_code: string; name: string }[]> {
   return (await db.query(
-    `SELECT agent_code, name FROM agents WHERE tenant_id = $1 AND agent_code = ANY($2::text[])`,
+    `SELECT agent_code, name FROM agents WHERE tenant_id = $1 AND agent_code = ANY($2::text[])
+        ${onTree ? 'AND removed_at IS NULL' : ''}`,
     [tenantId, codes],
   )) as { agent_code: string; name: string }[];
 }
@@ -111,15 +119,18 @@ export async function pickerAgents(
   scope: Scope,
   q?: string,
   codes?: string[],
-): Promise<{ agentCode: string; name: string }[]> {
+): Promise<{ agentCode: string; name: string; rank: string }[]> {
   const builder = db
     .getRepository(Agent)
     .createQueryBuilder('agent')
-    .select(['agent.agentCode', 'agent.name'])
-    .where('agent.tenantId = :tenantId AND agent.status <> :stopped', {
-      tenantId: scope.tenantId,
-      stopped: STOPPED_AGENT_STATUS,
-    });
+    .select(['agent.agentCode', 'agent.name', 'agent.rank'])
+    .where(
+      'agent.tenantId = :tenantId AND agent.status <> :stopped AND agent.removedAt IS NULL',
+      {
+        tenantId: scope.tenantId,
+        stopped: STOPPED_AGENT_STATUS,
+      },
+    );
   if (codes) builder.andWhere('agent.agentCode = ANY(:codes)', { codes });
   if (q)
     builder.andWhere(
@@ -133,7 +144,9 @@ export async function pickerAgents(
     .orderBy('agent.nameNorm', 'ASC')
     .limit(5000)
     .getMany()
-    .then((rows) => rows.map(({ agentCode, name }) => ({ agentCode, name })));
+    .then((rows) =>
+      rows.map(({ agentCode, name, rank }) => ({ agentCode, name, rank })),
+    );
 }
 
 export interface StoredPosition {
@@ -150,7 +163,7 @@ export async function storedPositions(
 ): Promise<StoredPosition[]> {
   return (await db.query(
     `SELECT agent_code AS "agentCode", manager_code AS "managerCode", ancestors, depth
-       FROM agents WHERE tenant_id = $1`,
+       FROM agents WHERE tenant_id = $1 AND removed_at IS NULL`,
     [tenantId],
   )) as StoredPosition[];
 }

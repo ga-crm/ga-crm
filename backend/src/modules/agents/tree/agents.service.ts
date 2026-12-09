@@ -64,13 +64,31 @@ export class AgentsService {
     return new Map(rows.map((row) => [row.agent_code, row.name]));
   }
 
+  /**
+   * The agents of these codes still on the tree, for checking who a lead or client may go to: an
+   * agent removed from the tree (decided 09/12/2026) gets nothing new.
+   */
+  async onTree(
+    scope: Scope,
+    codes: string[],
+    outer?: EntityManager,
+  ): Promise<Map<string, string>> {
+    if (codes.length === 0) return new Map();
+    const rows = await this.tenantDb.run(
+      scope,
+      (db) => agentNames(db, scope.tenantId, codes, true),
+      outer,
+    );
+    return new Map(rows.map((row) => [row.agent_code, row.name]));
+  }
+
   /** LEAD-23: agents still working here, for choosing who gets a lead. */
   /** Active agents for a picker; `codes` limits it to a line (open question 4). */
   listForPicker(
     scope: Scope,
     q?: string,
     codes?: string[],
-  ): Promise<{ agentCode: string; name: string }[]> {
+  ): Promise<{ agentCode: string; name: string; rank: string }[]> {
     return this.tenantDb.run(scope, (db) => pickerAgents(db, scope, q, codes));
   }
 

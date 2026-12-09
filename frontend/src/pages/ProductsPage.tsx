@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { FileUp, Plus } from 'lucide-react'
+import { useEffect } from 'react'
+import { Eye, FileUp, Pencil, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import { ProductForm } from '../components/ProductForms'
 import { ProductLines } from '../components/ProductLines'
-import { Alert, Badge, Button, Card, ClearFilters, Container, Dialog, EmptyState, FilterBand, FilterField, LinkButton, NotSet, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '../components/ui'
+import { Alert, Badge, Button, Card, ClearFilters, Container, Dialog, EmptyState, FilterBand, FilterField, IconButton, IconLink, LinkButton, NotSet, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { canEditProducts, canUseClients } from '../lib/nav'
@@ -112,7 +113,7 @@ function ProductCatalogue() {
             <DataTable<ProductView>
               rows={rows}
               rowKey="productCode"
-              minWidth={counts ? 1610 : 1450}
+              minWidth={(counts ? 1610 : 1450) + 112}
               sort={counts ? { key: 'clients', order, onChange: (next) => url.set({ order: next, page: null }) } : undefined}
               columns={[
                 {
@@ -151,6 +152,26 @@ function ProductCatalogue() {
                 },
                 { key: 'gender', title: t('products.gender'), width: 110, render: (_value, product) => product.gender ?? <NotSet /> },
                 { key: 'waiting', title: t('products.waitingPeriod'), width: 130, ellipsis: true, render: (_value, product) => (product.waitingPeriod ? <span title={product.waitingPeriod}>{product.waitingPeriod}</span> : <NotSet />) },
+                // Decided 10/12/2026 (owner): open or edit a product from its row; editing is the director's (TENANT-5)
+                {
+                  key: 'actions',
+                  title: t('common.actions'),
+                  width: 112,
+                  align: 'center',
+                  fixed: 'right',
+                  render: (_value, product) => (
+                    <span className="inline-flex items-center gap-1">
+                      <IconLink to={`/products/${encodeURIComponent(product.productCode)}`} label={t('products.open')}>
+                        <Eye className="size-4" aria-hidden />
+                      </IconLink>
+                      {edits && (
+                        <IconButton label={t('products.edit')} onClick={() => url.set({ edit: product.productCode }, { push: true })}>
+                          <Pencil className="size-4" aria-hidden />
+                        </IconButton>
+                      )}
+                    </span>
+                  ),
+                },
               ]}
             />
             <Pagination page={url.page} pageSize={url.pageSize} total={found.length} onPage={url.setPage} onPageSize={url.setPageSize} />
@@ -171,6 +192,16 @@ export function ProductsPage() {
   const url = useUrlState()
   const held = !!me && canUseClients(me) && url.get('view') !== 'catalogue'
   const creating = !!me && canEditProducts(me) && url.get('create') === '1'
+  // The catalogue row's edit action: the form needs the product's full record, as the platform list has it
+  const editCode = (!!me && canEditProducts(me) && url.get('edit')) || ''
+  const platform = useQuery({ ...queries.platformProducts(), enabled: !!editCode })
+  const edited = platform.data?.items.find((product) => product.productCode === editCode)
+  // A code that is not in the catalogue closes the dialog instead of leaving it stuck
+  const staleEdit = !!editCode && !!platform.data && !edited
+  useEffect(() => {
+    if (staleEdit) url.set({ edit: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staleEdit])
 
   return (
     <>
@@ -192,6 +223,9 @@ export function ProductsPage() {
 
       <Dialog size="xl" title={t('platformProducts.add')} open={creating} onClose={() => url.set({ create: null })}>
         {creating && <ProductForm onClose={() => url.set({ create: null })} />}
+      </Dialog>
+      <Dialog size="xl" title={edited ? t('platformProducts.editTitle', { code: edited.productCode }) : ''} open={!!edited} onClose={() => url.set({ edit: null })}>
+        {edited && <ProductForm key={edited.productCode} product={edited} onClose={() => url.set({ edit: null })} />}
       </Dialog>
     </>
   )

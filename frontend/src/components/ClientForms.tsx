@@ -12,7 +12,7 @@ import { api, ApiError, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { CLIENT_TIERS, GENDERS, MARITAL_STATUSES, PREMIUM_FREQUENCIES, PRODUCT_ROLES } from '../lib/types'
-import type { ClientDetail, ClientPolicy, PolicyRole } from '../lib/types'
+import type { ClientDetail, ClientPolicy, LeadDetail, PolicyRole } from '../lib/types'
 import { optionalBirthDate, optionalDate, optionalEmail, optionalText, requiredText } from '../lib/validation'
 import { ProductPicker } from './ProductPicker'
 import { Button, DialogForm, Field, IconButton, Input, Select, Textarea, WIDE_FORM_GRID } from './ui'
@@ -563,21 +563,36 @@ function policyDetails(values: CreateValues) {
   return Object.values(details).some((value) => value !== undefined) ? details : undefined
 }
 
+/** Decided 10/12/2026: what the client form takes from the lead it turns into a client. */
+function leadValues(lead: LeadDetail['lead']): Partial<CreateValues> {
+  return {
+    name: lead.fullName,
+    // PDP-3: a masked phone is not a number to copy
+    phone: /\d/.test(lead.phone) ? lead.phone : '',
+    email: lead.email ?? '',
+    dob: lead.dob ?? '',
+    gender: (GENDERS as readonly string[]).includes(lead.gender ?? '') ? (lead.gender ?? '') : '',
+    province: lead.provinceName ?? lead.province ?? '',
+    address: [lead.addressLine, lead.wardName].filter(Boolean).join(', '),
+  }
+}
+
 /** MAN-1 to MAN-5 + section 16.6: "Thêm khách hàng", on a policy given by its number; the policy's details come later. */
-export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: () => void; onCreated: (id: string) => void; /** Decided 10/12/2026: "Đã chốt" turns this lead into the client; its agent keeps it. */ fromLead?: LeadDetail['lead'] }) {
   const { data: me } = useMe()
   const queryClient = useQueryClient()
   // MAN-3: managers and GAD pick the agent from the tree (AGT-9); a FC's client is theirs
   // Changed 27/11/2026: only the GA director gives a new client to another agent
-  const picksAgent = runsGa(me)
+  const picksAgent = runsGa(me) && !fromLead
   const tree = useQuery({ ...queries.agentTree(), enabled: picksAgent })
   const form = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
     mode: 'onTouched',
     defaultValues: {
       ...emptyClient(),
-      policyNo: '',
-      role: '',
+      ...(fromLead && leadValues(fromLead)),
+      policyNo: fromLead?.policyNo ?? '',
+      role: fromLead ? 'PO' : '',
       agentCode: me?.user.agentCode ?? '',
       policyInsured: '',
       policyStatus: '',
@@ -595,17 +610,17 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
   // Decided 07/12/2026: the policy holder must carry a client code
   const role = useWatch({ control: form.control, name: 'role' })
   const save = useMutation({
-    mutationFn: (values: CreateValues) =>
-      api.post<{ id: string }>('/clients', {
-        policyNo: values.policyNo,
-        role: values.role as PolicyRole,
-        ...clientBody(values, false),
-        agentCode: text(values.agentCode),
-        policy: policyDetails(values),
-      }),
+    mutationFn: async (values: CreateValues) => {
+      const body = { policyNo: values.policyNo, role: values.role as PolicyRole, ...clientBody(values, false), policy: policyDetails(values) }
+      // Decided 10/12/2026: the lead is won, the client added and the two linked in one step
+      if (fromLead) return { id: (await api.post<{ clientId: string }>(`/leads/${fromLead.id}/convert`, body)).clientId }
+      return api.post<{ id: string }>('/clients', { ...body, agentCode: text(values.agentCode) })
+    },
     onSuccess: async ({ id }, values) => {
       await queryClient.invalidateQueries({ queryKey: keys.clients })
-      toast.success(t('toast.clientCreated', { name: values.name }))
+      if (fromLead) await queryClient.invalidateQueries({ queryKey: keys.leads })
+      if (fromLead) toast.success(t('toast.leadConverted', { name: values.name }), t('toast.leadConvertedDetail'))
+      else toast.success(t('toast.clientCreated', { name: values.name }))
       onCreated(id)
     },
     onError: (error) => placeError(error, form.setError as never, CLIENT_ERRORS),
@@ -613,8 +628,8 @@ export function CreateClientForm({ onClose, onCreated }: { onClose: () => void; 
   const formError = save.isError && !(save.error instanceof ApiError && (save.error.issues?.length || CLIENT_ERRORS[save.error.code as keyof typeof CLIENT_ERRORS])) ? errorMessage(save.error) : undefined
 
   return (
-    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('clients.saveClient')} pending={save.isPending} error={formError}>
-      <p className="mb-3 text-caption text-ink-meta">{t('clients.policyNoHint')}</p>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t(fromLead ? 'leads.convertSubmit' : 'clients.saveClient')} pending={save.isPending} error={formError}>
+      <p className="mb-3 text-caption text-ink-meta">{t(fromLead ? 'leads.convertHint' : 'clients.policyNoHint')}</p>
       <FormSection title={t('clients.sectionPolicy')}>
         <Field label={t('clients.policyNoLabel')} htmlFor="client-policy-no" required error={errors.policyNo?.message}>
           <Input id="client-policy-no" inputMode="numeric" maxLength={9} placeholder={t('placeholder.policyNo')} aria-invalid={!!errors.policyNo} {...form.register('policyNo')} />

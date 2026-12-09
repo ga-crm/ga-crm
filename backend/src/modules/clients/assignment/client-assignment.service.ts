@@ -74,7 +74,7 @@ export class ClientAssignmentService implements OnModuleInit {
       if (clients.length !== ids.length) throw notFound();
       const agentCode = dto.agentCode;
       if (agentCode) {
-        const known = await this.agents.namesByCode(scope, [agentCode], db);
+        const known = await this.agents.onTree(scope, [agentCode], db);
         if (
           !known.has(agentCode) ||
           (!reach.all && !reach.codes.includes(agentCode))

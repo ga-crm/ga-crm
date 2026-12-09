@@ -534,6 +534,15 @@ export const PRODUCTS_SHEET: SheetTemplate = {
       maxLength: 100,
       note: 'Ghi như trên Success, ví dụ BẢO HIỂM CHÍNH.',
     },
+    // Decided 09/12/2026: the "Loại sản phẩm" sheet of the three-sheet client file
+    {
+      header: 'Mã sản phẩm gốc',
+      field: 'baseCode',
+      type: 'productKey',
+      requiredColumn: false,
+      uploadOnly: true,
+      note: 'Mã đã có trong danh mục mà mã này là một thế hệ khác. Chỉ là gợi ý cho người duyệt.',
+    },
     {
       header: 'Người được BH của sản phẩm',
       field: 'insuredName',

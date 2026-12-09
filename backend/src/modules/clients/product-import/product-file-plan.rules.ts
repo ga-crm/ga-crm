@@ -85,6 +85,7 @@ function planGroup(
   const written = new Set(
     data.map((row, index) => applyRow(ctx, sheet, state, row, stored[index])),
   );
+  for (const row of data) noteProductCode(ctx, row);
   // A stored line the file lists no more stays, without a number another product now has
   const numbers = new Set(data.map((row) => row.lineNo));
   for (const line of state.products)
@@ -165,7 +166,7 @@ function matchLines(
       free.delete(line);
     });
   const sameProduct = (line: CodedPolicyProduct, row: ParsedProductRow) => {
-    const code = ctx.input.productCodeOf?.(row);
+    const code = codeOf(ctx, row);
     return (
       norm(line.productName) === norm(row.productName) ||
       (!!code && line.productCode === code)
@@ -195,6 +196,32 @@ function matchLines(
 const roleOf = (type: string | undefined) =>
   norm(type) === 'BAO HIEM CHINH' ? 'Chính' : 'Bổ trợ';
 
+/**
+ * Decided 09/12/2026 (confirmed 10/12/2026): a row that gives "Mã sản phẩm" is that product, known
+ * to the catalogue or not; one that does not is found by type and name (decided 09/12/2026).
+ */
+const codeOf = (ctx: PlanContext, row: ParsedProductRow) =>
+  row.productCode ?? ctx.input.productCodeOf?.(row);
+
+/** The codes the file gives, for the queue of codes the catalogue lacks (decided 09/12/2026). */
+function noteProductCode(ctx: PlanContext, row: ParsedProductRow): void {
+  if (!row.productCode) return;
+  const codes = ctx.plan.productCodes;
+  let seen = codes.find((item) => item.productCode === row.productCode);
+  if (!seen) {
+    seen = {
+      productCode: row.productCode,
+      productRole: roleOf(row.productType),
+      policyNos: [],
+    };
+    codes.push(seen);
+  }
+  seen.productName ??= row.productName;
+  seen.productType ??= row.productType;
+  seen.baseCode ??= row.baseCode;
+  if (!seen.policyNos.includes(row.policyNo)) seen.policyNos.push(row.policyNo);
+}
+
 /** A new line, or what changed on the stored one (IMP-21). */
 function applyRow(
   ctx: PlanContext,
@@ -211,8 +238,8 @@ function applyRow(
   if (row.insuredName) line.insuredCode = codeOfInsured(state, row.insuredName);
   const renamed = norm(line.productName) !== norm(row.productName);
   // A blank type cell keeps the stored type (IMP-5), which the code goes by
-  const code = ctx.input.productCodeOf?.({
-    productName: row.productName,
+  const code = codeOf(ctx, {
+    ...row,
     productType: row.productType ?? line.productType,
   });
   if (code) line.productCode = code;

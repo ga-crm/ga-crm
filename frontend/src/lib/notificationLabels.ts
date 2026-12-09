@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPES = [
   'TEAM_CONTACT',
   'TEAM_LEAD',
   'TEAM_CLIENT',
+  'PRODUCT_CODES_PENDING',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',
   'CHAT_MENTION',
@@ -76,6 +77,9 @@ export function notificationText(item: NotificationItem): string {
       return t('notification.teamLeadStage', { name, count, stage: tDynamic(`stage.${item.data.stage}`, String(item.data.stage)) })
     case 'TEAM_CLIENT':
       return t(item.data.kind === 'POLICY_NEW' ? 'notification.teamPolicyNew' : 'notification.teamClientNew', { name, count })
+    // Decided 09/12/2026: codes a client file named that wait for the GA director or Admin
+    case 'PRODUCT_CODES_PENDING':
+      return t('notification.productCodesPending', { count })
     case 'CLIENT_SIGNALS': {
       const parts = [
         Number(item.data.premiumDue) > 0 && t('notification.signalPremium', { count: item.data.premiumDue }),

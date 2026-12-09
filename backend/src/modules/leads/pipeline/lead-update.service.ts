@@ -49,58 +49,65 @@ export class LeadUpdateService {
   ) {}
 
   /** Section 17.7 PATCH, with LEAD-8, LEAD-11, LEAD-13, LEAD-14, LEAD-17, LEAD-19 and LEAD-31. */
-  async update(actor: Actor, id: string, dto: UpdateLeadDto) {
+  /** `outer`: decided 10/12/2026, inside the transaction of a lead turned into a client. */
+  async update(
+    actor: Actor,
+    id: string,
+    dto: UpdateLeadDto,
+    outer?: EntityManager,
+  ) {
     const scope = this.leadAccess.scopeOf(actor);
     const manages = this.leadAccess.manages(actor);
-    try {
-      return await this.tenantDb.run(scope, async (db) => {
-        const lead = await this.leadAccess.requireWorkable(actor, id, db);
-        if (
-          !manages &&
-          (dto.source !== undefined || dto.campaignId !== undefined)
-        )
-          throw forbidden();
-        const now = new Date();
-        const stageBefore = lead.stage;
-        const edit = editLead(lead, scope.tenantId, actor.id, now);
+    const work = async (db: EntityManager) => {
+      const lead = await this.leadAccess.requireWorkable(actor, id, db);
+      if (
+        !manages &&
+        (dto.source !== undefined || dto.campaignId !== undefined)
+      )
+        throw forbidden();
+      const now = new Date();
+      const stageBefore = lead.stage;
+      const edit = editLead(lead, scope.tenantId, actor.id, now);
 
-        await this.applyContact(actor, scope, dto, edit, db);
-        await this.applyOrigin(actor, scope, dto, edit, db);
-        // LEAD-19: an explicit stage. LOST and SUBMITTED imply a care status with its requirements
-        this.checkStageTarget(dto, lead, manages);
-        const before = await this.applyClassification(
-          scope,
-          dto,
-          edit,
-          manages,
+      await this.applyContact(actor, scope, dto, edit, db);
+      await this.applyOrigin(actor, scope, dto, edit, db);
+      // LEAD-19: an explicit stage. LOST and SUBMITTED imply a care status with its requirements
+      this.checkStageTarget(dto, lead, manages);
+      const before = await this.applyClassification(
+        scope,
+        dto,
+        edit,
+        manages,
+        db,
+      );
+      this.applyNumbers(dto, edit);
+      this.applyStage(dto, edit, before);
+      await this.applyNextAction(actor, scope, dto, edit, db);
+      await this.saveChanges(actor, scope, id, edit, db);
+
+      const reason = releaseReasonOf(lead, before);
+      const released = reason
+        ? (await this.releases.release(scope, [lead], reason, actor, now, db))
+            .length > 0
+        : false;
+      // Decided 09/12/2026: managers hear of a drop or a move, once per change
+      if (reason) await this.team.tell(actor, { kind: 'LEAD_DROPPED' }, db);
+      else if (lead.stage !== stageBefore)
+        await this.team.tell(
+          actor,
+          { kind: 'LEAD_STAGE', stage: lead.stage },
           db,
         );
-        this.applyNumbers(dto, edit);
-        this.applyStage(dto, edit, before);
-        await this.applyNextAction(actor, scope, dto, edit, db);
-        await this.saveChanges(actor, scope, id, edit, db);
-
-        const reason = releaseReasonOf(lead, before);
-        const released = reason
-          ? (await this.releases.release(scope, [lead], reason, actor, now, db))
-              .length > 0
-          : false;
-        // Decided 09/12/2026: managers hear of a drop or a move, once per change
-        if (reason) await this.team.tell(actor, { kind: 'LEAD_DROPPED' }, db);
-        else if (lead.stage !== stageBefore)
-          await this.team.tell(
-            actor,
-            { kind: 'LEAD_STAGE', stage: lead.stage },
-            db,
-          );
-        return {
-          id,
-          stage: lead.stage,
-          interest: lead.interest,
-          careStatus: lead.careStatus,
-          released,
-        };
-      });
+      return {
+        id,
+        stage: lead.stage,
+        interest: lead.interest,
+        careStatus: lead.careStatus,
+        released,
+      };
+    };
+    try {
+      return await this.tenantDb.run(scope, work, outer);
     } catch (error) {
       if (isDuplicatePhone(error))
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PhoneExists);
@@ -267,6 +274,15 @@ export class LeadUpdateService {
       );
     const nextCare = dto.careStatus ?? impliedCare;
     if (nextCare !== undefined) change('careStatus', nextCare);
+    // Decided 10/12/2026 (owner): a reason from the list the GA director and Admin keep
+    if (dto.lostReason)
+      await this.leadOptions.assertUsable(
+        scope,
+        'lost_reason',
+        dto.lostReason,
+        lead.lostReason,
+        db,
+      );
     if (dto.lostReason !== undefined) change('lostReason', dto.lostReason);
     return { interestBefore, careBefore };
   }

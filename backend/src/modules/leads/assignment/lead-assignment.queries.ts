@@ -71,3 +71,18 @@ export function idleLeads(
     .setLock('pessimistic_write')
     .getMany();
 }
+
+/** Every lead of an agent, those in the bin included (a restore must not bring back their code). */
+export function leadsOfAgent(
+  db: EntityManager,
+  scope: Scope,
+  code: string,
+  lock = false,
+): Promise<{ id: string }[]> {
+  return rowsOf<{ id: string }>(
+    db,
+    `SELECT id FROM leads WHERE tenant_id = $1 AND assigned_agent_code = $2 AND erased_at IS NULL
+      ${lock ? 'FOR UPDATE' : ''}`,
+    [scope.tenantId, code],
+  );
+}

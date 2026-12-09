@@ -11,7 +11,7 @@ import {
 export function clientListRow(
   client: Client,
   input: {
-    /** PDP-3 (03/12/2026): masked unless the viewer looks after the client. */
+    /** PDP-3 (03/12/2026): masked unless the viewer looks after the client or is the GA director (09/12/2026). */
     phone: string | null;
     policies: readonly Policy[];
     agentNames: ReadonlyMap<string, string>;

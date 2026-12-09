@@ -4,12 +4,13 @@ import { useEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import type { DataColumns, SortOrder } from '../components/DataTable'
-import { Alert, Button, Card, Checkbox, ClearFilters, EmptyState, FilterBand, FilterField, LinkButton, PageHeader, SearchInput, Spinner, TruncatedText } from '../components/ui'
+import { Alert, Button, Card, Checkbox, ClearFilters, EmptyState, FilterBand, FilterField, LinkButton, PageHeader, SearchInput, Spinner, TabBar, TruncatedText } from '../components/ui'
 import { t } from '../i18n'
 import { normalizeName } from '../lib/agentTree'
 import { api } from '../lib/api'
-import { contractSheet, ownerSpans, policyCounts, problemsByCell, sheetText } from '../lib/contractFile'
-import type { CellProblem, ContractSheetRow } from '../lib/contractFile'
+import { bookSheets } from '../lib/clientBookFile'
+import { ownerSpans, policyCounts, problemsByCell, sheetText } from '../lib/contractFile'
+import type { CellProblem, ContractSheet, ContractSheetRow } from '../lib/contractFile'
 import { readWorkbook } from '../lib/spreadsheet'
 import { stagedFile } from '../lib/stagedFiles'
 import { toast } from '../lib/toast'
@@ -17,7 +18,13 @@ import type { ImportProblem, Page } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 
 const ERRORS_PAGE = 500 // GET /imports/:id/errors
-const WIDE = new Set(['bên mua bh', 'nđbh chính', 'địa chỉ', 'thông tin chăm sóc', 'email'])
+const WIDE = new Set(['bên mua bh', 'nđbh chính', 'địa chỉ', 'thông tin chăm sóc', 'lịch sử chăm sóc', 'email', 'tên sản phẩm', 'người được bh của sản phẩm'])
+const KINDS = ['contracts', 'clients', 'products', 'types'] as const
+/** The tab of each sheet of the three-sheet file (decided 10/12/2026). */
+const TAB_LABEL = { contracts: 'importAll.clientsSheet', clients: 'importAll.clientsSheet', products: 'importAll.linesSheet', types: 'importAll.typesSheet' } as const satisfies Record<ContractSheet['kind'], string>
+const TITLE = { contracts: 'importSheet.title', clients: 'importSheet.title', products: 'importSheet.productTitle', types: 'importSheet.typesTitle' } as const satisfies Record<ContractSheet['kind'], string>
+/** The import sheets whose problems a sheet of the file shows. */
+const problemSheets = (kind: ContractSheet['kind']) => (kind === 'products' ? ['04_policy_products'] : kind === 'types' ? [] : ['02_clients', '03_policies'])
 const compare = new Intl.Collator('vi', { numeric: true, sensitivity: 'base' }).compare
 
 /** Every error and warning "Kiểm tra file" found for the import, page by page. */
@@ -71,7 +78,7 @@ export function ImportSheetPage() {
     queryFn: async () => {
       const staged = await stagedFile(key)
       if (!staged) return null
-      return { name: staged.name, importId: staged.importId, sheet: contractSheet(readWorkbook(staged.data)) }
+      return { name: staged.name, importId: staged.importId, sheets: bookSheets(readWorkbook(staged.data)) }
     },
     staleTime: Infinity,
     retry: false,
@@ -84,9 +91,20 @@ export function ImportSheetPage() {
     staleTime: 60_000,
   })
 
-  const sheet = file.data?.sheet ?? null
+  // Decided 10/12/2026: the three-sheet file shows one sheet at a time, in tabs
+  const sheets = file.data?.sheets ?? []
+  const view = url.oneOf('view', KINDS)
+  const sheet = sheets.find((item) => item.kind === view) ?? sheets[0] ?? null
+  const fromBook = url.get('from') === 'all'
   const headers = useMemo(() => sheet?.headers ?? [], [sheet])
-  const marks = useMemo(() => (problems.data ? problemsByCell(problems.data, headers) : new Map<string, CellProblem[]>()), [problems.data, headers])
+  const marks = useMemo(() => {
+    if (!problems.data || !sheet) return new Map<string, CellProblem[]>()
+    const wanted = problemSheets(sheet.kind)
+    return problemsByCell(
+      problems.data.filter((problem) => wanted.includes(problem.sheet.trim().toLowerCase())),
+      headers,
+    )
+  }, [problems.data, headers, sheet])
   const marked = (row: ContractSheetRow) => [...marks.keys()].some((cellKey) => cellKey.startsWith(`${row.r}:`))
   const filters = headers.map((_, index) => url.get(`c${index}`))
 
@@ -108,8 +126,9 @@ export function ImportSheetPage() {
     const groups = new Map<string, ContractSheetRow[]>()
     for (const row of kept) groups.set(row.owner, [...(groups.get(row.owner) ?? []), row])
     return [...groups.values()].map((group) => [...group].sort(byValue)).sort((a, b) => byValue(a[0], b[0])).flat()
+    // One key for the column filters: their number changes with the sheet (decided 10/12/2026)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheet, search, onlyProblems, sortColumn, order, marks, ...filters])
+  }, [sheet, search, onlyProblems, sortColumn, order, marks, filters.join('\u0000')])
 
   const spans = useMemo(() => ownerSpans(rows), [rows])
   const counts = useMemo(() => policyCounts(rows), [rows])
@@ -117,8 +136,8 @@ export function ImportSheetPage() {
 
   // The page title names the file, so the tab is found among others
   useEffect(() => {
-    if (file.data) document.title = `${file.data.name} - ${t(file.data.sheet?.kind === 'products' ? 'importSheet.productTitle' : 'importSheet.title')}`
-  }, [file.data])
+    if (file.data) document.title = `${file.data.name} - ${t(sheet ? TITLE[sheet.kind] : 'importSheet.title')}`
+  }, [file.data, sheet])
 
   if (file.isPending) return <Spinner fullPage />
   if (!file.data || !sheet)
@@ -128,7 +147,7 @@ export function ImportSheetPage() {
         <Card>
           <EmptyState>
             <p>{file.data ? t('importSheet.notContract') : t('importSheet.gone')}</p>
-            <LinkButton to="/clients/import" variant="secondary" className="mt-4">
+            <LinkButton to={fromBook ? '/clients/import-all' : '/clients/import'} variant="secondary" className="mt-4">
               <ArrowLeft aria-hidden size={16} />
               {t('importSheet.back')}
             </LinkButton>
@@ -197,15 +216,19 @@ export function ImportSheetPage() {
       render: (_value, row) => row.r,
     },
     ...(buyer >= 0 ? [dataColumn(buyer)] : []),
-    // A client list holds no policies to count (decided 07/12/2026)
-    ...(sheet.kind === 'clients' ? [] : [countColumn]),
+    // A client list holds no policies to count (decided 07/12/2026), nor does the catalogue sheet
+    ...(sheet.kind === 'clients' || sheet.kind === 'types' ? [] : [countColumn]),
     ...headers.map((_, index) => index).filter((index) => index !== buyer).map(dataColumn),
   ]
 
   const owners = counts.size
   /** What the rows are, in the words of the file's kind. */
   const totals = (count: number, groups: number) =>
-    sheet.kind === 'clients' ? t('importSheet.clientTotals', { clients: count }) : sheet.kind === 'products' ? t('importSheet.productTotals', { products: count, policies: groups }) : t('importSheet.totals', { policies: count, owners: groups })
+    sheet.kind === 'types'
+      ? t('importSheet.typeTotals', { codes: count })
+      : sheet.kind === 'clients'
+        ? t('importSheet.clientTotals', { clients: count })
+        : sheet.kind === 'products' ? t('importSheet.productTotals', { products: count, policies: groups }) : t('importSheet.totals', { policies: count, owners: groups })
   const filtered = !!(search || onlyProblems || filters.some(Boolean))
   const copy = async () => {
     const value = sheetText(headers, rows)
@@ -223,7 +246,7 @@ export function ImportSheetPage() {
   return (
     <>
       <PageHeader
-        title={t(sheet.kind === 'products' ? 'importSheet.productTitle' : 'importSheet.title')}
+        title={t(sheets.length > 1 ? 'importSheet.bookTitle' : TITLE[sheet.kind])}
         subtitle={[
           file.data.name,
           sheet.reportDate && t('importSheet.reportDate', { date: sheet.reportDate.split('-').reverse().join('/') }),
@@ -233,12 +256,21 @@ export function ImportSheetPage() {
           .filter(Boolean)
           .join(' · ')}
         action={
-          <LinkButton to={importId ? `/imports/${importId}` : `${sheet.kind === 'products' ? '/products/import' : '/clients/import'}?file=${encodeURIComponent(key)}`} variant="secondary">
+          <LinkButton to={importId ? `/imports/${importId}` : `${fromBook ? '/clients/import-all' : sheet.kind === 'products' ? '/products/import' : '/clients/import'}?file=${encodeURIComponent(key)}`} variant="secondary">
             <ArrowLeft aria-hidden size={16} />
             {t(importId ? 'importSheet.backToCheck' : 'importSheet.back')}
           </LinkButton>
         }
       />
+      {sheets.length > 1 && (
+        <TabBar
+          label={t('importSheet.sheets')}
+          value={sheet.kind}
+          items={sheets.map((item) => ({ value: item.kind, label: `${t(TAB_LABEL[item.kind])} (${item.rows.length})` }))}
+          // Columns differ between sheets, so their filters and order do not carry over
+          onValueChange={(value) => url.set({ view: value === sheets[0].kind ? null : value, q: null, sort: null, order: null, ...Object.fromEntries(headers.map((_, index) => [`c${index}`, null])) })}
+        />
+      )}
       <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterField label={t('common.search')} className="sm:w-80 sm:flex-none">
           <SearchInput label={t('common.search')} placeholder={t('importSheet.searchPlaceholder')} value={search} onValueChange={(value) => url.set({ q: value || null })} />
