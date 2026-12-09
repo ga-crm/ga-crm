@@ -6,17 +6,20 @@ import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { scopeOf } from '../shared/agent.access.js';
+import { AgentAccountsService } from '../shared/agent-accounts.service.js';
 import type { Agent } from '../shared/agent.entities.js';
 import { AgentTreeService } from '../tree/agent-tree.service.js';
 import type { CreateAgentDto, UpdateAgentDto } from './agent-editing.dto.js';
 import {
   agentExists,
+  anyAgentOnTree,
+  agentRemoved,
   agentWithCode,
   insertAgent,
   lockedAgent,
   updateAgent,
 } from './agent-editing.queries.js';
-import { OPTIONAL_FIELDS } from './agent-editing.rules.js';
+import { mayHeadTree, OPTIONAL_FIELDS } from './agent-editing.rules.js';
 
 /**
  * The agent form's rule, checked here too because the UI is not the gate (CLAUDE.md rule 9): an
@@ -37,17 +40,29 @@ export class AgentEditingService {
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
     private readonly agentTree: AgentTreeService,
+    private readonly accounts: AgentAccountsService,
   ) {}
 
   async create(actor: Actor, dto: CreateAgentDto) {
     assertDatesInOrder(dto.startDate, dto.endDate);
     const scope = scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
+      if (await agentRemoved(db, scope.tenantId, dto.agentCode))
+        throw new ApiException(HttpStatus.CONFLICT, ErrorCode.AgentRemoved);
       if (await agentExists(db, scope.tenantId, dto.agentCode))
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.AgentExists);
+      // Decided 09/12/2026 (owner): nobody but the GA director heads the tree
+      if (
+        !dto.managerCode &&
+        !(await this.mayHeadTree(scope, dto.agentCode, db))
+      )
+        throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.ManagerRequired,
+        );
       if (
         dto.managerCode &&
-        !(await agentExists(db, scope.tenantId, dto.managerCode))
+        !(await agentWithCode(db, scope.tenantId, dto.managerCode))
       )
         throw new ApiException(
           HttpStatus.BAD_REQUEST,
@@ -136,6 +151,20 @@ export class AgentEditingService {
     const scope = scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const agent = await this.requireAgent(scope, code, db);
+      // Decided 09/12/2026 (owner): the GA director heads the tree and everyone else has a manager
+      const directorCode = await this.accounts
+        .get()
+        .directorCode(db, scope.tenantId);
+      if (code === directorCode && managerCode)
+        throw new ApiException(
+          HttpStatus.CONFLICT,
+          ErrorCode.DirectorHeadsTree,
+        );
+      if (!managerCode && code !== directorCode)
+        throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.ManagerRequired,
+        );
       if (managerCode) {
         if (managerCode === code)
           throw new ApiException(HttpStatus.CONFLICT, ErrorCode.ManagerCycle);
@@ -166,6 +195,22 @@ export class AgentEditingService {
       );
       return this.agentTree.get(actor, code, db);
     });
+  }
+
+  /** Whether this new agent may sit at the top of the tree, without a manager. */
+  private async mayHeadTree(
+    scope: Scope,
+    code: string,
+    db: EntityManager,
+  ): Promise<boolean> {
+    const directorCode = await this.accounts
+      .get()
+      .directorCode(db, scope.tenantId);
+    return mayHeadTree(
+      code,
+      directorCode,
+      !(await anyAgentOnTree(db, scope.tenantId)),
+    );
   }
 
   private async requireAgent(

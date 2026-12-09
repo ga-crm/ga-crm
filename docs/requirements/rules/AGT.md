@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/07-cay-dai-ly.md:3`
 
-Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/agents/shared/agent.constants.ts`
+Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/migrations/1767369600000-agent-removal.ts`, `backend/src/modules/agents/removal/agent-removal.queries.ts`, `backend/src/modules/agents/removal/agent-removal.service.ts`, `backend/src/modules/agents/shared/agent.constants.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/test/e2e/removal.e2e-spec.ts`
 
 - **AGT-1** Một đại lý: `{ tenantId, agentCode, name, rank (SUM | BM | UM | SA | FC), managerCode, ancestors[], depth, status ("Đang hoạt động" | "Ngưng hoạt động"), gender, dob, phone, startDate, endDate, officeCode, managerFixed, updatedByImportId }`. Duy nhất `{tenantId, agentCode}`. Đại lý không bao giờ bị xóa cứng (DATA-8).
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/07-cay-dai-ly.md:4`
 
 Nguồn: `requirement/07-cay-dai-ly.md:5`
 
-Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/agents/test/unit/agent-tree.spec.ts`, `backend/src/modules/agents/tree/agent-tree.queries.ts`, `backend/src/modules/agents/tree/agent-tree.rules.ts`, `backend/src/modules/agents/tree/agent-tree.service.ts`, `backend/src/modules/agents/tree/agents.service.ts`, `backend/src/modules/notifications/test/e2e/team-activity.e2e-spec.ts`, `frontend/src/lib/agentTree.ts`
+Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/removal/agent-removal.queries.ts`, `backend/src/modules/agents/removal/agent-removal.service.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/agents/test/unit/agent-tree.spec.ts`, `backend/src/modules/agents/tree/agent-tree.queries.ts`, `backend/src/modules/agents/tree/agent-tree.rules.ts`, `backend/src/modules/agents/tree/agent-tree.service.ts`, `backend/src/modules/agents/tree/agents.service.ts`, `backend/src/modules/notifications/test/e2e/team-activity.e2e-spec.ts`, `frontend/src/lib/agentTree.ts`
 
 - **AGT-3** `ancestors` được lưu sẵn (gốc → quản lý trực tiếp) và dựng lại cho cả tenant sau mỗi lần nhập đại lý và mỗi lần sửa quản lý bằng tay. Chỉ dùng đại lý có trong tenant: đại lý có quản lý chưa nạp là gốc. Đại lý nằm trên vòng lặp quản lý bị tách thành gốc và được báo lại.
 
@@ -40,7 +40,7 @@ Nguồn: `requirement/07-cay-dai-ly.md:6`
 
 Nguồn: `requirement/07-cay-dai-ly.md:7`
 
-Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/agents/editing/agent-editing.controller.ts`, `backend/src/modules/agents/editing/agent-editing.service.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/notifications/test/e2e/team-activity.e2e-spec.ts`, `frontend/src/lib/agentTree.ts`, `frontend/src/pages/AgentsPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1762963200000-identity-and-agents.ts`, `backend/src/modules/agents/editing/agent-editing.controller.ts`, `backend/src/modules/agents/editing/agent-editing.service.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/removal/agent-removal.queries.ts`, `backend/src/modules/agents/removal/agent-removal.service.ts`, `backend/src/modules/agents/shared/agent.entities.ts`, `backend/src/modules/agents/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/notifications/test/e2e/team-activity.e2e-spec.ts`, `frontend/src/components/AgentChart.tsx`, `frontend/src/lib/agentTree.ts`, `frontend/src/pages/AgentsPage.tsx`
 
 - **AGT-5** Sửa quản lý bằng tay (`agents.edit_tree`): chọn quản lý mới (hoặc không có). Quản lý mới phải tồn tại → `400 manager_not_found`; không được là chính đại lý hay người trong tuyến dưới → `409 manager_cycle`. Đặt `managerFixed = true`. Các lần nhập sau giữ liên kết đã sửa và báo cảnh báo `manager_fixed_kept`. Có audit trước/sau.
 
@@ -64,7 +64,7 @@ Nguồn: `requirement/07-cay-dai-ly.md:9`
 
 Nguồn: `requirement/07-cay-dai-ly.md:10`
 
-Đã trích dẫn trong: `frontend/src/lib/agentTree.ts`, `frontend/src/pages/AgentsPage.tsx`
+Đã trích dẫn trong: `frontend/src/components/AgentChart.tsx`, `frontend/src/lib/agentChart.ts`, `frontend/src/lib/agentTree.ts`, `frontend/src/pages/AgentsPage.tsx`
 
 - **AGT-8** Màn hình "Cây đại lý": dạng cây (mở / đóng, tìm theo tên hoặc mã, số lượng mỗi nhánh), bảng chi tiết đại lý, thao tác sửa quản lý. **NEW**: xuất sơ đồ tổ chức.
 

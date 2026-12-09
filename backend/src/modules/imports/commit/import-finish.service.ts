@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { Actor } from '../../../common/rbac.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { ProductCodeRequestsService } from '../../products/products.api.js';
 import { crossRowErrors } from '../planning/cross-row.rules.js';
 import type { Planned } from '../planning/import-plan.types.js';
 import { ImportPlanningService } from '../planning/import-planning.service.js';
@@ -22,6 +23,7 @@ export class ImportFinishService {
   constructor(
     private readonly planning: ImportPlanningService,
     private readonly audit: AuditService,
+    private readonly productCodes: ProductCodeRequestsService,
   ) {}
 
   /** The end of every commit: counts, errors, staging cleared, status, and the IMPORT audit (AUD-3). */
@@ -42,6 +44,17 @@ export class ImportFinishService {
     await deleteCrossRowErrors(db, scope.tenantId, current.id);
     await insertImportErrors(db, crossRowErrors(planned, current));
     await deleteStagedRows(db, scope.tenantId, current.id);
+    // Decided 09/12/2026 (confirmed 10/12/2026): codes the catalogue lacks wait for the GA director
+    const pendingCodes = await this.productCodes.recordFromImport(
+      scope,
+      actor.id,
+      { importId: current.id, fileName: current.fileName },
+      (planned.success?.productCodes ?? []).map(({ policyNos, ...code }) => ({
+        ...code,
+        policies: policyNos.length,
+      })),
+      db,
+    );
 
     const totals = {
       inserted: 0,
@@ -69,6 +82,7 @@ export class ImportFinishService {
             .filter((sheet) => sheet.status === 'READY')
             .map((sheet) => sheet.name),
           cycles: write.cycles,
+          ...(pendingCodes > 0 && { pendingCodes }),
           ...(progress && {
             batches: progress.total,
             failedBatches: progress.failedBatches,

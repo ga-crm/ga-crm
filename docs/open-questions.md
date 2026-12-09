@@ -12,6 +12,7 @@ Việc đang chờ người khác quyết định. Khi có câu trả lời, ghi
 | G | Nhà cung cấp cloud cụ thể. Đã chốt hướng: dịch vụ có sẵn (PostgreSQL, Redis, S3), region Việt Nam hoặc Singapore | Quyết định sao lưu, PITR, giới hạn kết nối và chi phí | Product Owner, DevOps |
 | I2 | File "Danh sách hợp đồng còn hiệu lực cá nhân" không có ngày đến hạn đóng phí: lấy cột này ở đâu? Và 9 cột thêm vào 03_Policies ngày 25/11/2026 có đúng tên cột trong file Success thật không; "Phí bảo hiểm cơ bản" có phải số khác "Phí định kỳ/cơ bản định kỳ" không | Hợp đồng nhập từ file danh sách không có tín hiệu "Đến hạn phí"; sai tên cột thì cột đó không được nhập | Product Owner, DLVN |
 | H | Chuỗi hash audit (AUD-1) có được niêm phong chạy nền, chia nhiều chuỗi, hay giữ nguyên một chuỗi mỗi GA | Một chuỗi mỗi GA buộc mọi lệnh ghi có audit trong GA phải chờ nhau (`thiet-ke-he-thong.md` mục 5.6) | Pháp chế DLVN |
+| M | Nhập 01_Agents từ 09/12/2026 (chỉ Giám đốc GA đứng đầu cây): một dòng đại lý mới để trống ô Quản lý, một quản lý chỉ có ở cột Quản lý (AGT-4, hệ thống tự tạo) hoặc chưa có trong file nào (AGT-3) hiện vẫn tạm đứng đầu cây. Những người này nên tự vào dưới Giám đốc GA, bị bỏ qua, hay giữ như bây giờ? Trong file Success thật, đại lý đầu nhánh có để trống ô Quản lý không? | Thêm tay đã chặn gốc thứ hai; bỏ qua dòng ở file có thể làm cả nhánh bên dưới thành gốc tạm | Chủ dự án |
 
 ## Từ mục 26 của đặc tả
 

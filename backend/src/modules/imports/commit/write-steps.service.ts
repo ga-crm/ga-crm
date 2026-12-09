@@ -161,6 +161,7 @@ export class WriteStepsService {
       policies: [],
       applications: [],
       changes: [],
+      productCodes: [],
       touchedClients: [],
       adoptions: [],
     };

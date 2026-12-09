@@ -305,7 +305,12 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     const admin = await as('admin');
     const { body } = await admin
       .post(`${API}/clients`)
-      .send({ successCode: newClientCode(), policyNo: '500000095', role: 'PO', name: 'Khách Của Quản Trị' })
+      .send({
+        successCode: newClientCode(),
+        policyNo: '500000095',
+        role: 'PO',
+        name: 'Khách Của Quản Trị',
+      })
       .expect(201);
     const stored = await connection
       .collection('clients')
@@ -332,5 +337,61 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(seen.assignedAgentCode).toBe(ADMIN_CODE);
     // Their own customer: Admin sees the phone (decided 27/11/2026)
     expect(seen.phone).toBe('0912000095');
+  });
+  it('decided 09/12/2026: nobody but the GA director heads the tree; Admin adds agents under themself', async () => {
+    const DIRECTOR = '00100001';
+    const ADMIN = '00100011';
+    const add = (agent: Agent, agentCode: string, managerCode?: string) =>
+      agent.post(`${API}/agents`).send({
+        agentCode,
+        name: `Đại Lý ${agentCode}`,
+        rank: 'FC',
+        status: 'Đang hoạt động',
+        startDate: '2026-01-01',
+        ...(managerCode !== undefined && { managerCode }),
+      });
+    const move = (code: string, managerCode: string | null) =>
+      head.patch(`${API}/agents/${code}/manager`).send({ managerCode });
+
+    // A new agent needs a manager, and nobody already on the tree is moved to the top
+    expect((await add(head, '00100081').expect(400)).body.error).toBe(
+      'manager_required',
+    );
+    expect((await move(UM, null).expect(400)).body.error).toBe(
+      'manager_required',
+    );
+    // The director heads the tree: no manager for them, and their own record still saves
+    expect((await move(DIRECTOR, BM).expect(409)).body.error).toBe(
+      'director_heads_tree',
+    );
+    await head
+      .patch(`${API}/agents/${DIRECTOR}`)
+      .send({ officeCode: 'HN09' })
+      .expect(200);
+    await move(DIRECTOR, null).expect(200);
+    const top = (await head.get(`${API}/agents/tree`).expect(200)).body;
+    expect(top.directorCode).toBe(DIRECTOR);
+    expect(
+      top.items.find((agent: TreeItem) => agent.agentCode === DIRECTOR),
+    ).toMatchObject({ managerCode: null, depth: 0 });
+    // An FC does not see the director on their tree, so is not told who it is
+    const fc = await as('fc');
+    expect(
+      (await fc.get(`${API}/agents/tree`).expect(200)).body.directorCode,
+    ).toBeNull();
+
+    // Admin (agents.edit_tree by default) adds an agent under themself
+    const admin = await as('admin');
+    const created = await add(admin, '00100082', ADMIN).expect(201);
+    expect(created.body).toMatchObject({
+      managerCode: ADMIN,
+      ancestors: [DIRECTOR, ADMIN],
+    });
+
+    // TEN-7: a manager of another GA is unknown, and another GA's agent cannot be moved
+    expect(
+      (await add(head, '00100083', '00200002').expect(400)).body.error,
+    ).toBe('manager_not_found');
+    await move('00200004', DIRECTOR).expect(404);
   });
 });

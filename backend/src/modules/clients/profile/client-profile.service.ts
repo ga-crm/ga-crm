@@ -201,9 +201,14 @@ export class ClientProfileService {
    * number and the role they hold. A number not in the GA yet starts a policy holding only that
    * number (POL-2); a number already there must be a policy the person may work on.
    */
-  async create(actor: Actor, dto: CreateClientDto): Promise<{ id: string }> {
+  async create(
+    actor: Actor,
+    dto: CreateClientDto,
+    /** Decided 10/12/2026: inside the transaction of a lead turned into a client. */
+    outer?: EntityManager,
+  ): Promise<{ id: string }> {
     const scope = this.access.scopeOf(actor);
-    const reach = await this.access.reach(actor); // MAN-1: someone with no book is refused here
+    const reach = await this.access.reach(actor, outer); // MAN-1: someone with no book is refused here
     if (!POLICY_NO.test(dto.policyNo))
       throw new ApiException(
         HttpStatus.BAD_REQUEST,
@@ -280,7 +285,7 @@ export class ClientProfileService {
         );
         // Decided 09/12/2026: managers hear of the client, not also of the policy it starts
         await this.team.tell(actor, { kind: 'CLIENT_NEW' }, db);
-      });
+      }, outer);
     } catch (error) {
       // Two people starting the same new number at once: the second one is told it exists
       if (pgError(error)?.constraint === 'policies_no_key')

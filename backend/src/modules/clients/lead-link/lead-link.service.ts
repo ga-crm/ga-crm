@@ -65,7 +65,13 @@ export class LeadLinkService implements OnModuleInit {
   }
 
   /** LEAD-32: confirm the client, and the application if the agent knows it. */
-  async link(actor: Actor, id: string, dto: LinkLeadDto): Promise<void> {
+  async link(
+    actor: Actor,
+    id: string,
+    dto: LinkLeadDto,
+    /** Decided 10/12/2026: inside the transaction of a lead turned into a client. */
+    outer?: EntityManager,
+  ): Promise<void> {
     const scope = this.access.scopeOf(actor);
     const now = new Date();
     try {
@@ -146,7 +152,7 @@ export class LeadLinkService implements OnModuleInit {
           now,
           db,
         );
-      });
+      }, outer);
     } catch (error) {
       // Two people linking the same client at once
       if (pgError(error)?.constraint === 'leads_client_link_key')

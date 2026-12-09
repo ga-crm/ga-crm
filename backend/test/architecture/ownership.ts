@@ -73,6 +73,7 @@ export const TABLE_OWNERS: Record<string, string | readonly string[]> = {
   activity_days: 'presence',
 
   products: 'products',
+  product_code_requests: 'products',
 
   provinces: 'geo',
   wards: 'geo',

@@ -103,19 +103,32 @@ describe('Lead file download (e2e)', () => {
     });
   });
 
-  it("PDP-3: only the downloader's own leads keep their phone; the export is audited (PDP-8)", async () => {
+  it("PDP-3 (changed 09/12/2026): the director's file keeps every lead's phone, Admin's only their own; the export is audited (PDP-8)", async () => {
     const res = await head
       .get(`${API}/leads/export.xlsx`)
       .query({ source: 'Facebook' })
       .buffer(true)
       .parse(binary)
       .expect(200);
-    const body = res.body as Buffer;
-    const fcRow = (await sheetOf(body)).find(
+    const fcRow = (await sheetOf(res.body as Buffer)).find(
       (row) => row[2] === 'Khách Của FC Tải Về',
     );
-    expect(fcRow?.[3]).toBe(MASKED);
-    expect(body.includes(Buffer.from(FC_PHONE))).toBe(false);
+    expect(fcRow?.[3]).toBe(FC_PHONE);
+    // Admin, who looks after neither lead, gets the FC's phone masked
+    const byAdmin = await admin
+      .get(`${API}/leads/export.xlsx`)
+      .query({ source: 'Facebook' })
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    expect(
+      (await sheetOf(byAdmin.body as Buffer)).find(
+        (row) => row[2] === 'Khách Của FC Tải Về',
+      )?.[3],
+    ).toBe(MASKED);
+    expect((byAdmin.body as Buffer).includes(Buffer.from(FC_PHONE))).toBe(
+      false,
+    );
     const { rows } = await ownerDb().query<{ meta: { file: string } }>(
       `SELECT meta FROM audit_events WHERE action = 'EXPORT' AND entity = 'lead' ORDER BY at DESC LIMIT 1`,
     );

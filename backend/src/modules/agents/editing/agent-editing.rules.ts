@@ -34,3 +34,16 @@ export function adminOnly(roles: readonly string[]): boolean {
     !RANK_OF_ROLE.some(([role]) => role !== Role.Admin && roles.includes(role))
   );
 }
+
+/**
+ * Decided 09/12/2026 (owner): the agent tree is multi-level with the GA director at its head, so
+ * every other agent has a direct manager. Only the director's own agent sits at the top, or the
+ * first agent of a GA whose director is not on the tree yet, which starts the tree.
+ */
+export function mayHeadTree(
+  code: string,
+  directorCode: string | null,
+  treeIsEmpty: boolean,
+): boolean {
+  return directorCode ? code === directorCode : treeIsEmpty;
+}

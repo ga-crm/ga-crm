@@ -19,6 +19,10 @@ import { sendXlsx, XLSX_MIME } from '../../../common/xlsx.js';
 import { ListContractsQueryDto } from './contract.dto.js';
 import { ContractListService } from './contract.service.js';
 import { CONTRACT_TEMPLATE_NAME } from './contract-file.constants.js';
+import {
+  CLIENT_BOOK_TEMPLATE_NAME,
+  clientBookTemplate,
+} from './client-book-template.util.js';
 
 /**
  * Decided 03/12/2026: the client list as the insurer's client file; on screen grouped by policy owner
@@ -65,5 +69,20 @@ export class ContractListController {
   @ApiProduces(XLSX_MIME)
   async template(@Res() res: Response): Promise<void> {
     sendXlsx(res, CONTRACT_TEMPLATE_NAME, await this.contracts.template());
+  }
+
+  @Get('book-template.xlsx')
+  @RequirePermissions(Permission.ImportsUpload)
+  @ApiOperation({
+    summary:
+      'File mẫu nhập tất cả thông tin khách hàng: Khách hàng, Sản phẩm, Loại sản phẩm (IMP-11)',
+  })
+  @ApiProduces(XLSX_MIME)
+  async bookTemplate(@Res() res: Response): Promise<void> {
+    sendXlsx(
+      res,
+      CLIENT_BOOK_TEMPLATE_NAME,
+      await clientBookTemplate(await this.contracts.template()),
+    );
   }
 }

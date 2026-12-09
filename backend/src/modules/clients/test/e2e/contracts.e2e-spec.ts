@@ -20,6 +20,7 @@ const SECOND = '720000002';
 interface Group {
   holderClientId: string | null;
   holderName: string | null;
+  canEdit: boolean;
   policyCount: number;
   holder: {
     phone: string | null;
@@ -110,7 +111,12 @@ describe('Contract list (e2e)', () => {
     await stopApp(app);
   });
 
-  it('CUS-8: a row per policy owner the viewer sees, with their policies; only the agent of the owner sees the contact (PDP-3)', async () => {
+  it('CUS-6 (decided 10/12/2026): a row says whether the viewer may change the client', async () => {
+    expect((await list(fc, { q: POLICY })).items[0].canEdit).toBe(true);
+    expect((await list(head, { q: POLICY })).items[0].canEdit).toBe(true);
+  });
+
+  it('CUS-8: a row per policy owner the viewer sees, with their policies; only the agent of the owner and the director see the contact (PDP-3, changed 09/12/2026)', async () => {
     const mine = (await list(fc, { q: POLICY })).items;
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({
@@ -121,9 +127,16 @@ describe('Contract list (e2e)', () => {
         careInfo: 'Gọi buổi tối',
       },
     });
+    // PDP-3 (changed 09/12/2026): the director sees every client's contact data
     const byDirector = (await list(head, { q: POLICY })).items;
-    // Decided 06/12/2026: the care note is private like the phone
     expect(byDirector[0].holder).toMatchObject({
+      phone: PHONE,
+      email: 'hopdong@example.com',
+      careInfo: 'Gọi buổi tối',
+    });
+    // Decided 06/12/2026: the care note is private like the phone; Admin sees them masked
+    const byAdmin = (await list(admin, { q: POLICY })).items;
+    expect(byAdmin[0].holder).toMatchObject({
       phone: MASKED,
       email: MASKED,
       careInfo: MASKED,
@@ -161,7 +174,7 @@ describe('Contract list (e2e)', () => {
     expect((await list(head2, { q: SECOND })).total).toBe(0);
   });
 
-  it('downloads as the insurer writes the file, audited (PDP-8); masked contact for the director', async () => {
+  it('downloads as the insurer writes the file, audited (PDP-8); the director gets the contact (PDP-3, changed 09/12/2026)', async () => {
     const res = await head
       .get(`${API}/clients/contracts/export.xlsx`)
       .query({ q: POLICY })
@@ -179,21 +192,21 @@ describe('Contract list (e2e)', () => {
     const row = Object.fromEntries(
       CONTRACT_FILE_HEADERS.map((name, index) => [name, rows[6][index]]),
     );
-    // Decided 07/12/2026: the 24 columns; email and the care note stay on the client page
+    // Decided 10/12/2026: the 30 columns, the owner's email, address and care note among them
     expect(row).toMatchObject({
       STT: '1',
       'Số HĐBH': POLICY,
       'Bên mua BH': 'Khách Danh Sách Hợp Đồng',
-      SĐT: MASKED,
+      'Điện thoại di động': PHONE,
+      Email: 'hopdong@example.com',
+      'Lịch sử chăm sóc': 'Gọi buổi tối',
       // Blank fields stay blank
-      'Tỉnh/ Thành Phố': '',
-      Tuổi: '',
+      'Tỉnh/ Thành phố': '',
+      'Địa Chỉ': '',
     });
-    expect(row['Mã khách hàng']).toMatch(/^\d{10}$/);
-    expect((res.body as Buffer).includes(Buffer.from(PHONE))).toBe(false);
-    expect((res.body as Buffer).includes(Buffer.from('Gọi buổi tối'))).toBe(
-      false,
-    );
+    expect(row['Mã Khách Hàng']).toMatch(/^\d{10}$/);
+    // "Tuổi" is no longer a column: the age follows the birth date
+    expect(rows[5]).not.toContain('Tuổi');
     const { rows: audits } = await ownerDb().query<{ meta: { file: string } }>(
       `SELECT meta FROM audit_events WHERE action = 'EXPORT' AND entity = 'policy' ORDER BY at DESC LIMIT 1`,
     );
@@ -215,8 +228,16 @@ describe('Contract list (e2e)', () => {
       Object.fromEntries(
         CONTRACT_FILE_HEADERS.map((name, index) => [name, adminRows[6][index]]),
       ),
-    ).toMatchObject({ 'Số HĐBH': POLICY, SĐT: MASKED });
-    expect((byAdmin.body as Buffer).includes(Buffer.from(PHONE))).toBe(false);
+    ).toMatchObject({
+      'Số HĐBH': POLICY,
+      'Điện thoại di động': MASKED,
+      Email: MASKED,
+      'Lịch sử chăm sóc': MASKED,
+    });
+    for (const secret of [PHONE, 'hopdong@example.com', 'Gọi buổi tối'])
+      expect((byAdmin.body as Buffer).includes(Buffer.from(secret))).toBe(
+        false,
+      );
     const res = await fc
       .get(`${API}/clients/contracts/template.xlsx`)
       .buffer(true)
@@ -225,5 +246,54 @@ describe('Contract list (e2e)', () => {
     const rows = await sheetOf(res.body as Buffer);
     expect(rows[5]).toEqual([...CONTRACT_FILE_HEADERS]);
     expect(rows[6][1]).toBe('000000123');
+  });
+
+  it('IMP-11: the template of "Nhập tất cả thông tin khách hàng" holds the three sheets, joined by Số HĐBH and Mã sản phẩm (decided 09/12/2026, confirmed 10/12/2026)', async () => {
+    const res = await fc
+      .get(`${API}/clients/contracts/book-template.xlsx`)
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(res.body as unknown as ArrayBuffer);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+      'Khách hàng',
+      'Sản phẩm',
+      'Loại sản phẩm',
+      'Hướng dẫn',
+    ]);
+    const values = (name: string) => {
+      const rows: string[][] = [];
+      workbook.getWorksheet(name)!.eachRow((row, at) => {
+        rows[at - 1] = (row.values as ExcelJS.CellValue[])
+          .slice(1)
+          .map((cell) =>
+            cell === null || cell === undefined ? '' : String(cell),
+          );
+      });
+      return rows;
+    };
+    const clients = values('Khách hàng');
+    expect(clients[5]).toEqual([...CONTRACT_FILE_HEADERS]);
+    const lines = values('Sản phẩm');
+    const types = values('Loại sản phẩm');
+    expect(types[0]).toEqual([
+      'Mã sản phẩm',
+      'Loại sản phẩm',
+      'Tên sản phẩm',
+      'Mã sản phẩm gốc',
+    ]);
+    // Every line names the sample policy, and its code is in the catalogue with the same type and name
+    expect(lines.slice(1).map((line) => line[0])).toEqual(
+      Array(4).fill(clients[6][1]),
+    );
+    const catalogue = new Map(
+      types.slice(1).map((type) => [type[0], `${type[1]}|${type[2]}`]),
+    );
+    expect(
+      lines
+        .slice(1)
+        .every((line) => catalogue.get(line[4]) === `${line[3]}|${line[5]}`),
+    ).toBe(true);
   });
 });

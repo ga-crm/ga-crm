@@ -102,15 +102,15 @@ describe('GA lists and adding many values (e2e)', () => {
     await head.post(`${API}/lead-options/bulk`).send({ kind: 'colour', labels: ['Đỏ'] }).expect(400);
   });
 
-  it('a value a lead uses can only be hidden (OPT-5); a lead may still carry a value the GA has not listed', async () => {
-    const drop = async (phone: string, lostReason: string) => {
+  it('a value a lead uses can only be hidden (OPT-5); a reason the GA has not listed is refused (decided 10/12/2026)', async () => {
+    const drop = async (phone: string, lostReason: string, status = 200) => {
       const { id } = (
         await head.post(`${API}/leads`).send({ fullName: 'Khách chốt xịt', phone, source: 'Facebook', consent: true }).expect(201)
       ).body as { id: string };
-      await head.patch(`${API}/leads/${id}`).send({ careStatus: 'DROPPED', lostReason }).expect(200);
+      return head.patch(`${API}/leads/${id}`).send({ careStatus: 'DROPPED', lostReason }).expect(status);
     };
     await drop('0912777001', 'Phí cao');
-    await drop('0912777002', 'Chuyển công tác');
+    expect((await drop('0912777002', 'Chuyển công tác', 400)).body.error).toBe('unknown_option');
     const reasons = await listOf(head, 'lost_reason');
     const used = reasons.find((item) => item.label === 'Phí cao')!;
     const res = await head.delete(`${API}/lead-options/${used.id}`).expect(409);

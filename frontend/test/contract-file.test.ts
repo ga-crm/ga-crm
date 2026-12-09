@@ -15,7 +15,7 @@ function contractWorkbook(rows: (string | number | CellObject | null)[][], heade
     ['Tổng số sản phẩm: 3'],
     [],
     // The file's headers carry odd spacing
-    headers.map((name) => (name === 'Tỉnh/ Thành Phố' ? 'Tỉnh/ Thành Phố ' : name)),
+    headers.map((name) => (name.startsWith('Tỉnh/ Thành') ? `${name} ` : name)),
     ...rows,
   ])
   const book = utils.book_new()
@@ -40,7 +40,14 @@ const row = (no: number, policyNo: number | string, clientCode: string | null, o
     return extra[name] ?? null
   })
 
-describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN" (decided 03/12/2026; 24 columns since 07/12/2026)', () => {
+describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN" (decided 03/12/2026; 30 columns since 10/12/2026)', () => {
+  it('has the 30 columns of the owner\'s file, without "Tuổi"', () => {
+    expect(CONTRACT_FILE_HEADERS).toHaveLength(30)
+    expect(CONTRACT_FILE_HEADERS.slice(0, 3)).toEqual(['STT', 'Số HĐBH', 'Bên mua BH'])
+    expect(CONTRACT_FILE_HEADERS.at(-1)).toBe('Nợ APL(Vay đóng phí + Lãi)')
+    expect(CONTRACT_FILE_HEADERS).not.toContain('Tuổi')
+  })
+
   it('reads the report date, the FC and the stated count from the lines above the header', () => {
     const file = readContractFile(readWorkbook(contractWorkbook([row(1, 8305501, '0000000011', 'Khách Một')])))
     expect(file).toMatchObject({ reportDate: '2026-12-01', agentCode: '1158809', agentName: 'Nguyễn Văn FC', stated: 3, policies: 1 })
@@ -74,7 +81,17 @@ describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN"
     const file = readContractFile(
       readWorkbook(
         contractWorkbook([
-          row(1, 8305501, '0000000011', 'Khách Một', { SĐT: '0912000111', 'Tỉnh/ Thành Phố': 'Hà Nội', 'Nhóm khách hàng': 'Vàng', 'Đăng ký eKYC': 'Có', 'Thời gian đăng ký eKYC': '23/9/26 08:11', Tuổi: '41' }),
+          row(1, 8305501, '0000000011', 'Khách Một', {
+            'Điện thoại di động': '0912000111',
+            'Tỉnh/ Thành phố': 'Hà Nội',
+            'Nhóm Khách Hàng': 'Vàng',
+            'Tổng HĐ còn hiệu lực': '2',
+            Email: 'mot@example.com',
+            'Thời gian đăng nhập D-Connect gần nhất': '06/10/2026 16:16',
+            'Đăng ký eKYC': 'Có',
+            'Thời gian đăng ký eKYC': '23/9/26 08:11',
+            'Lịch sử chăm sóc': 'Gọi buổi tối',
+          }),
           row(2, 8305502, '0000000011', 'Khách Một'),
           row(3, 8305503, null, 'Khách Không Mã'),
         ]),
@@ -88,18 +105,39 @@ describe('The client file "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN"
       'Bên Mua BH': 'Khách Một',
       'Tỉnh/ Thành phố': 'Hà Nội',
       'Nhóm Khách Hàng': 'Vàng',
+      'Tổng HĐ còn hiệu lực': '2',
       'Điện thoại di động': '0912000111',
+      Email: 'mot@example.com',
+      'Thời gian đăng nhập D-Connect gần nhất': '06/10/2026 16:16',
       'Đăng ký eKYC': 'Có',
       'Thời gian đăng ký eKYC': '23/9/26 08:11',
-      // Not in the file: left for the client page, never cleared
-      Email: null,
+      // Decided 10/12/2026: "Lịch sử chăm sóc" is the care note
+      'thông tin chăm sóc': 'Gọi buổi tối',
+      // Left blank in the file: never cleared
       'Địa Chỉ': null,
-      'thông tin chăm sóc': null,
     })
     // "Tuổi" follows the birth date, so it is not imported
     expect(clients.headers).not.toContain('Tuổi')
     // The policy without a client code still goes to 03_Policies, where the server reports it
     expect(file.sheets.find((sheet) => sheet.name === '03_Policies')!.rows).toHaveLength(3)
+  })
+
+  it('still reads the 24-column layout of 07/12/2026', () => {
+    const OLD = ['STT', 'Số HĐBH', 'Mã khách hàng', 'Bên mua BH', 'Tỉnh/ Thành Phố', 'Người được BH chính', 'Tình Trạng', 'Ngày hiệu lực', 'Ngày đáo hạn', 'Tỉ lệ chia', 'Định kỳ đóng phí', 'Phí dự tính định kỳ', 'Phí định kỳ/cơ bản định kỳ', 'Phí cơ bản các kỳ trước chưa đóng', 'Nợ APL(Vay đóng phí + Lãi)', 'Đã có người thụ hưởng', 'Nhóm khách hàng', 'Tuổi', 'Ngày sinh', 'SĐT', 'Tình Trạng Hôn Nhân', 'Sử dụng D-Connect', 'Đăng ký eKYC', 'Thời gian đăng ký eKYC']
+    const file = readContractFile(readWorkbook(contractWorkbook([row(1, 8305501, '0000000011', 'Khách Một', { SĐT: '0912000111', 'Tỉnh/ Thành Phố': 'Hà Nội', 'Nhóm khách hàng': 'Vàng', 'Ngày sinh': '12/05/1985', Tuổi: '41', 'Nợ APL(Vay đóng phí + Lãi)': '1000' }, OLD)], OLD)))!
+    const clients = file.sheets.find((sheet) => sheet.name === '02_Clients')!
+    expect(Object.fromEntries(clients.headers.map((name, index) => [name, clients.rows[0].cells[index]]))).toMatchObject({
+      'Mã Khách Hàng': '0000000011',
+      'Tỉnh/ Thành phố': 'Hà Nội',
+      'Nhóm Khách Hàng': 'Vàng',
+      'Ngày Sinh': '12/05/1985',
+      'Điện thoại di động': '0912000111',
+      Email: null,
+      'thông tin chăm sóc': null,
+    })
+    const policies = file.sheets.find((sheet) => sheet.name === '03_Policies')!
+    const policy = Object.fromEntries(policies.headers.map((name, index) => [name, policies.rows[0].cells[index]]))
+    expect(policy).toMatchObject({ 'NĐBH chính': 'Khách Một', 'Tình trạng': 'Đang hiệu lực', 'Mã KH BMBH': '0000000011', 'Nợ APL(Vay đóng phí + Lãi)': '1000' })
   })
 
   it('still reads the 28-column layout of 03/12/2026', () => {

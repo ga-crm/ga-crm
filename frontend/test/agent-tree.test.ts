@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { indexTree, managerCandidates, normalizeName, pickerLabel, pickerRows, searchTree, visibleRows } from '../src/lib/agentTree'
+import { canDropOn, indexTree, managerCandidates, normalizeName, pickerLabel, pickerRows, searchTree, visibleRows } from '../src/lib/agentTree'
 import type { AgentNode } from '../src/lib/types'
 
 const node = (agentCode: string, name: string, ancestors: string[] = []): AgentNode => ({
@@ -92,5 +92,21 @@ describe('pickerRows', () => {
     const rows = pickerRows([later, ...items])
     expect(rows.map((row) => row.agent.agentCode)).toEqual(['1', '2', '0', '3', '4', '9'])
     expect(pickerLabel(rows[2])).toBe('\u00a0\u00a0\u00a0\u00a0Mới Thêm Tay (0)')
+  })
+})
+
+describe('canDropOn', () => {
+  const [root, middle, leaf, side, other] = items
+  it('AGT-5 + AGT-8 (09/12/2026): a box drops on anyone outside its own branch who is not already its manager', () => {
+    expect(canDropOn(leaf, side)).toBe(true)
+    expect(canDropOn(middle, other)).toBe(true)
+    expect(canDropOn(leaf, root)).toBe(true)
+  })
+
+  it('AGT-5: never on itself, on someone below it (manager_cycle) or on its own manager', () => {
+    expect(canDropOn(middle, middle)).toBe(false)
+    expect(canDropOn(root, leaf)).toBe(false)
+    expect(canDropOn(middle, leaf)).toBe(false)
+    expect(canDropOn(leaf, middle)).toBe(false)
   })
 })

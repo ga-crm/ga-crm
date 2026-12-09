@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { Download, Eye, Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { hasPermission, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
@@ -7,7 +7,7 @@ import { useIsMobile } from '../hooks/use-mobile'
 import { formatDateTime, formatVnd, t } from '../i18n'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 import { api, errorMessage } from '../lib/api'
-import { ageOf, yesNo } from '../lib/clientLabels'
+import { yesNo } from '../lib/clientLabels'
 import { showDate } from '../lib/leadLabels'
 import { queries } from '../lib/queries'
 import { toast } from '../lib/toast'
@@ -20,7 +20,8 @@ import { DataTable } from './DataTable'
 import { fitTitles } from '../lib/columnTitles'
 import type { DataColumns } from './DataTable'
 import { TierBadge } from './TierBadge'
-import { Alert, Button, Card, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, Pagination, PhoneLine, SearchInput, Select, Spinner, TruncatedText } from './ui'
+import { Alert, Button, Card, ClearFilters, Dialog, DialogBody, EmptyState, FilterBand, FilterField, IconButton, IconLink, NotSet, Pagination, PhoneLine, SearchInput, Select, Spinner, TruncatedText } from './ui'
+import { EditClientForm } from './ClientForms'
 
 /** A free text cell on one line; decided 04/12/2026: a cut text shows whole in a tooltip. */
 function TextCell({ value }: { value: string | number | null | undefined }) {
@@ -57,10 +58,30 @@ const money = (value: number | null) => (value === null ? <NotSet /> : formatVnd
 const MONEY = 'tabular-nums whitespace-nowrap'
 
 /**
+ * Decided 10/12/2026 (owner): a row's pencil edits the client over the list, the form of the client
+ * page, without leaving it. The client is fetched by the id in the URL, so a reload keeps it open.
+ */
+function EditClientDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const client = useQuery({ ...queries.client(id ?? ''), enabled: !!id })
+  const detail = id ? client.data : undefined
+  return (
+    <Dialog size="xl" title={detail ? t('clients.editTitle', { name: detail.client.name }) : t('contracts.editClient')} open={!!id} onClose={onClose}>
+      {detail?.canEdit ? (
+        <EditClientForm key={detail.client.id} detail={detail} onClose={onClose} />
+      ) : (
+        <DialogBody className="pb-4">
+          {client.isError ? <Alert>{errorMessage(client.error)}</Alert> : detail ? <Alert>{t('errors.forbidden')}</Alert> : <Spinner />}
+        </DialogBody>
+      )}
+    </Dialog>
+  )
+}
+
+/**
  * Decided 03/12/2026 (owner): the client list as the insurer's client file ("Danh sách hợp đồng còn
  * hiệu lực cá nhân"), in its columns and order. Decided 04/12/2026 (owner): one row per policy owner
  * (bên mua), by name, with their details once and how many policies they own. Decided 07/12/2026
- * (owner): the table shows every column of the 24-column file at once, a policy per line, the owner's
+ * (owner): the table shows every column of the file at once (decided 10/12/2026: its 30 columns), a policy per line, the owner's
  * cells merged across their policies as the insurer's report does; pages still hold whole owners.
  * Contact data shows only for the clients the viewer looks after (PDP-3).
  */
@@ -95,7 +116,7 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
     onError: (error) => toast.error(t('toast.contractsExportFailed'), errorMessage(error)),
   })
 
-  // Decided 07/12/2026: the file's 24 columns; STT, the owner and their policy count stay in view on desktop
+  // Decided 10/12/2026: the file's 30 columns in its order; STT, the owner and their policy count stay in view on desktop
   const columns: DataColumns<ContractLine> = fileColumns([
     { key: 'no', title: t('contracts.col.no'), width: 64, align: 'right', fixed: wide ? 'left' : undefined, className: 'tabular-nums text-ink-meta', ...owner, render: (_value, line) => line.no },
     {
@@ -130,8 +151,6 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
           policy.policyNo
         ),
     },
-    { key: 'code', title: t('contracts.col.code'), width: 128, className: 'tabular-nums', ...owner, render: (_value, { group }) => <TextCell value={group.holder?.successCode} /> },
-    { key: 'province', title: t('contracts.col.province'), width: 170, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.province} /> },
     { key: 'insured', title: t('contracts.col.insured'), width: 200, render: (_value, { policy }) => <TextCell value={policy.insuredName} /> },
     { key: 'status', title: t('contracts.col.status'), width: 130, render: (_value, { policy }) => <TextCell value={policy.status} /> },
     { key: 'effective', title: t('contracts.col.effective'), width: 116, className: DATE, render: (_value, { policy }) => showDate(policy.effectiveDate) ?? <NotSet /> },
@@ -140,12 +159,9 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
     { key: 'frequency', title: t('contracts.col.frequency'), width: 130, render: (_value, { policy }) => <TextCell value={policy.premiumFrequency} /> },
     { key: 'planned', title: t('contracts.col.planned'), width: 150, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.plannedPremiumVnd) },
     { key: 'base', title: t('contracts.col.base'), width: 180, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.basePremiumVnd) },
-    { key: 'unpaid', title: t('contracts.col.unpaid'), width: 180, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.unpaidPremiumVnd) },
-    { key: 'apl', title: t('contracts.col.apl'), width: 160, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.aplDebtVnd) },
     { key: 'beneficiary', title: t('contracts.col.beneficiary'), width: 140, render: (_value, { policy }) => yesNo(policy.hasBeneficiary) ?? <NotSet /> },
-    { key: 'tier', title: t('contracts.col.tier'), width: 130, ...owner, render: (_value, { group }) => (group.holder?.tier ? <TierBadge tier={group.holder.tier} /> : <NotSet />) },
-    { key: 'age', title: t('contracts.col.age'), width: 128, align: 'right', className: 'tabular-nums whitespace-nowrap', ...owner, render: (_value, { group }) => ageOf(group.holder?.dob) ?? <NotSet /> },
-    { key: 'dob', title: t('contracts.col.dob'), width: 112, className: DATE, ...owner, render: (_value, { group }) => showDate(group.holder?.dob) ?? <NotSet /> },
+    { key: 'code', title: t('contracts.col.code'), width: 128, className: 'tabular-nums', ...owner, render: (_value, { group }) => <TextCell value={group.holder?.successCode} /> },
+    // PDP-3: the phone, email, address and care note come masked unless the viewer looks after the owner or runs the GA
     { key: 'phone', title: t('contracts.col.phone'), width: 170, ...owner, render: (_value, { group }) => (group.holder?.phone ? (
         <span className="flex justify-end">
           <PhoneLine phone={group.holder.phone} name={group.holderName ?? ''} label={false} />
@@ -153,11 +169,46 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
       ) : (
         <NotSet />
       )) },
+    { key: 'tier', title: t('contracts.col.tier'), width: 130, ...owner, render: (_value, { group }) => (group.holder?.tier ? <TierBadge tier={group.holder.tier} /> : <NotSet />) },
+    { key: 'active', title: t('contracts.col.active'), width: 150, className: 'tabular-nums', ...owner, render: (_value, { group }) => group.holder?.activePolicies ?? <NotSet /> },
+    { key: 'lapsed', title: t('contracts.col.lapsed'), width: 150, className: 'tabular-nums', ...owner, render: (_value, { group }) => group.holder?.lapsedPolicies ?? <NotSet /> },
+    { key: 'dob', title: t('contracts.col.dob'), width: 112, className: DATE, ...owner, render: (_value, { group }) => showDate(group.holder?.dob) ?? <NotSet /> },
+    { key: 'gender', title: t('contracts.col.gender'), width: 100, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.gender} /> },
     { key: 'marital', title: t('contracts.col.marital'), width: 150, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.maritalStatus} /> },
+    { key: 'email', title: t('contracts.col.email'), width: 200, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.email} /> },
+    { key: 'address', title: t('contracts.col.address'), width: 240, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.address} /> },
     { key: 'dconnect', title: t('contracts.col.dconnect'), width: 150, className: 'whitespace-nowrap', ...owner, render: (_value, { group }) => yesNo(group.holder?.usesDconnect ?? null) ?? <NotSet /> },
+    { key: 'dconnectAt', title: t('contracts.col.dconnectAt'), width: 200, className: DATE, ...owner, render: (_value, { group }) => (group.holder?.dconnectLastLoginAt ? formatDateTime(group.holder.dconnectLastLoginAt) : <NotSet />) },
     { key: 'ekyc', title: t('contracts.col.ekyc'), width: 136, className: 'whitespace-nowrap', ...owner, render: (_value, { group }) => yesNo(group.holder?.ekycRegistered ?? null) ?? <NotSet /> },
     { key: 'ekycAt', title: t('contracts.col.ekycAt'), width: 170, className: DATE, ...owner, render: (_value, { group }) => (group.holder?.ekycRegisteredAt ? formatDateTime(group.holder.ekycRegisteredAt) : <NotSet />) },
+    { key: 'care', title: t('contracts.col.care'), width: 240, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.careInfo} /> },
+    { key: 'province', title: t('contracts.col.province'), width: 170, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.province} /> },
+    { key: 'unpaid', title: t('contracts.col.unpaid'), width: 180, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.unpaidPremiumVnd) },
+    { key: 'apl', title: t('contracts.col.apl'), width: 160, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.aplDebtVnd) },
   ])
+  // Decided 10/12/2026 (owner): the owner's page and, for whoever may change the client (CUS-6), its
+  // edit form, once per owner beside their merged cells; kept in view on the right on desktop
+  columns.push({
+    key: 'actions',
+    title: t('common.actions'),
+    width: 112,
+    align: 'center',
+    fixed: wide ? 'right' : undefined,
+    ...owner,
+    render: (_value, { group }) =>
+      group.holderClientId && (
+        <span className="inline-flex items-center gap-1">
+          <IconLink to={`/clients/${group.holderClientId}`} label={t('contracts.openClient')}>
+            <Eye className="size-4" aria-hidden />
+          </IconLink>
+          {group.canEdit && (
+            <IconButton label={t('contracts.editClient')} onClick={() => url.set({ editClient: group.holderClientId }, { push: true })}>
+              <Pencil className="size-4" aria-hidden />
+            </IconButton>
+          )}
+        </span>
+      ),
+  })
 
   return (
     <>
@@ -215,6 +266,7 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
           </>
         )}
       </Card>
+      <EditClientDialog id={url.get('editClient') || null} onClose={() => url.set({ editClient: null })} />
     </>
   )
 }

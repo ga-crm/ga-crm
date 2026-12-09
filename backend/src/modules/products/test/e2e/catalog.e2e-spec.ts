@@ -4,7 +4,10 @@ import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -163,15 +166,19 @@ describe('Product catalogue (e2e)', () => {
 
   it("decided 30/11/2026: a GA director edits the shared catalogue too, audited in their GA's log", async () => {
     expect(
-      (await save(head, [product('GD-01', 'Sản Phẩm Giám Đốc Thêm')]).expect(200))
-        .body,
+      (
+        await save(head, [product('GD-01', 'Sản Phẩm Giám Đốc Thêm')]).expect(
+          200,
+        )
+      ).body,
     ).toEqual({ inserted: 1, updated: 0, linked: 0 });
     await head
       .patch(`${API}/platform/products/GD-01`)
       .send({ active: false })
       .expect(204);
     // Every GA shares the catalogue, so the hidden product is gone for GA-2 too
-    const shown = (await head2.get(`${API}/products`).expect(200)).body.items as {
+    const shown = (await head2.get(`${API}/products`).expect(200)).body
+      .items as {
       productCode: string;
     }[];
     expect(shown.map((item) => item.productCode)).not.toContain('GD-01');

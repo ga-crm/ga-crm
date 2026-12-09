@@ -273,3 +273,67 @@ describe('planAgents without imports.agent_tree', () => {
     expect(plan.counts.rejected).toBe(1);
   });
 });
+
+describe('planAgents and agents removed from the tree (decided 09/12/2026)', () => {
+  const removed = (code: string, managerCode?: string) =>
+    agent(code, managerCode, { removed: true, status: 'Ngưng hoạt động' });
+
+  it('a row of a removed agent is skipped with a warning and never written', () => {
+    const plan = planAgents(
+      [row(2, '5', '1')],
+      tree(agent('1'), removed('5', '1')),
+      ADMIN,
+    );
+    expect(plan.writes).toEqual([]);
+    expect(plan.seen).toEqual([]);
+    expect(plan.counts).toMatchObject({ skipped: 1, warnings: 1, inserted: 0 });
+    expect(issueCodes(plan)).toEqual(['agent_removed']);
+  });
+
+  it('a removed manager is not created again and nobody goes back under them', () => {
+    const plan = planAgents(
+      [row(2, '7', '5'), row(3, '8', '5')],
+      tree(agent('1'), removed('5', '1'), agent('7', '1')),
+      ADMIN,
+    );
+    expect(plan.counts.managersCreated).toBe(0);
+    expect(plan.writes.map((write) => write.code)).toEqual(['8']);
+    // An agent already on the tree keeps their manager; a new one starts at the top
+    expect(plan.writes[0].values.managerCode).toBeUndefined();
+    expect(issueCodes(plan)).toEqual(['manager_removed', 'manager_removed']);
+  });
+});
+
+describe('planAgents and the GA director at the head of the tree (decided 09/12/2026)', () => {
+  const WITH_DIRECTOR: UploaderScope = { ...ADMIN, directorCode: '1' };
+
+  it('an agent on the tree keeps their manager when the row leaves it empty', () => {
+    const plan = planAgents(
+      [row(2, '5', null, { name: 'Tên mới' })],
+      tree(agent('1'), agent('5', '1')),
+      WITH_DIRECTOR,
+    );
+    expect(plan.writes).toHaveLength(1);
+    expect(plan.writes[0].values).toEqual({ name: 'Tên mới' });
+    expect(issueCodes(plan)).toEqual(['manager_missing_kept']);
+  });
+
+  it("the director's own row needs no manager, and keeps none", () => {
+    const plan = planAgents(
+      [row(2, '1', null, { rank: 'SUM' })],
+      tree(agent('1', undefined, { rank: 'SUM' })),
+      WITH_DIRECTOR,
+    );
+    expect(plan.issues).toEqual([]);
+  });
+
+  it('without the director on the tree, an empty Manager cell clears it as before', () => {
+    const plan = planAgents(
+      [row(2, '5')],
+      tree(agent('1'), agent('5', '1')),
+      ADMIN,
+    );
+    expect(plan.writes[0].cleared).toEqual(['managerCode']);
+    expect(plan.issues).toEqual([]);
+  });
+});

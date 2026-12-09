@@ -45,6 +45,7 @@ export type { ClientNameReader } from './pipeline/client-names.service.js';
 export { CreateLeadDto } from './pipeline/lead.dto.js';
 export { LeadCreateService } from './pipeline/lead-create.service.js';
 export { LeadDetailService } from './pipeline/lead-detail.service.js';
+export { LeadUpdateService } from './pipeline/lead-update.service.js';
 export { handoverHistory } from './pipeline/lead-handover.rules.js';
 export { LeadRemovalService } from './removal/lead-removal.service.js';
 export { CampaignStoreService } from './shared/campaign-store.service.js';

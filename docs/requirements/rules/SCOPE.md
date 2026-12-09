@@ -46,7 +46,7 @@ Chưa có trong code
 
 Nguồn: `requirement/03-quy-tac-chung.md:23`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/shared/client.entities.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/assignment/removed-agent-clients.queries.ts`, `backend/src/modules/clients/shared/client.entities.ts`
 
 - **SCOPE-5** Chủ sở hữu theo thực thể: lead → `assignedAgentCode`; hợp đồng → mọi đại lý hiện hành trong `policy.agents`; khách hàng → xem file 10, mục "Ai thấy, ai sở hữu" (tách **thấy** và **sở hữu**); hồ sơ YCBH / hoạt động Success → `agentCode`; việc cần làm → người được giao lead.
 

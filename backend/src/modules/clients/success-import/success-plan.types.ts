@@ -83,6 +83,8 @@ export interface ParsedProductRow {
   insuredName?: string;
   premiumVnd?: number;
   sumAssuredNote?: string;
+  /** Decided 09/12/2026: "Mã sản phẩm gốc", the code this one stands for; for the reviewer only. */
+  baseCode?: string;
   /** The policy as the product file repeats it: checked against the CRM, never written. */
   holderCode?: string;
   holderName?: string;
@@ -232,4 +234,20 @@ export interface SuccessPlan {
    * `imports/planning/success-planning.service.ts`.
    */
   adoptions: { clientCode: string; clientId: string }[];
+  /**
+   * Decided 09/12/2026 (confirmed 10/12/2026): the product codes the accepted product rows use, as
+   * the file names them. The commit compares them with the shared catalogue and queues the codes it
+   * lacks for the GA director or Admin; a code never blocks the file.
+   */
+  productCodes: ProductCodeSeen[];
+}
+
+/** A product code a file names, and the policies of the file that use it. */
+export interface ProductCodeSeen {
+  productCode: string;
+  productName?: string;
+  productType?: string;
+  productRole: string;
+  baseCode?: string;
+  policyNos: string[];
 }

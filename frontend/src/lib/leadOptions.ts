@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { hasRole } from '../auth/access'
+import { useMe } from '../auth/useMe'
 import { tDynamic } from '../i18n'
 import { queries } from './queries'
 import type { LeadOption, LeadOptionKind } from './types'
@@ -31,4 +33,10 @@ export function useLeadOptions(): LeadCatalogue {
       icon: (kind, value) => (byKey.get(`${kind}:${value}`) ?? byLabel.get(`${kind}:${value}`))?.icon ?? null,
     }
   }, [data])
+}
+
+/** Who keeps the GA's list of lost reasons (decided 10/12/2026): the GA director and Admin. */
+export function useKeepsLostReasons(): boolean {
+  const { data: me } = useMe()
+  return hasRole(me, 'GAD') || hasRole(me, 'ADMIN')
 }

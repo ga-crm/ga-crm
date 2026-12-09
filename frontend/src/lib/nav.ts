@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
+import { Activity, BarChart3, PackageSearch, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { hasPermission, hasRole, runsGa } from '../auth/access'
 import type { MessageKey } from '../i18n'
@@ -62,6 +62,8 @@ export const canManageProducts = (me: Me) => hasRole(me, 'PLATFORM_ADMIN')
  * screen of its own under "Thiết lập", apart from the Products page that sales read.
  */
 export const canEditProducts = (me: Me) => !!me.tenant && hasRole(me, 'GAD')
+/** Decided 09/12/2026: the GA director and Admin decide the product codes client files named. */
+export const canReviewProductCodes = (me: Me) => !!me.tenant && hasPermission(me, 'products.review')
 /** "Nhập sản phẩm": customers' products, or the types and codes of the catalogue (decided 09/12/2026). */
 export const canImportProducts = (me: Me) => canImport(me) || canEditProducts(me)
 
@@ -93,6 +95,8 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/permissions', label: 'nav.permissions', icon: ShieldCheck, group: 'nav.groupTeam', visible: runsGa, chunk: pages.permissions, prefetch: () => queries.permissions() },
   // Files coming in, one row per kind of data, and no two rows import the same data (decided 30/11/2026)
   { to: '/leads/import', label: 'nav.leadImport', icon: FileInput, group: 'nav.groupData', visible: canImportLeads, chunk: pages.leadImport },
+  // Decided 10/12/2026 (owner): the client, product and product type sheets of one workbook
+  { to: '/clients/import-all', label: 'nav.clientBookImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientBookImport },
   { to: '/clients/import', label: 'nav.clientImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientImport },
   { to: '/products/import', label: 'nav.productImport', icon: FileInput, group: 'nav.groupData', visible: canImportProducts, chunk: pages.productImport },
   { to: '/agents/import', label: 'nav.agentImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.agentImport },
@@ -104,6 +108,7 @@ export const NAV_ITEMS: NavItem[] = [
   // How the GA is set up
   { to: '/lead-sources', label: 'nav.leadSources', icon: Signpost, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.leadSources, prefetch: () => queries.leadOptions() },
   { to: '/catalog', label: 'nav.catalog', icon: ListChecks, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.catalog, prefetch: () => queries.leadOptions() },
+  { to: '/product-codes', label: 'nav.productCodes', icon: PackageSearch, group: 'nav.groupSetup', visible: canReviewProductCodes, chunk: pages.productCodes, prefetch: () => queries.productCodes('PENDING') },
   { to: '/product-catalog', label: 'nav.productCatalog', icon: PackagePlus, group: 'nav.groupSetup', visible: canEditProducts, chunk: pages.platformProducts, prefetch: queries.platformProducts },
   { to: '/ai', label: 'nav.ai', icon: Bot, group: 'nav.groupSetup', visible: (me) => !!me.tenant && hasPermission(me, 'ai.manage'), chunk: pages.aiAdmin, prefetch: () => queries.aiSettings() },
   { to: '/ga-settings', label: 'nav.settingsGa', icon: Settings2, group: 'nav.groupSetup', visible: (me) => hasRole(me, 'GAD'), chunk: pages.gaSettings, prefetch: () => queries.gaSettings() },

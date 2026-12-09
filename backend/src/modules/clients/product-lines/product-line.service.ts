@@ -16,7 +16,7 @@ import { productLinePolicy } from './product-line.view.js';
 /**
  * Decided 07/12/2026 (owner): the products page shows the products customers hold, matched with the
  * client list by policy number. Only policies the viewer sees (CUS-8); the holder's phone is masked
- * unless the viewer looks after them (PDP-3).
+ * unless the viewer looks after them or is the GA director (PDP-3, 09/12/2026).
  */
 @Injectable()
 export class ProductLinesService {
@@ -30,11 +30,7 @@ export class ProductLinesService {
   async usage(actor: Actor) {
     const scope = this.access.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => ({
-      items: await productUsage(
-        db,
-        scope,
-        await this.access.reach(actor, db),
-      ),
+      items: await productUsage(db, scope, await this.access.reach(actor, db)),
     }));
   }
 
@@ -84,6 +80,11 @@ export class ProductLinesService {
         },
         codeOf: (id: string | null) =>
           (id && holderById.get(id)?.successCode) || null,
+        // Decided 10/12/2026 (owner): the row's edit action, for whoever may change the holder (CUS-6)
+        canEdit: (id: string) => {
+          const holder = holderById.get(id);
+          return !!holder && this.access.mayEdit(actor, holder);
+        },
       };
       return {
         items: page.policies.flatMap(({ id, places }) => {

@@ -53,6 +53,7 @@ export const ErrorCode = {
   ClientAlreadyLinked: 'client_already_linked',
   /** LEAD-32: linking starts at PROPOSAL, or once the lead is won. */
   LeadNotLinkable: 'lead_not_linkable',
+  LeadAlreadyClient: 'lead_already_client',
   /** FAM-3 */
   SameClient: 'same_client',
   /** FAM-4 */
@@ -79,6 +80,16 @@ export const ErrorCode = {
   /** Decided 27/11/2026: an agent joining the tree needs a direct manager above them. */
   ManagerRequired: 'manager_required',
   AgentExists: 'agent_exists',
+  /** Decided 09/12/2026: the GA director's own agent, who receives the customers, is never removed. */
+  AgentIsDirector: 'agent_is_director',
+  /** Decided 09/12/2026: removing an agent needs the GA director on the tree to take their customers. */
+  DirectorNotOnTree: 'director_not_on_tree',
+  /** Decided 09/12/2026: nobody removes their own agent from the tree. */
+  CannotRemoveSelf: 'cannot_remove_self',
+  /** Decided 09/12/2026: an agent removed from the tree does not come back under their old code. */
+  AgentRemoved: 'agent_removed',
+  /** Decided 09/12/2026 (owner): the GA director heads the agent tree, so they have no manager. */
+  DirectorHeadsTree: 'director_heads_tree',
   /** An agent's end date (Ngày chấm dứt hoạt động) is before their start date. */
   EndBeforeStart: 'end_before_start',
   ImportNotOpen: 'import_not_open',

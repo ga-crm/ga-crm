@@ -33,3 +33,18 @@ export function otherActiveHeads(
     [scope.tenantId, actorId],
   );
 }
+
+/** Decided 09/12/2026: the accounts still in use under an agent code removed from the tree. */
+export function accountsUnderCode(
+  db: EntityManager,
+  scope: Scope,
+  agentCode: string,
+  lock = false,
+): Promise<{ id: string }[]> {
+  return rowsOf<{ id: string }>(
+    db,
+    `SELECT id FROM users WHERE tenant_id = $1 AND agent_code = $2 AND status IN ('ACTIVE', 'INVITED')
+      ${lock ? 'FOR UPDATE' : ''}`,
+    [scope.tenantId, agentCode],
+  );
+}

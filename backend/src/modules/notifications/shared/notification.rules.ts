@@ -24,6 +24,8 @@ export const NOTIFICATION_TYPES = [
   'TEAM_CONTACT',
   'TEAM_LEAD',
   'TEAM_CLIENT',
+  /** Decided 10/12/2026: a client file named product codes the catalogue lacks; one per import */
+  'PRODUCT_CODES_PENDING',
   'CLIENT_SIGNALS',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',

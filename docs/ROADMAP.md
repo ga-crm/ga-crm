@@ -25,7 +25,7 @@ Nhánh `feature/lead-client-excel`. Quyết định ở `docs/decisions.md` mụ
 
 | Lát | Nội dung | Trạng thái |
 |---|---|---|
-| 0 | Chỉ FC phụ trách thấy liên hệ của lead / khách (Giám đốc GA và Admin thấy che) | Xong |
+| 0 | Chỉ FC phụ trách thấy liên hệ của lead / khách (Admin thấy che; từ 09/12/2026 Giám đốc GA thấy hết, nhánh `feature/next`) | Xong |
 | 1 | Lead: mẫu 11 cột, bảng theo mẫu, lọc Nguồn SĐT, sửa Nguồn SĐT / Tiến độ tư vấn, tải về | Xong |
 | 2 | Khách: email, điện thoại nhà, địa chỉ, thông tin chăm sóc, D-Connect, hiện Mã Khách Hàng; file chỉ điền liên hệ khi trống | Xong |
 | 3 | Nhập thẳng file "Danh sách hợp đồng còn hiệu lực cá nhân" | Xong |
@@ -136,7 +136,7 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | Không xóa cứng người đã có dữ liệu (`user_has_history`) | Xong | USER-14, DATA-8 |
 | Ma trận phân quyền theo GA | Xong | Mục 4.2. Chưa có quyền mới `clients.assign`, `catalog.manage` |
 | Nhật ký kiểm toán: màn hình xem | Một phần | Chưa có xuất file |
-| Cây đại lý: nhập tay, nhập 01_Agents, phạm vi tuyến dưới | Xong | File 07 AGT, SCOPE-2. Chưa có xuất sơ đồ tổ chức, worker cho file 20.000 dòng, lưu file gốc. AGT-9 (ô chọn đại lý theo cây) đi cùng lát cắt 4 |
+| Cây đại lý: nhập tay, nhập 01_Agents, phạm vi tuyến dưới, sơ đồ tổ chức kéo thả, xóa đại lý (dữ liệu chuyển cho Giám đốc GA) | Xong | File 07 AGT, SCOPE-2. Sơ đồ kéo thả và xóa đại lý xong 09/12/2026 (nhánh `feature/next`), thay "xuất sơ đồ tổ chức" của AGT-8 (`decisions.md`). Chưa có worker cho file 20.000 dòng, lưu file gốc. AGT-9 (ô chọn đại lý theo cây) đi cùng lát cắt 4 |
 | Danh mục lead: Nhu cầu, Trạng thái hiện tại, Nguồn | Xong | OPT-1 đến 10, OPT-12, OPT-13 (24/11/2026: ai tạo lead cũng gõ được nguồn gốc mới; trên giao diện gọi là "Nguồn gốc", xem decisions), LEAD-14, LEAD-15, DATA-9, màn hình 16.8, API 17.5. OPT-11 (cột báo cáo) chờ R1 |
 | Cài đặt GA | Một phần | Mục 5.2, màn hình 16.16: hồ sơ, hạn liên hệ, ngưỡng liên hệ kịp thời, gói (chỉ xem), `409 stale_settings`. Còn danh sách phụ (chờ câu hỏi D), logo, lịch làm việc, giờ yên lặng |
 

@@ -83,7 +83,7 @@ export class LeadCreateService {
             .get()
             .requireCampaign(db, scope, dto.campaignId);
         if (manages && agentCode) {
-          const known = await this.agents.namesByCode(scope, [agentCode], db);
+          const known = await this.agents.onTree(scope, [agentCode], db);
           if (known.size === 0)
             throw new ApiException(
               HttpStatus.BAD_REQUEST,

@@ -10,6 +10,7 @@ import { AgentAccountsService } from '../shared/agent-accounts.service.js';
 import { AgentTreeService } from '../tree/agent-tree.service.js';
 import {
   agentExists,
+  agentRemoved,
   agentWithCode,
   hasAgentOfRank,
   insertAgent,
@@ -24,6 +25,19 @@ export class UserAgentService {
     private readonly agentTree: AgentTreeService,
     private readonly accounts: AgentAccountsService,
   ) {}
+
+  /**
+   * Decided 09/12/2026 (owner): a code of an agent removed from the tree is not given to an account
+   * again, by an invite, a change of code or bringing a disabled account back.
+   */
+  async assertNotRemoved(
+    scope: Scope,
+    agentCode: string | null | undefined,
+    db: EntityManager,
+  ): Promise<void> {
+    if (agentCode && (await agentRemoved(db, scope.tenantId, agentCode)))
+      throw new ApiException(HttpStatus.CONFLICT, ErrorCode.AgentRemoved);
+  }
 
   /**
    * Decided 26/11/2026: an account with an agent role (ROLE-2) whose code is not on the tree yet

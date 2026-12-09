@@ -1918,6 +1918,140 @@ Chủ dự án yêu cầu 09/12/2026: người nhận thông báo theo sơ đồ
 | Lead quá hạn của tuyến (`TEAM_OVERDUE`) | Trưởng ban, Trưởng nhóm nhận số lead quá hạn của **cả tuyến** theo cây, bấm vào mở báo cáo chuyển đổi 90 ngày | Từ 27/11/2026 số này chỉ còn đếm lead của chính họ, dù câu chữ ghi "Tuyến của bạn" |
 | Danh sách chi tiết của báo cáo hoạt động (R2, 26/11/2026) | **Giữ như hiện tại**: bấm vào một số, quản lý tuyến vẫn thấy tên khách trong hoạt động của tuyến, không thấy số điện thoại. Chủ dự án quyết định 09/12/2026 | Ngoại lệ của quyết định 27/11/2026, chỉ cho danh sách này; thông báo vẫn không có tên khách và không mở danh sách này |
 
+## 2026-12-09: Chỉ Giám đốc GA đứng đầu cây đại lý, mọi đại lý khác phải có quản lý (AGT-3, AGT-4, AGT-5)
+
+Chủ dự án yêu cầu 09/12/2026: "Bỏ phần thêm cấp cao nhất này. ADMIN và chủ GA có thể tạo account thêm đại lý. Theo mô hình cây tài khoản admin được tạo ở dưới Chủ GA. Admin có thể tạo cấp dưới của mình luôn. Nếu không có quản lý thì sẽ bị đứng đầu cây điều này là sai nghiệp vụ dạng đa cấp".
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Thêm đại lý, đổi quản lý | Form "Thêm đại lý" và hộp "Đổi quản lý" không còn lựa chọn "Không có quản lý (cấp cao nhất)"; ô Quản lý là bắt buộc. API cũng chặn (CLAUDE.md quy tắc 9): `POST /agents` không có `managerCode` trả 400 `manager_required`, `PATCH /agents/:code/manager` với `managerCode: null` trả 400 `manager_required`. Ngoại lệ duy nhất: đại lý của Giám đốc GA (mã đại lý trên tài khoản GAD), hoặc đại lý đầu tiên của một GA chưa có Giám đốc GA trên cây (để bắt đầu cây) | Cây là mô hình đa cấp, người không có quản lý sẽ thành gốc thứ hai |
+| Giám đốc GA | Đứng đầu cây, không có quản lý: đặt quản lý cho Giám đốc GA trả 409 `director_heads_tree` (mã lỗi mới). Khung chi tiết của Giám đốc GA chỉ còn "Sửa thông tin" (không có "Đổi quản lý", "Xóa khỏi cây"); sơ đồ vẫn cho kéo ô của Giám đốc GA để sắp xếp nhưng không thả lên người khác. `GET /agents/tree` trả thêm `directorCode` (chỉ khi Giám đốc GA nằm trong cây người xem thấy) | Sửa thông tin Giám đốc GA vẫn bình thường vì form sửa không có ô Quản lý |
+| Quyền | Admin và Giám đốc GA đã có `agents.edit_tree` mặc định (Admin giữ mọi quyền trừ cài đặt AI, quyết định 04/12/2026), không cần đổi. Tài khoản Admin vào cây dưới Giám đốc GA (quyết định 29/11/2026) và Admin thêm được đại lý dưới chính mình | |
+| Nhập file 01_Agents | Khi Giám đốc GA đã có trên cây, đại lý đã có trên cây mà dòng để trống ô Quản lý thì giữ quản lý hiện tại (cảnh báo `manager_missing_kept`), không còn bị xóa quản lý và thành gốc cây. Đại lý mới để trống Quản lý vẫn nhập như trước (tạm đứng đầu cây) cho đến khi chủ dự án trả lời câu hỏi M | Chưa chặn dòng mới vì file Success thật có thể có đại lý đầu nhánh để trống Quản lý mà không phải Giám đốc GA: bỏ qua dòng đó thì cả nhánh bên dưới thành gốc tạm, tệ hơn hiện nay. Mẫu tải về (test 28) và các file thử của test nhập cũng có dòng như vậy |
+
+## 2026-12-09: Sơ đồ tổ chức kéo thả và xóa đại lý khỏi cây (AGT-1, AGT-5, AGT-8, DATA-8)
+
+Chủ dự án yêu cầu 09/12/2026: "làm visual phần cây đại lý để người dùng hình dung được", "điều phối nhân viên chuyển đổi giữa phòng ban, xóa sửa nhân viên". Các điểm dưới là câu trả lời của chủ dự án cùng ngày.
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Sơ đồ | Màn hình "Cây đại lý" có thêm kiểu xem "Sơ đồ" (`?view=chart`): sơ đồ khối từ trên xuống, mỗi ô là một thẻ đại lý (chủ dự án chọn cùng ngày: vòng tròn chữ viết tắt tên, tên, dòng "cấp bậc · mã", chấm "Ngưng hoạt động" khi ngưng; số người trong nhóm là nút nhỏ giữa cạnh dưới, bấm để mở / đóng nhánh), bấm thẻ để xem chi tiết. Vẽ bằng **React Flow** (`@xyflow/react`, MIT) và xếp cây bằng `d3-hierarchy` (ISC), chủ dự án chọn cùng ngày vì sơ đồ HTML trước đó "cứng nhắc": kéo nền để di chuyển, cuộn / chụm hai ngón để phóng to thu nhỏ (cả điện thoại), nút "Xem toàn bộ sơ đồ", bản đồ thu nhỏ trong modal phóng to. Thay "xuất sơ đồ tổ chức" của AGT-8: xem ngay trên màn hình, không xuất file | Chủ dự án chọn "Sơ đồ khối, kéo thả" |
+| Phóng to | Nút "Phóng to" ở thanh công cụ (cả kiểu Cây và Sơ đồ) mở sơ đồ trong modal gần kín cửa sổ (`?zoom=1`, `Dialog size="full"`), kéo thả như trên trang. Chủ dự án chọn cùng ngày bố cục "Sơ đồ + khung chi tiết": một thanh công cụ duy nhất phía trên (tìm kiếm, mở / thu gọn tất cả, "Định dạng lại", thu nhỏ / mức phóng to / phóng to / xem toàn bộ), bản đồ thu nhỏ ở góc phải trên (ẩn dưới 1024 px), bấm vào một người thì thông tin hiện ở khung bên phải ngay trong modal, modal không đóng; sửa, đổi quản lý, xóa mở hộp thoại chồng lên modal. Trên điện thoại khung chi tiết nằm dưới sơ đồ và chỉ hiện khi đã chọn một người | Chủ dự án yêu cầu 09/12/2026: "Click phóng to hiển thị Modal lớn" |
+| Sắp xếp tự do | Chủ dự án quyết định cùng ngày: mọi người xem sơ đồ đều kéo được ô tới chỗ trống, cả nhánh đang mở của người đó đi theo; vị trí chỉ lưu ở trình duyệt đó (`localStorage`, `lib/chartPositions.ts`), không lưu lên máy chủ, không đổi dữ liệu. Nút "Định dạng lại" ở góc sơ đồ xóa vị trí đã kéo, mọi ô về chỗ theo cây, rồi canh lại để thấy toàn bộ sơ đồ (mức phóng to tối đa 100%, người đang chọn vẫn được chọn). Chủ dự án yêu cầu cùng ngày "ở định dạng lại sẽ đặt lại focus luôn" và báo "khi zoom nhỏ tôi đặt lại không được": nút nay luôn bấm được (trước đây bị tắt khi chưa kéo ô nào, nên chỉ thu nhỏ hay kéo khung thì không có đường về), và khung được tính thẳng từ bố cục cây, đặt ngay không chạy hiệu ứng (`fitView` của React Flow 13 chỉ xếp hàng chờ lần cập nhật ô kế tiếp, ô vừa trả về mất kích thước đã đo, hiệu ứng từ mức thu nhỏ có lúc dừng ở khung đầu). |
+| Chuyển phòng ban | Người có `agents.edit_tree` kéo một ô thả lên ô khác (cả trên điện thoại; khi đó nhánh về chỗ theo cây, dù xác nhận hay hủy): hỏi xác nhận rồi gọi API đổi quản lý (AGT-5, liên kết sửa tay được giữ qua các lần nhập). **Đi cùng cả nhóm**: cấp dưới đi theo người được chuyển. Không thả được lên chính mình, cấp dưới của mình hay quản lý hiện tại | Chủ dự án chọn "Đi cùng cả nhóm"; dùng lại API đã có |
+| Xóa đại lý | Nút "Xóa khỏi cây" (`DELETE /agents/:code`, quyền `agents.edit_tree`), xem trước bằng `GET /agents/:code/removal`. **Không xóa cứng** (AGT-1, DATA-8): đại lý bị ẩn khỏi cây, sơ đồ, danh sách chọn người (`agents.removed_at`, `removed_by`), chuyển "Ngưng hoạt động", ngày chấm dứt là hôm nay nếu còn trống; hồ sơ giữ để lịch sử và báo cáo cũ còn tên, số liệu | Chủ dự án chọn "Ẩn khỏi cây, giữ hồ sơ" |
+| Dữ liệu của người bị xóa | **Chuyển hết cho Giám đốc GA**: lead (kể cả lead trong thùng rác; có lịch sử, kiểm toán từng lead, thông báo cho Giám đốc), khách hàng (liên kết nhập tay / từ file), hợp đồng (người phục vụ, tỉ lệ: Giám đốc đã có trên hợp đồng thì cộng tỉ lệ), hồ sơ yêu cầu bảo hiểm, việc đang mở. Yêu cầu phân công đang chờ giao cho người này bị hủy. Hoạt động Success đã ghi giữ nguyên tên người làm | Chủ dự án: "Chuyển hết data khách hàng Lead cho Chủ GA đảm bảo dữ liệu được bảo toàn không mất"; hợp đồng chọn "Chuyển sang Giám đốc GA" |
+| Cấp dưới | Cấp dưới trực tiếp lên dưới quản lý của người bị xóa (người ở đỉnh cây thì cấp dưới lên đỉnh), liên kết đánh dấu sửa tay | Không ai bị treo khỏi cây |
+| Tài khoản | **Khóa** (DISABLED, xóa mật khẩu, MFA, phiên đăng nhập), kể cả lời mời chưa nhận; không mở lại được, không mời ai bằng mã này, không đổi mã của ai sang mã này (`agent_removed`) | Chủ dự án chọn "Khóa tài khoản" |
+| Không xóa được | Giám đốc GA (`agent_is_director`), chính mình (`cannot_remove_self`); GA chưa gắn mã đại lý cho Giám đốc thì chưa xóa được ai (`director_not_on_tree`). Đại lý GA khác: 404 (TEN-7) | Phải có người nhận dữ liệu |
+| Nhập file sau đó | File đại lý có dòng của người đã xóa: bỏ qua dòng, cảnh báo `agent_removed`; cột Quản lý ghi người đã xóa: giữ quản lý hiện tại, cảnh báo `manager_removed`; không tạo lại người đã xóa từ cột Quản lý. Trong file Success, mã của người đã xóa coi như không có trên cây | Chủ dự án chọn "Không tạo lại, báo cảnh báo" |
+| Cả thao tác | Một giao dịch; kiểm toán `DELETE agent` kèm số bản ghi đã chuyển, `ASSIGN` cho lead và khách, `UPDATE user` cho tài khoản | AUD-3 |
+
+## 2026-12-10: Cột "Thao tác" bằng icon ở các bảng danh sách
+
+Chủ dự án muốn mỗi bảng có cột "Thao tác" căn giữa, dùng icon thay chữ: mắt để xem, bút để sửa (tên hiện khi rê chuột). Đã áp dụng cho Danh sách lead (mắt mở khung chi tiết, bút mở modal trạng thái), Danh sách khách hàng theo hợp đồng, Chiến dịch (bút mở form sửa, cần quyền quản lý chiến dịch, CMP-5), Danh mục sản phẩm (bút mở form sửa, chỉ Giám đốc GA) và Sản phẩm của khách (mắt mở hợp đồng trên trang khách, bút mở form sửa hợp đồng). Bút chỉ hiện với người được sửa: API sản phẩm của khách trả thêm `canEdit` theo CUS-6, như danh sách hợp đồng. Nền phía sau mọi modal giờ mờ nhẹ.
+
+## 2026-12-10: Thanh cuộn chỉ hiện khi đang cuộn
+
+Chủ dự án muốn thanh cuộn mỏng, nhẹ và chỉ hiện khi cuộn. Toàn app: thanh cuộn rộng 6 px, ẩn khi đứng yên, hiện trong lúc một khung đang cuộn và thêm 0,9 giây sau đó (`frontend/src/lib/scrollbars.ts` gắn `data-scrolling` lên khung đang cuộn, `index.css` tô thanh theo thuộc tính này), và hiện khi trỏ chuột vào chính thanh. Bảng (Ant Design) vẫn hiện thanh khi rê chuột lên bảng, để người dùng biết bảng cuộn ngang được.
+
+## 2026-12-10: "Đã chốt" chuyển lead thành khách hàng; lý do chốt xịt chỉ chọn trong danh mục
+
+Chủ dự án quyết hai điều, khác đặc tả LEAD-11 và OPT (lý do chốt xịt trước đây gõ tự do được):
+
+| Mục | Quyết định | Cách làm |
+|---|---|---|
+| "Đã chốt" | Không nhập số hồ sơ / số hợp đồng ở ô trạng thái nữa. Chọn "Đã chốt" thì nhân viên điền các trường bắt buộc của khách hàng (MAN-2: mã hợp đồng, vai trò, mã khách hàng với bên mua bảo hiểm, họ tên), đã điền sẵn từ lead; khi lưu, lead chuyển sang khách hàng | `POST /leads/{id}/convert` (`clients/lead-link/lead-convert.service.ts`): một giao dịch đặt lead `WON` với số hợp đồng (LEAD-11 vẫn đúng vì số hợp đồng có trong form), thêm khách trên hợp đồng đó cho người phụ trách lead (MAN-1 đến MAN-3) và liên kết lead với khách (LEAD-32, CUS-4). Một bước lỗi thì không bước nào được lưu. Lead đã là khách hàng thì `409 lead_already_client`. Giao diện: modal "Sửa" ở danh sách lead và khung trạng thái ở trang lead mở `LeadConvertDialog` (`?convert=<id lead>`), lưu xong mở trang khách hàng. Lead vẫn ở danh sách lead với "Đã chốt" và giai đoạn "Đã nộp HSYCBH" |
+| Kanban | Kéo sang "Đã nộp HSYCBH" vẫn cần số hồ sơ hoặc số hợp đồng như LEAD-19 | Chưa đổi; hỏi chủ dự án nếu muốn kéo thả cũng chuyển thành khách hàng |
+| Lý do chốt xịt | Nhân viên chỉ chọn lý do trong danh mục, không gõ lý do mới. Chỉ Giám đốc GA và Admin thêm, sửa lý do (Danh mục > Lý do chốt xịt; trước đây Admin chỉ xem danh mục) | API trả `400 unknown_option` khi lý do không có trong danh mục (trừ lý do lead đang mang). GA chưa có lý do nào thì chưa đánh dấu Chốt xịt được: Giám đốc GA hoặc Admin cần thêm lý do trước. File nhập không bị kiểm tra này |
+
+## 2026-12-10: Định nghĩa lại các "trạng thái" của lead, nút sửa ở từng dòng
+
+Danh sách lead có bốn thứ cùng gọi là "trạng thái", dễ lẫn. Chủ dự án chọn giữ ba trường và đặt tên rõ:
+
+| Tên mới | Trường | Nghĩa |
+|---|---|---|
+| Nhu cầu (trước: "Tình trạng TVV") | `interest` | Khách muốn gì sau cuộc gọi: Chưa nghe máy, Chưa xác định, Không quan tâm, Quan tâm nhân thọ, Quan tâm thẻ rời |
+| Kết quả chăm sóc (trước: "Trạng thái hiện tại TVV", "Trạng thái") | `care_status` | Nhân viên chăm sóc khách tới đâu: Đang chăm sóc, Đã chốt (cần số HSYCBH hoặc số HĐ, LEAD-11), Chốt xịt (cần lý do), Không quan tâm |
+| Giai đoạn | `stage` | Bước bán hàng, là cột Kanban; tự đổi theo hai trường trên (LEAD-19, OPT-7) |
+| Cần chú ý (trước: cột "Trạng thái") | tín hiệu | Nhãn hệ thống: Quá hạn, Mới giao, Góp ý mới, Tự khai thác, Đang hỗ trợ; không sửa tay |
+
+File tải về và file nhập vẫn dùng tên cột của file khách hàng. Bảng lead có thêm cột "Thao tác" ở cuối (cố định bên phải trên màn hình rộng): nút bút mở modal sửa Nhu cầu và Kết quả chăm sóc (`frontend/src/components/LeadStatusDialog.tsx`, `?status=<id lead>`), cùng quy tắc với khung trạng thái ở trang lead; ô lý do và số hồ sơ / hợp đồng luôn hiện, chỉ mở khi cần, để modal không đổi chiều cao. Tab "Theo nhân viên" chuyển lên ngay sau "Tất cả".
+
+## 2026-12-10: Thêm cột làm việc ở tab "Theo nhân viên" của Danh sách lead
+
+Chủ dự án muốn thấy nhân viên đã liên hệ, đã báo cáo lead tới đâu. Bảng thêm 6 cột, khung chi tiết hiện cùng các số đó, và mỗi khách hàng hiện thêm lần liên hệ gần nhất, trạng thái hiện tại TVV và tiến độ tư vấn TVV.
+
+| Cột | Cách đếm |
+|---|---|
+| Mới tháng này | Lead có ngày nhận lead (LEAD-5) từ ngày 1 của tháng hiện tại, giờ Việt Nam |
+| Tiềm năng | Lead còn mở (chưa phát hành, chưa thất bại) có tình trạng TVV là giá trị được đánh dấu "cơ hội" trong danh mục của GA (mặc định: Quan tâm nhân thọ, Quan tâm thẻ rời) |
+| Đã liên hệ / Chưa liên hệ | Lead đã có lần liên hệ đầu tiên (ghi tương tác hoặc phân loại tình trạng TVV) / phần còn lại của tổng |
+| Đã báo cáo / Chưa báo cáo | Lead đã có tình trạng TVV, trạng thái hiện tại TVV hoặc tiến độ tư vấn TVV / phần còn lại của tổng |
+
+Cách hiểu "tiềm năng" và "báo cáo" là do nhóm phát triển chọn khi chủ dự án chưa định nghĩa; đổi được nếu chủ dự án muốn khác (ví dụ tính theo số lần liên hệ).
+
+## 2026-12-10: File khách hàng 3 sheet (Khách hàng, Sản phẩm, Loại sản phẩm) theo kịch bản 09/12, mã sản phẩm mới chờ duyệt
+
+Chủ dự án gửi file "Danh sach hop dong CRM co ma san pham - update 0912.xlsx" và chốt ngày 10/12/2026: **một hợp đồng mang một mã sản phẩm, một sản phẩm có nhiều sản phẩm con**. Cùng ngày, chủ dự án thấy bản dựng đầu tiên "đi hơi sai" và yêu cầu làm lại đúng kịch bản đã chốt ngày 09/12/2026 (bản dựng cũ chưa commit ở nhánh `feature/lead-client-excel`, màn `/clients/import-book`). Chủ dự án chọn: dùng hàng chờ duyệt, đổi file khách hàng sang 30 cột, giữ tên mục "Nhập tất cả thông tin khách hàng".
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Mục "Nhập tất cả thông tin khách hàng" | Trang `/clients/import-all` (menu Dữ liệu, quyền `imports.upload`) đọc cả 3 sheet theo tiêu đề cột, không theo tên sheet (`lib/clientBookFile.ts`), rồi gửi Khách hàng + Sản phẩm trong **một** lần nhập (02_Clients, 03_Policies, 04_Policy_Products), chỉ ghi khi bấm "Xác nhận ghi" (IMP-3). File không sửa danh mục sản phẩm | Thay bản 10/12 đầu tiên, trong đó Giám đốc GA nạp thẳng sheet Loại sản phẩm vào danh mục và dòng sản phẩm nhận mã theo loại + tên |
+| Khóa nối | Sản phẩm → Khách hàng bằng Số HĐBH, mỗi dòng nhận ra theo Số HĐBH + STT SP; Sản phẩm → Loại sản phẩm bằng **Mã sản phẩm**. Dòng có mã thì mang đúng mã của file (`codeOf` trong `product-file-plan.rules.ts`); dòng không có mã vẫn được nhận ra theo loại + tên như quyết định 09/12/2026. Tên hoặc loại trống ở sheet Sản phẩm lấy từ dòng cùng mã ở sheet Loại sản phẩm | Cột "Mã sản phẩm" của file Nhập sản phẩm (nếu có) cũng được đọc như vậy |
+| Mã chưa có không chặn file | Mã danh mục chưa có (NEW), hoặc có nhưng file ghi khác tên, loại, vai trò (DIFFERENT), vào hàng "Mã sản phẩm chờ duyệt" của GA khi lần nhập được ghi (bảng `product_code_requests`, migration `1767456000000-product-code-review`, module `products/code-requests/`, trang `/product-codes` ở menu Thiết lập, thông báo `PRODUCT_CODES_PENDING` cho Giám đốc GA và Quản trị viên, trừ người nhập). Quyền mới `products.review`: Giám đốc GA và Quản trị viên có sẵn, không vai trò nào khác được cấp | Hợp đồng đã nhập giữ mã trong file. Danh mục dùng chung: mã một GA đã thêm thì không còn chờ ở GA khác |
+| Duyệt một mã | Thêm: vào danh mục chung ở trạng thái Nháp, tên và vai trò theo file (sửa được). Gộp: thành mã phụ của một mã có sẵn (`products.alias_of`), ẩn khi chọn sản phẩm mới. Bỏ qua: danh mục giữ nguyên (cách duy nhất cho DIFFERENT). Có kiểm toán; "Mã sản phẩm gốc" ở sheet Loại sản phẩm chỉ là gợi ý cho người duyệt | Mã thế hệ mới (BHC-ATSH1 bên cạnh BHC-ATSH) do người duyệt quyết định gộp hay thêm, không đoán |
+| File khách hàng 30 cột | Sheet Khách hàng và file danh sách hợp đồng 1 sheet (mẫu, Tải về, bảng "Theo hợp đồng") dùng đúng 30 cột của file thật, theo thứ tự của file: bỏ "Tuổi", thêm Giới Tính, Email, Địa Chỉ, Tổng HĐ còn / mất hiệu lực, Thời gian đăng nhập D-Connect gần nhất, Lịch sử chăm sóc. File 24 và 28 cột cũ vẫn tải lên được | Thay layout 24 cột ngày 07/12/2026. Email, Địa Chỉ, Lịch sử chăm sóc che như SĐT (`seesPhoneOf`, CLAUDE.md quy tắc 3). Nhãn cột "Người được BH chính" nay là "NĐBH chính" như file, ở cả form thêm hợp đồng |
+| File mẫu | `GET /clients/contracts/book-template.xlsx`: Khách hàng (30 cột), Sản phẩm (10 cột như file thật), Loại sản phẩm (Mã, Loại, Tên, Mã sản phẩm gốc), Hướng dẫn; dữ liệu giả, danh sách chọn loại sản phẩm | Đã thử ngày 10/12/2026 với file của khách: 85 khách, 89 hợp đồng, 427 sản phẩm, 55 mã, không từ chối, không cảnh báo (mọi dòng "Không đổi", lần nhập thử đã hủy) |
+| Xem trước file | Nút "Xem dạng bảng tính" ở trang này mở file (giữ trên trình duyệt như màn Nhập khách hàng) với một tab cho mỗi sheet: Khách hàng, Sản phẩm, Loại sản phẩm (`bookSheets` trong `lib/clientBookFile.ts`, `?view=` trong `ImportSheetPage.tsx`, `?from=all` để nút quay lại về đúng trang). Sau "Kiểm tra file", lỗi được đánh dấu trên đúng sheet của nó. Nút "Xem các cột" (`TemplatePreview`) cạnh "Tải file mẫu" liệt kê cột của từng sheet trong file mẫu, kèm giá trị ví dụ | Chủ dự án yêu cầu 10/12/2026 "làm phần preview file" và "preview các cột" |
+| Ba sheet, ba màn | Màn Nhập khách hàng và Nhập sản phẩm vẫn tự chọn sheet của mình trong file 3 sheet (`insurerFile`, `findProductSheet`); tab Nhập loại sản phẩm vẫn để Giám đốc GA nạp danh mục trực tiếp | |
+| Mã sản phẩm của hợp đồng | Là mã của dòng "BẢO HIỂM CHÍNH". Các dòng SONG HÀNH BẢO VỆ, BẢO HIỂM BỔ SUNG là sản phẩm con | Một sản phẩm chính có thể mua nhiều lần trên một hợp đồng với số tiền khác nhau (chủ dự án xác nhận 10/12/2026, ví dụ hợp đồng 003232524: hai dòng BHC-ATHTTD 700 triệu và 50 triệu): mỗi dòng là một dòng "Chính" riêng, nhận ra theo STT SP (test `product-file-plan.spec.ts`, `code-requests.e2e-spec.ts`) |
+
+## 2026-12-10: Trợ lý AI không nhận địa chỉ nhà trong văn bản tự do (AI-19, PDP-7)
+
+Đặc tả AI-19 liệt kê tên, số hợp đồng, email, số điện thoại, dãy số dài và câu về sức khỏe, nhưng không nói địa chỉ; đầu file bộ ẩn danh lại ghi là có xóa địa chỉ mà code chưa làm. Chủ dự án chọn sửa ngày 10/12/2026, theo CLAUDE.md quy tắc 5 (AI không bao giờ nhận danh tính thật): địa chỉ nhà chỉ ra đúng một người như số điện thoại.
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Cái bị ẩn | Trong câu hỏi, ghi chú, góp ý và lịch sử hội thoại gửi cho AI: số nhà kèm tên đường, đường / phố / ngõ / ngách / hẻm / kiệt, phường / xã / thị trấn / thôn / xóm / ấp / tổ / khu phố, chung cư / tòa nhà / căn hộ / block / lô, cùng quận và tỉnh viết tiếp trong cùng địa chỉ, thành `[địa chỉ]` | Chạy sau tên, email, số điện thoại, dãy số dài (`blankAddresses` trong `ai/privacy/address.rules.ts`, gọi cuối `Pseudonymizer.scrub`) |
+| Cái được giữ | Quận, huyện, tỉnh, thành phố đứng một mình ("khách ở quận 7", "sống ở Hà Nội"); ngày, số tiền, tuổi; từ thường trùng từ địa chỉ ("trên đường đi", "tổ chức", "căn bản") | Không chỉ ra nhà ai mà nhân viên cần để hẹn gặp; tỉnh của lead vốn đã gửi cho AI |
+| Giới hạn | Nhận diện bằng mẫu chữ, nghiêng về ẩn thừa: một tên riêng viết hoa ngay sau địa chỉ có thể bị ẩn theo. Địa chỉ viết không theo mẫu (không số nhà, không từ khóa) như "nhà gần chợ Bến Thành" không nhận ra, giống AI-21 với tên lạ | Test `ai/test/unit/address.spec.ts` có cả câu phải ẩn và câu phải giữ |
+
+## 2026-12-09: Tab "Theo nhân viên" ở Danh sách lead: tổng quan lead của từng nhân viên
+
+Chủ dự án yêu cầu 09/12/2026: một bảng tổng quan lead của nhân viên, bấm vào thấy khách hàng nhân viên đó đang có. Chủ dự án chọn: chỉ người quản lý lead xem, chi tiết hiện ở khung bên phải.
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Ai xem | Chỉ người có quyền `leads.manage` (Giám đốc GA, Admin): tab chỉ hiện với họ, API `GET /leads/by-agent` trả 403 cho người khác, kể cả quản lý tuyến | Họ vốn đã thấy mọi lead của GA (LEAD-6), nên không mở thêm dữ liệu cho ai; quản lý tuyến vẫn không mở khách của tuyến (27/11/2026) |
+| Bảng | Mỗi đại lý đang làm việc một dòng (cả người chưa có lead), thêm dòng "Chưa phân công" ở đầu, rồi theo số lead giảm dần: Tổng, Đang chăm sóc (chưa phát hành, chưa thất bại), Phát hành, Thất bại, Quá hạn (LEAD-29), Chưa xem (nhân viên chưa mở lead được giao). Đại lý đã ngưng mà còn giữ lead vẫn có dòng, gắn nhãn "Ngưng hoạt động" | Tổng các dòng bằng số ở tab "Tất cả"; thấy ngay ai đang ôm nhiều lead, ai chưa có việc |
+| Khung chi tiết | Bấm một dòng: số lead theo từng giai đoạn, rồi danh sách khách đang phụ trách (tên, SĐT, giai đoạn, mức quan tâm, ngày cập nhật), 20 khách một trang; bấm tên mở trang lead. "Mở trong danh sách" chuyển sang tab "Tất cả" lọc sẵn theo nhân viên đó | Danh sách khách lấy từ API danh sách lead có sẵn, nên SĐT che đúng quy tắc PDP-3 (Giám đốc GA thấy, Admin thấy dạng che) |
+| Trạng thái trong URL | `?tab=byAgent&agent=<mã>` (`NONE` cho lead chưa giao), trang khách `agentPage` | Tải lại trang vẫn ở đúng nhân viên |
+
+## 2026-12-09: Góp ý của lead nằm trong tab "Thông tin", không còn tab riêng
+
+Chủ dự án yêu cầu 09/12/2026, để Giám đốc GA nhận xét khách hàng và nhân viên thấy ngay khi mở lead. Thay quyết định "CMT-1 trong tab riêng".
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Chỗ hiện | Khung "Góp ý" ở đầu cột phải của tab "Thông tin", trên "Cập nhật trạng thái"; trên điện thoại nằm sau khung thông tin lead | Ở cuối khung thông tin (dài) thì màn hình 1280 px không thấy, nhân viên dễ bỏ qua |
+| Ai viết, ai thấy | Không đổi: mọi người xem được lead viết góp ý, không @nhắc tên (29/11/2026); người được giao nhận thông báo | Chỉ là chuyển chỗ trên giao diện, API không đổi |
+| Link cũ | Thông báo góp ý vẫn mở `?tab=comments` (cả thông báo đã gửi trước đó): trang mở tab "Thông tin" và cuộn tới khung góp ý | Không phải sửa thông báo đã lưu |
+
+## 2026-12-09: Giám đốc GA thấy thông tin liên lạc của mọi khách trong GA (đổi PDP-3)
+
+Chủ dự án quyết định 09/12/2026, để Giám đốc GA dễ kiểm soát việc tư vấn của nhân viên. Thay một phần quyết định 03/12/2026 ("không ai thấy số của khách người khác, kể cả Giám đốc GA và Quản trị viên") và 04/12/2026 (xung đột số, tìm theo số khi gợi ý liên kết).
+
+| Mục | Quyết định | Lý do / hệ quả |
+|---|---|---|
+| Ai | Chỉ Giám đốc GA (vai trò GAD). Quản trị viên, Trưởng ban, Trưởng nhóm, người hỗ trợ và FC khác vẫn bị che như cũ | Chủ dự án chọn; quản lý tuyến vẫn không thấy khách của tuyến (27/11/2026) |
+| Thấy gì | Mọi thông tin liên lạc: số điện thoại, email, điện thoại nhà, địa chỉ, và ghi chú chăm sóc của khách hàng | Cùng một nhóm dữ liệu với quyết định 03/12 và 06/12/2026 |
+| Khách nào | Mọi lead và khách hàng của GA, kể cả lead chưa giao | Giám đốc GA là người chia lead |
+| Ở đâu | Danh sách, chi tiết, lịch sử, thùng rác, file tải về, danh sách hợp đồng và sản phẩm, xem địa chỉ hợp đồng, lỗi của lần nhập file lead, báo trùng số khi thêm lead (có link tới lead), tìm theo số ở danh sách lead, khách hàng và gợi ý liên kết | "Ở mọi chỗ" theo câu trả lời của chủ dự án |
+| Sửa | Giám đốc GA vốn sửa được khách hàng; nay ô liên lạc không còn bị khóa với Giám đốc GA. Lead vẫn chỉ người được giao sửa (LEAD-7) | Ô liên lạc chỉ khóa khi giá trị bị che |
+| Trợ lý AI | Trợ lý AI của Giám đốc GA đọc được ghi chú chăm sóc như FC phụ trách: tên và số vẫn được ẩn trước khi gửi, câu về sức khỏe bị bỏ | Quy tắc 5 của CLAUDE.md không đổi: AI không nhận danh tính thật |
+| Kiểm toán | Không đổi: xem khách, tải file, xem địa chỉ hợp đồng vẫn ghi kiểm toán | |
+
 ## 2026-12-09: Hai nguồn khách "KH hội thảo" và "KH thị trường" có sẵn ở mọi GA
 
 Chủ dự án yêu cầu 09/12/2026. Thay dòng "GA mới: danh sách nguồn gốc trống" ngày 29/11/2026.

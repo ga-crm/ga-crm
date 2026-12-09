@@ -9,15 +9,16 @@ import { ProductTypeImport } from '../components/ProductFileImport'
 import { Alert, Button, Container, Notice, PageHeader, LinkButton, TabBar } from '../components/ui'
 import { TemplatePreview } from '../components/TemplatePreview'
 import { t } from '../i18n'
-import { api, errorMessage } from '../lib/api'
+import { errorMessage } from '../lib/api'
+import { sendImport } from '../lib/sendImport'
 import { canEditProducts, canImport } from '../lib/nav'
 import { keys } from '../lib/queries'
 import { dropOldStaged, linkImport, stageFile, stagedFile } from '../lib/stagedFiles'
 import { useUrlState } from '../lib/useUrlState'
 import { readClientListFile, readContractFile, readProductFile } from '../lib/contractFile'
 import type { ContractFile } from '../lib/contractFile'
-import { parseWorkbook, pickCells, readWorkbook } from '../lib/spreadsheet'
-import type { ImportPlan, ImportScope } from '../lib/types'
+import { parseWorkbook, readWorkbook } from '../lib/spreadsheet'
+import type { ImportScope } from '../lib/types'
 
 /**
  * Decided 30/11/2026: each "Dữ liệu" screen does one job and no two import the same data: leads (their
@@ -46,10 +47,19 @@ const SCOPES: Record<
 }
 /** Every sheet of a Success workbook that some screen imports. */
 const SUCCESS_SHEETS = Object.values(SCOPES).flatMap((config) => config.sheets.map((name) => name.toLowerCase()))
-const MAX_SHEETS = 30 // CreateImportDto
-const CHUNK_SIZE = 500 // Section 17.10
 const MAX_FILE_BYTES = 25 * 1024 * 1024
 
+
+/**
+ * The insurer's file in a workbook. Decided 10/12/2026 (owner): one workbook may hold the client,
+ * product and product type sheets together, so each screen reads its own sheet first; the other kind
+ * still answers, so a file sent to the wrong screen is pointed at the right one.
+ */
+function insurerFile(sheets: ReturnType<typeof readWorkbook>, forProducts: boolean, owner?: string | null) {
+  return forProducts
+    ? (readProductFile(sheets) ?? readContractFile(sheets, owner) ?? readClientListFile(sheets))
+    : (readContractFile(sheets, owner) ?? readClientListFile(sheets) ?? readProductFile(sheets))
+}
 
 /** IMP-3: plan, send in chunks, check. Nothing is written until the next screen confirms it. */
 export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The tab row of a screen with more than one file. */ tabs?: ReactNode }) {
@@ -141,7 +151,7 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
         .then((data) => {
           const sheets = readWorkbook(data)
           // Decided 07/12/2026: the insurer's client list as well
-          setContract(readProductFile(sheets) ?? readContractFile(sheets) ?? readClientListFile(sheets))
+          setContract(insurerFile(sheets, forProducts))
         })
         .catch(() => setContract(null))
   }
@@ -150,7 +160,6 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
     if (!file) return
     setError(null)
     setProgress({ done: 0, total: 0 })
-    let importId: string | null = null
     try {
       let sheets
       // Decided 03/12/2026: a contract list is one agent's file; the API checks its splits as such
@@ -163,7 +172,7 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
         const book = scope === 'CLIENTS' ? readWorkbook(data) : null
         // Decided 07/12/2026: the insurer's client list goes in as the 02_Clients it holds
         // and the product file as the 04_Policy_Products it holds
-        const found = book ? (readProductFile(book) ?? readContractFile(book, me?.user.agentCode) ?? readClientListFile(book)) : null
+        const found = book ? insurerFile(book, forProducts, me?.user.agentCode) : null
         agentFile = found && found.kind !== 'contracts' ? undefined : (me?.user.agentCode ?? found?.agentCode) || undefined
         contractFile = !!found
         // Each kind of file has its own screen (decided 30/11/2026); a Success workbook goes in with the clients
@@ -186,50 +195,24 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
         setProgress(null)
         return
       }
-      sheets = sheets.filter((sheet) => SUCCESS_SHEETS.includes(nameOf(sheet))).slice(0, MAX_SHEETS)
-
-      const plan = await api.post<ImportPlan>('/imports', {
+      sheets = sheets.filter((sheet) => SUCCESS_SHEETS.includes(nameOf(sheet)))
+      const id = await sendImport({
         fileName: file.name,
-        kind: 'SUCCESS',
         scope,
         agentFile,
-        sheets: sheets.map(({ name, headers }) => ({ name, headers })),
+        sheets,
+        // The spreadsheet view of this file can then show what the check refuses (decided 06/12/2026)
+        onPlanned: async (plan) => {
+          const key = contractFile ? await keepFile(file) : null
+          if (key) await linkImport(key, plan.id)
+        },
+        onProgress: (done, total) => setProgress({ done, total }),
       })
-      importId = plan.id
-      // The spreadsheet view of this file can then show what the check refuses (decided 06/12/2026)
-      if (contractFile) {
-        const key = await keepFile(file)
-        if (key) await linkImport(key, plan.id)
-      }
-
-      const work = plan.sheets
-        .filter((sheet) => sheet.status === 'READY')
-        .flatMap((sheet) => {
-          const source = sheets.find((candidate) => candidate.name.trim().toLowerCase() === sheet.name.toLowerCase())
-          // A row with data only in columns outside the template has nothing to send
-          const rows = (source?.rows ?? []).map((row) => ({ r: row.r, c: pickCells(row, sheet.present) })).filter((row) => row.c.some((cell) => cell !== null))
-          const chunks = []
-          for (let start = 0; start < rows.length; start += CHUNK_SIZE) chunks.push({ sheet: sheet.name, rows: rows.slice(start, start + CHUNK_SIZE) })
-          return chunks
-        })
-
-      const total = work.reduce((sum, chunk) => sum + chunk.rows.length, 0)
-      let done = 0
-      setProgress({ done, total })
-      for (const chunk of work) {
-        await api.post(`/imports/${plan.id}/rows`, chunk)
-        done += chunk.rows.length
-        setProgress({ done, total })
-      }
-
-      await api.post(`/imports/${plan.id}/validate`)
       await queryClient.invalidateQueries({ queryKey: keys.imports })
-      navigate(`/imports/${plan.id}`, { replace: true })
+      navigate(`/imports/${id}`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
       setProgress(null)
-      // Half-sent rows must not wait around as an open import
-      if (importId) await api.post(`/imports/${importId}/cancel`).catch(() => undefined)
     }
   }
 

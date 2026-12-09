@@ -26,6 +26,14 @@ export interface AgentNode {
   userId: string | null
 }
 
+/** Decided 09/12/2026: what removing an agent from the tree would move, for the confirmation. */
+export interface AgentRemovalPreview {
+  director: { agentCode: string; name: string | null }
+  manager: { agentCode: string; name: string | null } | null
+  reports: number
+  counts: Partial<Record<'leads' | 'clients' | 'policies' | 'tasks' | 'requests' | 'accounts', number>>
+}
+
 export interface AgentDetail extends Omit<AgentNode, 'userId'> {
   managerName: string | null
   managerFixed: boolean
@@ -94,6 +102,23 @@ export interface LeadRow {
   overdue: boolean
   /** Decided 26/11/2026: the viewer sees this lead only because they support it; its phone is masked. */
   supporting: boolean
+}
+
+/** Decided 09/12/2026 (owner): one row of the lead overview by agent; `agentCode` null for unassigned leads. */
+export interface AgentLeadOverview {
+  agentCode: string | null
+  name: string | null
+  rank: string | null
+  working: boolean
+  total: number
+  stages: Record<LeadStage, number>
+  overdue: number
+  unseen: number
+  /** Decided 10/12/2026 (owner): see LeadAgentOverviewService. */
+  newThisMonth: number
+  potential: number
+  contacted: number
+  reported: number
 }
 
 export interface LeadCounts {
@@ -624,6 +649,8 @@ export interface ContractGroup {
   /** Null when the viewer has no client record to open for the policy owner. */
   holderClientId: string | null
   holderName: string | null
+  /** CUS-6: whether the viewer may change the client (decided 10/12/2026: the list's "Sửa"). */
+  canEdit: boolean
   /** How many of the listed policies the owner holds. */
   policyCount: number
   holder: ContractHolder | null
@@ -792,6 +819,8 @@ export interface ProductLinePolicy {
   policyStatus: string | null
   /** Null when the viewer may not open the holder. */
   holderClientId: string | null
+  /** CUS-6: the viewer may change the holder, and so the policy. */
+  canEdit: boolean
   holderName: string | null
   holderCode: string | null
   /** PDP-3: masked unless the viewer looks after the holder. */
@@ -1327,4 +1356,30 @@ export interface AiAutomations {
   newLead: boolean
   care: boolean
   weekly: boolean
+}
+
+/** Decided 09/12/2026: a product code a client file named, waiting for the GA director or Admin. */
+export type ProductCodeStatus = 'PENDING' | 'ADDED' | 'MERGED' | 'SKIPPED'
+
+export interface ProductCodeRequest {
+  id: string
+  productCode: string
+  /** NEW: the catalogue lacks the code. DIFFERENT: it has it under another name, type or role. */
+  requestType: 'NEW' | 'DIFFERENT'
+  productName: string | null
+  productType: string | null
+  productRole: string | null
+  baseCode: string | null
+  baseName: string | null
+  catalogueName: string | null
+  catalogueType: string | null
+  catalogueRole: string | null
+  policyCount: number
+  firstFileName: string | null
+  firstSeenAt: string
+  lastSeenAt: string
+  status: ProductCodeStatus
+  mergedInto: string | null
+  decidedAt: string | null
+  decidedByName: string | null
 }

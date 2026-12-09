@@ -317,7 +317,7 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
     expect(body.items.map((item: { id: string }) => item.id)).toEqual([id]);
   });
 
-  it('decided 06/12/2026: the care note reaches the AI only for the client’s own agent, without names, numbers or health', async () => {
+  it('decided 06/12/2026 + PDP-3 (changed 09/12/2026): the care note reaches the AI only for the client’s own agent and the GA director, without names, numbers or health', async () => {
     const clientId = (
       await fc
         .post(`${API}/clients`)
@@ -350,8 +350,20 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
       'tiểu đường',
     ])
       expect(own).not.toContain(secret);
-    // The director sees the client, but not its care note, and neither does their assistant
-    const theirs = await promptOf(head);
+    // PDP-3 (changed 09/12/2026): the director sees the care note, so their assistant reads it,
+    // still without names, numbers or health
+    const director = await promptOf(head);
+    expect(director).toContain('"careNote"');
+    expect(director).toContain('thích được gọi buổi tối');
+    for (const secret of [
+      'Phạm Thị Chăm',
+      '0934777888',
+      '0934555666',
+      'tiểu đường',
+    ])
+      expect(director).not.toContain(secret);
+    // Admin sees the client, but not its care note, and neither does their assistant
+    const theirs = await promptOf(admin);
     expect(theirs).toContain('The user is looking at client [K');
     expect(theirs).not.toContain('careNote');
     expect(theirs).not.toContain('gọi buổi tối');

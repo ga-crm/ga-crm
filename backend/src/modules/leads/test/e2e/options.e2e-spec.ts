@@ -76,6 +76,8 @@ describe('Lead catalogue (e2e)', () => {
     app = await startApp();
     await seedDemoData(app, PASSWORD);
     head = await as('head');
+    // Decided 10/12/2026: a lost reason comes from the GA's list, which the director keeps
+    await head.post(`${API}/lead-options/bulk`).send({ kind: 'lost_reason', labels: ['Đã mua bên khác', 'Hết nhu cầu', 'Không liên lạc được', 'Không đủ tài chính', 'Không còn nhu cầu'] }).expect(201);
     admin = await as('admin');
     fc = await as('fc');
     marketing = await as('admin');

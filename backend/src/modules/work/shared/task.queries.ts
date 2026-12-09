@@ -69,3 +69,34 @@ export function tasksBetween(
     params,
   );
 }
+
+/** Decided 09/12/2026: how many open tasks an agent removed from the tree holds. */
+export async function openTaskCount(
+  db: EntityManager,
+  tenantId: string,
+  code: string,
+): Promise<number> {
+  const [row] = await rowsOf<{ count: number }>(
+    db,
+    `SELECT count(*)::int AS count FROM tasks
+      WHERE tenant_id = $1 AND agent_code = $2 AND status = 'OPEN'`,
+    [tenantId, code],
+  );
+  return row?.count ?? 0;
+}
+
+/** Decided 09/12/2026: the open tasks of a removed agent go to the GA director. */
+export async function moveOpenTasks(
+  db: EntityManager,
+  tenantId: string,
+  from: string,
+  to: string,
+): Promise<number> {
+  const moved = await rowsOf<{ id: string }>(
+    db,
+    `UPDATE tasks SET agent_code = $3
+      WHERE tenant_id = $1 AND agent_code = $2 AND status = 'OPEN' RETURNING id`,
+    [tenantId, from, to],
+  );
+  return moved.length;
+}

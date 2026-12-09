@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
 import type {
-  AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentNode, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
+  ProductCodeRequest, AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -23,6 +23,7 @@ export const keys = {
   gaSettings: ['gaSettings'] as const,
   clients: ['clients'] as const,
   products: ['products'] as const,
+  productCodes: ['productCodes'] as const,
   campaigns: ['campaigns'] as const,
   reports: ['reports'] as const,
   tasks: ['tasks'] as const,
@@ -118,7 +119,7 @@ export const queries = {
   agentTree: () =>
     queryOptions({
       queryKey: [...keys.agents, 'tree'],
-      queryFn: ({ signal }) => api.get<{ items: AgentNode[] }>('/agents/tree', undefined, { signal }),
+      queryFn: ({ signal }) => api.get<{ items: AgentNode[]; directorCode: string | null }>('/agents/tree', undefined, { signal }),
     }),
 
   agent: (code: string) =>
@@ -126,6 +127,15 @@ export const queries = {
       queryKey: [...keys.agents, 'detail', code],
       queryFn: ({ signal }) => api.get<AgentDetail>(`/agents/${encodeURIComponent(code)}`, undefined, { signal }),
       retry: false,
+    }),
+
+  /** Decided 09/12/2026: what removing this agent would move to the GA director. */
+  agentRemoval: (code: string) =>
+    queryOptions({
+      queryKey: [...keys.agents, 'removal', code],
+      queryFn: ({ signal }) => api.get<AgentRemovalPreview>(`/agents/${encodeURIComponent(code)}/removal`, undefined, { signal }),
+      retry: false,
+      staleTime: 0,
     }),
 
   imports: (params: PageParams) =>
@@ -166,6 +176,13 @@ export const queries = {
     queryOptions({
       queryKey: [...keys.leads, 'ids', params],
       queryFn: ({ signal }) => api.get<{ ids: string[]; total: number }>('/leads/ids', params, { signal }),
+      staleTime: 0,
+    }),
+
+  leadsByAgent: () =>
+    queryOptions({
+      queryKey: [...keys.leads, 'by-agent'],
+      queryFn: ({ signal }) => api.get<{ items: AgentLeadOverview[] }>('/leads/by-agent', undefined, { signal }),
       staleTime: 0,
     }),
 
@@ -482,6 +499,13 @@ export const queries = {
       queryKey: ['geo', 'wards', provinceCode],
       queryFn: ({ signal }) => api.get<{ items: Place[] }>(`/geo/provinces/${provinceCode}/wards`, undefined, { signal }),
       staleTime: Infinity,
+    }),
+
+  /** Decided 09/12/2026: "Mã sản phẩm chờ duyệt" of the GA. */
+  productCodes: (status: string) =>
+    queryOptions({
+      queryKey: [...keys.productCodes, status],
+      queryFn: ({ signal }) => api.get<{ items: ProductCodeRequest[] }>('/product-code-requests', { status }, { signal }),
     }),
 
   products: () =>

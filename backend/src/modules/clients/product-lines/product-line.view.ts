@@ -6,6 +6,7 @@ interface Lookups {
   catalogue: ReadonlyMap<string, { productName: string }>;
   phoneOf: (clientId: string | null) => string | null;
   codeOf: (clientId: string | null) => string | null;
+  canEdit: (clientId: string) => boolean;
 }
 
 /** One policy of the products page: who holds it, and its lines at these places (from 1). */
@@ -15,12 +16,13 @@ export function productLinePolicy(
   lookups: Lookups,
 ) {
   const holder = policy.holderClientId;
+  const shown = !!holder && !!lookups.personById.get(holder)?.seen;
   return {
     policyNo: policy.policyNo,
     policyStatus: policy.status,
     // CUS-5: only someone the viewer may open is a link
-    holderClientId:
-      holder && lookups.personById.get(holder)?.seen ? holder : null,
+    holderClientId: shown ? holder : null,
+    canEdit: !!holder && shown && lookups.canEdit(holder),
     holderName: policy.holderName,
     holderCode: lookups.codeOf(holder),
     phone: lookups.phoneOf(holder),

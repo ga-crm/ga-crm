@@ -5,39 +5,46 @@ import { columnLetter } from './templatePreview'
  * Decided 03/12/2026 (owner): the insurer's "DANH SÁCH HỢP ĐỒNG CÒN HIỆU LỰC CÁ NHÂN" is the client
  * file of the CRM. One sheet: a title, "Ngày báo cáo: dd/mm/yyyy", "FC: <code> - <name>" and
  * "Tổng số sản phẩm: N" above the header row, then a policy per row, its policy owner's details on
- * the same row. Decided 07/12/2026 (owner): its 24 columns, in this order; the export writes the
- * same ones (backend contract-file.constants.ts).
+ * the same row. Decided 10/12/2026 (owner): the 30 columns of their real file, in this order; the
+ * export writes the same ones (backend contract-file.constants.ts).
  */
 export const CONTRACT_FILE_HEADERS = [
   'STT',
   'Số HĐBH',
-  'Mã khách hàng',
   'Bên mua BH',
-  'Tỉnh/ Thành Phố',
-  'Người được BH chính',
-  'Tình Trạng',
+  'NĐBH chính',
+  'Tình trạng',
   'Ngày hiệu lực',
   'Ngày đáo hạn',
   'Tỉ lệ chia',
   'Định kỳ đóng phí',
   'Phí dự tính định kỳ',
   'Phí định kỳ/cơ bản định kỳ',
-  'Phí cơ bản các kỳ trước chưa đóng',
-  'Nợ APL(Vay đóng phí + Lãi)',
   'Đã có người thụ hưởng',
-  'Nhóm khách hàng',
-  'Tuổi',
-  'Ngày sinh',
-  'SĐT',
+  'Mã Khách Hàng',
+  'Điện thoại di động',
+  'Nhóm Khách Hàng',
+  'Tổng HĐ còn hiệu lực',
+  'Tổng HĐ mất hiệu lực',
+  'Ngày Sinh',
+  'Giới Tính',
   'Tình Trạng Hôn Nhân',
+  'Email',
+  'Địa Chỉ',
   'Sử dụng D-Connect',
+  'Thời gian đăng nhập D-Connect gần nhất',
   'Đăng ký eKYC',
   'Thời gian đăng ký eKYC',
+  'Lịch sử chăm sóc',
+  'Tỉnh/ Thành phố',
+  'Phí cơ bản các kỳ trước chưa đóng',
+  'Nợ APL(Vay đóng phí + Lãi)',
 ] as const
 
 /**
- * A column of the Success import's sheet and the names the file may give it, first match wins.
- * The older 28-column layout (decided 03/12/2026) still reads: its names follow the new ones.
+ * A column of the Success import's sheet and the names the file may give it, first match wins;
+ * names match whatever their case and spacing. The older layouts still read: the 24 columns of
+ * 07/12/2026 and the 28 of 03/12/2026.
  */
 type ColumnMap = readonly [target: string, ...sources: string[]]
 
@@ -74,7 +81,7 @@ const CLIENT_COLUMNS: readonly ColumnMap[] = [
   ['Sử dụng D-Connect', 'Sử dụng D-Connect'],
   ['Đăng ký eKYC', 'Đăng ký eKYC', 'Đăng ký eKYC (có/chưa)'],
   ['Thời gian đăng ký eKYC', 'Thời gian đăng ký eKYC', 'Thời gian đăng ký eKYC (23/9/26 08:11)'],
-  // The 28-column layout's own columns; the 24-column one leaves them to the client page
+  // In the 30- and 28-column layouts; the 24-column one leaves them to the client page
   ['Tổng HĐ còn hiệu lực', 'Tổng HĐ còn hiệu lực'],
   ['Tổng HĐ mất hiệu lực', 'Tổng HĐ mất hiệu lực'],
   ['Giới Tính', 'Giới Tính'],
@@ -82,7 +89,8 @@ const CLIENT_COLUMNS: readonly ColumnMap[] = [
   ['Điện Thoại Nhà', 'Điện Thoại Nhà'],
   ['Địa Chỉ', 'Địa Chỉ'],
   ['Thời gian đăng nhập D-Connect gần nhất', 'Thời gian đăng nhập D-Connect gần nhất'],
-  ['thông tin chăm sóc', 'thông tin chăm sóc'],
+  // Decided 10/12/2026: the 30-column file calls the care note "Lịch sử chăm sóc"
+  ['thông tin chăm sóc', 'Lịch sử chăm sóc', 'thông tin chăm sóc'],
 ]
 
 const targetOf = ([target]: ColumnMap) => target
@@ -163,6 +171,8 @@ const PRODUCT_COLUMNS: readonly ColumnMap[] = [
   ['Số tiền bảo hiểm', 'Số tiền bảo hiểm'],
   ['Phí định kỳ/cơ bản định kỳ', 'Phí định kỳ/cơ bản định kỳ'],
   ['Tình trạng', 'Tình trạng sản phẩm', 'Tình trạng'],
+  // Decided 09/12/2026 (confirmed 10/12/2026): a line with its code is that product, known to the catalogue or not
+  ['product_code', 'Mã sản phẩm'],
 ]
 /** The digits of each code; the file stores them as numbers, which lose their leading zeros (DATA-1). */
 const PRODUCT_CODES: Readonly<Record<string, number>> = { 'Số HĐBH': 9, 'Mã Khách Hàng': 10 }
@@ -329,8 +339,11 @@ export interface ContractSheetRow {
 
 /** Decided 06/12/2026: the contract file as a spreadsheet, columns as the file writes them. */
 export interface ContractSheet {
-  /** Decided 07/12/2026: the client list shows too, a client per row and no policies. */
-  kind: ContractFile['kind']
+  /**
+   * Decided 07/12/2026: the client list shows too, a client per row and no policies. Decided
+   * 10/12/2026: `types`, the "Loại sản phẩm" sheet of the three-sheet file, a code per row.
+   */
+  kind: ContractFile['kind'] | 'types'
   reportDate: string | null
   agentCode: string | null
   agentName: string | null
@@ -342,7 +355,7 @@ export interface ContractSheet {
   rows: ContractSheetRow[]
 }
 
-/** The owner's columns: "Bên mua BH", "Tuổi" and every column the 02_Clients part takes. */
+/** The owner's columns: "Bên mua BH", "Tuổi" (older files) and every column the 02_Clients part takes. */
 const OWNER_SOURCES = new Set(['Bên mua BH', 'Tuổi', 'Phường/ Xã', ...CLIENT_COLUMNS.flatMap(sourcesOf)].map((name) => normal(name)))
 
 /** The policy's columns of the product file: the first five, the same on each of its products. */
@@ -355,10 +368,12 @@ const text = (value: Cell): string | null => (value === null || String(value).tr
  * none. Policies of one owner are brought together, owners in the order they first appear, so each
  * owner's details can be merged across their policies, as the insurer's report does.
  */
-export function contractSheet(sheets: readonly RawSheet[]): ContractSheet | null {
+export function contractSheet(sheets: readonly RawSheet[], only?: ContractFile['kind']): ContractSheet | null {
   for (const sheet of sheets) {
     // Decided 07/12/2026: the client list shows the same way, a client per row
     const kind: ContractFile['kind'] = headerRowOf(sheet) >= 0 ? 'contracts' : headerRowOf(sheet, 'products') >= 0 ? 'products' : 'clients'
+    // Decided 10/12/2026: the three-sheet file shows each of its sheets on its own
+    if (only && kind !== only) continue
     if (kind !== 'contracts' && isSuccessWorkbook(sheets)) continue
     const at = headerRowOf(sheet, kind)
     if (at < 0) continue

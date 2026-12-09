@@ -149,3 +149,35 @@ export function waitingLeaveRequest(
     [scope.tenantId, userId, leadId],
   );
 }
+
+/** Decided 09/12/2026: the pending requests to give records to this agent. */
+export async function pendingToAgent(
+  db: EntityManager,
+  tenantId: string,
+  code: string,
+): Promise<number> {
+  const [row] = await rowsOf<{ count: number }>(
+    db,
+    `SELECT count(*)::int AS count FROM assignment_requests
+      WHERE tenant_id = $1 AND to_agent_code = $2 AND status = 'PENDING'`,
+    [tenantId, code],
+  );
+  return row?.count ?? 0;
+}
+
+/** Decided 09/12/2026: cancels them when the agent is removed from the tree. */
+export async function cancelPendingToAgent(
+  db: EntityManager,
+  tenantId: string,
+  code: string,
+  by: string,
+  at: Date,
+): Promise<number> {
+  const cancelled = await rowsOf<{ id: string }>(
+    db,
+    `UPDATE assignment_requests SET status = 'CANCELLED', decided_by = $3, decided_at = $4
+      WHERE tenant_id = $1 AND to_agent_code = $2 AND status = 'PENDING' RETURNING id`,
+    [tenantId, code, by, at],
+  );
+  return cancelled.length;
+}

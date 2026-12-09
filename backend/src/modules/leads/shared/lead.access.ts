@@ -136,8 +136,8 @@ export class LeadAccess {
   }
 
   /**
-   * PDP-3, changed 03/12/2026: only whoever the lead is assigned to sees its phone. The GA
-   * director, a lead manager (Admin), a line manager and a supporter get it masked.
+   * PDP-3, changed 03/12/2026: only whoever the lead is assigned to sees its phone, and since
+   * 09/12/2026 the GA director. A lead manager (Admin), a line manager and a supporter get it masked.
    */
   seesPhone(actor: Actor, lead: Pick<Lead, 'assignedAgentCode'>): boolean {
     return seesPhoneOf(actor, [lead.assignedAgentCode]);
@@ -247,9 +247,9 @@ export class LeadAccess {
   }
 
   /**
-   * LEAD-1: one lead per phone. Decided 04/12/2026 (PDP-3): the conflict names the lead only to the
-   * agent who looks after it. Naming it to the GA director or Admin, who open every lead, would let
-   * them find whose customer a number is by typing it.
+   * LEAD-1: one lead per phone. Decided 04/12/2026 (PDP-3): the conflict names the lead only to
+   * whoever sees its phone: the agent who looks after it and, since 09/12/2026, the GA director.
+   * Naming it to Admin, who opens every lead, would let them find whose customer a number is.
    */
   async phoneConflict(
     actor: Actor,

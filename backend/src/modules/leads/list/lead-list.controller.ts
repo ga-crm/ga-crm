@@ -7,9 +7,12 @@ import {
 } from '@nestjs/swagger';
 import {
   CurrentActor,
+  RequirePermissions,
   SESSION_COOKIE,
 } from '../../../common/auth.decorators.js';
+import { Permission } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
+import { LeadAgentOverviewService } from './lead-agent-overview.service.js';
 import { ListLeadsQueryDto } from './lead-list.dto.js';
 import { LeadCountsService } from './lead-counts.service.js';
 import { LeadListService } from './lead-list.service.js';
@@ -26,6 +29,7 @@ export class LeadListController {
   constructor(
     private readonly listing: LeadListService,
     private readonly tallies: LeadCountsService,
+    private readonly byAgent: LeadAgentOverviewService,
   ) {}
 
   @Get()
@@ -61,6 +65,17 @@ export class LeadListController {
   @ApiOperation({ summary: 'Số lượng trên từng tab (LEAD-36)' })
   counts(@CurrentActor() actor: Actor) {
     return this.tallies.counts(actor);
+  }
+
+  @Get('by-agent')
+  @RequirePermissions(Permission.LeadsManage)
+  @ApiOperation({
+    summary: 'Tổng quan lead theo nhân viên',
+    description:
+      'Người quản lý lead. Mỗi đại lý đang làm việc một dòng (cả người chưa có lead), thêm dòng lead chưa giao (`agentCode` null): tổng, số theo giai đoạn, quá hạn (LEAD-29), chưa xem. Chỉ số lượng; khách của một người xem qua danh sách với `assignee`.',
+  })
+  overview(@CurrentActor() actor: Actor) {
+    return this.byAgent.overview(actor);
   }
 
   @Get('facets')
