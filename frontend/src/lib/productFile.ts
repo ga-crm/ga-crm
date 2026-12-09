@@ -1,6 +1,6 @@
 import type { Cell, ParsedRow, RawSheet } from './spreadsheet'
 import { PRODUCT_ROLES, RULE_STATUSES } from './types'
-import type { ProductRow, RuleStatus } from './types'
+import type { Product, ProductRow, RuleStatus } from './types'
 
 /** TENANT-5: POST /platform/products takes at most this many rows at once. */
 export const PRODUCT_BATCH = 500
@@ -41,12 +41,37 @@ const COLUMNS: Record<string, Field> = {
   trigger_event: 'triggerEvent',
   rule_status: 'ruleStatus',
 }
-const BY_KEY = new Map(Object.entries(COLUMNS).map(([header, field]) => [headerKey(header), field]))
-export const REQUIRED_HEADERS = ['product_code', 'product_name', 'product_role'] as const
+/**
+ * Decided 09/12/2026 (owner): the customer's category file, in Vietnamese. It gives the product's type
+ * and no role; its other columns ("Nguồn mã", "Số dòng trong CRM") are notes and are not read.
+ */
+const VI_COLUMNS: Record<string, Field> = {
+  'Mã sản phẩm': 'productCode',
+  'Tên sản phẩm': 'productName',
+  'Loại sản phẩm': 'productType',
+  'Vai trò': 'productRole',
+  'Nhóm quyền lợi': 'category',
+}
+const BY_KEY = new Map(Object.entries({ ...COLUMNS, product_type: 'productType' as const, ...VI_COLUMNS }).map(([header, field]) => [headerKey(header), field]))
+
+/** PRD-6: only "BẢO HIỂM CHÍNH" is the main product, as the product file import reads it. */
+export const roleOfType = (type: string): (typeof PRODUCT_ROLES)[number] => (headerKey(type) === headerKey('BẢO HIỂM CHÍNH') ? 'Chính' : 'Bổ trợ')
+
+/** The required headers a sheet lacks, in the language of its own; a type stands in for the role. */
+function missingOf(headers: readonly Cell[], fields: readonly (Field | null)[]): string[] {
+  const vietnamese = headers.some((header) => header !== null && headerKey(String(header)) === headerKey('Mã sản phẩm'))
+  const lacks = (field: Field) => !fields.includes(field)
+  return [
+    ...(lacks('productCode') ? [vietnamese ? 'Mã sản phẩm' : 'product_code'] : []),
+    ...(lacks('productName') ? [vietnamese ? 'Tên sản phẩm' : 'product_name'] : []),
+    ...(lacks('productRole') && lacks('productType') ? [vietnamese ? 'Loại sản phẩm' : 'product_role'] : []),
+  ]
+}
 
 /** The API's limits on each text column. */
 const MAX_LENGTH: Partial<Record<Field, number>> = {
   productName: 200,
+  productType: 100,
   category: 100,
   gender: 30,
   waitingPeriod: 200,
@@ -57,7 +82,7 @@ const MAX_LENGTH: Partial<Record<Field, number>> = {
 const ROLE_BY_KEY = new Map(PRODUCT_ROLES.map((role) => [headerKey(role), role]))
 
 /** Why a row is left out; each has a label `products.problem.<reason>` in the catalogue. */
-export type RowProblem = 'missingCode' | 'badCode' | 'missingName' | 'missingRole' | 'badRole' | 'badAge' | 'badRuleStatus' | 'tooLong' | 'duplicate'
+export type RowProblem = 'missingCode' | 'badCode' | 'missingName' | 'missingRole' | 'badRole' | 'missingType' | 'badAge' | 'badRuleStatus' | 'tooLong' | 'duplicate' | 'duplicateName'
 
 export interface ProductFilePreview {
   /** The sheet the rows came from. */
@@ -102,9 +127,10 @@ export function readProductRow(fields: readonly (Field | null)[], cells: readonl
   else if (!PRODUCT_CODE.test(code)) reasons.push('badCode')
   const name = text(value('productName'))
   if (name === null) reasons.push('missingName')
+  const type = text(value('productType'))
   const roleText = text(value('productRole'))
-  const role = roleText === null ? null : ROLE_BY_KEY.get(headerKey(roleText))
-  if (roleText === null) reasons.push('missingRole')
+  const role = roleText !== null ? ROLE_BY_KEY.get(headerKey(roleText)) : type !== null ? roleOfType(type) : null
+  if (roleText === null && type === null) reasons.push(fields.includes('productRole') ? 'missingRole' : 'missingType')
   else if (!role) reasons.push('badRole')
   const ages = { minEntryAge: age(value('minEntryAge')), maxEntryAge: age(value('maxEntryAge')), maxCoverAge: age(value('maxCoverAge')) }
   if (Object.values(ages).some((years) => years === undefined)) reasons.push('badAge')
@@ -116,7 +142,7 @@ export function readProductRow(fields: readonly (Field | null)[], cells: readonl
   const put = (field: Field, read: unknown) => {
     if (fields.includes(field)) optional[field] = read
   }
-  for (const field of ['category', 'gender', 'waitingPeriod', 'keyBenefits', 'fitRule', 'triggerEvent'] as const) put(field, text(value(field)))
+  for (const field of ['productType', 'category', 'gender', 'waitingPeriod', 'keyBenefits', 'fitRule', 'triggerEvent'] as const) put(field, text(value(field)))
   for (const field of ['minEntryAge', 'maxEntryAge', 'maxCoverAge'] as const) put(field, ages[field] ?? null)
   const row: ProductFileRow = {
     productCode: code ?? '',
@@ -137,15 +163,22 @@ export function readProductRow(fields: readonly (Field | null)[], cells: readonl
 /** The data rows below a header row, checked; a code repeated lower down is a problem. */
 export function previewProducts(sheet: string, headers: readonly Cell[], rows: readonly ParsedRow[]): ProductFilePreview {
   const fields = mapHeaders(headers)
-  const missingHeaders = REQUIRED_HEADERS.filter((header) => !fields.includes(COLUMNS[header]))
+  const missingHeaders = missingOf(headers, fields)
   const preview: ProductFilePreview = { sheet, found: rows.length, rows: [], problems: [], missingHeaders }
   if (missingHeaders.length > 0) return preview
   const seen = new Set<string>()
+  const named = new Set<string>()
   for (const { r, cells } of rows) {
     const { row, reasons } = readProductRow(fields, cells)
     // The API refuses a request holding one code twice; the first row of a code wins
     if (row.productCode && seen.has(row.productCode)) reasons.push('duplicate')
     if (row.productCode) seen.add(row.productCode)
+    // A customer's product finds its code by type and name, so two codes for one would leave it without
+    const key = row.productType && row.productName ? `${headerKey(row.productType)}|${headerKey(row.productName)}` : null
+    if (key && reasons.length === 0) {
+      if (named.has(key)) reasons.push('duplicateName')
+      named.add(key)
+    }
     if (reasons.length > 0) preview.problems.push({ r, code: row.productCode || null, reasons })
     else preview.rows.push(row)
   }
@@ -153,14 +186,14 @@ export function previewProducts(sheet: string, headers: readonly Cell[], rows: r
 }
 
 /**
- * The sheet that holds 11_Products: the first whose header row (one of the first ten) has
- * product_code, preferring a sheet named like "Products". Null when no sheet has one.
+ * The sheet that holds the catalogue: the first whose header row (one of the first ten) has
+ * product_code or "Mã sản phẩm", preferring a sheet named like "Products". Null when no sheet has one.
  */
 export function findProductSheet(sheets: readonly RawSheet[]): ProductFilePreview | null {
-  const code = headerKey('product_code')
+  const codes = [headerKey('product_code'), headerKey('Mã sản phẩm')]
   const ordered = [...sheets].sort((a, b) => Number(!/product/i.test(a.name)) - Number(!/product/i.test(b.name)))
   for (const sheet of ordered) {
-    const index = sheet.rows.slice(0, 10).findIndex((row) => row.cells.some((cell) => cell !== null && headerKey(String(cell)) === code))
+    const index = sheet.rows.slice(0, 10).findIndex((row) => row.cells.some((cell) => cell !== null && codes.includes(headerKey(String(cell)))))
     if (index >= 0) return previewProducts(sheet.name, sheet.rows[index].cells, sheet.rows.slice(index + 1))
   }
   return null
@@ -171,6 +204,20 @@ export async function readProductFile(file: File): Promise<ProductFilePreview | 
   const { readWorkbook } = await import('./spreadsheet')
   const csv = /\.(csv|txt)$/i.test(file.name)
   return findProductSheet(readWorkbook(csv ? await file.text() : await file.arrayBuffer()))
+}
+
+/**
+ * Products shown now under another code that the file replaces: the same name, with the same type or
+ * none. Left shown, they would be offered twice for a new policy.
+ */
+export function replacedProducts(rows: readonly ProductFileRow[], products: readonly Product[]): Product[] {
+  const codes = new Set(rows.map((row) => row.productCode))
+  return products.filter(
+    (product) =>
+      product.active &&
+      !codes.has(product.productCode) &&
+      rows.some((row) => headerKey(row.productName) === headerKey(product.productName) && !!row.productType && (!product.productType || headerKey(product.productType) === headerKey(row.productType))),
+  )
 }
 
 /** Rows in groups the API accepts in one request. */

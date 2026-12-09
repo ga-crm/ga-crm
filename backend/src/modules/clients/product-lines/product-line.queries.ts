@@ -139,3 +139,27 @@ export async function productLinePage(
     types,
   };
 }
+
+export interface ProductUsage {
+  productCode: string;
+  /** Policy holders with this product in force (COV-1). */
+  clients: number;
+  activeLines: number;
+}
+
+/** The products in force on the policies this person sees (CUS-8), by catalogue code. */
+export function productUsage(
+  db: EntityManager,
+  scope: Scope,
+  reach: Reach,
+): Promise<ProductUsage[]> {
+  return rowsOf<ProductUsage>(
+    db,
+    ...positional(sql`SELECT l->>'productCode' AS "productCode",
+        COUNT(DISTINCT p.holder_client_id)::int AS clients, COUNT(*)::int AS "activeLines"
+      FROM ${LINES}
+      WHERE ${and(sql`p.tenant_id = ${scope.tenantId}`, policiesSeen(reach))}
+        AND ${ACTIVE} AND l->>'productCode' IS NOT NULL
+      GROUP BY 1 ORDER BY 1`),
+  );
+}

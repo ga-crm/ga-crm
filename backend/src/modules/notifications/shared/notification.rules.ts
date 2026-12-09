@@ -20,6 +20,10 @@ export const NOTIFICATION_TYPES = [
   'LEAD_DEADLINE_SOON',
   'TASKS_OVERDUE',
   'TEAM_OVERDUE',
+  /** Decided 09/12/2026: what an agent does, for their direct manager, the GA director and Admin */
+  'TEAM_CONTACT',
+  'TEAM_LEAD',
+  'TEAM_CLIENT',
   'CLIENT_SIGNALS',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',

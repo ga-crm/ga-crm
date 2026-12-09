@@ -15,6 +15,10 @@ import {
   NotificationsService,
 } from '../../notifications/notifications.api.js';
 import { activeUsers } from '../../users/users.api.js';
+import { vietnamDay } from '../shared/work.rules.js';
+
+/** The report opens over this many days, so it holds every lead still waiting for a first call. */
+const OVERDUE_REPORT_MS = 90 * 86_400_000;
 
 /** TASK-7 and NTF-2: the reminders about leads, as steps of the reminder round (RemindersJob). */
 @Injectable()
@@ -87,7 +91,10 @@ export class LeadRemindersService {
       );
   }
 
-  /** NTF-2: managers get the number of overdue leads they can see (LEAD-29). */
+  /**
+   * NTF-2: managers get the number of overdue leads of their line on the agent tree, or of the GA
+   * (LEAD-29). A line manager opens the report, which has a row per agent; the others the list.
+   */
   async teamOverdue(scope: Scope, grants: Grants, now: Date): Promise<void> {
     const people = await this.tenantDb.run(scope, (db) =>
       activeUsers(db, scope.tenantId),
@@ -104,7 +111,11 @@ export class LeadRemindersService {
       await this.notifications.notify(scope, [person.id], {
         type: 'TEAM_OVERDUE',
         data: { count },
-        link: '/leads?tab=overdue',
+        link:
+          actor.reach === 'DOWNLINE' &&
+          !actor.permissions.includes(Permission.LeadsManage)
+            ? `/reports?from=${vietnamDay(new Date(now.getTime() - OVERDUE_REPORT_MS))}&to=${vietnamDay(now)}`
+            : '/leads?tab=overdue',
       });
     }
   }

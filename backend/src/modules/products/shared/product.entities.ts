@@ -6,6 +6,8 @@ export class Product {
   @PrimaryColumn({ type: 'text' }) productCode: string;
   @Column({ type: 'text' }) productName: string;
   @Column({ type: 'text' }) productRole: 'Chính' | 'Bổ trợ';
+  /** "Loại sản phẩm" as the insurer writes it, e.g. BẢO HIỂM CHÍNH; with the name, what files name a product by. */
+  @Column({ type: 'text', nullable: true }) productType: string | null;
   @Column({ type: 'text', nullable: true }) category: string | null;
   @Column({ type: 'integer', nullable: true }) minEntryAge: number | null;
   @Column({ type: 'integer', nullable: true }) maxEntryAge: number | null;

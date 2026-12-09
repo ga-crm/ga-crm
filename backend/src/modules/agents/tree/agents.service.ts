@@ -6,6 +6,7 @@ import { STOPPED_AGENT_STATUS } from '../shared/agent.constants.js';
 import { workingUserIds } from '../shared/agent-users.queries.js';
 import {
   agentNames,
+  directManagerCode,
   downlineCodes,
   pickerAgents,
 } from './agent-tree.queries.js';
@@ -29,6 +30,19 @@ export class AgentsService {
       outer,
     );
     return [actor.agentCode, ...below.map((agent) => agent.agent_code)];
+  }
+
+  /** AGT-3: the agent code right above this one on the tree; null at the top. */
+  directManager(
+    scope: Scope,
+    agentCode: string,
+    outer?: EntityManager,
+  ): Promise<string | null> {
+    return this.tenantDb.run(
+      scope,
+      (db) => directManagerCode(db, scope.tenantId, agentCode),
+      outer,
+    );
   }
 
   async existingCodes(scope: Scope, codes: string[]): Promise<Set<string>> {

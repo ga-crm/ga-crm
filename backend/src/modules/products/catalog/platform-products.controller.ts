@@ -7,14 +7,17 @@ import {
   Param,
   Patch,
   Post,
+  Res,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   CurrentActor,
   RequireRoles,
@@ -22,6 +25,8 @@ import {
 } from '../../../common/auth.decorators.js';
 import { Role } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
+import { sendXlsx, XLSX_MIME } from '../../../common/xlsx.js';
+import { CATEGORY_TEMPLATE_NAME, categoryTemplate } from './product-template.util.js';
 import { SaveProductsDto, UpdateProductDto } from './products.dto.js';
 import { ProductsService } from './products.service.js';
 
@@ -41,6 +46,13 @@ export class PlatformProductsController {
   @ApiOperation({ summary: 'Danh mục sản phẩm (cả sản phẩm đã ẩn)' })
   async list() {
     return { items: await this.products.listAll() };
+  }
+
+  @Get('template.xlsx')
+  @ApiOperation({ summary: 'File mẫu mã và loại sản phẩm để nhập (IMP-11)' })
+  @ApiProduces(XLSX_MIME)
+  async template(@Res() res: Response): Promise<void> {
+    sendXlsx(res, CATEGORY_TEMPLATE_NAME, await categoryTemplate());
   }
 
   @Post()

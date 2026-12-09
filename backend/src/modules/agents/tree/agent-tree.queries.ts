@@ -88,6 +88,23 @@ export async function downlineCodes(
   )) as { agent_code: string }[];
 }
 
+/**
+ * AGT-3: the last ancestor is the direct manager. Not `manager_code`, which may name a manager not
+ * loaded yet or one on a cycle.
+ */
+export async function directManagerCode(
+  db: EntityManager,
+  tenantId: string,
+  agentCode: string,
+): Promise<string | null> {
+  const [row] = (await db.query(
+    `SELECT ancestors[cardinality(ancestors)] AS manager FROM agents
+      WHERE tenant_id = $1 AND agent_code = $2`,
+    [tenantId, agentCode],
+  )) as { manager: string | null }[];
+  return row?.manager ?? null;
+}
+
 /** LEAD-23: agents still working here; `codes` limits it to a line (open question 4). */
 export async function pickerAgents(
   db: EntityManager,

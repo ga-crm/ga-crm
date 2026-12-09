@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
 import type {
-  AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentNode, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductLinePage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
+  AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentNode, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -529,6 +529,13 @@ export const queries = {
       ...pageQuery,
       queryKey: [...keys.clients, 'product-lines', params],
       queryFn: ({ signal }) => api.get<ProductLinePage>('/clients/product-lines', params, { signal }),
+    }),
+
+  /** Decided 09/12/2026: how many customers use each product of the catalogue. */
+  productUsage: () =>
+    queryOptions({
+      queryKey: [...keys.clients, 'product-usage'],
+      queryFn: ({ signal }) => api.get<{ items: ProductUsage[] }>('/clients/product-lines/usage', undefined, { signal }),
     }),
 
   /** SIG-1: the counts of the signal tabs, for the same "Khách hàng của" as the list. */

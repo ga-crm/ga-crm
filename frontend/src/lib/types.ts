@@ -723,6 +723,8 @@ export interface ProductView {
   productCode: string
   productName: string
   productRole: string
+  /** "Loại sản phẩm" as the insurer writes it (decided 09/12/2026); with the name, what files name a product by. */
+  productType: string | null
   /** The benefit group text, e.g. "Sức khỏe". */
   category: string | null
   minEntryAge: number | null
@@ -732,6 +734,23 @@ export interface ProductView {
   waitingPeriod: string | null
   keyBenefits: string | null
   active: boolean
+}
+
+/** The types the insurer's product files use; another one is kept as written. */
+export const PRODUCT_TYPES = ['BẢO HIỂM CHÍNH', 'SONG HÀNH BẢO VỆ', 'BẢO HIỂM BỔ SUNG'] as const
+
+/** `linked`: products customers already have that got their code from the catalogue. */
+export interface SaveProductsResult {
+  inserted: number
+  updated: number
+  linked: number
+}
+
+/** Decided 09/12/2026: who uses a product, of the policies the viewer sees. */
+export interface ProductUsage {
+  productCode: string
+  clients: number
+  activeLines: number
 }
 
 export const RULE_STATUSES = ['DRAFT', 'APPROVED'] as const
@@ -753,6 +772,7 @@ export interface ProductRow {
   productCode: string
   productName: string
   productRole: string
+  productType: string | null
   category: string | null
   minEntryAge: number | null
   maxEntryAge: number | null

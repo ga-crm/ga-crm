@@ -37,6 +37,16 @@ export class ProductLinesController {
     return this.lines.list(actor, query);
   }
 
+  @Get('usage')
+  @ApiOperation({
+    summary: 'Mỗi sản phẩm trong danh mục đang có bao nhiêu khách dùng',
+    description:
+      'Theo mã sản phẩm, trong phạm vi người xem: số bên mua bảo hiểm và số sản phẩm đang hiệu lực.',
+  })
+  usage(@CurrentActor() actor: Actor) {
+    return this.lines.usage(actor);
+  }
+
   @Get('template.xlsx')
   @RequirePermissions(Permission.ImportsUpload)
   @ApiOperation({ summary: 'File mẫu sản phẩm để nhập (IMP-11)' })

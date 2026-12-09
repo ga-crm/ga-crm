@@ -36,6 +36,12 @@ export const DEFAULTS: Record<
   ],
 };
 
+/**
+ * Decided 09/12/2026 (owner): the sources every GA starts with. Not built in: the GA director and
+ * Admin rename, hide or remove them like any source of their own.
+ */
+export const DEFAULT_SOURCES = ['KH hội thảo', 'KH thị trường'] as const;
+
 /** Open question D: at most this many values in one "add many". */
 export const MAX_BULK_OPTIONS = 200;
 
