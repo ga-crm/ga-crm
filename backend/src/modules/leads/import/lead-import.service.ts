@@ -12,7 +12,7 @@ import { LeadOptionsService } from '../options/lead-options.service.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import { LeadReassignService } from '../shared/lead-reassign.service.js';
-import type { ExistingLead, LeadPlan } from './lead-import-plan.rules.js';
+import type { ExistingLead, LeadPlan } from './lead-import-plan.types.js';
 import { rowInstant } from './lead-import-plan.rules.js';
 import {
   addFollowUpRows,

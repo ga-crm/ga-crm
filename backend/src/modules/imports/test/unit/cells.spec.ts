@@ -1,4 +1,7 @@
-import { parseAgentRef, parseAgentRow } from '../../parsing/agent-cells.rules.js';
+import {
+  parseAgentRef,
+  parseAgentRow,
+} from '../../parsing/agent-cells.rules.js';
 import {
   isBannedHeader,
   matchColumns,
@@ -51,12 +54,26 @@ describe('parseAgentRef', () => {
     });
   });
 
+  it('AGT-2, decided 10/12/2026: allows spaces around ":" and "-"', () => {
+    expect(parseAgentRef('FC : 1190977 - Trần Thị B')).toEqual({
+      rank: 'FC',
+      code: '1190977',
+      name: 'Trần Thị B',
+    });
+    expect(parseAgentRef('UM :0090002-C')).toEqual({
+      rank: 'UM',
+      code: '0090002',
+      name: 'C',
+    });
+  });
+
   it('refuses anything else, including unknown ranks', () => {
     for (const value of [
       '9000001',
       'FC 9000001-A',
       'FC: abc-A',
       'FC: 900-',
+      'FC : 900 - ',
       'CEO: 900-A',
       '',
     ]) {
@@ -325,8 +342,12 @@ describe('parseLeadRow: TUỔI', () => {
 
 describe('decided 30/11/2026: 01_Agents cells keep the agent form limits', () => {
   it('refuses a name over 200 characters inside the agent reference', () => {
-    expect(codes(row({ agent: `FC: 00100099-${'A'.repeat(201)}` }))).toContain('too_long');
-    expect(codes(row({ agent: `FC: 00100099-${'A'.repeat(200)}` }))).not.toContain('too_long');
+    expect(codes(row({ agent: `FC: 00100099-${'A'.repeat(201)}` }))).toContain(
+      'too_long',
+    );
+    expect(
+      codes(row({ agent: `FC: 00100099-${'A'.repeat(200)}` })),
+    ).not.toContain('too_long');
   });
 
   it('refuses a phone over 30 characters', () => {

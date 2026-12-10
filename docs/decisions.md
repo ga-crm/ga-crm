@@ -1947,6 +1947,20 @@ Chủ dự án yêu cầu 09/12/2026: "làm visual phần cây đại lý để 
 | Nhập file sau đó | File đại lý có dòng của người đã xóa: bỏ qua dòng, cảnh báo `agent_removed`; cột Quản lý ghi người đã xóa: giữ quản lý hiện tại, cảnh báo `manager_removed`; không tạo lại người đã xóa từ cột Quản lý. Trong file Success, mã của người đã xóa coi như không có trên cây | Chủ dự án chọn "Không tạo lại, báo cảnh báo" |
 | Cả thao tác | Một giao dịch; kiểm toán `DELETE agent` kèm số bản ghi đã chuyển, `ASSIGN` cho lead và khách, `UPDATE user` cho tài khoản | AUD-3 |
 
+## 2026-12-10: Tư vấn viên tự nhập file lead thì lead về chính người đó (đổi IMP-24)
+
+Chủ dự án quyết định ngày 10/12/2026: "nhân viên nào upload phần danh sách lead lên thì là lead của người đó nhận luôn phân công. Admin có thể thay đổi phân công cho người khác". Lý do: trên staging, 975/1025 lead do FC tự nhập rơi vào "Chưa phân công" vì tên trong cột tư vấn viên không ghép được với cây đại lý, FC không thấy lead của mình và nhập lại nhiều lần.
+
+| Điểm | Cách làm | Khác đặc tả |
+|---|---|---|
+| Ai nhận lead | Người nhập có mã đại lý và **không** có quyền `leads.manage`: mọi lead mới trong file giao cho người đó; cột tư vấn viên không được đọc để phân công, màn nhập không còn bước "Ghép tư vấn viên" mà báo lead sẽ giao cho bạn (`uploaderAssignee` trong `leads/import/lead-import-plan.rules.ts`) | IMP-24: cột đại lý quyết định, giá trị không ghép được để chưa phân công |
+| Lead đã có | Lead đang chưa có ai phụ trách thì về người nhập, kể cả khi dòng không mới hơn: khi đó chỉ đổi người phụ trách, thông tin lead giữ nguyên theo IMP-26 và dòng báo `lead_claimed` (`planClaim`). Lead của tư vấn viên khác giữ người phụ trách | IMP-26: dòng không mới hơn thì bỏ qua cả dòng |
+| Người chia lead | Ai có `leads.manage` (Giám đốc GA, Admin) vẫn chia theo cột tư vấn viên như IMP-24, rồi phân công lại khi cần | Mọi tài khoản đều có mã đại lý (29/11/2026), nên phải tách theo quyền |
+| Lead đã nhập trước ngày này | Không tự chuyển khi deploy. Ở tab "Chưa phân công", Giám đốc GA hoặc Admin thấy số lead do tư vấn viên tự nhập mà chưa ai phụ trách và bấm "Trả về người đã nhập" để giao một lần cho đúng người nhập (`uploaderHandback` trong `leads/assignment/lead-assignment.service.ts`, API `GET/POST /leads/uploader-handback`). Chỉ lấy lead từ file, chưa từng được phân công hay trả về kho, người nhập đang hoạt động, có trên cây đại lý và không phải Giám đốc GA/Admin. Đây là phân công bình thường: lịch sử, việc liên hệ, thông báo, nhật ký từng lead. Tư vấn viên nhập lại file của mình cũng nhận lại lead như trên | |
+| File nhập lại trong ngày | Khi mọi dòng của file lead đều "Giữ nguyên", trang lần nhập giải thích vì sao và rằng không cần nhập lại (`imports.allSkippedLeads`) | |
+
+Cũng ngày 10/12/2026, sau khi xem lịch sử nhập trên staging: ô `Quản lý` và `Tư vấn tài chính` của file cây đại lý chấp nhận khoảng trắng quanh dấu ":" và "-", ví dụ `FC : 1190977 - Họ tên` (`parseAgentRef` trong `imports/parsing/agent-cells.rules.ts`). Đặc tả AGT-2 ghi regex `^(\w+):\s*(\d+)-(.+)$`, vốn từ chối khoảng trắng trước ":" và quanh "-".
+
 ## 2026-12-10: Cột "Thao tác" bằng icon ở các bảng danh sách
 
 Chủ dự án muốn mỗi bảng có cột "Thao tác" căn giữa, dùng icon thay chữ: mắt để xem, bút để sửa (tên hiện khi rê chuột). Đã áp dụng cho Danh sách lead (mắt mở khung chi tiết, bút mở modal trạng thái), Danh sách khách hàng theo hợp đồng, Chiến dịch (bút mở form sửa, cần quyền quản lý chiến dịch, CMP-5), Danh mục sản phẩm (bút mở form sửa, chỉ Giám đốc GA) và Sản phẩm của khách (mắt mở hợp đồng trên trang khách, bút mở form sửa hợp đồng). Bút chỉ hiện với người được sửa: API sản phẩm của khách trả thêm `canEdit` theo CUS-6, như danh sách hợp đồng. Nền phía sau mọi modal giờ mờ nhẹ.

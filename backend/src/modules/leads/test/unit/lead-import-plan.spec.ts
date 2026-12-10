@@ -1,13 +1,18 @@
-import { parseWholeNumber, parseYesNo } from '../../../imports/parsing/cells.rules.js';
+import {
+  parseWholeNumber,
+  parseYesNo,
+} from '../../../imports/parsing/cells.rules.js';
 import { parseLeadRow } from '../../../imports/parsing/lead-cells.rules.js';
 import {
-  type ExistingLead,
   matchAgent,
-  type ParsedLeadRow,
   planLeads,
   rowInstant,
   UNKNOWN_SOURCE,
 } from '../../import/lead-import-plan.rules.js';
+import type {
+  ExistingLead,
+  ParsedLeadRow,
+} from '../../import/lead-import-plan.types.js';
 import { LEADS_SHEET } from '../../../imports/templates/lead-sheet.data.js';
 
 const AGENTS = [
@@ -126,6 +131,90 @@ describe('planLeads: new leads', () => {
       Minh: '424242',
     });
     expect(stale.counts.rejected).toBe(1);
+  });
+
+  it('decided 10/12/2026: an uploader with an agent code receives the leads, whatever the agent column says', () => {
+    const mine = planLeads(
+      [
+        row(2, { agentValue: 'Minh' }),
+        row(3, { phone: '0900000002', agentValue: '99999' }),
+        row(4, { phone: '0900000003' }),
+      ],
+      new Map(),
+      AGENTS,
+      { Minh: '00100002' },
+      new Set(),
+      '00100003',
+    );
+    expect(mine.counts).toMatchObject({ inserted: 3, rejected: 0 });
+    expect(mine.writes.map((write) => write.assignTo)).toEqual([
+      '00100003',
+      '00100003',
+      '00100003',
+    ]);
+    expect(mine.writes.every((write) => write.createTask)).toBe(true);
+  });
+
+  it("decided 10/12/2026: the uploader takes a lead nobody looks after, never another agent's", () => {
+    const later = { rowDate: '2026-11-02' };
+    const free = planLeads(
+      [row(2, later)],
+      existing(),
+      AGENTS,
+      {},
+      new Set(),
+      '00100003',
+    );
+    expect(free.writes[0]).toMatchObject({
+      leadId: 'lead1',
+      assignTo: '00100003',
+    });
+    const taken = planLeads(
+      [row(2, { ...later, agentValue: 'Lê Thị Trang' })],
+      existing({ assignedAgentCode: '00100001' }),
+      AGENTS,
+      {},
+      new Set(),
+      '00100003',
+    );
+    expect(taken.counts.updated).toBe(1);
+    expect(taken.writes[0].assignTo).toBeUndefined();
+  });
+
+  it('decided 10/12/2026: an older row hands an unassigned lead to its uploader and keeps its data (IMP-26)', () => {
+    for (const rowDate of [undefined, '2026-11-01']) {
+      const result = planLeads(
+        [row(2, { rowDate, fullName: 'Đổi' })],
+        existing(),
+        AGENTS,
+        {},
+        new Set(),
+        '00100003',
+      );
+      expect(result.writes, rowDate).toEqual([
+        expect.objectContaining({
+          leadId: 'lead1',
+          assignTo: '00100003',
+          assignOnly: true,
+          createTask: true,
+        }),
+      ]);
+      expect(result.issues[0].code).toBe('lead_claimed');
+      expect(result.counts).toMatchObject({ updated: 1, skipped: 0 });
+    }
+    // Another agent's lead, or a lead manager's upload, is still skipped
+    const taken = planLeads(
+      [row(2)],
+      existing({ assignedAgentCode: '00100001' }),
+      AGENTS,
+      {},
+      new Set(),
+      '00100003',
+    );
+    expect(taken.counts.skipped).toBe(1);
+    expect(
+      plan([row(2, { agentValue: 'Minh' })], existing()).counts.skipped,
+    ).toBe(1);
   });
 
   it('IMP-9: the first row of a phone wins', () => {

@@ -69,6 +69,8 @@ const MESSAGES: Record<string, string> = {
     'Đã có lead với số điện thoại này. Dòng này mới hơn nên lead được cập nhật theo file.',
   own_lead_locked:
     'Lead tự khai thác của tư vấn viên đang làm việc tại GA, không giao cho người khác được.',
+  lead_claimed:
+    'Lead này chưa có ai phụ trách nên được giao cho người nhập file. Dòng này không mới hơn dữ liệu trên CRM nên thông tin lead giữ nguyên.',
   lead_not_newer:
     'Ngày cập nhật của dòng này không sau lần cập nhật gần nhất trên CRM (hoặc để trống), nên giữ nguyên dữ liệu CRM. Bản ghi mới hơn được giữ.',
   manager_fixed_kept:

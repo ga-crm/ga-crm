@@ -7,6 +7,7 @@ import {
   forbidden,
   notFound,
 } from '../../../common/errors.js';
+import { Role } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AccessService } from '../../access/access.api.js';
@@ -18,6 +19,7 @@ import {
 } from '../../assignments/assignments.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { NotificationsService } from '../../notifications/notifications.api.js';
+import { activeUserIdsWithRoles } from '../../users/users.api.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { insertHistory } from '../shared/lead.queries.js';
@@ -29,10 +31,14 @@ import {
   lockLeads,
   openLeadCounts,
   updateLeads,
+  uploaderHandbackLeads,
 } from './lead-assignment.queries.js';
 import { assignedNotice } from './lead-assignment.rules.js';
 import { LeadReleaseService } from './lead-release.service.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
+
+/** No user excluded from a lookup that takes one to leave out. */
+const NO_USER = '00000000-0000-0000-0000-000000000000';
 
 /** LEAD-21, LEAD-22, LEAD-23: giving leads to an agent, and whom they may be given to. */
 @Injectable()
@@ -252,5 +258,98 @@ export class LeadAssignmentService implements OnModuleInit {
         openLeads: byCode.get(agent.agentCode) ?? 0,
       })),
     };
+  }
+
+  /**
+   * Decided 10/12/2026 (owner): the leads an agent uploads are that agent's. The leads agents imported
+   * before that rule sat unassigned; this says how many would go back to each importer.
+   */
+  async uploaderHandbackPreview(actor: Actor) {
+    const scope = this.handbackScope(actor);
+    const groups = await this.tenantDb.run(scope, (db) =>
+      this.handbackGroups(scope, db),
+    );
+    const items = [...groups.values()]
+      .map(({ agentCode, name, ids }) => ({
+        agentCode,
+        name,
+        leads: ids.length,
+      }))
+      .sort((a, b) => b.leads - a.leads || a.name.localeCompare(b.name));
+    return { items, total: items.reduce((sum, item) => sum + item.leads, 0) };
+  }
+
+  /** Decided 10/12/2026: hands those leads back, as an ordinary assignment (LEAD-22, audited per lead). */
+  async uploaderHandback(actor: Actor) {
+    const scope = this.handbackScope(actor);
+    return this.tenantDb.run(scope, async (db) => {
+      const candidates = await uploaderHandbackLeads(db, scope);
+      if (candidates.length === 0) return { assigned: 0, agents: 0 };
+      // Locked first, then read again, so a manager assigning the same leads cannot interleave
+      const locked = await lockLeads(
+        db,
+        scope,
+        candidates.map((row) => row.id),
+      );
+      const byId = new Map(locked.map((lead) => [lead.id, lead]));
+      const groups = await this.handbackGroups(scope, db, [...byId.keys()]);
+      const now = new Date();
+      let assigned = 0;
+      for (const { agentCode, ids } of groups.values()) {
+        const leads = ids.flatMap((id) => byId.get(id) ?? []);
+        await this.assignMany(leads, agentCode, actor, scope, now, db);
+        assigned += leads.length;
+      }
+      return { assigned, agents: groups.size };
+    });
+  }
+
+  /** Only those who assign outright (the GA director, Admin) hand leads back. */
+  private handbackScope(actor: Actor): Scope {
+    if (!this.leadAccess.manages(actor) || !assignsOutright(actor))
+      throw forbidden();
+    return this.leadAccess.scopeOf(actor);
+  }
+
+  /**
+   * The leads to hand back, by agent: not imported by someone who runs the GA (their imports were
+   * meant to be handed out), and only to agents still on the tree.
+   */
+  private async handbackGroups(
+    scope: Scope,
+    db: EntityManager,
+    ids?: string[],
+  ) {
+    const rows = await uploaderHandbackLeads(db, scope, ids);
+    const runners = new Set(
+      (
+        await activeUserIdsWithRoles(db, scope.tenantId, NO_USER, [
+          Role.GAD,
+          Role.Admin,
+        ])
+      ).map((user) => user.id),
+    );
+    const kept = rows.filter((row) => !runners.has(row.importer));
+    const names = await this.agents.onTree(
+      scope,
+      [...new Set(kept.map((row) => row.agent_code))],
+      db,
+    );
+    const groups = new Map<
+      string,
+      { agentCode: string; name: string; ids: string[] }
+    >();
+    for (const row of kept) {
+      const name = names.get(row.agent_code);
+      if (name === undefined) continue;
+      const group = groups.get(row.agent_code) ?? {
+        agentCode: row.agent_code,
+        name,
+        ids: [],
+      };
+      group.ids.push(row.id);
+      groups.set(row.agent_code, group);
+    }
+    return groups;
   }
 }

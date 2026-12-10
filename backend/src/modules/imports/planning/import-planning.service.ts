@@ -218,6 +218,11 @@ export class ImportPlanningService {
         ]),
       ),
       locked,
+      // Decided 10/12/2026 (owner): an agent who uploads leads receives them; a lead manager
+      // (leads.manage: GA director, Admin) still hands them out through the agent column (IMP-24)
+      actor.permissions.includes(Permission.LeadsManage)
+        ? undefined
+        : (actor.agentCode ?? undefined),
     );
   }
 
