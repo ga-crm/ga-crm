@@ -56,10 +56,12 @@ export class LeadOptionsService {
   /** TENANT-2 + OPT-2. Idempotent, so concurrent first reads cannot duplicate anything. */
   async ensureDefaults(scope: Scope, db: EntityManager): Promise<void> {
     const sources = await usedSources(db, scope);
+    const defaults = new Set<string>(DEFAULT_SOURCES);
     const rows: (DefaultOption & {
       kind: LeadOptionKind;
       builtIn: boolean;
       sortOrder: number;
+      isDefault?: boolean;
     })[] = [
       ...(['interest', 'care_status'] as const).flatMap((kind) =>
         DEFAULTS[kind].map((item, index) => ({
@@ -75,14 +77,15 @@ export class LeadOptionsService {
           a.localeCompare(b),
         ),
         ...DEFAULT_SOURCES,
-      ]
-        .map((label, index) => ({
-          kind: 'source' as const,
-          code: label,
-          label,
-          builtIn: false,
-          sortOrder: index + 1,
-        })),
+      ].map((label, index) => ({
+        kind: 'source' as const,
+        code: label,
+        label,
+        builtIn: false,
+        sortOrder: index + 1,
+        // Decided 10/12/2026: the two every GA has are default sources
+        isDefault: defaults.has(label),
+      })),
     ];
     const seen = new Set<string>();
     const values = rows
@@ -104,6 +107,7 @@ export class LeadOptionsService {
         active: true,
         sortOrder: row.sortOrder,
         builtIn: row.builtIn,
+        isDefault: row.isDefault ?? false,
       }));
     // Another request may create the same values at the same moment
     await insertOptionsOnce(db, values);
@@ -197,11 +201,18 @@ export class LeadOptionsService {
     await this.list(scope, db);
     const known = await sourceOptions(db, scope);
     // By label first; a renamed source is still found by its code (OPT-3: renaming keeps the code)
+    // Decided 10/12/2026: a source moved into another one is read as that one
+    const byCode = new Map(known.map((item) => [item.code, item]));
+    const target = (item: LeadOption) =>
+      (item.mergedInto && byCode.get(item.mergedInto)) || item;
     const byNorm = new Map(
       [
         ...known.map((item) => [normalizeName(item.code), item] as const),
         ...known.map((item) => [item.labelNorm, item] as const),
-      ].map(([norm, item]) => [norm, { code: item.code, active: item.active }]),
+      ].map(([norm, item]) => {
+        const kept = target(item);
+        return [norm, { code: kept.code, active: kept.active }];
+      }),
     );
     let sortOrder = Math.max(0, ...known.map((item) => item.sortOrder));
     const added: Partial<LeadOption>[] = [];

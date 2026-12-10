@@ -632,6 +632,13 @@ export const queries = {
       staleTime: 5 * 60_000,
     }),
 
+  /** Decided 10/12/2026: how many leads carry each source (GA director and Admin). */
+  leadSourceCounts: () =>
+    queryOptions({
+      queryKey: [...keys.leadOptions, 'source-counts'],
+      queryFn: ({ signal }) => api.get<{ items: { code: string; leads: number }[] }>('/lead-options/source-counts', undefined, { signal }),
+    }),
+
   leadFacets: () =>
     queryOptions({
       queryKey: [...keys.leads, 'facets'],

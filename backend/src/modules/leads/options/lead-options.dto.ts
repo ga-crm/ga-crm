@@ -10,15 +10,13 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
 import { LEAD_OPTION_KINDS } from '../shared/lead.entities.js';
-import type {
-  LeadOption,
-  LeadOptionKind,
-} from '../shared/lead.entities.js';
+import type { LeadOption, LeadOptionKind } from '../shared/lead.entities.js';
 
 /**
  * Decided 29/11/2026: the icons a list value may carry (Lucide names; the web app draws them). Keep
@@ -84,9 +82,15 @@ export class BulkLeadOptionsDto {
   @IsIn(LEAD_OPTION_KINDS)
   kind: LeadOptionKind;
 
-  @ApiProperty({ type: [String], maxItems: 200, example: ['Miền Bắc', 'Miền Trung', 'Miền Nam'] })
+  @ApiProperty({
+    type: [String],
+    maxItems: 200,
+    example: ['Miền Bắc', 'Miền Trung', 'Miền Nam'],
+  })
   @Transform(({ value }: { value: unknown }) =>
-    Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : item)) : value,
+    Array.isArray(value)
+      ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
+      : value,
   )
   @IsArray()
   @ArrayMinSize(1)
@@ -121,7 +125,11 @@ export class UpdateLeadOptionDto {
   @IsBoolean()
   active?: boolean;
 
-  @ApiPropertyOptional({ enum: OPTION_ICONS, nullable: true, description: 'Biểu tượng hiện cạnh tên; null để bỏ' })
+  @ApiPropertyOptional({
+    enum: OPTION_ICONS,
+    nullable: true,
+    description: 'Biểu tượng hiện cạnh tên; null để bỏ',
+  })
   @IsOptional()
   @IsIn([...OPTION_ICONS, null])
   icon?: string | null;
@@ -164,6 +172,45 @@ export class LeadOptionDto {
 
   @ApiProperty({ enum: OPTION_ICONS, nullable: true })
   icon: string | null;
+
+  @ApiProperty({
+    description:
+      'Chỉ với Nguồn: nguồn mặc định của GA, không phải nguồn do file thêm',
+  })
+  isDefault: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'Chỉ với Nguồn: mã nguồn mà nguồn này đã được chuyển sang',
+  })
+  mergedInto: string | null;
+}
+
+export class MergeSourceDto {
+  @ApiProperty({ description: 'Nguồn nhận các lead' })
+  @IsUUID()
+  targetId: string;
+}
+
+export class MergedSourceDto {
+  @ApiProperty({ type: LeadOptionDto })
+  option: LeadOptionDto;
+
+  @ApiProperty({ description: 'Số lead đã chuyển nguồn' })
+  leads: number;
+}
+
+export class SourceCountDto {
+  @ApiProperty()
+  code: string;
+
+  @ApiProperty()
+  leads: number;
+}
+
+export class SourceCountsDto {
+  @ApiProperty({ type: [SourceCountDto] })
+  items: SourceCountDto[];
 }
 
 export class LeadOptionsDto {
@@ -182,4 +229,6 @@ export const toLeadOptionDto = (option: LeadOption): LeadOptionDto => ({
   sortOrder: option.sortOrder,
   builtIn: option.builtIn,
   icon: option.icon ?? null,
+  isDefault: option.isDefault,
+  mergedInto: option.mergedInto ?? null,
 });

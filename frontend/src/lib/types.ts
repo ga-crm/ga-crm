@@ -62,6 +62,10 @@ export interface LeadOption {
   builtIn: boolean
   /** Decided 29/11/2026: one of OPTION_ICONS (lib/optionIcons.tsx), or none. */
   icon: string | null
+  /** Decided 10/12/2026, sources only: kept by the GA director or Admin, not added by a file. */
+  isDefault: boolean
+  /** Decided 10/12/2026, sources only: the code of the source this one was moved into. */
+  mergedInto: string | null
 }
 export const LEAD_STAGES = ['NEW', 'CONTACTED', 'APPOINTMENT', 'MET', 'PROPOSAL', 'SUBMITTED', 'ISSUED', 'LOST'] as const
 export type LeadStage = (typeof LEAD_STAGES)[number]

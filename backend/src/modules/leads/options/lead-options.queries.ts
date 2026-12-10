@@ -22,6 +22,52 @@ const LEAD_COLUMN: Record<LeadOptionKind, string> = {
 export const isDuplicateOption = (error: unknown) =>
   pgError(error)?.code === '23505';
 
+/** Decided 10/12/2026: how many leads carry each source, for the director's review. */
+export async function sourceCounts(
+  db: EntityManager,
+  scope: Scope,
+): Promise<{ code: string; leads: number }[]> {
+  return (
+    await rowsOf<{ code: string; leads: string }>(
+      db,
+      `SELECT source AS code, count(*) AS leads FROM leads
+        WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY source`,
+      [scope.tenantId],
+    )
+  ).map((row) => ({ code: row.code, leads: Number(row.leads) }));
+}
+
+/**
+ * Decided 10/12/2026: the leads carrying one source take another, each with a line in its history;
+ * sources moved into the first one earlier now stand for the second. Returns how many leads moved.
+ */
+export async function moveSource(
+  db: EntityManager,
+  scope: Scope,
+  from: string,
+  to: string,
+  userId: string,
+  now: Date,
+): Promise<number> {
+  const moved = await rowsOf<{ id: string }>(
+    db,
+    `UPDATE leads SET source = $3 WHERE tenant_id = $1 AND source = $2 RETURNING id`,
+    [scope.tenantId, from, to],
+  );
+  if (moved.length > 0)
+    await db.query(
+      `INSERT INTO lead_history (tenant_id, lead_id, field, old_value, new_value, changed_by, changed_at)
+       SELECT $1, id, 'source', $2, $3, $4, $5 FROM unnest($6::uuid[]) AS id`,
+      [scope.tenantId, from, to, userId, now, moved.map((row) => row.id)],
+    );
+  await db.query(
+    `UPDATE lead_options SET merged_into = $3
+      WHERE tenant_id = $1 AND kind = 'source' AND merged_into = $2`,
+    [scope.tenantId, from, to],
+  );
+  return moved.length;
+}
+
 /** OPT-9: the whole catalogue of the GA, list by list in its order. */
 export function catalogue(
   db: EntityManager,
