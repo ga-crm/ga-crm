@@ -139,12 +139,15 @@ function Actions({ detail }: { detail: ImportDetail }) {
     onError: (error) => toast.error(t('toast.importCancelFailed'), errorMessage(error)),
   })
   const counts = detail.sheets.reduce((sum, sheet) => sum + sheet.inserted + sheet.updated, 0)
+  const skipped = detail.sheets.reduce((sum, sheet) => sum + sheet.skipped, 0)
   const open = detail.status === 'PARSING' || detail.status === 'VALIDATED'
   if (!detail.canCommit || !open) return null
 
   return (
     <>
       {detail.status === 'PARSING' && <Notice>{t('imports.incomplete')}</Notice>}
+      {/* Decided 10/12/2026: a file sent again the same day changes nothing, and says why (IMP-26) */}
+      {detail.status === 'VALIDATED' && counts === 0 && skipped > 0 && importKind(detail) === 'LEADS' && <Notice>{t('imports.allSkippedLeads', { count: skipped })}</Notice>}
       <div className="flex flex-wrap items-center gap-2">
         {detail.status === 'VALIDATED' && (
           <Button disabled={commit.isPending || cancel.isPending || counts === 0} onClick={() => commit.mutate()}>

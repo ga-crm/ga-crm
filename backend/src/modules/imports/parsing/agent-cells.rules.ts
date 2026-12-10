@@ -14,9 +14,12 @@ export interface AgentRef {
   name: string;
 }
 
-/** AGT-2 */
+/**
+ * AGT-2, with spaces allowed around ":" and "-" (decided 10/12/2026: Success files and agents
+ * typing by hand write "FC : 1190977 - Name", which the spec's regex refused).
+ */
 export function parseAgentRef(value: string): AgentRef | null {
-  const match = /^(\w+):\s*(\d+)-(.+)$/.exec(value.trim());
+  const match = /^(\w+)\s*:\s*(\d+)\s*-(.+)$/.exec(value.trim());
   if (!match) return null;
   const rank = match[1].toUpperCase() as AgentRank;
   if (!AGENT_RANKS.includes(rank)) return null;

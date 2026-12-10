@@ -202,29 +202,48 @@ describe('Lead file on existing leads (e2e)', () => {
       .put(`${API}/permissions`)
       .send({ grants: { ...grants, FC: [...grants.FC, 'leads.import'] } })
       .expect(204);
-    const phone = nextPhone();
-    await importLeads(
-      [fileRow(phone, { agent: 'Người Khác' })],
-      await as('fc'),
-    );
-    await head.put(`${API}/permissions`).send({ grants }).expect(204);
-    const created = (
-      await ownerDb().query(
-        `SELECT assigned_agent_code FROM leads WHERE phone = $1`,
-        [phone],
-      )
-    ).rows[0] as { assigned_agent_code: string | null };
-    expect(created.assigned_agent_code).toBe(FC);
-    // A lead manager without an agent code still assigns through the column (IMP-24)
-    const other = nextPhone();
-    await importLeads([fileRow(other, { agent: 'Người Khác' })]);
-    const pooled = (
-      await ownerDb().query(
-        `SELECT assigned_agent_code FROM leads WHERE phone = $1`,
-        [other],
-      )
-    ).rows[0] as { assigned_agent_code: string | null };
-    expect(pooled.assigned_agent_code).toBeNull();
+    try {
+      const phone = nextPhone();
+      await importLeads(
+        [fileRow(phone, { agent: 'Người Khác' })],
+        await as('fc'),
+      );
+      const created = (
+        await ownerDb().query(
+          `SELECT assigned_agent_code FROM leads WHERE phone = $1`,
+          [phone],
+        )
+      ).rows[0] as { assigned_agent_code: string | null };
+      expect(created.assigned_agent_code).toBe(FC);
+      // A lead manager still assigns through the column (IMP-24)
+      const other = nextPhone();
+      await importLeads([fileRow(other, { agent: 'Người Khác' })]);
+      const pooled = (
+        await ownerDb().query(
+          `SELECT assigned_agent_code FROM leads WHERE phone = $1`,
+          [other],
+        )
+      ).rows[0] as { assigned_agent_code: string | null };
+      expect(pooled.assigned_agent_code).toBeNull();
+      // The agent uploads the same day's file again: the unassigned lead becomes theirs, and its
+      // data stays as the CRM has it, since the row is not newer (IMP-26)
+      await importLeads(
+        [fileRow(other, { province: 'TP HCM' })],
+        await as('fc'),
+      );
+      const claimed = (
+        await ownerDb().query(
+          `SELECT assigned_agent_code, province FROM leads WHERE phone = $1`,
+          [other],
+        )
+      ).rows[0] as {
+        assigned_agent_code: string | null;
+        province: string | null;
+      };
+      expect(claimed).toEqual({ assigned_agent_code: FC, province: null });
+    } finally {
+      await head.put(`${API}/permissions`).send({ grants }).expect(204);
+    }
   });
 
   it('decided 26/11/2026: another province drops the commune, an unknown one unlinks both, the same one keeps them', async () => {

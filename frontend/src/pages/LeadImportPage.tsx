@@ -162,7 +162,7 @@ export function LeadImportPage() {
             <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
             <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
               <li>{t('leadImport.step1')}</li>
-              <li>{t('leadImport.step2')}</li>
+              <li>{t(ownCode ? 'leadImport.step2Own' : 'leadImport.step2')}</li>
               <li>{t('imports.step3')}</li>
             </ol>
             <span className="flex flex-col gap-2 sm:flex-row">

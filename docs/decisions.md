@@ -1954,9 +1954,12 @@ Chủ dự án quyết định ngày 10/12/2026: "nhân viên nào upload phần
 | Điểm | Cách làm | Khác đặc tả |
 |---|---|---|
 | Ai nhận lead | Người nhập có mã đại lý và **không** có quyền `leads.manage`: mọi lead mới trong file giao cho người đó; cột tư vấn viên không được đọc để phân công, màn nhập không còn bước "Ghép tư vấn viên" mà báo lead sẽ giao cho bạn (`uploaderAssignee` trong `leads/import/lead-import-plan.rules.ts`) | IMP-24: cột đại lý quyết định, giá trị không ghép được để chưa phân công |
-| Lead đã có | Lead đang chưa có ai phụ trách thì về người nhập (khi dòng mới hơn theo IMP-26); lead của tư vấn viên khác giữ người phụ trách | |
+| Lead đã có | Lead đang chưa có ai phụ trách thì về người nhập, kể cả khi dòng không mới hơn: khi đó chỉ đổi người phụ trách, thông tin lead giữ nguyên theo IMP-26 và dòng báo `lead_claimed` (`planClaim`). Lead của tư vấn viên khác giữ người phụ trách | IMP-26: dòng không mới hơn thì bỏ qua cả dòng |
 | Người chia lead | Ai có `leads.manage` (Giám đốc GA, Admin) vẫn chia theo cột tư vấn viên như IMP-24, rồi phân công lại khi cần | Mọi tài khoản đều có mã đại lý (29/11/2026), nên phải tách theo quyền |
-| Lead đã nhập trước ngày này | Không tự chuyển; Giám đốc GA hoặc Admin phân công ở tab "Chưa phân công" | |
+| Lead đã nhập trước ngày này | Không tự chuyển. Giám đốc GA hoặc Admin phân công ở tab "Chưa phân công", hoặc tư vấn viên nhập lại file của mình thì lead chưa ai phụ trách về người đó | |
+| File nhập lại trong ngày | Khi mọi dòng của file lead đều "Giữ nguyên", trang lần nhập giải thích vì sao và rằng không cần nhập lại (`imports.allSkippedLeads`) | |
+
+Cũng ngày 10/12/2026, sau khi xem lịch sử nhập trên staging: ô `Quản lý` và `Tư vấn tài chính` của file cây đại lý chấp nhận khoảng trắng quanh dấu ":" và "-", ví dụ `FC : 1190977 - Họ tên` (`parseAgentRef` trong `imports/parsing/agent-cells.rules.ts`). Đặc tả AGT-2 ghi regex `^(\w+):\s*(\d+)-(.+)$`, vốn từ chối khoảng trắng trước ":" và quanh "-".
 
 ## 2026-12-10: Cột "Thao tác" bằng icon ở các bảng danh sách
 
