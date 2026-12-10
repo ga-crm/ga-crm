@@ -2321,6 +2321,8 @@
   "leadImport.sample": "Ví dụ",
   "leadImport.notMapped": "Không dùng",
   "leadImport.agentSection": "Ghép tư vấn viên",
+  "leadImport.ownSection": "Phân công",
+  "leadImport.ownHint": "Mọi lead trong file được giao cho bạn, kể cả lead đang chưa có ai phụ trách. Lead đã có tư vấn viên khác phụ trách thì giữ nguyên. Giám đốc GA hoặc Admin có thể phân công lại sau.",
   "leadImport.agentHint": "Mỗi giá trị trong cột tư vấn viên được ghép với một đại lý. Giá trị không ghép được sẽ để lead chưa phân công.",
   "leadImport.missing": "Chưa ghép cột bắt buộc: {columns}.",
   "imports.onlySkipped": "Giữ nguyên ({count})",

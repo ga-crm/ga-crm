@@ -3,6 +3,8 @@ import { Download, FileSpreadsheet, PencilLine } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { hasPermission } from '../auth/access'
+import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import { Alert, Button, Container, Field, Notice, PageHeader, Select, Spinner, LinkButton } from '../components/ui'
 import { TemplatePreview } from '../components/TemplatePreview'
@@ -29,6 +31,9 @@ export function LeadImportPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const setup = useQuery(queries.leadImportSetup())
+  // Decided 10/12/2026 (owner): an agent who uploads leads receives them; a lead manager hands them out
+  const me = useMe().data
+  const ownCode = me && !hasPermission(me, 'leads.manage') ? me.user.agentCode : undefined
   const columns = useMemo(() => setup.data?.columns ?? [], [setup.data])
 
   const [fileName, setFileName] = useState<string | null>(null)
@@ -44,7 +49,7 @@ export function LeadImportPage() {
   const sheet = sheets.find((item) => item.name === sheetName)
   const headers = useMemo(() => (sheet ? headersAt(sheet, headerIndex, columns) : []), [sheet, headerIndex, columns])
   const dataRows = useMemo(() => (sheet ? rowsAfter(sheet, headerIndex, columns) : []), [sheet, headerIndex, columns])
-  const agentValues = useMemo(() => distinctAgentValues(dataRows, mapping.agentValue), [dataRows, mapping.agentValue])
+  const agentValues = useMemo(() => (ownCode ? [] : distinctAgentValues(dataRows, mapping.agentValue)), [ownCode, dataRows, mapping.agentValue])
   const missing = columns.filter((column) => column.required && mapping[column.field] === undefined)
 
   const applySheet = (next: RawSheet) => {
@@ -316,6 +321,13 @@ export function LeadImportPage() {
                 ]}
               />
             </section>
+
+            {ownCode && (
+              <section>
+                <h2 className="mb-1 text-subhead text-ink">{t('leadImport.ownSection')}</h2>
+                <p className="text-caption text-ink-meta">{t('leadImport.ownHint')}</p>
+              </section>
+            )}
 
             {agentValues.length > 0 && (
               <section>

@@ -91,9 +91,9 @@ describe('Lead file on existing leads (e2e)', () => {
     patch.product ?? null,
     patch.note ?? null,
   ];
-  const importLeads = async (rows: Cell[][]) => {
+  const importLeads = async (rows: Cell[][], by: Agent = admin) => {
     const { id } = (
-      await admin
+      await by
         .post(`${API}/imports`)
         .send({
           fileName: 'chia-lead.xlsx',
@@ -103,15 +103,15 @@ describe('Lead file on existing leads (e2e)', () => {
         })
         .expect(201)
     ).body;
-    await admin
+    await by
       .post(`${API}/imports/${id}/rows`)
       .send({
         sheet: 'Chia Lead',
         rows: rows.map((c, index) => ({ r: index + 2, c })),
       })
       .expect(200);
-    await admin.post(`${API}/imports/${id}/validate`).expect(200);
-    const done = (await admin.post(`${API}/imports/${id}/commit`).expect(200))
+    await by.post(`${API}/imports/${id}/validate`).expect(200);
+    const done = (await by.post(`${API}/imports/${id}/commit`).expect(200))
       .body;
     expect(done.status).toBe('COMMITTED');
     return id as string;
@@ -147,7 +147,19 @@ describe('Lead file on existing leads (e2e)', () => {
     await seedDemoData(app, PASSWORD);
     [head, admin, fc] = await Promise.all([as('head'), as('admin'), as('fc')]);
     // Decided 10/12/2026: a lost reason comes from the GA's list, which the director keeps
-    await head.post(`${API}/lead-options/bulk`).send({ kind: 'lost_reason', labels: ['Đã mua bên khác', 'Hết nhu cầu', 'Không liên lạc được', 'Không đủ tài chính', 'Không còn nhu cầu'] }).expect(201);
+    await head
+      .post(`${API}/lead-options/bulk`)
+      .send({
+        kind: 'lost_reason',
+        labels: [
+          'Đã mua bên khác',
+          'Hết nhu cầu',
+          'Không liên lạc được',
+          'Không đủ tài chính',
+          'Không còn nhu cầu',
+        ],
+      })
+      .expect(201);
   });
 
   afterAll(async () => {
@@ -181,6 +193,38 @@ describe('Lead file on existing leads (e2e)', () => {
       await head.get(`${API}/leads`).query({ released: 1 }).expect(200)
     ).body.items as { id: string }[];
     expect(pool.map((item) => item.id)).not.toContain(id);
+  });
+
+  it("decided 10/12/2026: the leads an agent uploads are that agent's, whatever the agent column says", async () => {
+    const { grants } = (await head.get(`${API}/permissions`).expect(200))
+      .body as { grants: Record<string, string[]> };
+    await head
+      .put(`${API}/permissions`)
+      .send({ grants: { ...grants, FC: [...grants.FC, 'leads.import'] } })
+      .expect(204);
+    const phone = nextPhone();
+    await importLeads(
+      [fileRow(phone, { agent: 'Người Khác' })],
+      await as('fc'),
+    );
+    await head.put(`${API}/permissions`).send({ grants }).expect(204);
+    const created = (
+      await ownerDb().query(
+        `SELECT assigned_agent_code FROM leads WHERE phone = $1`,
+        [phone],
+      )
+    ).rows[0] as { assigned_agent_code: string | null };
+    expect(created.assigned_agent_code).toBe(FC);
+    // A lead manager without an agent code still assigns through the column (IMP-24)
+    const other = nextPhone();
+    await importLeads([fileRow(other, { agent: 'Người Khác' })]);
+    const pooled = (
+      await ownerDb().query(
+        `SELECT assigned_agent_code FROM leads WHERE phone = $1`,
+        [other],
+      )
+    ).rows[0] as { assigned_agent_code: string | null };
+    expect(pooled.assigned_agent_code).toBeNull();
   });
 
   it('decided 26/11/2026: another province drops the commune, an unknown one unlinks both, the same one keeps them', async () => {

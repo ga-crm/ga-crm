@@ -197,7 +197,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:46`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:47`
 
-Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/modules/imports/sessions/import-session.dto.ts`, `backend/src/modules/imports/shared/import.entities.ts`, `backend/src/modules/imports/templates/import-templates.controller.ts`, `backend/src/modules/imports/templates/import-templates.service.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/lib/leadImport.ts`, `frontend/src/pages/LeadImportPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/modules/imports/planning/import-planning.service.ts`, `backend/src/modules/imports/sessions/import-session.dto.ts`, `backend/src/modules/imports/shared/import.entities.ts`, `backend/src/modules/imports/templates/import-templates.controller.ts`, `backend/src/modules/imports/templates/import-templates.service.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/lib/leadImport.ts`, `frontend/src/pages/LeadImportPage.tsx`
 
 - **IMP-24** Ghép đại lý: cột đại lý có thể là mã hoặc tên gọi tắt ("Minh", "FC Trang"); mỗi giá trị khác nhau được ghép với một đại lý khi đúng một đại lý khớp (mã, họ tên hoặc tên, đã chuẩn hóa); người dùng xác nhận hoặc chọn; giá trị không ghép được để lead chưa phân công (hoặc dòng bị từ chối `agent_not_found` khi ghi mã không tồn tại).
 

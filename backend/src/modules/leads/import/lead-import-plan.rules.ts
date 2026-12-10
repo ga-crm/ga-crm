@@ -169,6 +169,7 @@ export function planLeads(
   agents: readonly KnownAgent[],
   agentMapping: Readonly<Record<string, string | null>>,
   lockedLeadIds: ReadonlySet<string>,
+  uploaderCode?: string,
 ): LeadPlan {
   const state: PlanState = {
     issues: [],
@@ -195,18 +196,13 @@ export function planLeads(
     }
     state.seen.add(key);
 
-    const assignee = resolveAssignee(
-      state,
-      rowNo,
-      key,
-      data,
-      agents,
-      agentMapping,
-    );
+    const current = existing.get(key);
+    const assignee = uploaderCode
+      ? uploaderAssignee(current, uploaderCode)
+      : resolveAssignee(state, rowNo, key, data, agents, agentMapping);
     if (!assignee.ok) continue;
     const { assignTo } = assignee;
 
-    const current = existing.get(key);
     if (current) {
       planUpdate(state, rowNo, key, data, current, assignTo, lockedLeadIds);
       continue;
@@ -231,6 +227,21 @@ function reject(
 ) {
   state.issues.push({ row, key, code, column, severity: 'error' });
   state.counts.rejected++;
+}
+
+/**
+ * Decided 10/12/2026 (owner): the leads an agent uploads are that agent's, whatever the file's
+ * agent column says, and a lead manager reassigns them afterwards. A lead nobody looks after
+ * becomes the uploader's too; another agent's lead keeps its agent.
+ */
+function uploaderAssignee(
+  current: ExistingLead | undefined,
+  uploaderCode: string,
+): { ok: true; assignTo: string | undefined } {
+  return {
+    ok: true,
+    assignTo: current?.assignedAgentCode ? undefined : uploaderCode,
+  };
 }
 
 /**
