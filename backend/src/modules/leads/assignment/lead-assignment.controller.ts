@@ -28,6 +28,29 @@ export class LeadAssignmentController {
     private readonly departedLeads: DepartedLeadsService,
   ) {}
 
+  @Get('uploader-handback')
+  @RequirePermissions(Permission.LeadsManage)
+  @ApiOperation({
+    summary:
+      'Lead chưa phân công sẽ trả về người đã nhập (quyết định 10/12/2026)',
+    description:
+      'Chỉ Giám đốc GA và Admin. Lead do tư vấn viên nhập từ file, chưa từng được phân công hay trả về kho, và người nhập còn hoạt động trên cây đại lý: số lead theo từng người.',
+  })
+  uploaderHandbackPreview(@CurrentActor() actor: Actor) {
+    return this.assignment.uploaderHandbackPreview(actor);
+  }
+
+  @Post('uploader-handback')
+  @RequirePermissions(Permission.LeadsManage)
+  @ApiOperation({
+    summary: 'Trả lead chưa phân công về người đã nhập (quyết định 10/12/2026)',
+    description:
+      'Chỉ Giám đốc GA và Admin. Phân công như LEAD-22 (lịch sử, việc liên hệ, thông báo, nhật ký từng lead).',
+  })
+  uploaderHandback(@CurrentActor() actor: Actor) {
+    return this.assignment.uploaderHandback(actor);
+  }
+
   @Get('departed')
   @RequirePermissions(Permission.LeadsManage)
   @ApiOperation({

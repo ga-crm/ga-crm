@@ -3,7 +3,7 @@ import type {
   ExistingLead,
   LeadHistoryRow,
   ParsedLeadRow,
-} from './lead-import-plan.rules.js';
+} from './lead-import-plan.types.js';
 
 /** Steps of planLeads: the values a file row gives a lead (section 12.4). */
 

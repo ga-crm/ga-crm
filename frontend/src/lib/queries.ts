@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
 import type {
-  ProductCodeRequest, AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
+  ProductCodeRequest, UploaderHandback, AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -309,6 +309,14 @@ export const queries = {
     queryOptions({
       queryKey: [...keys.assignments, status ?? 'ALL'],
       queryFn: ({ signal }) => api.get<{ items: AssignmentRequest[] }>('/assignment-requests', status ? { status } : undefined, { signal }),
+    }),
+
+  /** Decided 10/12/2026: the GA director's or Admin's hand-back of agents' unassigned imports. */
+  uploaderHandback: () =>
+    queryOptions({
+      queryKey: [...keys.leads, 'uploader-handback'],
+      queryFn: ({ signal }) => api.get<UploaderHandback>('/leads/uploader-handback', undefined, { signal }),
+      staleTime: 60_000,
     }),
 
   departedWork: () =>

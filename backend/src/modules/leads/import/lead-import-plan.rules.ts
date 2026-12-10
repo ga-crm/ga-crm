@@ -1,116 +1,14 @@
 import { normalizeName } from '../../../common/normalize.js';
-import {
-  type LeadCareStatus,
-  type LeadInterest,
-  type LeadStage,
-  stageFor,
-} from '../shared/lead.rules.js';
+import { stageFor } from '../shared/lead.rules.js';
 import { classificationChange, copied } from './lead-import-values.rules.js';
-
-/**
- * One finding on a file row. The same shape as the imports module's `PlanIssue`, which reports it;
- * declared here so the plan of a lead file does not depend on that module.
- */
-export interface PlanIssue {
-  row: number;
-  column?: string;
-  code: string;
-  key: string;
-  severity: 'error' | 'warning' | 'skipped';
-}
-
-/** One file row after its cells were checked (section 19.7). Blank cells are simply absent. */
-export interface ParsedLeadRow {
-  phone: string;
-  fullName: string;
-  source?: string;
-  rowDate?: string;
-  agentValue?: string;
-  externalId?: string;
-  phoneSource?: string;
-  interest?: LeadInterest;
-  careStatus?: LeadCareStatus;
-  campaignName?: string;
-  progressNote?: string;
-  lostReason?: string;
-  messageStatus?: string;
-  followUp10d?: string;
-  followUp15d?: string;
-  followUp20d?: string;
-  handlingNote?: string;
-  cdytStats?: string;
-  cdytProfile?: string;
-  registeredAt?: string;
-  gender?: string;
-  email?: string;
-  age?: number;
-  province?: string;
-  valueVnd?: number;
-  extraInfo?: string;
-  refLink?: string;
-  productInterest?: string;
-  productSecondary?: string;
-  consent?: boolean;
-}
-
-export interface ExistingLead {
-  id: string;
-  phone: string;
-  stage: LeadStage;
-  interest?: LeadInterest;
-  careStatus?: LeadCareStatus;
-  assignedAgentCode?: string;
-  progressNote?: string;
-  consentMarketing: boolean;
-  updatedAt: Date;
-}
-
-export interface LeadHistoryRow {
-  field: string;
-  oldValue?: string;
-  newValue?: string;
-}
-
-export interface LeadWrite {
-  rowNo: number;
-  /** Absent for a new lead. */
-  leadId?: string;
-  values: Omit<
-    ParsedLeadRow,
-    'rowDate' | 'agentValue' | 'consent' | 'campaignName'
-  > & {
-    stage: LeadStage;
-    consentMarketing?: boolean;
-  };
-  campaignName?: string;
-  rowDate?: string;
-  /** undefined means the assignment stays as it is. */
-  assignTo?: string;
-  /** LEAD-22: a row that already has a care status needs no contact task. */
-  createTask: boolean;
-  previousAgent?: string;
-  note?: string;
-  history: LeadHistoryRow[];
-}
-
-export interface LeadPlan {
-  writes: LeadWrite[];
-  issues: PlanIssue[];
-  campaignNames: string[];
-  counts: {
-    inserted: number;
-    updated: number;
-    rejected: number;
-    skipped: number;
-    warnings: number;
-    managersCreated: number;
-  };
-}
-
-export interface KnownAgent {
-  agentCode: string;
-  name: string;
-}
+import type {
+  ExistingLead,
+  KnownAgent,
+  LeadPlan,
+  LeadWrite,
+  ParsedLeadRow,
+  PlanIssue,
+} from './lead-import-plan.types.js';
 
 const NOT_A_PERSON_WORD = /^(FC|TVV|TU VAN VIEN|TU VAN)\s+/;
 
@@ -169,6 +67,7 @@ export function planLeads(
   agents: readonly KnownAgent[],
   agentMapping: Readonly<Record<string, string | null>>,
   lockedLeadIds: ReadonlySet<string>,
+  uploaderCode?: string,
 ): LeadPlan {
   const state: PlanState = {
     issues: [],
@@ -195,18 +94,17 @@ export function planLeads(
     }
     state.seen.add(key);
 
-    const assignee = resolveAssignee(
-      state,
-      rowNo,
-      key,
-      data,
-      agents,
-      agentMapping,
-    );
+    const current = existing.get(key);
+    const assignee = uploaderCode
+      ? uploaderAssignee(current, uploaderCode)
+      : resolveAssignee(state, rowNo, key, data, agents, agentMapping);
     if (!assignee.ok) continue;
     const { assignTo } = assignee;
 
-    const current = existing.get(key);
+    if (current && uploaderCode && assignTo && !isNewer(data, current)) {
+      planClaim(state, rowNo, key, data, current, assignTo);
+      continue;
+    }
     if (current) {
       planUpdate(state, rowNo, key, data, current, assignTo, lockedLeadIds);
       continue;
@@ -231,6 +129,21 @@ function reject(
 ) {
   state.issues.push({ row, key, code, column, severity: 'error' });
   state.counts.rejected++;
+}
+
+/**
+ * Decided 10/12/2026 (owner): the leads an agent uploads are that agent's, whatever the file's
+ * agent column says, and a lead manager reassigns them afterwards. A lead nobody looks after
+ * becomes the uploader's too; another agent's lead keeps its agent.
+ */
+function uploaderAssignee(
+  current: ExistingLead | undefined,
+  uploaderCode: string,
+): { ok: true; assignTo: string | undefined } {
+  return {
+    ok: true,
+    assignTo: current?.assignedAgentCode ? undefined : uploaderCode,
+  };
 }
 
 /**
@@ -276,8 +189,7 @@ function planUpdate(
   assignTo: string | undefined,
   lockedLeadIds: ReadonlySet<string>,
 ) {
-  // IMP-26: same day means the CRM wins, since the file has no time of day
-  if (!data.rowDate || rowInstant(data.rowDate) <= current.updatedAt) {
+  if (!isNewer(data, current)) {
     state.issues.push({
       row: rowNo,
       key,
@@ -334,6 +246,43 @@ function planUpdate(
         ? data.progressNote
         : undefined,
     history,
+  });
+}
+
+/** IMP-26: same day means the CRM wins, since the file has no time of day. */
+function isNewer(data: ParsedLeadRow, current: ExistingLead): boolean {
+  return !!data.rowDate && rowInstant(data.rowDate) > current.updatedAt;
+}
+
+/**
+ * Decided 10/12/2026 (owner): an agent who uploads a lead nobody looks after receives it, even when
+ * the row is not newer than the CRM. Only the assignment changes; the lead's data stays (IMP-26).
+ */
+function planClaim(
+  state: PlanState,
+  rowNo: number,
+  key: string,
+  data: ParsedLeadRow,
+  current: ExistingLead,
+  assignTo: string,
+) {
+  state.issues.push({
+    row: rowNo,
+    key,
+    code: 'lead_claimed',
+    severity: 'warning',
+  });
+  state.counts.warnings++;
+  state.counts.updated++;
+  state.writes.push({
+    rowNo,
+    leadId: current.id,
+    values: { phone: key, fullName: data.fullName, stage: current.stage },
+    assignTo,
+    // LEAD-22, as a moved lead: a contact task unless the lead already has a care status
+    createTask: !current.careStatus,
+    history: [],
+    assignOnly: true,
   });
 }
 

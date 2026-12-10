@@ -6,7 +6,7 @@ import type {
   LeadHistory,
 } from '../shared/lead.entities.js';
 import { contactTaskTitle, today } from '../shared/lead.rules.js';
-import type { LeadWrite } from './lead-import-plan.rules.js';
+import type { LeadWrite } from './lead-import-plan.types.js';
 
 /**
  * Steps of LeadImportService.applyImportPlan (section 12.4): the rows one write of a lead file
@@ -63,7 +63,17 @@ export function addLeadRow(
         releaseReason: null,
       }
     : {};
-  if (write.leadId)
+  // Decided 10/12/2026: a lead handed to its uploader by an older row keeps its own data
+  if (write.leadId && write.assignOnly)
+    rows.updates.push({
+      id: leadId,
+      ...assignment,
+      assigneeSeenAt: null,
+      assigneeViewedAt: null,
+      updatedAt: stamp,
+      lastImportId: importId,
+    });
+  else if (write.leadId)
     rows.updates.push({
       ...write.values,
       id: leadId,

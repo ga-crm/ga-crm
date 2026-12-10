@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
-import { hasPermission } from '../auth/access'
+import { hasPermission, runsGa } from '../auth/access'
 import { canAssignLeads } from '../lib/nav'
 import { useContactDeadlineHours, useMe } from '../auth/useMe'
 import { useIsMobile } from '../hooks/use-mobile'
@@ -29,6 +29,7 @@ import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { useLeadOptions } from '../lib/leadOptions'
 import { DepartedWorkNotice } from '../components/DepartedWorkNotice'
+import { UploaderHandbackNotice } from '../components/UploaderHandbackNotice'
 import { LEAD_STAGES } from '../lib/types'
 import type { LeadCounts, LeadRow } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
@@ -413,8 +414,10 @@ export function LeadsPage() {
       {byAgent && <LeadAgentOverview url={url} />}
       {/* The notice may render nothing; the frame then hides, so it adds no gap */}
       {manages && !byAgent && assignee !== 'DEPARTED' && (
-        <Container className="flex-none pb-3 empty:hidden">
+        <Container className="flex-none space-y-2 pb-3 empty:hidden">
           <DepartedWorkNotice variant="leads" onShowLeads={() => url.set({ assignee: 'DEPARTED', page: null }, { push: true })} />
+          {/* Decided 10/12/2026: the leads agents imported before their uploads went to them */}
+          {tab.key === 'unassigned' && runsGa(me) && <UploaderHandbackNotice />}
         </Container>
       )}
 

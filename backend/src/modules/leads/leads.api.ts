@@ -28,7 +28,7 @@ export type {
   ExistingLead,
   LeadPlan,
   ParsedLeadRow,
-} from './import/lead-import-plan.rules.js';
+} from './import/lead-import-plan.types.js';
 export { LeadImportService } from './import/lead-import.service.js';
 export {
   leadsToAdvance,
