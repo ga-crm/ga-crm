@@ -1247,6 +1247,12 @@ export interface ChatSearchHit {
 }
 
 /** Open question 12e: work still in the name of people who have left. */
+/** Decided 10/12/2026: unassigned leads to hand back to the agents who imported them. */
+export interface UploaderHandback {
+  items: { agentCode: string; name: string; leads: number }[]
+  total: number
+}
+
 export interface DepartedWork {
   items: { agentCode: string; name: string | null; status: 'DISABLED' | 'ARCHIVED' | 'STOPPED'; openLeads: number; clients: number }[]
   openLeads: number
