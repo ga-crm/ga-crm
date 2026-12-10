@@ -50,6 +50,8 @@ import { CustomerSources1767283200000 } from './1767283200000-customer-sources.j
 import { AgentRemoval1767369600000 } from './1767369600000-agent-removal.js';
 import { ProductCodeReview1767456000000 } from './1767456000000-product-code-review.js';
 import { DefaultSources1767542400000 } from './1767542400000-default-sources.js';
+import { ImportReview1767628800000 } from './1767628800000-import-review.js';
+import { ImportRowCells1767715200000 } from './1767715200000-import-row-cells.js';
 import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { AdminRunsGa1767024000000 } from './1767024000000-admin-runs-ga.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
@@ -111,4 +113,6 @@ export const MIGRATIONS = [
   AgentRemoval1767369600000,
   ProductCodeReview1767456000000,
   DefaultSources1767542400000,
+  ImportReview1767628800000,
+  ImportRowCells1767715200000,
 ];

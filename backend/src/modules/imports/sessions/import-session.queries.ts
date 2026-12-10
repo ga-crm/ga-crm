@@ -7,6 +7,7 @@ import {
   ImportRow,
   ImportStatus,
 } from '../shared/import.entities.js';
+import type { ImportKind } from '../shared/import.entities.js';
 
 /** IMP-2: this person's unconfirmed imports become FAILED; returns their ids. */
 export function failOpenImports(
@@ -50,16 +51,25 @@ export function insertStagedRows(
 }
 
 /** IMP-12: newest first; only `userId`'s when one is given. */
+/** Decided 11/12/2026: the history narrowed to one status, kind or uploader. */
+export interface ImportFilter {
+  userId?: string;
+  status?: ImportStatus;
+  kind?: ImportKind;
+}
+
 export function importsPage(
   db: EntityManager,
   tenantId: string,
-  userId: string | undefined,
+  filter: ImportFilter,
   page: number,
   pageSize: number,
 ): Promise<[Import[], number]> {
   const where = {
     tenantId,
-    ...(userId !== undefined && { userId }),
+    ...(filter.userId !== undefined && { userId: filter.userId }),
+    ...(filter.status !== undefined && { status: filter.status }),
+    ...(filter.kind !== undefined && { kind: filter.kind }),
   };
   return db.getRepository(Import).findAndCount({
     where,
@@ -67,6 +77,29 @@ export function importsPage(
     skip: (page - 1) * pageSize,
     take: pageSize,
   });
+}
+
+/** Decided 11/12/2026: everyone who started an import in the GA. */
+export async function uploaderIds(
+  db: EntityManager,
+  tenantId: string,
+): Promise<string[]> {
+  const rows = await rowsOf<{ userId: string }>(
+    db,
+    `SELECT DISTINCT user_id AS "userId" FROM imports WHERE tenant_id = $1`,
+    [tenantId],
+  );
+  return rows.map((row) => row.userId);
+}
+
+/** Decided 11/12/2026: files waiting for the GA director or Admin. */
+export function pendingReviews(
+  db: EntityManager,
+  tenantId: string,
+): Promise<number> {
+  return db
+    .getRepository(Import)
+    .countBy({ tenantId, status: ImportStatus.PendingReview });
 }
 
 /** How many errors, warnings and skipped rows an import holds. */

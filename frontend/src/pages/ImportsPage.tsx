@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Card, EmptyState, PageHeader, Pagination, Spinner } from '../components/ui'
+import { Alert, Badge, Button, Card, ClearFilters, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import type { BadgeTone } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
@@ -19,27 +19,84 @@ const STATUS_TONES: Record<string, BadgeTone> = {
   COMMITTING: 'info',
   COMMITTED: 'success',
   FAILED: 'muted',
+  // Decided 11/12/2026
+  PENDING_REVIEW: 'warning',
+  REJECTED: 'danger',
+  REVERTED: 'muted',
 }
+
+/** Decided 11/12/2026: the statuses the history can be narrowed to, waiting for review first. */
+const STATUSES = ['PENDING_REVIEW', 'VALIDATED', 'COMMITTING', 'COMMITTED', 'REJECTED', 'REVERTED', 'FAILED'] as const
+const KINDS = ['LEADS', 'SUCCESS'] as const
 
 
 /** IMP-12. Each "Dữ liệu" screen starts its own imports (decided 30/11/2026), so this one only lists them. */
 export function ImportsPage() {
   const { data: me } = useMe()
   const url = useUrlState()
-  const params = { page: url.page, pageSize: url.pageSize }
+  const showAll = hasPermission(me, 'imports.view_all')
+  const status = url.oneOf('status', STATUSES)
+  const kind = url.oneOf('kind', KINDS)
+  const uploaders = useQuery({ ...queries.importUploaders(), enabled: showAll })
+  // Decided 11/12/2026: the GA director and Admin narrow the history to one uploader
+  const userId = showAll && uploaders.data?.items.some((item) => item.id === url.get('user')) ? url.get('user') : ''
+  const params = { page: url.page, pageSize: url.pageSize, ...(status && { status }), ...(kind && { kind }), ...(userId && { userId }) }
   const imports = useQuery(queries.imports(params))
   usePrefetchNextPage(queries.imports, params, imports.data)
   useLeaveEmptyPage(url, imports.data?.items.length)
-
-  const showAll = hasPermission(me, 'imports.view_all')
+  const pending = imports.data?.pendingReview ?? 0
 
   return (
     <>
       <PageHeader title={t('imports.historyTitle')} subtitle={t(showAll ? 'imports.historyAll' : 'imports.historyOwn')} />
+      {pending > 0 && status !== 'PENDING_REVIEW' && (
+        <div className="w-full flex-none px-4 pb-3 md:px-6">
+          <Notice>
+            <span className="flex flex-wrap items-center gap-3">
+              {t('imports.pendingCount', { count: pending })}
+              <Button variant="secondary" onClick={() => url.set({ status: 'PENDING_REVIEW', kind: null, user: null, page: null }, { push: true })}>
+                {t('imports.showPending')}
+              </Button>
+            </span>
+          </Notice>
+        </div>
+      )}
+      <FilterBand className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <FilterField label={t('imports.filterStatus')} className="sm:w-56 sm:flex-none">
+          <Select value={status} onChange={(event) => url.set({ status: event.target.value || null, page: null })}>
+            <option value="">{t('imports.allStatuses')}</option>
+            {STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {value === 'PENDING_REVIEW' && pending > 0 ? t('imports.statusWithCount', { status: tDynamic(`imports.status.${value}`, value), count: pending }) : tDynamic(`imports.status.${value}`, value)}
+              </option>
+            ))}
+          </Select>
+        </FilterField>
+        <FilterField label={t('imports.filterKind')} className="sm:w-48 sm:flex-none">
+          <Select value={kind} onChange={(event) => url.set({ kind: event.target.value || null, page: null })}>
+            <option value="">{t('imports.allKinds')}</option>
+            <option value="LEADS">{t('imports.kind.LEADS')}</option>
+            <option value="SUCCESS">{t('imports.kind.SUCCESS')}</option>
+          </Select>
+        </FilterField>
+        {showAll && (
+          <FilterField label={t('imports.uploader')} className="sm:w-64 sm:flex-none">
+            <Select value={userId} onChange={(event) => url.set({ user: event.target.value || null, page: null })}>
+              <option value="">{t('imports.allUploaders')}</option>
+              {uploaders.data?.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+        )}
+        <ClearFilters active={!!(status || kind || userId)} onClear={() => url.set({ status: null, kind: null, user: null, page: null })} />
+      </FilterBand>
       <Card>
         {imports.isPending && <Spinner />}
         {imports.isError && <Alert className="m-4">{errorMessage(imports.error)}</Alert>}
-        {imports.data && imports.data.items.length === 0 && <EmptyState>{t('imports.empty')}</EmptyState>}
+        {imports.data && imports.data.items.length === 0 && <EmptyState>{t(status || kind || userId ? 'imports.emptyFiltered' : 'imports.empty')}</EmptyState>}
         {imports.data && imports.data.items.length > 0 && (
           <>
             <DataTable<ImportSummary>

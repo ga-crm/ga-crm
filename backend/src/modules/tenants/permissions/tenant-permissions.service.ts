@@ -4,6 +4,7 @@ import { Permission } from '../../../common/rbac.js';
 import type { Grants, Scope } from '../../../common/rbac.js';
 import { PlatformDb } from '../../../core/tenancy/platform-db.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
+import { RUNNER_ONLY_PERMISSIONS } from '../../access/access.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import {
   PERMISSION_STEPS,
@@ -74,7 +75,13 @@ export class TenantPermissionsService implements OnModuleInit {
   /** The matrix of the GA and every permission there is. */
   async matrix(scope: Scope) {
     const settings = await this.settings.getSettings(scope);
-    return { grants: settings.grants, catalog: Object.values(Permission) };
+    // Decided 11/12/2026: what only the GA director and Admin hold is not offered to other roles
+    return {
+      grants: settings.grants,
+      catalog: Object.values(Permission).filter(
+        (permission) => !RUNNER_ONLY_PERMISSIONS.includes(permission),
+      ),
+    };
   }
 
   /** Section 4.2: changes apply on the next request because the Actor is rebuilt every time. */
@@ -85,6 +92,15 @@ export class TenantPermissionsService implements OnModuleInit {
   ): Promise<void> {
     await this.tenantDb.run(scope, async (db) => {
       const current = await this.settings.getSettings(scope, db);
+      // Decided 11/12/2026: a grant of what only the GA director and Admin hold is dropped
+      grants = Object.fromEntries(
+        Object.entries(grants).map(([role, list]) => [
+          role,
+          list.filter(
+            (permission) => !RUNNER_ONLY_PERMISSIONS.includes(permission),
+          ),
+        ]),
+      ) as Grants;
       await writeGrants(db, scope.tenantId, grants);
       await this.audit.record(
         {

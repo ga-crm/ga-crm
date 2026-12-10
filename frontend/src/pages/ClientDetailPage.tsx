@@ -18,6 +18,9 @@ import { Fact, PolicyBadges } from '../components/PolicyParts'
 import { FACT_GRID } from '../lib/factGrid'
 import { money, policySumAssured, yesNo } from '../lib/clientLabels'
 import { Alert, Button, ConfirmDialog, Container, Dialog, EmptyState, Notice, Panel, RowMenu, Spinner, TabBar } from '../components/ui'
+import { ClientRemoval } from '../components/ClientRemoval'
+import { useMe } from '../auth/useMe'
+import { runsGa } from '../auth/access'
 import { formatDateTime, formatVnd, t } from '../i18n'
 import { ApiError, api, errorMessage } from '../lib/api'
 import { showDate } from '../lib/leadLabels'
@@ -191,6 +194,7 @@ export function ClientDetailPage() {
   const { clientId = '' } = useParams()
   const url = useUrlState()
   const client = useQuery(queries.client(clientId))
+  const { data: me } = useMe()
   const queryClient = useQueryClient()
   // A confirmation for a destructive action stays out of the URL
   const [deleting, setDeleting] = useState<ClientPolicy | null>(null)
@@ -230,6 +234,11 @@ export function ClientDetailPage() {
         <h1 className="text-page-title text-ink">{detail.client.name}</h1>
         {hasBasicFacts(detail.client) && <VerifiedMark />}
         {detail.client.tier && <TierBadge tier={detail.client.tier} />}
+        {runsGa(me) && (
+          <span className="ml-auto">
+            <ClientRemoval clientId={detail.client.id} name={detail.client.name} />
+          </span>
+        )}
       </header>
       {/* Section 16: "Lead nguồn" only when the client came from a lead (LEAD-34) */}
       <TabBar

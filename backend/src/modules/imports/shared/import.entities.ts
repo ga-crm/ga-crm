@@ -8,6 +8,12 @@ export enum ImportStatus {
   Committing = 'COMMITTING',
   Committed = 'COMMITTED',
   Failed = 'FAILED',
+  /** Decided 11/12/2026: checked and sent by a staff member; waits for the GA director or Admin. */
+  PendingReview = 'PENDING_REVIEW',
+  /** Decided 11/12/2026: sent back with a note; nothing was written and the uploader sends it again. */
+  Rejected = 'REJECTED',
+  /** Decided 11/12/2026: written, then what it put in was deleted; the uploader sends it again. */
+  Reverted = 'REVERTED',
 }
 
 /** Open question I: batches written so far, and the rows of batches that could not be saved. */
@@ -76,6 +82,15 @@ export class Import {
   @Column({ type: 'timestamptz', nullable: true }) committedAt: Date | null;
   /** Open question I: how far a batched write got; null for files written in one go. */
   @Column({ type: 'jsonb', nullable: true }) progress: ImportProgress | null;
+  /** Decided 11/12/2026: sent for review, and the review (approve or refuse, with its note). */
+  @Column({ type: 'timestamptz', nullable: true }) submittedAt: Date | null;
+  @Column({ type: 'uuid', nullable: true }) reviewedBy: string | null;
+  @Column({ type: 'timestamptz', nullable: true }) reviewedAt: Date | null;
+  @text() reviewNote: string | null;
+  /** Decided 11/12/2026: what the written file put in was deleted, by whom, when and why. */
+  @Column({ type: 'uuid', nullable: true }) revertedBy: string | null;
+  @Column({ type: 'timestamptz', nullable: true }) revertedAt: Date | null;
+  @text() revertNote: string | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt: Date;
   @Column({ type: 'timestamptz', default: () => 'now()' }) updatedAt: Date;
 }
@@ -104,7 +119,13 @@ export class ImportRow {
   @Column({ type: 'uuid' }) importId: string;
   @Column({ type: 'text' }) sheet: string;
   @Column({ type: 'integer' }) rowNo: number;
-  @Column({ type: 'text' }) key: string;
-  @Column({ type: 'jsonb' }) data: Record<string, unknown>;
+  /** Null for a row refused at the cell stage, which planning and writing skip. */
+  @Column({ type: 'text', nullable: true }) key: string | null;
+  @Column({ type: 'jsonb', nullable: true }) data: Record<
+    string,
+    unknown
+  > | null;
+  /** Decided 11/12/2026: the cells it was read from, in the order of the sheet's fields. */
+  @Column({ type: 'jsonb', nullable: true }) cells: unknown[] | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt: Date;
 }

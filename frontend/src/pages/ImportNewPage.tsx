@@ -11,7 +11,7 @@ import { TemplatePreview } from '../components/TemplatePreview'
 import { t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { sendImport } from '../lib/sendImport'
-import { canEditProducts, canImport } from '../lib/nav'
+import { canEditProducts, canImportProductLines } from '../lib/nav'
 import { keys } from '../lib/queries'
 import { dropOldStaged, linkImport, stageFile, stagedFile } from '../lib/stagedFiles'
 import { useUrlState } from '../lib/useUrlState'
@@ -272,7 +272,10 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
                   : t('imports.contractFile', { policies: contract.policies, agent: contract.agentCode ? ` (FC ${contract.agentCode}${contract.agentName ? ` - ${contract.agentName}` : ''})` : '' })}
                 {!misplaced && contract.kind === 'contracts' && contract.stated !== null && contract.stated !== contract.policies && ` ${t('imports.contractCountDiffers', { stated: contract.stated })}`}
               </Notice>
-              {misplaced ? (
+              {misplaced && !forProducts && !(me && canImportProductLines(me)) ? (
+                // Decided 11/12/2026 (owner): only the GA director and Admin import the products file
+                <p className="mt-3 text-caption text-ink-meta">{t('imports.productFileDirectorOnly')}</p>
+              ) : misplaced ? (
                 <LinkButton to={`${forProducts ? '/clients/import' : '/products/import'}${fileKey ? `?file=${encodeURIComponent(fileKey)}` : ''}`} className="mt-3">
                   {t(forProducts ? 'imports.openClientImport' : 'imports.openProductImport')}
                 </LinkButton>
@@ -346,7 +349,7 @@ export const ClientImportPage = () => <ImportNewPage screen="CLIENTS" />
 export function ProductImportPage() {
   const { data: me } = useMe()
   const url = useUrlState()
-  const importsLines = !!me && canImport(me)
+  const importsLines = !!me && canImportProductLines(me)
   const keepsTypes = !!me && canEditProducts(me)
   const types = keepsTypes && (!importsLines || url.get('tab') === 'types')
   const tabs = importsLines && keepsTypes && (

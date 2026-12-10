@@ -76,6 +76,22 @@ export interface TaskStore {
     move: string[],
     agentCode: string | null,
   ): Promise<void>;
+  /**
+   * Decided 11/12/2026: how many tasks each lead, or each client (only tasks not also on a lead),
+   * has, counted before they are deleted.
+   */
+  taskCounts(
+    db: EntityManager,
+    tenantId: string,
+    of: 'lead' | 'client',
+    ids: readonly string[],
+  ): Promise<Map<string, number>>;
+  /** Decided 11/12/2026: a deleted client's tasks go; one also on a lead stays with the lead. */
+  releaseClientTasks(
+    db: EntityManager,
+    tenantId: string,
+    clientIds: readonly string[],
+  ): Promise<void>;
 }
 
 /**

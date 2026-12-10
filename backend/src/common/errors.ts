@@ -98,6 +98,12 @@ export const ErrorCode = {
   EndBeforeStart: 'end_before_start',
   ImportNotOpen: 'import_not_open',
   ImportNotValidated: 'import_not_validated',
+  /** Decided 11/12/2026: a staff member's file is sent for review, not written by its uploader */
+  ImportReviewRequired: 'import_review_required',
+  ImportNotPending: 'import_not_pending',
+  ImportNotCommitted: 'import_not_committed',
+  /** The uploader of a file waiting for review can no longer act (locked, archived) */
+  ImportUploaderInactive: 'import_uploader_inactive',
   SheetNotReady: 'sheet_not_ready',
   ImportTooLarge: 'import_too_large',
   /** Decided 03/12/2026: one download holds 20,000 rows at most; narrow the filter. */

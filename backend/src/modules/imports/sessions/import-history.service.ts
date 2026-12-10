@@ -5,6 +5,9 @@ import { Permission } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { canRead, readable, scopeOf } from '../shared/import.access.js';
+import { ImportStatus } from '../shared/import.entities.js';
+import type { Import } from '../shared/import.entities.js';
+import { needsReview, revertible } from '../shared/import-review.rules.js';
 import { buildErrorReport } from '../shared/import-workbook.util.js';
 import type {
   ListImportErrorsQueryDto,
@@ -15,7 +18,9 @@ import {
   importErrorsOf,
   importErrorsPage,
   importsPage,
+  pendingReviews,
   problemTotals,
+  uploaderIds,
 } from './import-session.queries.js';
 import { problemView, toSummary } from './import-session.view.js';
 
@@ -29,25 +34,46 @@ export class ImportHistoryService {
     const scope = scopeOf(actor);
     if (!canRead(actor)) throw forbidden();
     return this.tenantDb.run(scope, async (db) => {
+      const all = actor.permissions.includes(Permission.ImportsViewAll);
       const [items, total] = await importsPage(
         db,
         scope.tenantId,
-        actor.permissions.includes(Permission.ImportsViewAll)
-          ? undefined
-          : actor.id,
+        {
+          userId: all ? query.userId : actor.id,
+          status: query.status,
+          kind: query.kind,
+        },
         query.page,
         query.pageSize,
       );
-      const names = await namesOf(
-        db,
-        scope.tenantId,
-        items.map((item) => item.userId),
-      );
+      const names = await namesOf(db, scope.tenantId, items.flatMap(people));
+      const reviewer = actor.permissions.includes(Permission.ImportsReview);
       return {
         items: items.map((item) => toSummary(item, names)),
         page: query.page,
         pageSize: query.pageSize,
         total,
+        // Decided 11/12/2026: what waits for the GA director or Admin
+        ...(reviewer && {
+          pendingReview: await pendingReviews(db, scope.tenantId),
+        }),
+      };
+    });
+  }
+
+  /** Decided 11/12/2026: the uploaders the GA's history can be narrowed to, by name. */
+  async uploaders(actor: Actor) {
+    const scope = scopeOf(actor);
+    return this.tenantDb.run(scope, async (db) => {
+      const names = await namesOf(
+        db,
+        scope.tenantId,
+        await uploaderIds(db, scope.tenantId),
+      );
+      return {
+        items: [...names]
+          .map(([id, name]) => ({ id, name }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'vi')),
       };
     });
   }
@@ -57,13 +83,25 @@ export class ImportHistoryService {
     return this.tenantDb.run(scope, async (db) => {
       const item = await readable(actor, id, db);
       const counts = await problemTotals(db, scope.tenantId, item.id);
-      const names = await namesOf(db, scope.tenantId, [item.userId]);
+      const names = await namesOf(db, scope.tenantId, people(item));
+      const own = item.userId === actor.id;
+      const reviewer = actor.permissions.includes(Permission.ImportsReview);
       return {
         ...toSummary(item, names),
         errorsTotal: counts.errors,
         warningsTotal: counts.warnings,
         skippedTotal: counts.skipped,
-        canCommit: item.userId === actor.id,
+        // Decided 11/12/2026: a staff member's lead or client file is sent, not written
+        canCommit: own && !needsReview(actor, item),
+        canSubmit: own && needsReview(actor, item),
+        canReview: reviewer && item.status === ImportStatus.PendingReview,
+        canRevert: reviewer && revertible(item),
+        // Decided 11/12/2026: the reviewer corrects cells or leaves rows out while the file waits
+        canEditRows: reviewer && item.status === ImportStatus.PendingReview,
+        // The rows of a checked file stay staged until it is written, refused or cancelled
+        hasRows:
+          item.status === ImportStatus.Validated ||
+          item.status === ImportStatus.PendingReview,
       };
     });
   }
@@ -123,6 +161,12 @@ export class ImportHistoryService {
     return buildErrorReport(items);
   }
 }
+
+/** The people an import names: its uploader, reviewer and whoever deleted its data. */
+const people = (item: Import): string[] =>
+  [item.userId, item.reviewedBy, item.revertedBy].filter(
+    (id): id is string => !!id,
+  );
 
 /** The names of the people who started these imports. */
 async function namesOf(
