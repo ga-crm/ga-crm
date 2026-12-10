@@ -205,7 +205,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:47`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:48`
 
-Đã trích dẫn trong: `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1767542400000-default-sources.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/sources-default.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/pages/CatalogPage.tsx`
 
 - **IMP-25** Khớp theo số điện thoại đã chuẩn hóa. Nhãn trạng thái nhận theo cách GA viết: từ đồng nghĩa của giá trị hệ thống (LEAD-10, LEAD-11) **và nhãn trong Danh mục lead của GA** (giá trị đã đổi tên hoặc GA tự thêm) [Cooked]; ngoài ra bị từ chối và liệt kê. Nguồn mới trong file được ghi nhận (thêm vào Danh mục Nguồn).
 

@@ -33,6 +33,9 @@ import {
   CreateLeadOptionDto,
   LeadOptionDto,
   LeadOptionsDto,
+  MergedSourceDto,
+  MergeSourceDto,
+  SourceCountsDto,
   toLeadOptionDto,
   UpdateLeadOptionDto,
 } from './lead-options.dto.js';
@@ -68,7 +71,10 @@ export class LeadOptionsController {
 
   @Post()
   @RequireRoles(Role.GAD, Role.Admin)
-  @ApiOperation({ summary: 'Thêm giá trị', description: 'Giám đốc GA và Quản trị viên (PERM-3)' })
+  @ApiOperation({
+    summary: 'Thêm giá trị',
+    description: 'Giám đốc GA và Quản trị viên (PERM-3)',
+  })
   @ApiCreatedResponse({ type: LeadOptionDto })
   @ApiConflictResponse({ description: 'option_exists' })
   async create(
@@ -78,6 +84,59 @@ export class LeadOptionsController {
     return toLeadOptionDto(
       await this.editor.create(scopeOf(actor), actor, dto),
     );
+  }
+
+  @Get('source-counts')
+  @RequireRoles(Role.GAD, Role.Admin)
+  @ApiOperation({
+    summary: 'Số lead theo từng nguồn',
+    description:
+      'Giám đốc GA và Quản trị viên, để rà nguồn do file thêm (quyết định 10/12/2026)',
+  })
+  @ApiOkResponse({ type: SourceCountsDto })
+  async sourceCounts(@CurrentActor() actor: Actor): Promise<SourceCountsDto> {
+    return { items: await this.editor.sourceCounts(scopeOf(actor)) };
+  }
+
+  @Post(':id/make-default')
+  @RequireRoles(Role.GAD, Role.Admin)
+  @ApiOperation({
+    summary: 'Đặt nguồn do file thêm làm nguồn mặc định',
+    description:
+      'Giám đốc GA và Quản trị viên (quyết định 10/12/2026). Nguồn cũng được hiện trong ô chọn.',
+  })
+  @ApiCreatedResponse({ type: LeadOptionDto })
+  @ApiConflictResponse({ description: 'source_merged' })
+  async makeDefault(
+    @CurrentActor() actor: Actor,
+    @Param('id', IdPipe) id: string,
+  ): Promise<LeadOptionDto> {
+    return toLeadOptionDto(
+      await this.editor.makeDefault(scopeOf(actor), actor, id),
+    );
+  }
+
+  @Post(':id/merge')
+  @RequireRoles(Role.GAD, Role.Admin)
+  @ApiOperation({
+    summary: 'Chuyển nguồn do file thêm sang nguồn khác',
+    description:
+      'Giám đốc GA và Quản trị viên (quyết định 10/12/2026). Mọi lead mang nguồn này chuyển sang nguồn đích (ghi lịch sử từng lead); file nhập sau ghi tên nguồn này được hiểu là nguồn đích. Nguồn này bị ẩn.',
+  })
+  @ApiCreatedResponse({ type: MergedSourceDto })
+  @ApiConflictResponse({ description: 'source_is_default, source_merged' })
+  async merge(
+    @CurrentActor() actor: Actor,
+    @Param('id', IdPipe) id: string,
+    @Body() dto: MergeSourceDto,
+  ): Promise<MergedSourceDto> {
+    const { option, leads } = await this.editor.merge(
+      scopeOf(actor),
+      actor,
+      id,
+      dto.targetId,
+    );
+    return { option: toLeadOptionDto(option), leads };
   }
 
   @Post('bulk')
@@ -95,7 +154,8 @@ export class LeadOptionsController {
   @RequireRoles(Role.GAD, Role.Admin)
   @ApiOperation({
     summary: 'Đổi tên, cờ, hiện / ẩn, thứ tự',
-    description: 'Giám đốc GA và Quản trị viên. Đổi tên không đổi mã mà lead đang mang (OPT-3).',
+    description:
+      'Giám đốc GA và Quản trị viên. Đổi tên không đổi mã mà lead đang mang (OPT-3).',
   })
   @ApiOkResponse({ type: LeadOptionDto })
   @ApiConflictResponse({ description: 'option_exists' })

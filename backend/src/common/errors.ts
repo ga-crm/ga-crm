@@ -61,6 +61,10 @@ export const ErrorCode = {
   OptionExists: 'option_exists',
   OptionBuiltIn: 'option_built_in',
   OptionInUse: 'option_in_use',
+  /** Decided 10/12/2026: only a source a file added is moved into another one. */
+  SourceIsDefault: 'source_is_default',
+  /** Decided 10/12/2026: a source already moved into another one is not changed again. */
+  SourceMerged: 'source_merged',
   InviteInvalid: 'invite_invalid',
   GaCodeTaken: 'ga_code_taken',
   InvalidCurrentPassword: 'invalid_current_password',

@@ -1961,6 +1961,18 @@ Chủ dự án quyết định ngày 10/12/2026: "nhân viên nào upload phần
 
 Cũng ngày 10/12/2026, sau khi xem lịch sử nhập trên staging: ô `Quản lý` và `Tư vấn tài chính` của file cây đại lý chấp nhận khoảng trắng quanh dấu ":" và "-", ví dụ `FC : 1190977 - Họ tên` (`parseAgentRef` trong `imports/parsing/agent-cells.rules.ts`). Đặc tả AGT-2 ghi regex `^(\w+):\s*(\d+)-(.+)$`, vốn từ chối khoảng trắng trước ":" và quanh "-".
 
+## 2026-12-10: Nguồn lead mặc định và nguồn từ file (trang "Nguồn gốc lead")
+
+Chủ dự án yêu cầu ngày 10/12/2026: tư vấn viên nhập file sẽ ghi nhận nhiều nguồn, nên cần ô đặt một nguồn làm mặc định (có popup xác nhận), và nguồn thường có nút sửa để chuyển sang nguồn khác. Làm thử ở trang riêng trước; chủ dự án duyệt cùng ngày nên đã gộp vào trang "Nguồn gốc lead" (`CatalogPage` với `only="source"`), trang thử đã bỏ.
+
+| Điểm | Cách làm |
+|---|---|
+| Nguồn mặc định | Cột mới `lead_options.is_default`. Nguồn Giám đốc GA hoặc Admin thêm trong danh mục (một hoặc nhiều) là mặc định; nguồn do file thêm (IMP-25) thì không. Migration đặt "KH hội thảo", "KH thị trường" và nguồn đã thêm bằng "Thêm nhiều" là mặc định; các nguồn còn lại chờ rà soát |
+| Đặt làm mặc định | `POST /lead-options/:id/make-default` (Giám đốc GA, Admin), có ghi audit; nguồn cũng hiện lại trong ô chọn. Chưa có thao tác bỏ mặc định |
+| Chuyển sang nguồn khác | `POST /lead-options/:id/merge` với `targetId`, chỉ cho nguồn từ file. Mọi lead mang nguồn đó đổi sang nguồn đích, mỗi lead một dòng lịch sử `source`; `updated_at` của lead không đổi, để IMP-26 không coi đây là cập nhật. Nguồn cũ được ẩn và ghi `merged_into`; file hoặc form ghi tên cũ (mọi kiểu hoa thường, dấu) được hiểu là nguồn đích. Nguồn đã chuyển vào nguồn cũ cũng đi theo |
+| Số lead theo nguồn | `GET /lead-options/source-counts` (Giám đốc GA, Admin), hiện ở cột "Số lead" |
+| Trang "Nguồn gốc lead" | Giữ thêm, thêm nhiều, đổi tên, biểu tượng, ẩn/hiện, thứ tự, xóa như trước; thêm tab Tất cả / Nguồn mặc định / Nguồn từ file / Đã chuyển, cột "Số lead" và "Mặc định". Nguồn từ file xếp theo số lead giảm dần (tab này không có cột thứ tự); ô "Mặc định" mở popup xác nhận; nút bút (chỉ nguồn từ file) mở hộp chọn nguồn đích; tab "Đã chuyển" ghi nguồn nhận. Sửa nguồn vẫn chỉ Giám đốc GA trên giao diện (29/11/2026), API cho cả Admin như các thao tác danh mục khác |
+
 ## 2026-12-10: Cột "Thao tác" bằng icon ở các bảng danh sách
 
 Chủ dự án muốn mỗi bảng có cột "Thao tác" căn giữa, dùng icon thay chữ: mắt để xem, bút để sửa (tên hiện khi rê chuột). Đã áp dụng cho Danh sách lead (mắt mở khung chi tiết, bút mở modal trạng thái), Danh sách khách hàng theo hợp đồng, Chiến dịch (bút mở form sửa, cần quyền quản lý chiến dịch, CMP-5), Danh mục sản phẩm (bút mở form sửa, chỉ Giám đốc GA) và Sản phẩm của khách (mắt mở hợp đồng trên trang khách, bút mở form sửa hợp đồng). Bút chỉ hiện với người được sửa: API sản phẩm của khách trả thêm `canEdit` theo CUS-6, như danh sách hợp đồng. Nền phía sau mọi modal giờ mờ nhẹ.

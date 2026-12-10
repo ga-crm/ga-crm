@@ -24,7 +24,7 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:46`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:47`
 
-Đã trích dẫn trong: `backend/src/modules/leads/options/lead-options-editor.service.ts`, `backend/src/modules/leads/options/lead-options.controller.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `frontend/src/pages/CatalogPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/options/lead-options-editor.service.ts`, `backend/src/modules/leads/options/lead-options.controller.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/sources-default.e2e-spec.ts`, `frontend/src/pages/CatalogPage.tsx`
 
 - **PERM-3** Danh mục lead (Nhu cầu, Trạng thái hiện tại, Nguồn) chỉ Chủ GA sửa (không phải quyền cấu hình được) [Cooked].
 
