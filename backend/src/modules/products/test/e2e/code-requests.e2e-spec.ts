@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { confirmImport } from '../../../../../test/support/imports.js';
 import {
   demoEmail,
   seedDemoData,
@@ -82,7 +83,8 @@ describe('Product code requests (e2e)', () => {
         policy: { status: 'Đang hiệu lực', insuredName: 'Khách Mã Sản Phẩm' },
       })
       .expect(201);
-  const importLines = async (agent: Agent, rows: Cell[][]) => {
+  // Decided 11/12/2026 (owner): the GA director and Admin import the products file, not sales agents
+  const importLines = async (agent: Agent, rows: Cell[][], reviewer = head) => {
     const { id } = (
       await agent
         .post(`${API}/imports`)
@@ -102,8 +104,7 @@ describe('Product code requests (e2e)', () => {
       })
       .expect(200);
     await agent.post(`${API}/imports/${id}/validate`).expect(200);
-    return (await agent.post(`${API}/imports/${id}/commit`).expect(200))
-      .body as {
+    return (await confirmImport(agent, id, reviewer)).body as {
       sheets: {
         name: string;
         inserted: number;
@@ -186,7 +187,7 @@ describe('Product code requests (e2e)', () => {
   });
 
   it("a file never waits on unknown codes: its lines keep the file's codes, and the codes queue for the GA director and Admin", async () => {
-    const done = await importLines(fc, [
+    const done = await importLines(head, [
       line('740000001', 1, 'CRQ-NEW1', 'Sản Phẩm Mới Thử', MAIN),
       line('740000001', 2, 'CRQ-NEW2', 'Bổ Trợ Thế Hệ 2', RIDER, {
         5: 'CRQ-BASE',
@@ -215,9 +216,9 @@ describe('Product code requests (e2e)', () => {
       expect.objectContaining({ lineNo: 4, productCode: 'CRQ-OLD' }),
     ]);
 
-    // One notice per import for those who decide
+    // One notice per import for those who decide, other than who imported the file
     await drainOutbox(app);
-    for (const agent of [head, admin]) {
+    for (const agent of [admin]) {
       const told = (await agent.get(`${API}/notifications`).expect(200)).body
         .items as {
         type: string;
@@ -255,7 +256,7 @@ describe('Product code requests (e2e)', () => {
   });
 
   it('the same file again updates its lines and leaves one request per code', async () => {
-    const done = await importLines(fc, [
+    const done = await importLines(head, [
       line('740000001', 1, 'CRQ-NEW1', 'Sản Phẩm Mới Thử', MAIN, {
         8: 1100000,
       }),
@@ -263,6 +264,31 @@ describe('Product code requests (e2e)', () => {
     expect(done.sheets[0]).toMatchObject({ inserted: 0, updated: 1 });
     const codes = (await waiting(head)).map((item) => item.productCode);
     expect(codes.filter((code) => code === 'CRQ-NEW1')).toHaveLength(1);
+  });
+
+  it('decided 11/12/2026: a sales agent cannot import the products file; a client file still carries its lines', async () => {
+    const res = await fc
+      .post(`${API}/imports`)
+      .send({
+        fileName: 'SanPhamBH.xlsx',
+        kind: 'SUCCESS',
+        scope: 'CLIENTS',
+        sheets: [{ name: '04_Policy_Products', headers: HEADERS }],
+      })
+      .expect(403);
+    expect(res.body.error).toBe('forbidden');
+    await fc
+      .post(`${API}/imports`)
+      .send({
+        fileName: 'khach-hang-3-sheet.xlsx',
+        kind: 'SUCCESS',
+        scope: 'CLIENTS',
+        sheets: [
+          { name: '03_Policies', headers: ['Số HĐBH'] },
+          { name: '04_Policy_Products', headers: HEADERS },
+        ],
+      })
+      .expect(201);
   });
 
   it('only products.review decides, and GA-1 never sees or decides the requests of GA-2 (TEN-7)', async () => {
@@ -327,10 +353,10 @@ describe('Product code requests (e2e)', () => {
   });
 
   it('a code one GA adds stops waiting in every other GA', async () => {
-    await importLines(fc2, [
+    await importLines(head2, [
       line('740000002', 1, 'CRQ-SHARED', 'Dùng Chung', RIDER),
     ]);
-    await importLines(fc, [
+    await importLines(head, [
       line('740000003', 1, 'CRQ-SHARED', 'Dùng Chung', RIDER),
     ]);
     expect((await waiting(head2)).map((item) => item.productCode)).toContain(

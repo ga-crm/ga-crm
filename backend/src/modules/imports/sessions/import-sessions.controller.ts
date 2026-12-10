@@ -20,6 +20,7 @@ import type { Response } from 'express';
 import {
   CurrentActor,
   RequireAnyPermission,
+  RequirePermissions,
   SESSION_COOKIE,
 } from '../../../common/auth.decorators.js';
 import { IdPipe } from '../../../common/pagination.js';
@@ -55,6 +56,14 @@ export class ImportSessionsController {
   })
   list(@CurrentActor() actor: Actor, @Query() query: ListImportsQueryDto) {
     return this.history.list(actor, query);
+  }
+
+  /** Decided 11/12/2026: the people whose imports the history can be narrowed to. */
+  @Get('uploaders')
+  @RequirePermissions(Permission.ImportsViewAll)
+  @ApiOperation({ summary: 'Những người đã nhập dữ liệu trong GA (bộ lọc)' })
+  uploaders(@CurrentActor() actor: Actor) {
+    return this.history.uploaders(actor);
   }
 
   @Post()

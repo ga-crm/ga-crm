@@ -5,12 +5,15 @@ import { enqueue } from '../../../core/persistence/outbox.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { ImportPlanningService } from '../planning/import-planning.service.js';
 import { ImportHistoryService } from '../sessions/import-history.service.js';
+import type { EntityManager } from 'typeorm';
 import { owned, permissionFor, scopeOf } from '../shared/import.access.js';
+import { needsReview } from '../shared/import-review.rules.js';
 import {
   BATCH_THRESHOLD,
   IMPORT_COMMIT_REQUESTED,
 } from '../shared/import.constants.js';
 import { ImportStatus } from '../shared/import.entities.js';
+import type { Import } from '../shared/import.entities.js';
 import { updateImport } from '../shared/import.queries.js';
 import type { WriteState } from './import-commit.rules.js';
 import { ImportFinishService } from './import-finish.service.js';
@@ -46,38 +49,59 @@ export class ImportCommitService {
           HttpStatus.CONFLICT,
           ErrorCode.ImportNotValidated,
         );
-      const rows = claimed.sheets.reduce((sum, sheet) => sum + sheet.found, 0);
-      if (rows >= BATCH_THRESHOLD) {
-        await updateImport(db, scope.tenantId, claimed.id, {
-          status: ImportStatus.Committing,
-          committedAt: now,
-          progress: { done: 0, total: 0, failedBatches: 0, failedRows: 0 },
-        });
-        // Ids only (section 8.2): the job reads the import again and checks the uploader's rights
-        await enqueue(db, {
-          tenantId: scope.tenantId,
-          topic: IMPORT_COMMIT_REQUESTED,
-          payload: { importId: claimed.id, actorId: actor.id },
-        });
-        return;
-      }
-      await updateImport(db, scope.tenantId, claimed.id, {
-        status: ImportStatus.Committed,
-        committedAt: now,
-      });
-      const planned = await this.planning.plan(actor, claimed, db);
-      const write: WriteState = { cycles: 0, failed: new Set() };
-      for (const step of this.writeSteps.steps(
-        actor,
-        claimed,
-        planned,
-        now,
-        write,
-        false,
-      ))
-        await step.run(db);
-      await this.finishing.finish(actor, claimed, planned, write, db);
+      // Decided 11/12/2026: a staff member's lead or client file goes to review instead
+      if (needsReview(actor, claimed))
+        throw new ApiException(
+          HttpStatus.CONFLICT,
+          ErrorCode.ImportReviewRequired,
+        );
+      await this.write(actor, claimed, now, db);
     });
     return this.history.detail(actor, id);
+  }
+
+  /**
+   * Writes a checked import as its uploader, whose rights and agent decide the plan (an agent's
+   * own leads go to them, IMP-26), whoever confirmed it: the uploader, or since 11/12/2026 the GA
+   * director or Admin approving it. `claimed` is locked by the caller.
+   */
+  async write(
+    uploader: Actor,
+    claimed: Import,
+    now: Date,
+    db: EntityManager,
+  ): Promise<void> {
+    const scope = scopeOf(uploader);
+    const rows = claimed.sheets.reduce((sum, sheet) => sum + sheet.found, 0);
+    if (rows >= BATCH_THRESHOLD) {
+      await updateImport(db, scope.tenantId, claimed.id, {
+        status: ImportStatus.Committing,
+        committedAt: now,
+        progress: { done: 0, total: 0, failedBatches: 0, failedRows: 0 },
+      });
+      // Ids only (section 8.2): the job reads the import again and checks the uploader's rights
+      await enqueue(db, {
+        tenantId: scope.tenantId,
+        topic: IMPORT_COMMIT_REQUESTED,
+        payload: { importId: claimed.id, actorId: uploader.id },
+      });
+      return;
+    }
+    await updateImport(db, scope.tenantId, claimed.id, {
+      status: ImportStatus.Committed,
+      committedAt: now,
+    });
+    const planned = await this.planning.plan(uploader, claimed, db);
+    const write: WriteState = { cycles: 0, failed: new Set() };
+    for (const step of this.writeSteps.steps(
+      uploader,
+      claimed,
+      planned,
+      now,
+      write,
+      false,
+    ))
+      await step.run(db);
+    await this.finishing.finish(uploader, claimed, planned, write, db);
   }
 }

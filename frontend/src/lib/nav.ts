@@ -43,6 +43,8 @@ export const canUseLeads = (me: Me) => hasPermission(me, 'leads.manage') || !!me
 /** RPT-3: agents see their line; GAD, reports.view_all and lead managers see the GA. */
 export const canSeeReports = (me: Me) => !!me.tenant && (!!me.user.agentCode || hasRole(me, 'GAD') || hasPermission(me, 'reports.view_all') || hasPermission(me, 'leads.manage'))
 export const canImportLeads = (me: Me) => hasPermission(me, 'leads.import')
+/** Decided 11/12/2026 (owner): only the GA director and Admin import the agent tree (AGT-4). */
+export const canImportAgents = (me: Me) => hasPermission(me, 'imports.agent_tree')
 /** LEAD-21 for lead managers; open question 4: line managers within their line (`leads.assign_line`). */
 export const canAssignLeads = (me: Me) => hasPermission(me, 'leads.manage') || hasRole(me, 'GAD')
 /** CUS-5, changed 27/11/2026: the director and Admin see every client, everyone else their own. */
@@ -64,8 +66,10 @@ export const canManageProducts = (me: Me) => hasRole(me, 'PLATFORM_ADMIN')
 export const canEditProducts = (me: Me) => !!me.tenant && hasRole(me, 'GAD')
 /** Decided 09/12/2026: the GA director and Admin decide the product codes client files named. */
 export const canReviewProductCodes = (me: Me) => !!me.tenant && hasPermission(me, 'products.review')
+/** Decided 11/12/2026 (owner): the customers' products file is for the GA director and Admin, not sales agents. */
+export const canImportProductLines = (me: Me) => !!me.tenant && hasPermission(me, 'imports.review')
 /** "Nhập sản phẩm": customers' products, or the types and codes of the catalogue (decided 09/12/2026). */
-export const canImportProducts = (me: Me) => canImport(me) || canEditProducts(me)
+export const canImportProducts = (me: Me) => canImportProductLines(me) || canEditProducts(me)
 
 /**
  * PERM-4: hides entries the user cannot open. The API still checks every permission.
@@ -99,7 +103,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/clients/import-all', label: 'nav.clientBookImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientBookImport },
   { to: '/clients/import', label: 'nav.clientImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientImport },
   { to: '/products/import', label: 'nav.productImport', icon: FileInput, group: 'nav.groupData', visible: canImportProducts, chunk: pages.productImport },
-  { to: '/agents/import', label: 'nav.agentImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.agentImport },
+  { to: '/agents/import', label: 'nav.agentImport', icon: FileInput, group: 'nav.groupData', visible: canImportAgents, chunk: pages.agentImport },
   { to: '/activities/import', label: 'nav.activityImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.activityImport },
   { to: '/imports', label: 'nav.imports', icon: History, group: 'nav.groupData', visible: canReadImports, chunk: pages.imports, prefetch: () => queries.imports(FIRST_PAGE_WITH_FILTERS.imports) },
   // Looking back at what was done

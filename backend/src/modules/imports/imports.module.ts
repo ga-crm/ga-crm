@@ -4,11 +4,16 @@ import { AuthModule } from '../auth/auth.api.js';
 import { ClientsModule } from '../clients/clients.api.js';
 import { ProductsModule } from '../products/products.api.js';
 import { LeadsModule } from '../leads/leads.api.js';
+import { NotificationsModule } from '../notifications/notifications.api.js';
 import { ImportBatchesService } from './commit/import-batches.service.js';
 import { ImportCommitController } from './commit/import-commit.controller.js';
 import { ImportCommitJob } from './commit/import-commit.job.js';
 import { ImportCommitService } from './commit/import-commit.service.js';
 import { ImportFinishService } from './commit/import-finish.service.js';
+import { ImportReviewController } from './review/import-review.controller.js';
+import { ImportRevertService } from './review/import-revert.service.js';
+import { ImportRowReviewService } from './review/import-row-review.service.js';
+import { ImportReviewService } from './review/import-review.service.js';
 import { StalledImportsJob } from './commit/stalled-imports.job.js';
 import { WriteStepsService } from './commit/write-steps.service.js';
 import { ImportPlanningService } from './planning/import-planning.service.js';
@@ -31,6 +36,7 @@ import { ImportTemplatesService } from './templates/import-templates.service.js'
     ClientsModule,
     AuthModule,
     ProductsModule,
+    NotificationsModule,
   ],
   // Express matches routes in this order: `imports/lead-setup` comes before `imports/:id`
   controllers: [
@@ -38,6 +44,7 @@ import { ImportTemplatesService } from './templates/import-templates.service.js'
     ImportSessionsController,
     ImportValidationController,
     ImportCommitController,
+    ImportReviewController,
   ],
   providers: [
     ImportHooksService,
@@ -52,6 +59,9 @@ import { ImportTemplatesService } from './templates/import-templates.service.js'
     ImportFinishService,
     ImportBatchesService,
     ImportCommitService,
+    ImportReviewService,
+    ImportRevertService,
+    ImportRowReviewService,
     ImportCommitJob,
     StalledImportsJob,
   ],

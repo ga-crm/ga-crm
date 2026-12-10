@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { confirmImport } from '../../../../../test/support/imports.js';
 import { clientIdOf } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
@@ -126,9 +127,7 @@ describe('Clients from Success files (e2e)', () => {
     const preview = (
       await agent.post(`${API}/imports/${id}/validate`).expect(200)
     ).body;
-    const done = commit
-      ? (await agent.post(`${API}/imports/${id}/commit`).expect(200)).body
-      : null;
+    const done = commit ? (await confirmImport(agent, id, head)).body : null;
     const problems = (
       await agent
         .get(`${API}/imports/${id}/errors`)
@@ -488,31 +487,9 @@ describe('Clients from Success files (e2e)', () => {
     expect(peers?.currentAgentCodes).toEqual([PEER]);
     expect(peers?.products ?? []).toEqual([]);
 
-    // Section 12.2 still holds for an uploader without an agent code, whose rows keep the file's
-    // agents: a FC may then import only when granted imports.agent_tree (AGT-4), and writes for
-    // the agents in their scope, which is none, so the peer's policy is out of scope
-    const { grants } = (await head.get(`${API}/permissions`).expect(200)).body;
-    await head
-      .put(`${API}/permissions`)
-      .send({ grants: { ...grants, FC: [...grants.FC, 'imports.agent_tree'] } })
-      .expect(204);
-    try {
-      const outside = await withoutAgentCode(demoEmail(1, 'fc'), () =>
-        importFile(fc, [
-          {
-            name: '03_Policies',
-            headers: POLICY_HEADERS,
-            rows: [policy('200000003', '2000000003', PEER)],
-          },
-        ]),
-      );
-      expect(outside.problems.map((item) => [item.sheet, item.code])).toEqual([
-        ['03_Policies', 'out_of_scope'],
-      ]);
-      expect(await policyOf('200000003')).toBeNull();
-    } finally {
-      await head.put(`${API}/permissions`).send({ grants }).expect(204);
-    }
+    // Changed 11/12/2026: the tree permission is no longer granted below the director, so a FC
+    // without an agent code cannot import client sheets at all (AGT-4); out_of_scope stays covered
+    // by the plan's unit tests
   });
 
   it('IMP-16 + IMP-17 + CUS-12: a GA file from a director without an agent code splits a policy, then moves it; history keeps every change (IMP-21)', async () => {

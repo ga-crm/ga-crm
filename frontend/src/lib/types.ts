@@ -280,6 +280,14 @@ export interface ImportSummary extends ImportPlan {
   committedAt: string | null
   /** Open question I: how far a batched write got; null for files written in one go. */
   progress: ImportProgress | null
+  /** Decided 11/12/2026: the review by the GA director or Admin, and a deletion of what it wrote */
+  submittedAt: string | null
+  reviewerName: string | null
+  reviewedAt: string | null
+  reviewNote: string | null
+  revertedAt: string | null
+  reverterName: string | null
+  revertNote: string | null
 }
 
 export interface ImportProgress {
@@ -294,6 +302,64 @@ export interface ImportDetail extends ImportSummary {
   warningsTotal: number
   skippedTotal: number
   canCommit: boolean
+  /** Decided 11/12/2026: the uploader sends it for review instead of writing it */
+  canSubmit: boolean
+  canReview: boolean
+  canRevert: boolean
+  /** Decided 11/12/2026: the reviewer corrects cells or leaves rows out while the file waits */
+  canEditRows: boolean
+  hasRows: boolean
+}
+
+/** Decided 11/12/2026: a staged row of a file waiting for review, with its problems. */
+export interface ImportRowView {
+  id: string
+  rowNo: number
+  /** False for a row refused when its cells were read */
+  read: boolean
+  /** Null for a row staged before cells were kept */
+  cells: string[] | null
+  problems: { column: string | null; code: string; message: string; severity: 'error' | 'warning' | 'skipped' }[]
+}
+
+/** Decided 11/12/2026: what deleting a client takes with it; linked leads stay, unlinked. */
+export interface ClientRemovalImpact {
+  policies: number
+  applications: number
+  notes: number
+  tasks: number
+  leads: number
+}
+
+/** Decided 11/12/2026: a lead or client a written file created, with what deleting it takes along. */
+export interface ImportCreatedRecord {
+  id: string
+  name: string
+  /** A lead's phone (masked unless the viewer is the GA director), or a client's Success code */
+  code: string | null
+  agentCode?: string | null
+  notes: number
+  tasks: number
+  comments?: number
+  policies?: number
+  applications?: number
+}
+
+export interface ImportCreatedPage {
+  kind: 'LEADS' | 'CLIENTS'
+  items: ImportCreatedRecord[]
+  page: number
+  pageSize: number
+  total: number
+  summary: { records: number; notes: number; tasks: number; comments?: number; policies?: number; applications?: number }
+}
+
+export interface ImportRowsPage {
+  columns: { field: string; header: string; masked: boolean }[]
+  items: ImportRowView[]
+  page: number
+  pageSize: number
+  total: number
 }
 
 export interface ImportProblem {

@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Table2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Alert, Badge, Button, Card, Container, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner, LinkButton } from '../components/ui'
+import { Alert, Badge, Button, Card, Container, Dialog, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner, LinkButton, TabBar } from '../components/ui'
+import { ImportNoteForm } from '../components/ImportNoteForm'
+import { ImportRevertForm } from '../components/ImportRevertForm'
+import { ImportRowsReview } from '../components/ImportRowsReview'
 import { DataTable } from '../components/DataTable'
 import type { DataColumns } from '../components/DataTable'
 import type { BadgeTone } from '../components/ui'
@@ -57,6 +60,10 @@ const IMPORT_STATUS_TONES: Record<string, BadgeTone> = {
   COMMITTING: 'info',
   COMMITTED: 'success',
   FAILED: 'danger',
+  // Decided 11/12/2026
+  PENDING_REVIEW: 'warning',
+  REJECTED: 'danger',
+  REVERTED: 'muted',
 }
 
 const SHEET_STATUS_TONES: Record<string, BadgeTone> = {
@@ -111,24 +118,81 @@ const DONE_TOASTS = {
   SUCCESS: 'toast.importDone',
 } as const
 
+/** Decided 11/12/2026: where a refused or deleted file is sent again, by what it held. */
+const IMPORT_SCREENS = {
+  LEADS: '/leads/import',
+  AGENTS: '/agents/import',
+  CLIENTS: '/clients/import',
+  PRODUCTS: '/clients/import',
+  ACTIVITIES: '/clients/import',
+  SUCCESS: '/clients/import',
+} as const
+
+/** Decided 11/12/2026: what the GA director or Admin decided, with the note the uploader follows. */
+function ReviewNotice({ detail }: { detail: ImportDetail }) {
+  const again = <LinkButton to={IMPORT_SCREENS[importKind(detail)]} variant="secondary">{t('imports.sendAgain')}</LinkButton>
+  if (detail.status === 'PENDING_REVIEW')
+    return <Notice>{detail.canReview ? t('imports.pendingReviewer', { user: detail.userName ?? '-' }) : t('imports.pendingUploader')}</Notice>
+  if (detail.status === 'REJECTED' || detail.status === 'REVERTED') {
+    const rejected = detail.status === 'REJECTED'
+    return (
+      <Alert>
+        <p>
+          {t(rejected ? 'imports.rejectedBy' : 'imports.revertedBy', {
+            user: (rejected ? detail.reviewerName : detail.reverterName) ?? '-',
+            at: formatDateTime((rejected ? detail.reviewedAt : detail.revertedAt) ?? detail.createdAt),
+          })}
+        </p>
+        <p className="mt-1 whitespace-pre-line font-medium">{rejected ? detail.reviewNote : detail.revertNote}</p>
+        {(detail.canSubmit || detail.canCommit) && <div className="mt-3">{again}</div>}
+      </Alert>
+    )
+  }
+  // Decided 11/12/2026: part of a written file was deleted; the rest stays written
+  if (detail.status === 'COMMITTED' && detail.revertNote)
+    return (
+      <Alert>
+        <p>{t('imports.revertedPartBy', { user: detail.reverterName ?? '-', at: formatDateTime(detail.revertedAt ?? detail.createdAt) })}</p>
+        <p className="mt-1 whitespace-pre-line font-medium">{detail.revertNote}</p>
+      </Alert>
+    )
+  return null
+}
+
 function Actions({ detail }: { detail: ImportDetail }) {
   const queryClient = useQueryClient()
+  const url = useUrlState()
   const refresh = () =>
     Promise.all([queryClient.invalidateQueries({ queryKey: keys.imports }), queryClient.invalidateQueries({ queryKey: keys.agents }), queryClient.invalidateQueries({ queryKey: keys.leads }), queryClient.invalidateQueries({ queryKey: keys.clients })])
+  const written = async (done: ImportDetail) => {
+    await refresh()
+    if (done.status === 'COMMITTING') {
+      toast.info(t('toast.importBatched', { file: detail.fileName }), t('toast.importBatchedDetail'))
+      return
+    }
+    const count = done.sheets.reduce((sum, sheet) => sum + sheet.inserted + sheet.updated, 0)
+    const refused = done.sheets.reduce((sum, sheet) => sum + sheet.rejected, 0)
+    if (refused > 0) toast.warning(t('toast.importPartial', { written: count, refused }), t('toast.importPartialDetail'))
+    else toast.success(t(DONE_TOASTS[importKind(detail)], { written: count }))
+  }
   const commit = useMutation({
     mutationFn: () => api.post<ImportDetail>(`/imports/${detail.id}/commit`),
-    onSuccess: async (done) => {
-      await refresh()
-      if (done.status === 'COMMITTING') {
-        toast.info(t('toast.importBatched', { file: detail.fileName }), t('toast.importBatchedDetail'))
-        return
-      }
-      const written = done.sheets.reduce((sum, sheet) => sum + sheet.inserted + sheet.updated, 0)
-      const refused = done.sheets.reduce((sum, sheet) => sum + sheet.rejected, 0)
-      if (refused > 0) toast.warning(t('toast.importPartial', { written, refused }), t('toast.importPartialDetail'))
-      else toast.success(t(DONE_TOASTS[importKind(detail)], { written }))
-    },
+    onSuccess: written,
     onError: (error) => toast.error(t('toast.importCommitFailed'), errorMessage(error)),
+  })
+  // Decided 11/12/2026: a staff member's lead or client file waits for the GA director or Admin
+  const submit = useMutation({
+    mutationFn: () => api.post<ImportDetail>(`/imports/${detail.id}/submit`),
+    onSuccess: async () => {
+      await refresh()
+      toast.success(t('toast.importSubmitted', { file: detail.fileName }), t('toast.importSubmittedDetail'))
+    },
+    onError: (error) => toast.error(t('toast.importSubmitFailed'), errorMessage(error)),
+  })
+  const approve = useMutation({
+    mutationFn: () => api.post<ImportDetail>(`/imports/${detail.id}/approve`),
+    onSuccess: written,
+    onError: (error) => toast.error(t('toast.importApproveFailed'), errorMessage(error)),
   })
   const cancel = useMutation({
     mutationFn: () => api.post(`/imports/${detail.id}/cancel`),
@@ -138,26 +202,85 @@ function Actions({ detail }: { detail: ImportDetail }) {
     },
     onError: (error) => toast.error(t('toast.importCancelFailed'), errorMessage(error)),
   })
+  // The reject form survives a reload; the delete confirmation stays out of the URL (ga-crm-ui)
+  const [confirmRevert, setConfirmRevert] = useState(false)
+  const dialog = confirmRevert ? 'revert' : url.oneOf('dialog', ['reject'])
+  const closeDialog = () => (confirmRevert ? setConfirmRevert(false) : url.set({ dialog: null }))
+  const busy = commit.isPending || submit.isPending || approve.isPending || cancel.isPending
   const counts = detail.sheets.reduce((sum, sheet) => sum + sheet.inserted + sheet.updated, 0)
   const skipped = detail.sheets.reduce((sum, sheet) => sum + sheet.skipped, 0)
   const open = detail.status === 'PARSING' || detail.status === 'VALIDATED'
-  if (!detail.canCommit || !open) return null
+  const own = detail.canCommit || detail.canSubmit
+  const reviewing = detail.status === 'PENDING_REVIEW' && detail.canReview
+  const reverting = detail.status === 'COMMITTED' && detail.canRevert
 
   return (
     <>
-      {detail.status === 'PARSING' && <Notice>{t('imports.incomplete')}</Notice>}
+      {open && own && detail.status === 'PARSING' && <Notice>{t('imports.incomplete')}</Notice>}
       {/* Decided 10/12/2026: a file sent again the same day changes nothing, and says why (IMP-26) */}
-      {detail.status === 'VALIDATED' && counts === 0 && skipped > 0 && importKind(detail) === 'LEADS' && <Notice>{t('imports.allSkippedLeads', { count: skipped })}</Notice>}
-      <div className="flex flex-wrap items-center gap-2">
-        {detail.status === 'VALIDATED' && (
-          <Button disabled={commit.isPending || cancel.isPending || counts === 0} onClick={() => commit.mutate()}>
-            {counts === 0 ? t('imports.nothingToWrite') : t('imports.commit', { count: counts })}
-          </Button>
+      {own && detail.status === 'VALIDATED' && counts === 0 && skipped > 0 && importKind(detail) === 'LEADS' && <Notice>{t('imports.allSkippedLeads', { count: skipped })}</Notice>}
+      <ReviewNotice detail={detail} />
+      {((open && own) || reviewing || reverting) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {open && detail.status === 'VALIDATED' && detail.canCommit && (
+            <Button disabled={busy || counts === 0} onClick={() => commit.mutate()}>
+              {counts === 0 ? t('imports.nothingToWrite') : t('imports.commit', { count: counts })}
+            </Button>
+          )}
+          {open && detail.status === 'VALIDATED' && detail.canSubmit && (
+            <Button disabled={busy || counts === 0} onClick={() => submit.mutate()}>
+              {counts === 0 ? t('imports.nothingToWrite') : t('imports.submit', { count: counts })}
+            </Button>
+          )}
+          {open && own && (
+            <Button variant="secondary" disabled={busy} onClick={() => cancel.mutate()}>
+              {t('imports.cancel')}
+            </Button>
+          )}
+          {reviewing && (
+            <>
+              <Button disabled={busy} onClick={() => approve.mutate()}>
+                {t('imports.approve', { count: counts })}
+              </Button>
+              <Button variant="secondary" disabled={busy} onClick={() => url.set({ dialog: 'reject' }, { push: true })}>
+                {t('imports.reject')}
+              </Button>
+            </>
+          )}
+          {reverting && (
+            <Button variant="danger" disabled={busy} onClick={() => setConfirmRevert(true)}>
+              {t('imports.revert')}
+            </Button>
+          )}
+        </div>
+      )}
+      <Dialog title={t('imports.rejectTitle', { file: detail.fileName })} open={dialog === 'reject' && reviewing} onClose={closeDialog}>
+        <ImportNoteForm
+          detail={detail}
+          action="reject"
+          hint={t('imports.rejectHint', { user: detail.userName ?? '-' })}
+          submitLabel={t('imports.rejectSubmit')}
+          onDone={async (result) => {
+            await refresh()
+            toast.info(t('toast.importRejected', { file: detail.fileName }), t('toast.importRejectedDetail', { user: result.userName ?? '-' }))
+          }}
+          onClose={closeDialog}
+        />
+      </Dialog>
+      {/* Decided 11/12/2026 (owner): the dialog says what goes before anything is deleted */}
+      <Dialog size="lg" title={t('imports.revertTitle', { file: detail.fileName })} open={dialog === 'revert' && reverting} onClose={closeDialog}>
+        {dialog === 'revert' && (
+          <ImportRevertForm
+            detail={detail}
+            onDone={async (result, part) => {
+              await refresh()
+              if (part > 0) toast.success(t('toast.importRevertedPart', { count: part, file: detail.fileName }), t('toast.importRevertedPartDetail', { user: result.userName ?? '-' }))
+              else toast.success(t('toast.importReverted', { file: detail.fileName }), t('toast.importRevertedDetail', { user: result.userName ?? '-' }))
+            }}
+            onClose={closeDialog}
+          />
         )}
-        <Button variant="secondary" disabled={commit.isPending || cancel.isPending} onClick={() => cancel.mutate()}>
-          {t('imports.cancel')}
-        </Button>
-      </div>
+      </Dialog>
     </>
   )
 }
@@ -200,6 +323,8 @@ export function ImportDetailPage() {
   }
   const { data } = detail
   const problems = data.errorsTotal + data.warningsTotal + data.skippedTotal
+  // Decided 11/12/2026 (owner): the reviewer corrects the rows of a file waiting for review
+  const rowsView = data.canEditRows && url.get('view') === 'rows'
 
   return (
     <>
@@ -225,8 +350,8 @@ export function ImportDetailPage() {
       />
       <Container className="flex-none space-y-3 pb-4">
         <SheetTable sheets={data.sheets} />
-        {/* Decided 06/12/2026 (owner): whoever uploads confirms their own data; nobody approves it */}
-        {data.status === 'VALIDATED' && <Notice>{data.canCommit ? t('imports.previewNotice') : t('imports.previewNoticeOther', { user: data.userName ?? '-' })}</Notice>}
+        {/* Decided 11/12/2026 (owner): a staff member's lead or client file is sent to the GA director or Admin */}
+        {data.status === 'VALIDATED' && <Notice>{data.canSubmit ? t('imports.previewNoticeReview') : data.canCommit ? t('imports.previewNotice') : t('imports.previewNoticeOther', { user: data.userName ?? '-' })}</Notice>}
         {data.status === 'VALIDATED' && data.sheets.reduce((sum, sheet) => sum + sheet.found, 0) >= BATCH_THRESHOLD && (
           <Notice>{t('imports.batchNotice', { threshold: BATCH_THRESHOLD.toLocaleString('vi-VN'), size: BATCH_SIZE })}</Notice>
         )}
@@ -234,7 +359,22 @@ export function ImportDetailPage() {
         <Actions detail={data} />
       </Container>
 
-      {problems > 0 && (
+      {data.canEditRows && (
+        <Container className="flex-none">
+          <TabBar
+            label={t('imports.viewRows')}
+            value={rowsView ? 'rows' : 'problems'}
+            onValueChange={(value) => url.set({ view: value === 'rows' ? 'rows' : null, page: null, severity: null, sheet: null, bad: null })}
+            items={[
+              { value: 'problems', label: t('imports.viewProblems') },
+              { value: 'rows', label: t('imports.viewRows') },
+            ]}
+          />
+        </Container>
+      )}
+      {rowsView && <ImportRowsReview detail={data} />}
+
+      {!rowsView && problems > 0 && (
         <>
           <FilterBand className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <FilterField label={t('imports.severity')} className="sm:w-56 sm:flex-none">

@@ -6,7 +6,7 @@ const head = {
   user: { id: 'u1', agentCode: null },
   tenant: { id: 't1', name: 'GA', gaCode: 'GA-1' },
   roles: ['GA_HEAD'],
-  permissions: ['users.manage', 'imports.upload', 'imports.view_all', 'leads.manage', 'leads.import'],
+  permissions: ['users.manage', 'imports.upload', 'imports.view_all', 'imports.review', 'imports.agent_tree', 'leads.manage', 'leads.import'],
   reach: 'TENANT',
 } as unknown as Me
 

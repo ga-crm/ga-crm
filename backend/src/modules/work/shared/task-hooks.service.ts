@@ -12,9 +12,11 @@ import {
   insertTaskRows,
   insertTasks,
   moveTasks,
+  releaseClientTasks,
   reopenSuspendedTasks,
   saveTask,
   suspendLeadTasks,
+  taskCounts,
   tasksOfLead,
   updateTask,
 } from './task-store.queries.js';
@@ -45,6 +47,8 @@ export class TaskHooksService implements OnModuleInit {
       eraseTaskTitles,
       cancelAutoAssignTask,
       moveTasks,
+      taskCounts,
+      releaseClientTasks,
     });
   }
 }

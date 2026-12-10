@@ -92,7 +92,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:41`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:42`
 
-Đã trích dẫn trong: `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/parsing/import-row.rules.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
 
 - **OPT-10** Nhập file lead chấp nhận cả nhãn GA đã đổi tên hoặc tự thêm (file 12, IMP-25).
 

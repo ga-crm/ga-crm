@@ -175,3 +175,41 @@ export async function moveTasks(
     [...move, agentCode],
   );
 }
+
+/** Decided 11/12/2026: tasks per lead, or per client (only those not also on a lead). */
+export async function taskCounts(
+  db: EntityManager,
+  tenantId: string,
+  of: 'lead' | 'client',
+  ids: readonly string[],
+): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = (await db.query(
+    of === 'lead'
+      ? `SELECT lead_id AS id, count(*)::int AS n FROM tasks
+          WHERE tenant_id = $1 AND lead_id = ANY($2::uuid[]) GROUP BY lead_id`
+      : `SELECT client_id AS id, count(*)::int AS n FROM tasks
+          WHERE tenant_id = $1 AND client_id = ANY($2::uuid[]) AND lead_id IS NULL
+          GROUP BY client_id`,
+    [tenantId, ids],
+  )) as { id: string; n: number }[];
+  return new Map(rows.map((row) => [row.id, row.n]));
+}
+
+/** Decided 11/12/2026: a deleted client's tasks go; one also on a lead stays with the lead. */
+export async function releaseClientTasks(
+  db: EntityManager,
+  tenantId: string,
+  clientIds: readonly string[],
+): Promise<void> {
+  if (clientIds.length === 0) return;
+  await db.query(
+    `UPDATE tasks SET client_id = NULL
+      WHERE tenant_id = $1 AND client_id = ANY($2::uuid[]) AND lead_id IS NOT NULL`,
+    [tenantId, clientIds],
+  );
+  await db.query(
+    `DELETE FROM tasks WHERE tenant_id = $1 AND client_id = ANY($2::uuid[])`,
+    [tenantId, clientIds],
+  );
+}

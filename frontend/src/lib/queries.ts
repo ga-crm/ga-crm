@@ -1,8 +1,7 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
-import type {
-  ProductCodeRequest, UploaderHandback, AssignmentRequest, ActivityDetails, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, ActivitySummary, AiSettings, AuditItem, CalendarData, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, DepartedWork, CampaignDetail, CampaignRow, ClientCounts, ClientDetail, ClientRow, ContractGroup, Dashboard, DeletedLead, DevAccount, GaSettings, Grants, JobFailure, ImportDetail, ImportProblem, ImportSummary, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, User } from './types'
+import type { ActivityDetails, ActivitySummary, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -138,12 +137,20 @@ export const queries = {
       staleTime: 0,
     }),
 
-  imports: (params: PageParams) =>
+  // Decided 11/12/2026: narrowed by status, kind and uploader; reviewers also get what waits for them
+  imports: (params: PageParams & { status?: string; kind?: string; userId?: string }) =>
     queryOptions({
       ...pageQuery,
       queryKey: [...keys.imports, 'list', params],
-      queryFn: ({ signal }) => api.get<Page<ImportSummary>>('/imports', params, { signal }),
+      queryFn: ({ signal }) => api.get<Page<ImportSummary> & { pendingReview?: number }>('/imports', params, { signal }),
       staleTime: 0,
+    }),
+
+  importUploaders: () =>
+    queryOptions({
+      queryKey: [...keys.imports, 'uploaders'],
+      queryFn: ({ signal }) => api.get<{ items: { id: string; name: string }[] }>('/imports/uploaders', undefined, { signal }),
+      staleTime: 60_000,
     }),
 
   importDetail: (id: string) =>
@@ -154,6 +161,21 @@ export const queries = {
       staleTime: 0,
     }),
 
+  /** Decided 11/12/2026: the rows of a file waiting for review, one sheet at a time. */
+  importRows: (id: string, params: PageParams & { sheet: string; problems?: boolean }) =>
+    queryOptions({
+      ...pageQuery,
+      queryKey: [...keys.imports, 'rows', id, params],
+      queryFn: ({ signal }) => api.get<ImportRowsPage>(`/imports/${id}/rows`, params, { signal }),
+      staleTime: 0,
+    }),
+  /** Decided 11/12/2026: what a written file created, shown before deleting it. */
+  importCreated: (id: string, params: PageParams) =>
+    queryOptions({
+      queryKey: [...keys.imports, 'created', id, params],
+      queryFn: ({ signal }) => api.get<ImportCreatedPage>(`/imports/${id}/created`, params, { signal }),
+      staleTime: 0,
+    }),
   importErrors: (id: string, params: PageParams & { severity?: string }) =>
     queryOptions({
       ...pageQuery,
@@ -588,6 +610,14 @@ export const queries = {
     }),
 
   /** CUS-15. Each visit is audited (CUS-9), so it is not served from a long cache. */
+  /** Decided 11/12/2026: what deleting a client takes away, counted before the director confirms. */
+  clientRemoval: (id: string) =>
+    queryOptions({
+      queryKey: [...keys.clients, 'removal', id],
+      queryFn: ({ signal }) => api.get<ClientRemovalImpact>(`/clients/${id}/removal`, undefined, { signal }),
+      staleTime: 0,
+      retry: false,
+    }),
   client: (id: string) =>
     queryOptions({
       queryKey: [...keys.clients, 'detail', id],

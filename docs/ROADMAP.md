@@ -19,6 +19,24 @@ Việc chưa làm, xếp theo thứ tự ưu tiên: [viec-con-lai.md](viec-con-l
 | 7 | AI: provider, khóa, router, trợ lý, kho kiến thức, luyện tập | Một phần: xong 7a, 7b |
 | 8 | Gói dịch vụ / giới hạn, console nền tảng, yêu cầu chủ thể dữ liệu, gia cố, kiểm thử tải, ra mắt | Một phần: xong 8a |
 
+## Duyệt file nhập và xóa dữ liệu lần nhập (11/12/2026)
+
+Nhánh `feature/ui-refactor`. Quyết định ở `docs/decisions.md` mục 2026-12-11.
+
+| Việc | Trạng thái |
+|---|---|
+| Quyền `imports.review` cho Giám đốc GA và Quản trị viên; file lead, file khách hàng của nhân viên phải gửi duyệt | Xong |
+| Duyệt và ghi (ghi theo người nhập), từ chối kèm ghi chú, thông báo cho hai bên | Xong |
+| Xóa dữ liệu của một lần nhập lead hoặc khách hàng đã ghi, kèm ghi chú để nhập lại | Xong |
+| Lịch sử nhập: lọc trạng thái, loại file, người nhập; banner file chờ duyệt | Xong |
+| Hộp xóa hiện trước số lead / khách / hợp đồng sẽ bị xóa | Xong |
+| File sản phẩm chỉ Giám đốc GA, Quản trị viên nhập; thêm dòng vào mọi hợp đồng | Xong |
+| Sửa ô, bỏ dòng khi file chờ duyệt | Xong |
+| Xóa một phần lần nhập đã ghi (chọn lead / khách) | Xong |
+| Xóa khách hàng (cùng hợp đồng), có cảnh báo số liệu | Xong |
+| Nhập cây đại lý chỉ cho Giám đốc GA, Quản trị viên (đổi AGT-4) | Xong |
+| Commit, PR, CI, merge | Chưa làm |
+
 ## Hai file mẫu khách chốt (03/12/2026)
 
 Nhánh `feature/lead-client-excel`. Quyết định ở `docs/decisions.md` mục 2026-12-03.

@@ -73,6 +73,11 @@ export enum Permission {
    * lacks (add, merge, skip). The GA director and Admin hold it; it is granted to no other role.
    */
   ProductsReview = 'products.review',
+  /**
+   * Decided 11/12/2026 (owner): approve or refuse the lead and client files staff send, and delete
+   * what a written file put in. The GA director and Admin hold it; it is granted to no other role.
+   */
+  ImportsReview = 'imports.review',
 }
 
 export type Grants = Record<ConfigurableRole, Permission[]>;

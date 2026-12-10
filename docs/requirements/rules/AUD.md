@@ -24,7 +24,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:40`
 
 Nguồn: `requirement/03-quy-tac-chung.md:41`
 
-Đã trích dẫn trong: `backend/src/modules/agents/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/clients/test/e2e/product-lines.e2e-spec.ts`, `backend/src/modules/imports/commit/import-finish.service.ts`, `backend/src/modules/leads/options/lead-options-editor.service.ts`, `backend/src/modules/platform/job-failures/job-failures.service.ts`, `backend/src/modules/platform/settings/platform-settings.service.ts`, `backend/src/modules/platform/test/e2e/job-failures.e2e-spec.ts`, `backend/src/modules/users/shared/user.access.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/clients/profile/client-removal.service.ts`, `backend/src/modules/clients/test/e2e/product-lines.e2e-spec.ts`, `backend/src/modules/imports/commit/import-finish.service.ts`, `backend/src/modules/imports/review/import-revert.service.ts`, `backend/src/modules/imports/review/import-review.service.ts`, `backend/src/modules/leads/options/lead-options-editor.service.ts`, `backend/src/modules/platform/job-failures/job-failures.service.ts`, `backend/src/modules/platform/settings/platform-settings.service.ts`, `backend/src/modules/platform/test/e2e/job-failures.e2e-spec.ts`, `backend/src/modules/users/shared/user.access.ts`
 
 - **AUD-3** Ghi audit trong cùng transaction với thay đổi.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:41`
 
 Nguồn: `requirement/03-quy-tac-chung.md:42`
 
-Đã trích dẫn trong: `backend/src/modules/agents/editing/agent-editing.service.ts`, `backend/src/modules/agents/removal/agent-removal.service.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/editing/agent-editing.service.ts`, `backend/src/modules/agents/removal/agent-removal.service.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/audit/test/e2e/log.e2e-spec.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/clients/profile/client-removal.service.ts`, `backend/src/modules/imports/review/import-review.service.ts`, `backend/src/modules/imports/review/import-row-review.service.ts`, `backend/src/modules/imports/test/e2e/review.e2e-spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **AUD-4** `meta` không chứa bí mật (khóa API, mật khẩu, token); với khóa chỉ lưu 4 ký tự cuối; số điện thoại lưu dạng đã che.
 
