@@ -24,7 +24,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:40`
 
 Nguồn: `requirement/03-quy-tac-chung.md:41`
 
-Đã trích dẫn trong: `backend/src/modules/agents/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/clients/test/e2e/product-lines.e2e-spec.ts`, `backend/src/modules/imports/commit/import-finish.service.ts`, `backend/src/modules/platform/job-failures/job-failures.service.ts`, `backend/src/modules/platform/settings/platform-settings.service.ts`, `backend/src/modules/platform/test/e2e/job-failures.e2e-spec.ts`, `backend/src/modules/users/shared/user.access.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/audit/log/audit.service.ts`, `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/clients/test/e2e/product-lines.e2e-spec.ts`, `backend/src/modules/imports/commit/import-finish.service.ts`, `backend/src/modules/leads/options/lead-options-editor.service.ts`, `backend/src/modules/platform/job-failures/job-failures.service.ts`, `backend/src/modules/platform/settings/platform-settings.service.ts`, `backend/src/modules/platform/test/e2e/job-failures.e2e-spec.ts`, `backend/src/modules/users/shared/user.access.ts`
 
 - **AUD-3** Ghi audit trong cùng transaction với thay đổi.
 
