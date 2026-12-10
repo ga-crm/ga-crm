@@ -17,7 +17,9 @@ import {
   isDuplicateOption,
   labelNorms,
   lastSortOrder,
+  moveSource,
   optionInUse,
+  sourceCounts,
   saveOption,
   updateOption,
 } from './lead-options.queries.js';
@@ -61,6 +63,8 @@ export class LeadOptionsEditorService {
           active: true,
           sortOrder: (last ?? 0) + 1,
           builtIn: false,
+          // Decided 10/12/2026: a source added in the catalogue is a default source
+          isDefault: dto.kind === 'source',
         });
         // OPT-12
         await this.audit.record(
@@ -122,6 +126,7 @@ export class LeadOptionsEditorService {
           active: true,
           sortOrder: ++sortOrder,
           builtIn: false,
+          isDefault: kind === 'source',
         });
         await this.audit.record(
           {
@@ -215,6 +220,108 @@ export class LeadOptionsEditorService {
     });
   }
 
+  /** Decided 10/12/2026: lead counts by source, for the director's review of file sources. */
+  async sourceCounts(scope: Scope): Promise<{ code: string; leads: number }[]> {
+    return this.tenantDb.run(scope, (db) => sourceCounts(db, scope));
+  }
+
+  /**
+   * Decided 10/12/2026 (owner): a source a file added becomes a default source, shown in every
+   * picker.
+   */
+  async makeDefault(
+    scope: Scope,
+    actor: Actor,
+    id: string,
+  ): Promise<LeadOption> {
+    return this.tenantDb.run(scope, async (db) => {
+      const option = await this.sourceById(scope, id, db);
+      const before = this.snapshot(option);
+      option.isDefault = true;
+      option.active = true;
+      await updateOption(db, option.id, { isDefault: true, active: true });
+      await this.audit.record(
+        {
+          tenantId: scope.tenantId,
+          userId: actor.id,
+          action: AuditAction.Update,
+          entity: 'lead_option',
+          entityId: option.id,
+          meta: { before, after: this.snapshot(option) },
+        },
+        db,
+      );
+      return option;
+    });
+  }
+
+  /**
+   * Decided 10/12/2026 (owner): a source a file added moves into another source. Its leads take
+   * that source (each with a history line), and a later file naming it is read as that source
+   * (`registerSources`). The value stays, hidden, so old history still shows its name.
+   */
+  async merge(
+    scope: Scope,
+    actor: Actor,
+    id: string,
+    targetId: string,
+  ): Promise<{ option: LeadOption; leads: number }> {
+    return this.tenantDb.run(scope, async (db) => {
+      const option = await this.sourceById(scope, id, db);
+      if (option.isDefault)
+        throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SourceIsDefault);
+      const target = await this.sourceById(scope, targetId, db);
+      if (target.id === option.id)
+        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
+      const leads = await moveSource(
+        db,
+        scope,
+        option.code,
+        target.code,
+        actor.id,
+        new Date(),
+      );
+      option.mergedInto = target.code;
+      option.active = false;
+      await updateOption(db, option.id, {
+        mergedInto: target.code,
+        active: false,
+      });
+      // AUD-3: the move and every lead it changed, in the same transaction
+      await this.audit.record(
+        {
+          tenantId: scope.tenantId,
+          userId: actor.id,
+          action: AuditAction.Update,
+          entity: 'lead_option',
+          entityId: option.id,
+          meta: {
+            kind: 'source',
+            code: option.code,
+            mergedInto: target.code,
+            leads,
+          },
+        },
+        db,
+      );
+      return { option, leads };
+    });
+  }
+
+  /** A source the GA can still change: not another kind, not moved already. */
+  private async sourceById(
+    scope: Scope,
+    id: string,
+    db: EntityManager,
+  ): Promise<LeadOption> {
+    const option = await this.getById(scope, id, db);
+    if (option.kind !== 'source')
+      throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
+    if (option.mergedInto)
+      throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SourceMerged);
+    return option;
+  }
+
   private async getById(
     scope: Scope,
     id: string,
@@ -235,6 +342,7 @@ export class LeadOptionsEditorService {
       active: option.active,
       sortOrder: option.sortOrder,
       icon: option.icon,
+      isDefault: option.isDefault,
     };
   }
 }

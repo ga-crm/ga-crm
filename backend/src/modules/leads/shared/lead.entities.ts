@@ -197,7 +197,11 @@ export const LEAD_OPTION_KINDS = [
  * sources). The section 5.2 lists start empty (open question D) and only suggest values: a lead may
  * still carry a reason the GA has not listed.
  */
-export const TEXT_CODE_KINDS: readonly string[] = ['source', 'phone_source', 'lost_reason'];
+export const TEXT_CODE_KINDS: readonly string[] = [
+  'source',
+  'phone_source',
+  'lost_reason',
+];
 export type LeadOptionKind = (typeof LEAD_OPTION_KINDS)[number];
 
 /** OPT-1: one value of a GA's lead catalogue. */
@@ -216,5 +220,9 @@ export class LeadOption {
   @Column({ type: 'boolean', default: false }) builtIn: boolean;
   /** Decided 29/11/2026: one of OPTION_ICONS, shown beside the label. */
   @Column({ type: 'text', nullable: true }) icon: string | null;
+  /** Decided 10/12/2026: a source the GA director or Admin keeps, not one a file added (IMP-25). */
+  @Column({ type: 'boolean', default: false }) isDefault: boolean;
+  /** Decided 10/12/2026: the code of the source this one was moved into; no lead carries it then. */
+  @Column({ type: 'text', nullable: true }) mergedInto: string | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt: Date;
 }

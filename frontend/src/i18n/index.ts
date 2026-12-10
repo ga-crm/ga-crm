@@ -6,7 +6,7 @@ export type MessageKey = keyof typeof vi
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
   let message: string = vi[key]
   for (const [name, value] of Object.entries(params ?? {})) {
-    message = message.replace(`{${name}}`, String(value))
+    message = message.replaceAll(`{${name}}`, String(value))
   }
   return message
 }

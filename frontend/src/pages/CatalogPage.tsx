@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ListPlus, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { hasRole } from "../auth/access";
 import { useMe } from "../auth/useMe";
@@ -8,7 +8,9 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   ConfirmDialog,
+  Dialog,
   Container,
   EmptyState,
   FilterBand,
@@ -29,7 +31,13 @@ import { BulkOptionsDialog } from "../components/BulkOptionsDialog";
 import { DataTable } from "../components/DataTable";
 import type { DataColumns } from "../components/DataTable";
 import { IconPicker } from "../components/OptionIcon";
+import { SourceMergeForm } from "../components/SourceMergeForm";
 import type { LeadOption, LeadOptionKind } from "../lib/types";
+
+/** Decided 10/12/2026: the views of the lead sources screen. */
+const SOURCE_VIEWS = ["all", "default", "file", "merged"] as const;
+type SourceView = (typeof SOURCE_VIEWS)[number];
+type Row = LeadOption & { leads?: number };
 
 type Patch = Partial<
   Pick<LeadOption, "label" | "isOpportunity" | "isFinal" | "active" | "icon">
@@ -101,13 +109,40 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
   const canEdit = hasRole(me, "GAD") || (kind === "lost_reason" && hasRole(me, "ADMIN"));
   const [newLabel, setNewLabel] = useState("");
   const [deleting, setDeleting] = useState<LeadOption | null>(null);
+  const [promoting, setPromoting] = useState<Row | null>(null);
 
   const catalogue = useQuery(queries.leadOptions());
-  const rows = (catalogue.data?.items ?? []).filter(
-    (item) => item.kind === kind,
-  );
+  // Decided 10/12/2026 (owner): sources are default ones or ones agents' files added (IMP-25)
+  const sources = kind === "source";
+  const view = (sources && url.oneOf("view", SOURCE_VIEWS)) || "all";
+  const counts = useQuery({ ...queries.leadSourceCounts(), enabled: sources });
+  const leadsOf = new Map((counts.data?.items ?? []).map((item) => [item.code, item.leads]));
+  const all: Row[] = (catalogue.data?.items ?? [])
+    .filter((item) => item.kind === kind)
+    .map((item) => (sources ? { ...item, leads: leadsOf.get(item.code) ?? 0 } : item));
+  const live = all.filter((item) => !item.mergedInto);
+  const defaults = live.filter((item) => item.isDefault);
+  // The busiest file sources first: they are the ones worth a decision
+  const fromFiles = live
+    .filter((item) => !item.isDefault)
+    .sort((a, b) => (b.leads ?? 0) - (a.leads ?? 0) || a.label.localeCompare(b.label));
+  const byView: Record<SourceView, Row[]> = {
+    all: live,
+    default: defaults,
+    file: fromFiles,
+    merged: all.filter((item) => item.mergedInto),
+  };
+  const labelOf = new Map(all.map((item) => [item.code, item.label]));
+  const rows = sources ? byView[view as SourceView] : live;
+  // Positions are swapped between neighbours of the GA's own order, so not in the by-count view
+  const ordered = !sources || view === "all" || view === "default";
+  const mergingId = url.get("merge");
+  const merging = sources ? (fromFiles.find((item) => item.id === mergingId) ?? null) : null;
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: keys.leadOptions });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: keys.leadOptions }),
+      ...(sources ? [queryClient.invalidateQueries({ queryKey: keys.leads })] : []),
+    ]);
 
   const add = useMutation({
     mutationFn: (label: string) =>
@@ -134,6 +169,16 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
       await refresh();
       setDeleting(null);
       toast.success(t("toast.optionDeleted", { label: option.label }));
+    },
+  });
+
+  /** Decided 10/12/2026: a file source becomes a default one, once confirmed. */
+  const makeDefault = useMutation({
+    mutationFn: (source: Row) => api.post<LeadOption>(`/lead-options/${source.id}/make-default`),
+    onSuccess: async (_, source) => {
+      await refresh();
+      setPromoting(null);
+      toast.success(t("toast.sourceMadeDefault", { label: source.label }), t("toast.sourceMadeDefaultDetail"));
     },
   });
 
@@ -184,7 +229,7 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
     />
   );
 
-  const columns: DataColumns<LeadOption> = [
+  const columns: DataColumns<Row> = [
     {
       key: "position",
       title: "#",
@@ -215,9 +260,30 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
             />
           </div>
           {option.builtIn && <Badge tone="muted">{t("catalog.builtIn")}</Badge>}
+          {sources && !option.isDefault && !option.mergedInto && <Badge tone="muted">{t("sources.fromFile")}</Badge>}
         </div>
       ),
     },
+    ...(sources
+      ? ([
+          { key: "leads", title: t("sources.leads"), width: 100, align: "right", className: "tabular-nums", render: (_value, option) => (option.leads ?? 0).toLocaleString("vi-VN") },
+          {
+            key: "default",
+            title: t("sources.default"),
+            width: 110,
+            align: "center",
+            // A default source stays one; a file source asks first (decided 10/12/2026)
+            render: (_value, option) => (
+              <Checkbox
+                aria-label={t("sources.makeDefaultOne", { label: option.label })}
+                checked={option.isDefault}
+                disabled={!canEdit || option.isDefault || makeDefault.isPending}
+                onChange={(checked) => checked && setPromoting(option)}
+              />
+            ),
+          },
+        ] satisfies DataColumns<Row>)
+      : []),
     {
       key: "active",
       title: t("catalog.active"),
@@ -235,7 +301,7 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
           { key: "final", title: t("catalog.final"), width: 170, align: "center", render: (_value, option) => flag(option, "isFinal", t("catalog.final")) },
         ] satisfies DataColumns<LeadOption>)
       : []),
-    {
+    ...(ordered ? ([{
       key: "order",
       title: t("catalog.order"),
       width: 110,
@@ -262,22 +328,44 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
           </Button>
         </span>
       ),
-    },
+    }] satisfies DataColumns<Row>) : []),
     {
       key: "actions",
       title: t("common.actions"),
       width: 100,
       align: "center",
       fixed: "right",
-      render: (_value, option) =>
-        // OPT-5: only values the GA added can go; the API also refuses values in use
-        canEdit && !option.builtIn ? (
-          <Button variant="ghost" aria-label={t("catalog.deleteOne", { label: option.label })} title={t("catalog.deleteOne", { label: option.label })} onClick={() => setDeleting(option)}>
-            <Trash2 size={16} aria-hidden />
-          </Button>
-        ) : null,
+      render: (_value, option) => (
+        <span className="flex justify-center gap-1">
+          {/* Decided 10/12/2026: a file source moves into another source */}
+          {canEdit && sources && !option.isDefault && (
+            <Button variant="ghost" aria-label={t("sources.mergeOne", { label: option.label })} title={t("sources.mergeOne", { label: option.label })} onClick={() => url.set({ merge: option.id }, { push: true })}>
+              <Pencil size={16} aria-hidden />
+            </Button>
+          )}
+          {/* OPT-5: only values the GA added can go; the API also refuses values in use */}
+          {canEdit && !option.builtIn && (
+            <Button variant="ghost" aria-label={t("catalog.deleteOne", { label: option.label })} title={t("catalog.deleteOne", { label: option.label })} onClick={() => setDeleting(option)}>
+              <Trash2 size={16} aria-hidden />
+            </Button>
+          )}
+        </span>
+      ),
     },
   ];
+  /** Decided 10/12/2026: a source moved into another one shows where it went, nothing to edit. */
+  const mergedColumns: DataColumns<Row> = [
+    columns[0],
+    { key: "label", title: t("catalog.label"), width: 320, ellipsis: true, render: (_value, option) => <span title={option.label}>{option.label}</span> },
+    {
+      key: "mergedInto",
+      title: t("sources.mergedInto"),
+      width: 320,
+      ellipsis: true,
+      render: (_value, option) => <span title={labelOf.get(option.mergedInto ?? "")}>{labelOf.get(option.mergedInto ?? "") ?? option.mergedInto}</span>,
+    },
+  ];
+  const shownColumns = view === "merged" ? mergedColumns : columns;
 
   return (
     <>
@@ -294,6 +382,16 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
           )
         }
       />
+      {sources && (
+        <Container className="flex-none">
+          <TabBar
+            label={t("leadSources.title")}
+            value={view}
+            onValueChange={(value) => url.set({ view: value === "all" ? null : value })}
+            items={SOURCE_VIEWS.map((item) => ({ value: item, label: t(`sources.view.${item}`, { count: byView[item].length }) }))}
+          />
+        </Container>
+      )}
       <Container className={only ? "hidden" : "flex-none"}>
         <TabBar
           label={t("catalog.title")}
@@ -342,7 +440,9 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
           <Notice>{t("catalog.readOnly")}</Notice>
         )}
         {catalogue.data && (
-          <p className="text-caption whitespace-nowrap text-ink-meta tabular-nums sm:ml-auto">{t("catalog.count", { count: rows.length, shown })}</p>
+          <p className="text-caption whitespace-nowrap text-ink-meta tabular-nums sm:ml-auto">
+            {sources ? t("sources.count", { defaults: defaults.length, files: fromFiles.length }) : t("catalog.count", { count: rows.length, shown })}
+          </p>
         )}
       </FilterBand>
       {!only && (
@@ -354,14 +454,17 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
       <Card>
         {catalogue.isPending && <Spinner />}
         {catalogue.isError && <Alert className="m-4">{errorMessage(catalogue.error)}</Alert>}
-        {catalogue.data && rows.length === 0 && <EmptyState>{t(kind === "source" ? "catalog.empty" : "catalog.emptyList")}</EmptyState>}
+        {counts.isError && <Alert className="m-4">{errorMessage(counts.error)}</Alert>}
+        {catalogue.data && rows.length === 0 && (
+          <EmptyState>{t(!sources ? "catalog.emptyList" : view === "all" ? "catalog.empty" : `sources.empty.${view as Exclude<SourceView, "all">}`)}</EmptyState>
+        )}
         {rows.length > 0 && (
-          <DataTable<LeadOption>
+          <DataTable<Row>
             rows={rows}
             rowKey="id"
-            minWidth={columns.reduce((sum, column) => sum + Number(column.width ?? 0), 0)}
+            minWidth={shownColumns.reduce((sum, column) => sum + Number(column.width ?? 0), 0)}
             rowClassName={(option) => (option.active ? "" : "is-muted")}
-            columns={columns}
+            columns={shownColumns}
           />
         )}
       </Card>
@@ -377,6 +480,29 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
           remove.reset();
         }}
       />
+      <ConfirmDialog
+        message={promoting ? t("sources.confirmDefault", { label: promoting.label, count: promoting.leads ?? 0 }) : null}
+        pending={makeDefault.isPending}
+        error={makeDefault.isError ? errorMessage(makeDefault.error) : undefined}
+        onConfirm={() => promoting && makeDefault.mutate(promoting)}
+        onClose={() => {
+          setPromoting(null);
+          makeDefault.reset();
+        }}
+      />
+      {sources && (
+        <Dialog title={merging ? t("sources.mergeTitle", { label: merging.label }) : ""} open={!!merging} onClose={() => url.set({ merge: null })}>
+          {merging && (
+            <SourceMergeForm
+              source={{ ...merging, leads: merging.leads ?? 0 }}
+              defaults={defaults.filter((item) => item.active)}
+              others={fromFiles.filter((item) => item.id !== merging.id)}
+              onDone={refresh}
+              onClose={() => url.set({ merge: null })}
+            />
+          )}
+        </Dialog>
+      )}
       {canEdit && (
         <BulkOptionsDialog
           kind={kind}
