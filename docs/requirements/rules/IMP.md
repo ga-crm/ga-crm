@@ -213,7 +213,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:48`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:49`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/import/lead-import-plan.types.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/pages/ImportDetailPage.tsx`
 
 - **IMP-26** **Bản ghi mới hơn thắng**: `updatedAt` của lead là thời điểm thay đổi dữ liệu gần nhất (thay đổi trên CRM đóng dấu giờ chính xác; nhập file đóng dấu "NGÀY CẬP NHẬT LEAD" của dòng lúc 00:00 giờ Việt Nam). Dòng file chỉ cập nhật lead đã có khi ngày của dòng sau `updatedAt`; nếu không, hoặc dòng không có ngày, giữ dữ liệu CRM và liệt kê dòng là để riêng (`lead_not_newer`, tính vào bỏ qua). Cùng ngày → CRM thắng.
 
