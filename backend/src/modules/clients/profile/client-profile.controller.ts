@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -30,6 +31,7 @@ import { ClientRecordsService } from '../records/client-records.service.js';
 import { ClientFieldsDto, CreateClientDto } from './client.dto.js';
 import { ClientDetailService } from './client-detail.service.js';
 import { ClientProfileService } from './client-profile.service.js';
+import { ClientRemovalService } from './client-removal.service.js';
 
 /** Section 17.8: a client added by hand, the client page and its edits. Who sees what is decided by the service (CUS-5, CUS-8). */
 @ApiTags('Clients')
@@ -44,6 +46,7 @@ export class ClientProfileController {
     private readonly details: ClientDetailService,
     private readonly insights: ClientInsightsService,
     private readonly records: ClientRecordsService,
+    private readonly removals: ClientRemovalService,
   ) {}
 
   @Post()
@@ -100,5 +103,37 @@ export class ClientProfileController {
     @Body() dto: ClientFieldsDto,
   ): Promise<void> {
     await this.profile.update(actor, clientId, dto);
+  }
+
+  @Get(':clientId/removal')
+  @ApiOperation({
+    summary: 'Dữ liệu sẽ mất khi xóa khách hàng',
+    description:
+      'Quyết định 11/12/2026: số hợp đồng, hồ sơ yêu cầu bảo hiểm, ghi chú, việc sẽ bị xóa cùng khách và số lead sẽ bị bỏ liên kết. Chỉ Giám đốc GA và Admin.',
+  })
+  @ApiParam({ name: 'clientId', format: 'uuid' })
+  @ApiNotFoundResponse()
+  removal(
+    @CurrentActor() actor: Actor,
+    @Param('clientId', IdPipe) clientId: string,
+  ) {
+    return this.removals.impact(actor, clientId);
+  }
+
+  @Delete(':clientId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Xóa hẳn khách hàng',
+    description:
+      'Quyết định 11/12/2026: xóa khách cùng mọi hợp đồng khách là bên mua hoặc người được bảo hiểm chính, hồ sơ yêu cầu bảo hiểm, quan hệ gia đình, ghi chú, góp ý và việc. Lead liên kết được giữ và bỏ liên kết. Không hoàn tác được. Chỉ Giám đốc GA và Admin.',
+  })
+  @ApiParam({ name: 'clientId', format: 'uuid' })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse()
+  async remove(
+    @CurrentActor() actor: Actor,
+    @Param('clientId', IdPipe) clientId: string,
+  ): Promise<void> {
+    await this.removals.remove(actor, clientId);
   }
 }

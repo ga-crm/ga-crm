@@ -31,6 +31,13 @@ export type {
 } from './import/lead-import-plan.types.js';
 export { LeadImportService } from './import/lead-import.service.js';
 export {
+  deleteImportedLeads,
+  importedLeadsPage,
+  linkedLeadCounts,
+  unlinkLeadsFrom,
+} from './import/lead-import-removal.queries.js';
+export type { ImportedLeadRow } from './import/lead-import-removal.queries.js';
+export {
   leadsToAdvance,
   linkedClientIds,
   linkedLeadOf,

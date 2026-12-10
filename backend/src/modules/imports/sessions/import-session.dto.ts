@@ -8,6 +8,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -23,6 +24,7 @@ import { PageQueryDto } from '../../../common/pagination.js';
 import {
   IMPORT_KINDS,
   IMPORT_SCOPES,
+  ImportStatus,
   type ImportKind,
   type ImportScope,
 } from '../shared/import.entities.js';
@@ -120,7 +122,11 @@ export class CreateImportDto {
    * Decided 06/12/2026 (owner): the day of the data is the day it is imported, in Vietnam time, set
    * by the server. Older clients may still send a day; it is accepted and ignored.
    */
-  @ApiPropertyOptional({ example: '2026-11-06', deprecated: true, description: 'Ignored: the server uses the day of the import' })
+  @ApiPropertyOptional({
+    example: '2026-11-06',
+    deprecated: true,
+    description: 'Ignored: the server uses the day of the import',
+  })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   snapshotDate?: string;
@@ -227,4 +233,21 @@ export class ListImportErrorsQueryDto {
   severity?: 'error' | 'warning' | 'skipped';
 }
 
-export class ListImportsQueryDto extends PageQueryDto {}
+/** IMP-12 + decided 11/12/2026: the history narrowed by status, kind and, for the GA, uploader. */
+export class ListImportsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: Object.values(ImportStatus) })
+  @IsOptional()
+  @IsIn(Object.values(ImportStatus))
+  status?: ImportStatus;
+
+  @ApiPropertyOptional({ enum: IMPORT_KINDS })
+  @IsOptional()
+  @IsIn(IMPORT_KINDS)
+  kind?: ImportKind;
+
+  /** Only with `imports.view_all`; anyone else only ever reads their own */
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
+}

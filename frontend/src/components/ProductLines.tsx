@@ -8,7 +8,7 @@ import { formatVnd, t } from '../i18n'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 import { errorMessage } from '../lib/api'
 import { columnsWidth, fitTitles } from '../lib/columnTitles'
-import { canImport } from '../lib/nav'
+import { canImportProductLines } from '../lib/nav'
 import { queries } from '../lib/queries'
 import type { ProductLinePolicy } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
@@ -173,7 +173,7 @@ export function ProductLines() {
         />
         <span className="flex flex-col gap-2 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
           {page.data && rows.length > 0 && <span className="text-caption text-ink-meta">{t('productLines.summary', { lines: page.data.lines, policies: page.data.total, active: page.data.activeLines })}</span>}
-          {me && canImport(me) && (
+          {me && canImportProductLines(me) && (
             <LinkButton to="/products/import" variant="secondary" className="w-full sm:w-auto">
               <FileSpreadsheet aria-hidden size={16} />
               {t('productLines.import')}

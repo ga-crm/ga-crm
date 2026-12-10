@@ -22,11 +22,20 @@ import {
 import type { ImportStamp } from './success-import.rules.js';
 import { refId } from './success-plan.rules.js';
 import type { SuccessPlan } from './success-plan.types.js';
+import { linkedLeadCounts, TaskStoreService } from '../../leads/leads.api.js';
+import {
+  clientsToDelete,
+  deleteImportedRecords,
+  importedRecords,
+} from './success-import-removal.queries.js';
 
 /** Section 12.1, IMP-3 step 5: what a Success file writes to the client book. */
 @Injectable()
 export class SuccessImportService {
-  constructor(private readonly links: ClientLinksService) {}
+  constructor(
+    private readonly links: ClientLinksService,
+    private readonly tasks: TaskStoreService,
+  ) {}
 
   /**
    * The client id behind each Success code the import names (`clients.success_code`), and behind
@@ -184,5 +193,70 @@ export class SuccessImportService {
       if (!link) continue;
       await addSheetLink(db, tenantId, clientCode, link, now);
     }
+  }
+
+  /**
+   * Decided 11/12/2026 (owner): deletes the clients and policies one written client file created,
+   * and what hangs only on them, so the uploader sends the file again. Records the file only
+   * updated are kept; other clients the deleted policies named get their agent links again (CUS-4).
+   */
+  async removeImport(
+    scope: Scope,
+    committedAt: Date | null,
+    now: Date,
+    db: EntityManager,
+    ids?: readonly string[],
+  ): Promise<{ clients: number; policies: number; applications: number }> {
+    const records = await importedRecords(db, scope.tenantId, {
+      at: committedAt,
+      ids,
+    });
+    const { applications, touched } = await deleteImportedRecords(
+      db,
+      scope.tenantId,
+      records,
+      this.tasks.get().releaseClientTasks,
+    );
+    await this.links.recomputeLinks(scope, touched, now, db);
+    return {
+      clients: records.clientIds.length,
+      policies: records.policyIds.length,
+      applications,
+    };
+  }
+
+  /**
+   * Decided 11/12/2026 (owner): what deleting these clients takes away, before anyone does: per
+   * client and in total, with their own tasks and the leads that stay but are unlinked.
+   */
+  async toDelete(
+    scope: Scope,
+    which: { at?: Date | null; ids?: readonly string[] },
+    page: { page: number; pageSize: number },
+    db: EntityManager,
+  ) {
+    const { ids, items, ...totals } = await clientsToDelete(
+      db,
+      scope.tenantId,
+      which,
+      page,
+    );
+    // One transaction's connection: one statement at a time
+    const tasks = await this.tasks
+      .get()
+      .taskCounts(db, scope.tenantId, 'client', ids);
+    const leads = await linkedLeadCounts(db, scope.tenantId, ids);
+    const sum = (counts: Map<string, number>) =>
+      [...counts.values()].reduce((total, n) => total + n, 0);
+    return {
+      ...totals,
+      tasks: sum(tasks),
+      leads: sum(leads),
+      items: items.map((item) => ({
+        ...item,
+        tasks: tasks.get(item.id) ?? 0,
+        leads: leads.get(item.id) ?? 0,
+      })),
+    };
   }
 }

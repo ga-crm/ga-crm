@@ -6,7 +6,7 @@ import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
 import { RouteError } from './components/RouteError'
 import { Spinner } from './components/ui'
-import { canSeeAssignments, canImport, canImportProducts, canImportLeads, canEditProducts, canReviewProductCodes, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
+import { canSeeAssignments, canImport, canImportProducts, canImportLeads, canImportAgents, canEditProducts, canReviewProductCodes, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
 import { pages } from './lib/pages'
 import type { Me } from './lib/types'
 import { NotFoundPage } from './pages/ForbiddenPage'
@@ -81,7 +81,7 @@ export const router = createBrowserRouter([
                   { path: 'clients/import-all', lazy: screen(pages.clientBookImport, canImport) },
                   { path: 'product-codes', lazy: screen(pages.productCodes, canReviewProductCodes) },
                   { path: 'clients/import/sheet/:key', lazy: screen(pages.importSheet, canImport) },
-                  { path: 'agents/import', lazy: screen(pages.agentImport, canImport) },
+                  { path: 'agents/import', lazy: screen(pages.agentImport, canImportAgents) },
                   { path: 'activities/import', lazy: screen(pages.activityImport, canImport) },
                   { path: 'imports/:id', lazy: screen(pages.importDetail, canReadImports) },
                   { path: 'users', lazy: screen(pages.users, (me) => hasPermission(me, 'users.manage')) },

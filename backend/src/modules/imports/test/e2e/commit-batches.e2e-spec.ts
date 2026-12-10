@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { confirmImport } from '../../../../../test/support/imports.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
@@ -142,7 +143,7 @@ describe('Importing a large file in batches (e2e)', () => {
     list[700] = POISON;
     const id = await validated(list);
 
-    const started = await head.post(`${API}/imports/${id}/commit`).expect(200);
+    const started = await confirmImport(head, id, head);
     expect(started.body.status).toBe('COMMITTING');
     await drainOutbox(app);
 
@@ -194,7 +195,7 @@ describe('Importing a large file in batches (e2e)', () => {
         })
         .expect(200);
     await fc.post(`${API}/imports/${id}/validate`).expect(200);
-    expect((await fc.post(`${API}/imports/${id}/commit`).expect(200)).body.status).toBe('COMMITTING');
+    expect((await confirmImport(fc, id, head)).body.status).toBe('COMMITTING');
     await drainOutbox(app);
 
     const done = (await fc.get(`${API}/imports/${id}`).expect(200)).body as Detail;
@@ -267,7 +268,7 @@ describe('Importing a large file in batches (e2e)', () => {
       { name: '03_Policies', headers: POLICY_HEADERS, rows: policyRows },
       { name: '04_Policy_Products', headers: PRODUCT_HEADERS, rows: productRows('Đang hiệu lực') },
     ]);
-    await fc.post(`${API}/imports/${first}/commit`).expect(200);
+    await confirmImport(fc, first, head);
 
     // A trigger that refuses the new product status of one policy makes their shared batch fail
     await ownerDb().query(`
@@ -288,7 +289,7 @@ describe('Importing a large file in batches (e2e)', () => {
         { name: '03_Policies', headers: POLICY_HEADERS, rows: policyRows },
         { name: '04_Policy_Products', headers: PRODUCT_HEADERS, rows: productRows('Mất hiệu lực') },
       ]);
-      expect((await fc.post(`${API}/imports/${id}/commit`).expect(200)).body.status).toBe('COMMITTING');
+      expect((await confirmImport(fc, id, head)).body.status).toBe('COMMITTING');
       await drainOutbox(app);
       const done = (await fc.get(`${API}/imports/${id}`).expect(200)).body as Detail;
       expect(done.status).toBe('COMMITTED');
@@ -312,7 +313,7 @@ describe('Importing a large file in batches (e2e)', () => {
   it('section 2.2: confirming a large file claims it and leaves one outbox row, ids only, in the same transaction', async () => {
     const list = codes(20_000, BATCH_THRESHOLD);
     const id = await validated(list);
-    await head.post(`${API}/imports/${id}/commit`).expect(200);
+    await confirmImport(head, id, head);
 
     const { rows } = await ownerDb().query<{ payload: unknown; published: boolean }>(
       `SELECT payload, published_at IS NOT NULL AS published FROM outbox WHERE topic = $1 AND payload ->> 'importId' = $2`,
@@ -329,7 +330,7 @@ describe('Importing a large file in batches (e2e)', () => {
   it('G7 stage 3: a write stopped at a checkpoint resumes after the last committed batch, with the plan of the first attempt', async () => {
     const list = codes(30_000, BATCH_THRESHOLD);
     const id = await validated(list);
-    await head.post(`${API}/imports/${id}/commit`).expect(200);
+    await confirmImport(head, id, head);
     const payload = await relayed(id);
     const job = app.get(ImportCommitJob);
 
@@ -370,7 +371,7 @@ describe('Importing a large file in batches (e2e)', () => {
   it('section 8.2: the job checks the uploader again; someone else, or another GA (TEN-7), fails it for good and writes nothing', async () => {
     const list = codes(40_000, BATCH_THRESHOLD);
     const id = await validated(list);
-    await head.post(`${API}/imports/${id}/commit`).expect(200);
+    await confirmImport(head, id, head);
     const payload = await relayed(id);
     const job = app.get(ImportCommitJob);
 
@@ -386,7 +387,7 @@ describe('Importing a large file in batches (e2e)', () => {
   it('section 8.2 (G7 stage 5): a write whose job fails on its last attempt is closed at once; job_failures keeps one row without data', async () => {
     const list = codes(50_000, BATCH_THRESHOLD);
     const id = await validated(list);
-    await head.post(`${API}/imports/${id}/commit`).expect(200);
+    await confirmImport(head, id, head);
     const messages: OutboxMessageData[] = [];
     await app.get(OutboxRelayJob).relay(async (message) => {
       messages.push(message);

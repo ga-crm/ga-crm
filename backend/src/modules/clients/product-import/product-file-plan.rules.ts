@@ -67,10 +67,12 @@ function planGroup(
   policyNo: string,
   group: readonly { row: FileRow; report: Report }[],
 ): void {
-  const { agentCode } = ctx.input.uploader;
-  // Decided 06/12/2026: a policy another agent holds stays theirs, its products too
+  const { agentCode, tenantWide } = ctx.input.uploader;
+  // Decided 06/12/2026: a policy another agent holds stays theirs, its products too. Decided
+  // 11/12/2026 (owner): the GA director and Admin, who alone import this file, add products to any
+  // policy of the GA; the policy stays with its agents
   const problem =
-    agentCode && heldByOthers(ctx.input, policyNo, agentCode)
+    agentCode && !tenantWide && heldByOthers(ctx.input, policyNo, agentCode)
       ? 'policy_of_other_agent'
       : null;
   const state = problem ? undefined : policyOfProduct(ctx, policyNo);

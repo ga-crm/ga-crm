@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ApiException, ErrorCode, forbidden } from '../../../common/errors.js';
+import { Permission } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { todayInVietnam } from '../../../common/validators.js';
 import { newId } from '../../../core/persistence/ids.js';
@@ -13,6 +14,10 @@ import {
   updateImport,
 } from '../shared/import.queries.js';
 import { SUCCESS_SCOPES } from '../templates/import-sheets.data.js';
+import {
+  mayImportProducts,
+  productsOnly,
+} from '../shared/import-review.rules.js';
 import type { CreateImportDto } from './import-session.dto.js';
 import {
   deleteStagedRowsOf,
@@ -30,6 +35,15 @@ export class ImportSessionService {
   async create(actor: Actor, dto: CreateImportDto) {
     const scope = scopeOf(actor);
     if (!actor.permissions.includes(permissionFor(dto.kind))) throw forbidden();
+    // Decided 11/12/2026 (owner): only the GA director and Admin import the products file
+    if (productsOnly(dto) && !mayImportProducts(actor)) throw forbidden();
+    // Decided 11/12/2026 (owner): the agent tree file is for the GA director and Admin only (AGT-4)
+    if (
+      dto.kind === 'SUCCESS' &&
+      dto.scope === 'AGENTS' &&
+      !actor.permissions.includes(Permission.ImportsAgentTree)
+    )
+      throw forbidden();
     const tenantId = scope.tenantId;
     const importId = newId();
     // Decided 30/11/2026: a Success import takes the sheets of its one scope and no others

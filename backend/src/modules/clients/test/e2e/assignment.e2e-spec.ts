@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { confirmImport } from '../../../../../test/support/imports.js';
 import {
   clientIdOf,
   withClientCode,
@@ -100,8 +101,7 @@ describe('Client assignment, history and Success activities (e2e)', () => {
         .expect(200);
     }
     await agent.post(`${API}/imports/${id}/validate`).expect(200);
-    const done = (await agent.post(`${API}/imports/${id}/commit`).expect(200))
-      .body;
+    const done = (await confirmImport(agent, id, head)).body;
     const problems = (
       await agent
         .get(`${API}/imports/${id}/errors`)

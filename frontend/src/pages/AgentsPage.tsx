@@ -325,7 +325,8 @@ export function AgentsPage() {
   const selected = url.get('agent')
   const creating = url.get('create') === '1'
   const canEdit = hasPermission(me, 'agents.edit_tree')
-  const canUpload = hasPermission(me, 'imports.upload')
+  // Decided 11/12/2026 (owner): only the GA director and Admin import the agent tree
+  const canUpload = hasPermission(me, 'imports.agent_tree')
 
   // Top levels start open. What the user changes is stored as the difference from that.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())

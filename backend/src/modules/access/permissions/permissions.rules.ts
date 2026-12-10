@@ -1,9 +1,5 @@
 import { DEFAULT_APPEARANCE, Permission, Role } from '../../../common/rbac.js';
-import type {
-  Actor,
-  ConfigurableRole,
-  Grants,
-} from '../../../common/rbac.js';
+import type { Actor, ConfigurableRole, Grants } from '../../../common/rbac.js';
 import { resolveReach } from '../reach/reach.rules.js';
 
 /**
@@ -20,6 +16,16 @@ export const runsGa = (actor: Pick<Actor, 'roles'>): boolean =>
  */
 export const DIRECTOR_ONLY_PERMISSIONS: readonly Permission[] = [
   Permission.AiManage,
+];
+
+/**
+ * Decided 11/12/2026 (owner): what only the people running the GA hold. A grant to a line role is
+ * dropped, so the permissions page cannot hand it out: reviewing staff files, and importing the
+ * agent tree (staff no longer import agents at all, AGT-4).
+ */
+export const RUNNER_ONLY_PERMISSIONS: readonly Permission[] = [
+  Permission.ImportsReview,
+  Permission.ImportsAgentTree,
 ];
 
 /** Decided 04/12/2026: the product catalogue and the GA settings stay with the GA director. */
@@ -52,7 +58,8 @@ export function resolvePermissions(
         permissions.add(permission);
   for (const role of roles) {
     for (const permission of grants[role as ConfigurableRole] ?? [])
-      permissions.add(permission);
+      if (!RUNNER_ONLY_PERMISSIONS.includes(permission))
+        permissions.add(permission);
   }
   return [...permissions];
 }

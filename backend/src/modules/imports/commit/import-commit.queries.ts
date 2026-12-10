@@ -14,7 +14,8 @@ export function stagedRowKeys(
     row_no: number;
   }>(
     db,
-    `SELECT sheet, key, row_no FROM import_rows WHERE tenant_id = $1 AND import_id = $2`,
+    `SELECT sheet, key, row_no FROM import_rows
+      WHERE tenant_id = $1 AND import_id = $2 AND data IS NOT NULL`,
     [tenantId, importId],
   );
 }

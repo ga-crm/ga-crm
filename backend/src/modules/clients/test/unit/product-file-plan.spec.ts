@@ -280,7 +280,7 @@ describe("the insurer's product file (decided 07/12/2026)", () => {
     ]);
     const others = plan([main], policy([], OTHER), {
       uploader: {
-        tenantWide: true,
+        tenantWide: false,
         reach: 'TENANT',
         agentCode: FC,
         scope: new Set([FC]),
@@ -288,6 +288,17 @@ describe("the insurer's product file (decided 07/12/2026)", () => {
     });
     expect(issues(others)).toEqual([[3, 'policy_of_other_agent', 'error']]);
     expect(others.policies).toEqual([]);
+    // Decided 11/12/2026 (owner): the GA director or Admin adds lines to any policy of the GA
+    const director = plan([main], policy([], OTHER), {
+      uploader: {
+        tenantWide: true,
+        reach: 'TENANT',
+        agentCode: FC,
+        scope: new Set([FC]),
+      },
+    });
+    expect(issues(director)).toEqual([]);
+    expect(director.policies).toHaveLength(1);
     expect(issues(plan([main, row(1)]))).toEqual([
       [4, 'duplicate_key', 'error'],
     ]);

@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPES = [
   'TEAM_LEAD',
   'TEAM_CLIENT',
   'PRODUCT_CODES_PENDING',
+  'IMPORT_REVIEW',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',
   'CHAT_MENTION',
@@ -80,6 +81,20 @@ export function notificationText(item: NotificationItem): string {
     // Decided 09/12/2026: codes a client file named that wait for the GA director or Admin
     case 'PRODUCT_CODES_PENDING':
       return t('notification.productCodesPending', { count })
+    // Decided 11/12/2026: a file sent for review, and what the GA director or Admin decided
+    case 'IMPORT_REVIEW':
+      switch (item.data.kind) {
+        case 'APPROVED':
+          return t('notification.importReview.APPROVED', { name, file: String(item.data.fileName ?? '') })
+        case 'REJECTED':
+          return t('notification.importReview.REJECTED', { name, file: String(item.data.fileName ?? '') })
+        case 'REVERTED':
+          return t('notification.importReview.REVERTED', { name, file: String(item.data.fileName ?? '') })
+        case 'REVERTED_PART':
+          return t('notification.importReview.REVERTED_PART', { name, file: String(item.data.fileName ?? '') })
+        default:
+          return t('notification.importReview.SUBMITTED', { name, file: String(item.data.fileName ?? '') })
+      }
     case 'CLIENT_SIGNALS': {
       const parts = [
         Number(item.data.premiumDue) > 0 && t('notification.signalPremium', { count: item.data.premiumDue }),

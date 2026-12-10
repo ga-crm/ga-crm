@@ -20,6 +20,19 @@ export function toSummary(item: Import, userNames: Map<string, string>) {
     createdAt: item.createdAt,
     committedAt: item.committedAt,
     progress: item.progress,
+    // Decided 11/12/2026: the review and the deletion, with the note the uploader follows
+    submittedAt: item.submittedAt,
+    reviewedBy: item.reviewedBy,
+    reviewerName: item.reviewedBy
+      ? (userNames.get(item.reviewedBy) ?? null)
+      : null,
+    reviewedAt: item.reviewedAt,
+    reviewNote: item.reviewNote,
+    revertedAt: item.revertedAt,
+    reverterName: item.revertedBy
+      ? (userNames.get(item.revertedBy) ?? null)
+      : null,
+    revertNote: item.revertNote,
   };
 }
 

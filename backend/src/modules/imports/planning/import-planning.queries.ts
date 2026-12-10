@@ -1,9 +1,10 @@
+import { IsNull, Not } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import { rowsOf } from '../../../core/persistence/sql.js';
 import { ImportRow } from '../shared/import.entities.js';
 import type { StagedRows } from './import-plan.types.js';
 
-/** The staged rows of one sheet, in file order. */
+/** The staged rows of one sheet that were read, in file order (a refused row has no data). */
 export async function stagedRowsOf(
   db: EntityManager,
   tenantId: string,
@@ -12,7 +13,7 @@ export async function stagedRowsOf(
 ): Promise<StagedRows> {
   return (
     await db.getRepository(ImportRow).find({
-      where: { tenantId, importId, sheet },
+      where: { tenantId, importId, sheet, data: Not(IsNull()) },
       order: { rowNo: 'ASC' },
       select: { rowNo: true, data: true },
     })

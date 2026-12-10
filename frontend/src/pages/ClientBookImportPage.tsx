@@ -12,7 +12,7 @@ import { readClientBookLines } from '../lib/clientBookFile'
 import type { ClientBookLines } from '../lib/clientBookFile'
 import { readClientListFile, readContractFile } from '../lib/contractFile'
 import type { ContractFile } from '../lib/contractFile'
-import { canReviewProductCodes } from '../lib/nav'
+import { canImportProductLines, canReviewProductCodes } from '../lib/nav'
 import { keys } from '../lib/queries'
 import { sendImport } from '../lib/sendImport'
 import { readWorkbook } from '../lib/spreadsheet'
@@ -254,10 +254,12 @@ export function ClientBookImportPage() {
               <FileInput aria-hidden size={16} />
               {t('nav.clientImport')}
             </LinkButton>
-            <LinkButton to="/products/import" variant="secondary">
-              <FileInput aria-hidden size={16} />
-              {t('nav.productImport')}
-            </LinkButton>
+            {me && canImportProductLines(me) && (
+              <LinkButton to="/products/import" variant="secondary">
+                <FileInput aria-hidden size={16} />
+                {t('nav.productImport')}
+              </LinkButton>
+            )}
             {reviews && (
               <LinkButton to="/product-codes" variant="secondary">
                 {t('nav.productCodes')}

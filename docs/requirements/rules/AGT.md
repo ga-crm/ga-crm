@@ -32,7 +32,7 @@ Nguồn: `requirement/07-cay-dai-ly.md:5`
 
 Nguồn: `requirement/07-cay-dai-ly.md:6`
 
-Đã trích dẫn trong: `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/imports/sessions/import-session.rules.ts`, `backend/src/modules/imports/test/e2e/planning.e2e-spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/access/permissions/permissions.rules.ts`, `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/imports/sessions/import-session.rules.ts`, `backend/src/modules/imports/sessions/import-session.service.ts`, `backend/src/modules/imports/test/e2e/planning.e2e-spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `frontend/src/lib/nav.ts`
 
 - **AGT-4** Ai nạp cây: người có `imports.agent_tree` (Chủ GA, Admin) được tạo mọi đại lý (kể cả quản lý chỉ xuất hiện trong cột `Quản lý`, tạo với tên và cấp lấy từ tham chiếu) và đặt quản lý. Người khác chỉ cập nhật dòng của mình và tuyến dưới, không thêm đại lý, không đổi liên kết quản lý; lần nhập đầu tiên của một FC có thể tạo dòng của chính FC đó.
 

@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { connection } from '../../../../../test/support/collections.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -186,44 +189,58 @@ describe('Agent tree and imports: sheet plan (e2e)', () => {
       expect((await getAgent(head, '00100600')).startDate).toBe('2024-05-05');
     });
 
-    it('AGT-4: someone with no code and no tree permission cannot import this sheet', async () => {
-      // A line manager made before agent codes were required (29/11/2026) has none, and line
-      // managers do not hold the tree permission (imports.agent_tree)
+    it('AGT-4 (changed 11/12/2026): staff never import the agent file and cannot be granted it; Admin with no code may', async () => {
+      // The tree permission is not offered to line roles any more
       const head = await signIn(demoEmail(1, 'head'));
-      const { grants } = (await head.get(`${API}/permissions`).expect(200))
-        .body as { grants: Record<string, string[]> };
-      expect(grants.BM).not.toContain('imports.agent_tree');
-      const emails = [demoEmail(1, 'bm'), demoEmail(1, 'admin')];
-      const codes = new Map<string, string>();
-      for (const email of emails) {
-        const { agentCode } = (await connection
-          .collection('users')
-          .findOne({ email })) as { agentCode: string };
-        codes.set(email, agentCode);
-        await connection
-          .collection('users')
-          .updateOne({ email }, { $set: { agentCode: null } });
-      }
+      const matrix = (await head.get(`${API}/permissions`).expect(200))
+        .body as {
+        grants: Record<string, string[]>;
+        catalog: string[];
+      };
+      expect(matrix.catalog).not.toContain('imports.agent_tree');
+      await head
+        .put(`${API}/permissions`)
+        .send({
+          grants: {
+            ...matrix.grants,
+            BM: [...matrix.grants.BM, 'imports.agent_tree'],
+          },
+        })
+        .expect(204);
+      expect(
+        (
+          (await head.get(`${API}/permissions`).expect(200)).body as {
+            grants: Record<string, string[]>;
+          }
+        ).grants.BM,
+      ).not.toContain('imports.agent_tree');
+
+      const bm = await signIn(demoEmail(1, 'bm'));
+      await bm
+        .post(`${API}/imports`)
+        .send({
+          fileName: 'cay-dai-ly.xlsx',
+          kind: 'SUCCESS',
+          scope: 'AGENTS',
+          sheets: [{ name: SHEET, headers: HEADERS }],
+        })
+        .expect(403);
+      // Decided 04/12/2026: Admin holds every permission but the AI settings, the tree included,
+      // so an Admin with no code may import this sheet
+      const email = demoEmail(1, 'admin');
+      const { agentCode } = (await connection
+        .collection('users')
+        .findOne({ email })) as { agentCode: string };
+      await connection
+        .collection('users')
+        .updateOne({ email }, { $set: { agentCode: null } });
       try {
-        const bm = await signIn(demoEmail(1, 'bm'));
-        const { id, sheets } = await startImport(bm);
-        expect(sheets[0]).toMatchObject({
-          status: 'BLOCKED',
-          reason: 'sheet_not_allowed',
-        });
-        await bm
-          .post(`${API}/imports/${id}/rows`)
-          .send({ sheet: SHEET, rows: [] })
-          .expect(409);
-        // Decided 04/12/2026: Admin holds every permission but the AI settings, the tree included,
-        // so an Admin with no code may import this sheet
-        const admin = await signIn(demoEmail(1, 'admin'));
+        const admin = await signIn(email);
         expect((await startImport(admin)).sheets[0].status).toBe('READY');
       } finally {
-        for (const email of emails)
-          await connection
-            .collection('users')
-            .updateOne({ email }, { $set: { agentCode: codes.get(email) } });
+        await connection
+          .collection('users')
+          .updateOne({ email }, { $set: { agentCode } });
       }
     });
   });

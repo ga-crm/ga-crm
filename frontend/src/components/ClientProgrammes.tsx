@@ -1,7 +1,7 @@
 import { FileInput } from 'lucide-react'
 import { useMe } from '../auth/useMe'
 import { formatVnd, t } from '../i18n'
-import { canImport } from '../lib/nav'
+import { canImportProductLines } from '../lib/nav'
 import { programmeRows } from '../lib/clientCare'
 import type { ProgrammeRow } from '../lib/clientCare'
 import { groupLabel } from '../lib/clientLabels'
@@ -65,7 +65,7 @@ export function ClientProgrammes({ detail, onOpenPolicy }: { detail: ClientDetai
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-subhead text-ink">{t('clients.programmes')}</h2>
         {/* Decided 07/12/2026 (owner): the product file of customers already in the CRM, from their page too */}
-        {me && canImport(me) && (
+        {me && canImportProductLines(me) && (
           <LinkButton to="/products/import" variant="secondary">
             <FileInput aria-hidden size={16} />
             {t('imports.openProductImport')}

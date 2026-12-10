@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { confirmImport } from '../../../../../test/support/imports.js';
 import {
   demoEmail,
   seedDemoData,
@@ -111,8 +112,7 @@ describe('Lead file on existing leads (e2e)', () => {
       })
       .expect(200);
     await by.post(`${API}/imports/${id}/validate`).expect(200);
-    const done = (await by.post(`${API}/imports/${id}/commit`).expect(200))
-      .body;
+    const done = (await confirmImport(by, id, head)).body;
     expect(done.status).toBe('COMMITTED');
     return id as string;
   };
@@ -138,7 +138,7 @@ describe('Lead file on existing leads (e2e)', () => {
         .send({ sheet, rows: rows.map((c, index) => ({ r: index + 2, c })) })
         .expect(200);
       await head.post(`${API}/imports/${id}/validate`).expect(200);
-      await head.post(`${API}/imports/${id}/commit`).expect(200);
+      await confirmImport(head, id, head);
       return id as string;
     });
 
@@ -436,7 +436,7 @@ describe('Lead file on existing leads (e2e)', () => {
       })
       .expect(200);
     await other.post(`${API}/imports/${importId}/validate`).expect(200);
-    await other.post(`${API}/imports/${importId}/commit`).expect(200);
+    await confirmImport(other, importId, head);
     expect(await stored(id)).toMatchObject({
       province_code: '01',
       ward_code: '00004',

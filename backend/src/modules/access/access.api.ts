@@ -12,6 +12,7 @@ export {
   actorOf,
   DEFAULT_GRANTS,
   DIRECTOR_ONLY_PERMISSIONS,
+  RUNNER_ONLY_PERMISSIONS,
   directsGa,
   resolvePermissions,
   runsGa,

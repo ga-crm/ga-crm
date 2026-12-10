@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { confirmImport } from '../../../../../test/support/imports.js';
 import {
   demoEmail,
   seedDemoData,
@@ -101,8 +102,9 @@ describe('Products on customers’ policies (e2e)', () => {
     const problems = (
       await agent.get(`${API}/imports/${id}/errors`).expect(200)
     ).body.items as { row: number; code: string }[];
-    const done = (await agent.post(`${API}/imports/${id}/commit`).expect(200))
-      .body as { sheets: { inserted: number; updated: number }[] };
+    const done = (await confirmImport(agent, id, head)).body as {
+      sheets: { inserted: number; updated: number }[];
+    };
     return { problems, counts: done.sheets[0] };
   };
   const row = (
@@ -174,10 +176,10 @@ describe('Products on customers’ policies (e2e)', () => {
   });
 
   it('imports by policy number and "STT SP"; the file again adds nothing', async () => {
-    const first = await send(fc, FILE);
+    const first = await send(head, FILE);
     expect(first.problems).toEqual([]);
     expect(first.counts).toMatchObject({ inserted: 2, updated: 0 });
-    const again = await send(fc, FILE);
+    const again = await send(head, FILE);
     expect(again.counts).toMatchObject({ inserted: 0, updated: 0 });
     const page = await list(fc);
     expect(page).toMatchObject({ total: 1, lines: 2, activeLines: 1 });
@@ -205,20 +207,13 @@ describe('Products on customers’ policies (e2e)', () => {
     });
   });
 
-  it("refuses a policy another agent holds and one the CRM lacks; the client's own page shows the products", async () => {
-    const refused = await send(fc, [
-      row(1, 'BẢO HIỂM CHÍNH', MAIN, { 0: OTHERS, 1: '0073000002' }),
+  it("refuses a policy the CRM lacks; the client's own page shows the products", async () => {
+    const refused = await send(head, [
       row(1, 'BẢO HIỂM CHÍNH', MAIN, { 0: '730000099' }),
     ]);
     expect(refused.problems.map((item) => [item.row, item.code])).toEqual([
-      [3, 'policy_of_other_agent'],
-      [4, 'product_policy_missing'],
+      [3, 'product_policy_missing'],
     ]);
-    const { rows } = await ownerDb().query<{ count: number }>(
-      `SELECT jsonb_array_length(products) AS count FROM policies WHERE policy_no = $1`,
-      [OTHERS],
-    );
-    expect(rows[0].count).toBe(0);
     const id = (await list(fc)).items[0].holderClientId;
     const detail = (await fc.get(`${API}/clients/${id}`).expect(200)).body as {
       policies: { mainSumAssuredVnd: number; products: object[] }[];
@@ -286,7 +281,7 @@ describe('Products on customers’ policies (e2e)', () => {
   it('decided 09/12/2026: a catalogue file gives codes by type and name to the products customers have, in every GA', async () => {
     const COMPANION = 'SONG HÀNH BẢO VỆ';
     // The same name twice on the policy, as the main product and beside it
-    await send(fc, [...FILE, row(3, COMPANION, MAIN)]);
+    await send(head, [...FILE, row(3, COMPANION, MAIN)]);
     await send(head2, [
       row(1, 'BẢO HIỂM CHÍNH', MAIN, { 2: 'Khách GA Hai', 3: 'Khách GA Hai' }),
     ]);
@@ -327,7 +322,7 @@ describe('Products on customers’ policies (e2e)', () => {
     expect(await codes(head2)).toEqual(['BHC-TN']);
     // Again changes nothing, and the product file keeps the codes
     expect(await save(head)).toEqual({ inserted: 0, updated: 3, linked: 0 });
-    expect((await send(fc, FILE)).counts).toMatchObject({
+    expect((await send(head, FILE)).counts).toMatchObject({
       inserted: 0,
       updated: 0,
     });
@@ -395,5 +390,25 @@ describe('Products on customers’ policies (e2e)', () => {
       policyNo: POLICY,
       canEdit: true,
     });
+  });
+
+  it("decided 11/12/2026: the director's products file adds lines to another agent's policy, which stays that agent's", async () => {
+    const before = (
+      await ownerDb().query<{ agent: string }>(
+        `SELECT servicing_agent_code AS agent FROM policies WHERE policy_no = $1`,
+        [OTHERS],
+      )
+    ).rows[0].agent;
+    const added = await send(head, [
+      row(1, 'BẢO HIỂM CHÍNH', MAIN, { 0: OTHERS, 1: '0073000002' }),
+    ]);
+    expect(added.problems.map((item) => item.code)).not.toContain(
+      'policy_of_other_agent',
+    );
+    const { rows } = await ownerDb().query<{ count: number; agent: string }>(
+      `SELECT jsonb_array_length(products) AS count, servicing_agent_code AS agent FROM policies WHERE policy_no = $1`,
+      [OTHERS],
+    );
+    expect(rows[0]).toEqual({ count: 1, agent: before });
   });
 });

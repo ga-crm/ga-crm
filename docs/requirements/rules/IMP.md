@@ -16,7 +16,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:4`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:5`
 
-Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/modules/imports/sessions/import-session.queries.ts`, `backend/src/modules/imports/sessions/import-session.service.ts`, `backend/src/modules/imports/sessions/import-sessions.controller.ts`, `backend/src/modules/imports/shared/import.entities.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/modules/imports/review/import-review.service.ts`, `backend/src/modules/imports/sessions/import-session.queries.ts`, `backend/src/modules/imports/sessions/import-session.service.ts`, `backend/src/modules/imports/sessions/import-sessions.controller.ts`, `backend/src/modules/imports/shared/import.entities.ts`, `backend/src/modules/imports/test/e2e/review.e2e-spec.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`
 
 - **IMP-2** Trạng thái: `PARSING` (đang nhận dòng) → `VALIDATED` (có bản xem trước) → `COMMITTED`; hoặc `FAILED`. Bắt đầu lần nhập mới thì lần nhập chưa xác nhận của chính người đó bị hủy (FAILED). Không ghi gì vào dữ liệu nghiệp vụ cho đến khi người nhập xác nhận.
 
@@ -24,7 +24,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:5`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:6`
 
-Đã trích dẫn trong: `backend/src/modules/agents/import/agent-import.service.ts`, `backend/src/modules/clients/success-import/activity-import.service.ts`, `backend/src/modules/clients/success-import/success-import.service.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/imports/commit/import-commit.service.ts`, `backend/src/modules/imports/planning/import-planning.service.ts`, `backend/src/modules/imports/planning/import-validation.service.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/imports/sessions/import-session.rules.ts`, `backend/src/modules/imports/sessions/import-session.service.ts`, `backend/src/modules/imports/templates/sheet-classifier.rules.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `frontend/src/lib/sendImport.ts`, `frontend/src/pages/ClientBookImportPage.tsx`, `frontend/src/pages/ImportDetailPage.tsx`, `frontend/src/pages/ImportNewPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/agents/import/agent-import.service.ts`, `backend/src/modules/clients/success-import/activity-import.service.ts`, `backend/src/modules/clients/success-import/success-import.service.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`, `backend/src/modules/imports/commit/import-commit.service.ts`, `backend/src/modules/imports/parsing/import-row.rules.ts`, `backend/src/modules/imports/planning/import-planning.service.ts`, `backend/src/modules/imports/planning/import-validation.service.ts`, `backend/src/modules/imports/review/import-row-review.service.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/imports/sessions/import-session.rules.ts`, `backend/src/modules/imports/sessions/import-session.service.ts`, `backend/src/modules/imports/templates/sheet-classifier.rules.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `frontend/src/lib/sendImport.ts`, `frontend/src/pages/ClientBookImportPage.tsx`, `frontend/src/pages/ImportDetailPage.tsx`, `frontend/src/pages/ImportNewPage.tsx`
 
 - **IMP-3** Các bước:
   1. `POST /imports`: tên file, ngày snapshot, tiêu đề cột từng sheet → server lập kế hoạch từng sheet: sheet nhận được, sheet để sau (06, 08-10: "LATER"), thiếu cột bắt buộc (sheet BLOCKED), cột PDP bị cấm (lỗi, không bao giờ đọc), sheet người dùng không được nhập (BLOCKED `sheet_not_allowed`).
@@ -101,7 +101,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:19`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:20`
 
-Đã trích dẫn trong: `backend/src/modules/imports/sessions/import-history.service.ts`, `backend/src/modules/imports/sessions/import-session.queries.ts`, `backend/src/modules/imports/sessions/import-session.view.ts`, `backend/src/modules/imports/shared/import.access.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `frontend/src/pages/ImportsPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/imports/sessions/import-history.service.ts`, `backend/src/modules/imports/sessions/import-session.dto.ts`, `backend/src/modules/imports/sessions/import-session.queries.ts`, `backend/src/modules/imports/sessions/import-session.view.ts`, `backend/src/modules/imports/shared/import.access.ts`, `backend/src/modules/imports/test/e2e/sessions.e2e-spec.ts`, `frontend/src/pages/ImportsPage.tsx`
 
 - **IMP-12** Lịch sử nhập: của mình; có `imports.view_all` thì của mọi người; mỗi lần nhập: file, ngày snapshot, trạng thái, số liệu từng sheet, lỗi, ai, khi nào. Người dùng đã khóa / lưu trữ vẫn hiện tên trong lịch sử nhập (USER-10).
 
@@ -205,7 +205,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:47`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:48`
 
-Đã trích dẫn trong: `backend/src/migrations/1767542400000-default-sources.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/sources-default.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/pages/CatalogPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1767542400000-default-sources.ts`, `backend/src/modules/imports/parsing/import-row.rules.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/sources-default.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/pages/CatalogPage.tsx`
 
 - **IMP-25** Khớp theo số điện thoại đã chuẩn hóa. Nhãn trạng thái nhận theo cách GA viết: từ đồng nghĩa của giá trị hệ thống (LEAD-10, LEAD-11) **và nhãn trong Danh mục lead của GA** (giá trị đã đổi tên hoặc GA tự thêm) [Cooked]; ngoài ra bị từ chối và liệt kê. Nguồn mới trong file được ghi nhận (thêm vào Danh mục Nguồn).
 
@@ -213,7 +213,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:48`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:49`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/import/lead-import-plan.types.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/pages/ImportDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/imports/commit/import-commit.service.ts`, `backend/src/modules/imports/review/import-review.service.ts`, `backend/src/modules/imports/test/e2e/review.e2e-spec.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/import/lead-import-plan.types.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/pages/ImportDetailPage.tsx`
 
 - **IMP-26** **Bản ghi mới hơn thắng**: `updatedAt` của lead là thời điểm thay đổi dữ liệu gần nhất (thay đổi trên CRM đóng dấu giờ chính xác; nhập file đóng dấu "NGÀY CẬP NHẬT LEAD" của dòng lúc 00:00 giờ Việt Nam). Dòng file chỉ cập nhật lead đã có khi ngày của dòng sau `updatedAt`; nếu không, hoặc dòng không có ngày, giữ dữ liệu CRM và liệt kê dòng là để riêng (`lead_not_newer`, tính vào bỏ qua). Cùng ngày → CRM thắng.
 

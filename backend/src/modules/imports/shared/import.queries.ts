@@ -37,6 +37,20 @@ export function findOwnedImport(
   return query.getOne();
 }
 
+/** Decided 11/12/2026: any import of the GA, locked, for the person reviewing it. */
+export function lockedImport(
+  db: EntityManager,
+  tenantId: string,
+  id: string,
+): Promise<Import | null> {
+  return db
+    .getRepository(Import)
+    .createQueryBuilder('item')
+    .where('item.id = :id AND item.tenantId = :tenantId', { id, tenantId })
+    .setLock('pessimistic_write')
+    .getOne();
+}
+
 /** An import the caller knows exists (a batched write reading the import it claimed). */
 export function importOrFail(
   db: EntityManager,

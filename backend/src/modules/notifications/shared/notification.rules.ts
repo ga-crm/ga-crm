@@ -26,6 +26,8 @@ export const NOTIFICATION_TYPES = [
   'TEAM_CLIENT',
   /** Decided 10/12/2026: a client file named product codes the catalogue lacks; one per import */
   'PRODUCT_CODES_PENDING',
+  /** Decided 11/12/2026: a file sent for review, and its approval, refusal or deletion */
+  'IMPORT_REVIEW',
   'CLIENT_SIGNALS',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',

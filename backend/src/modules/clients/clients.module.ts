@@ -33,6 +33,7 @@ import { ClientProfileController } from './profile/client-profile.controller.js'
 import { ClientProfileService } from './profile/client-profile.service.js';
 import { LeadConvertService } from './lead-link/lead-convert.service.js';
 import { ClientPlacementService } from './profile/client-placement.service.js';
+import { ClientRemovalService } from './profile/client-removal.service.js';
 import { ProductLinesController } from './product-lines/product-line.controller.js';
 import { ProductLinesService } from './product-lines/product-line.service.js';
 import { ProductLinkService } from './product-lines/product-link.service.js';
@@ -74,8 +75,7 @@ import { SuccessImportService } from './success-import/success-import.service.js
     ClientListService,
     ContractListService,
     ProductLinesService, ProductLinkService,
-    ClientProfileService,
-    ClientPlacementService,
+    ClientProfileService, ClientPlacementService, ClientRemovalService,
     ClientDetailService,
     PolicyBuilderService,
     PolicyCreateService,

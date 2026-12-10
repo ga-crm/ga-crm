@@ -13,7 +13,7 @@ const person = (roles: string[], permissions: string[], extra: Partial<Me> = {})
 
 describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () => {
   it('the GA director sees every group, in the order of the working day', () => {
-    const head = person(['GAD'], ['users.manage', 'imports.upload', 'imports.view_all', 'leads.manage', 'leads.import', 'audit.view', 'ai.manage', 'reports.view_all'])
+    const head = person(['GAD'], ['users.manage', 'imports.upload', 'imports.view_all', 'imports.agent_tree', 'leads.manage', 'leads.import', 'audit.view', 'ai.manage', 'reports.view_all'])
     expect(sidebar(head)).toEqual([
       [null, ['/', '/reports', '/assignment-requests']],
       ['nav.groupWork', ['/tasks', '/calendar']],
