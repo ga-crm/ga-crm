@@ -22,10 +22,21 @@ export const DIRECTOR_ONLY_PERMISSIONS: readonly Permission[] = [
  * Decided 11/12/2026 (owner): what only the people running the GA hold. A grant to a line role is
  * dropped, so the permissions page cannot hand it out: reviewing staff files, and importing the
  * agent tree (staff no longer import agents at all, AGT-4).
+ *
+ * Decided 13/12/2026 (owner): each agent manages only their own data, so whatever opens the data of
+ * the whole GA, or other people's accounts, stays with the GA director and Admin too: managing
+ * accounts (email, password, roles), every lead, every agent's report figures, every file, a file
+ * written for the whole GA, and the agent tree.
  */
 export const RUNNER_ONLY_PERMISSIONS: readonly Permission[] = [
   Permission.ImportsReview,
   Permission.ImportsAgentTree,
+  Permission.UsersManage,
+  Permission.LeadsManage,
+  Permission.ReportsViewAll,
+  Permission.ImportsViewAll,
+  Permission.ImportsTenantWide,
+  Permission.AgentsEditTree,
 ];
 
 /** Decided 04/12/2026: the product catalogue and the GA settings stay with the GA director. */

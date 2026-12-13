@@ -78,6 +78,17 @@ export class LeadListController {
     return this.byAgent.overview(actor);
   }
 
+  @Get('tracking')
+  @RequirePermissions(Permission.LeadsManage)
+  @ApiOperation({
+    summary: 'Theo dõi lead theo nhân viên (theo mẫu bảng tính của GA)',
+    description:
+      'Người quản lý lead. Dòng tổng của GA, dòng lead chưa giao và mỗi đại lý đang làm việc một dòng: tổng, mới trong tháng, đã liên hệ, chưa liên hệ sau 12 giờ, số theo phân loại quan tâm, trạng thái chăm sóc và nguồn (cột theo danh mục của GA, `columns`). Chỉ số lượng.',
+  })
+  trackingSheet(@CurrentActor() actor: Actor) {
+    return this.byAgent.tracking(actor);
+  }
+
   @Get('facets')
   @ApiOperation({ summary: 'Giá trị cho bộ lọc' })
   facets(@CurrentActor() actor: Actor) {

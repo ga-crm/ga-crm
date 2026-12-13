@@ -7,6 +7,7 @@ import {
   cancelNextActionTasks,
   cancelOpenTasks,
   completeAutoAssignTasks,
+  handOverOpenTasks,
   eraseTaskTitles,
   findLeadTask,
   insertTaskRows,
@@ -34,6 +35,7 @@ export class TaskHooksService implements OnModuleInit {
     this.store.register({
       cancelAutoAssignTasks,
       cancelOpenTasks,
+      handOverOpenTasks,
       insertTasks,
       insertTaskRows,
       cancelNextActionTasks,

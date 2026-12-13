@@ -10,6 +10,13 @@ export interface TaskStore {
     tenantId: string,
     leadIds: string[],
   ): Promise<void>;
+  /** Decided 13/12/2026: a reassigned lead's open tasks go to its new agent. */
+  handOverOpenTasks(
+    db: EntityManager,
+    tenantId: string,
+    leadIds: string[],
+    agentCode: string,
+  ): Promise<void>;
   /** Decided 27/11/2026: a lead back in the pool takes its agent's open tasks with it. */
   cancelOpenTasks(
     db: EntityManager,

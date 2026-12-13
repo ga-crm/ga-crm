@@ -191,6 +191,11 @@ export class LeadAssignmentService implements OnModuleInit {
     );
 
     await this.taskStore.get().cancelAutoAssignTasks(db, scope.tenantId, ids);
+    // Decided 13/12/2026: the open tasks follow the lead, so the old agent keeps nothing of it
+    if (agentCode)
+      await this.taskStore
+        .get()
+        .handOverOpenTasks(db, scope.tenantId, ids, agentCode);
     // A lead imported with a care status has already been contacted
     const needingContact = leads.filter(
       (lead) => !(lead.origin === 'IMPORT' && lead.careStatus),

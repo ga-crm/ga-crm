@@ -38,9 +38,14 @@ export function newSheet(): SheetResult {
   };
 }
 
-/** Section 12.2: the agent codes an uploader may write for. */
-export const inScope = (uploader: SuccessUploader, agentCode: string) =>
-  uploader.tenantWide || uploader.scope.has(agentCode);
+/**
+ * Decided 13/12/2026 (owner): each agent manages only their own customers, and a line manager does
+ * not own the customers of their line (CUS-7, 27/11/2026). So a staff file writes customer records
+ * (applications, product lines) only under the uploader's own agent code, not their downline's.
+ */
+export const writesFor = (uploader: SuccessUploader, agentCode: string) =>
+  uploader.tenantWide ||
+  (!!uploader.agentCode && uploader.agentCode === agentCode);
 
 /** A row's problems; an error rejects it, a warning only marks it. */
 export const reporter = (sheet: SheetResult, rowNo: number, key: string) => {

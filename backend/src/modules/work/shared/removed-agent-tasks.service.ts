@@ -14,11 +14,23 @@ export class RemovedAgentTasksService implements OnModuleInit {
   onModuleInit(): void {
     this.steps.register({
       order: 30,
-      count: async (db, scope, code) => ({
-        tasks: await openTaskCount(db, scope.tenantId, code),
+      // Decided 13/12/2026: a changed code takes its done tasks too, since the person is the same
+      count: async (db, scope, code, reason) => ({
+        tasks: await openTaskCount(
+          db,
+          scope.tenantId,
+          code,
+          reason === 'code_changed',
+        ),
       }),
-      move: async ({ scope, code, directorCode, db }) => ({
-        tasks: await moveOpenTasks(db, scope.tenantId, code, directorCode),
+      move: async ({ scope, code, toCode, reason, db }) => ({
+        tasks: await moveOpenTasks(
+          db,
+          scope.tenantId,
+          code,
+          toCode,
+          reason === 'code_changed',
+        ),
       }),
     });
   }

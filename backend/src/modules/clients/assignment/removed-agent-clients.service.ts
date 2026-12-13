@@ -17,6 +17,8 @@ import {
  * director so nothing is lost: the links stored by hand or from a client sheet, the policies they
  * serve and their applications name the director, and who sees and owns each client is worked out
  * again (CUS-4). Runs after the leads (order 10), whose links it reads. Audited per batch (ASG-6).
+ * Decided 13/12/2026 (owner): when an account's code changes, its clients follow the new code the
+ * same way.
  */
 @Injectable()
 export class RemovedAgentClientsService implements OnModuleInit {
@@ -38,19 +40,20 @@ export class RemovedAgentClientsService implements OnModuleInit {
     scope,
     actor,
     code,
-    directorCode,
+    toCode,
+    reason,
     now,
     db,
   }: AgentRemoval): Promise<Record<string, number>> {
     const { clients } = await removalCounts(db, scope.tenantId, code);
     const ids = await linkedClientIds(db, scope.tenantId, code);
-    await moveStoredLinks(db, scope.tenantId, code, directorCode);
-    const policies = await movePolicies(db, scope.tenantId, code, directorCode);
+    await moveStoredLinks(db, scope.tenantId, code, toCode);
+    const policies = await movePolicies(db, scope.tenantId, code, toCode);
     const applications = await moveApplications(
       db,
       scope.tenantId,
       code,
-      directorCode,
+      toCode,
     );
     await this.links.recomputeLinks(scope, ids, now, db);
     if (ids.length > 0)
@@ -62,8 +65,8 @@ export class RemovedAgentClientsService implements OnModuleInit {
           entity: 'client',
           meta: {
             from: code,
-            to: directorCode,
-            reason: 'agent_removed',
+            to: toCode,
+            reason,
             count: ids.length,
             clientIds: ids,
             policies,

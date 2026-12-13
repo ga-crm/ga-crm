@@ -23,6 +23,7 @@ export { AgentRemovalStepsService } from './removal/agent-removal-steps.service.
 export type {
   AgentRemoval,
   AgentRemovalStep,
+  HandOverReason,
 } from './removal/agent-removal-steps.service.js';
 export { agentNames } from './tree/agent-tree.queries.js';
 export {

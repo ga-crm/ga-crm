@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { DataTable } from './DataTable'
+import { LeadTrackingTable, UNASSIGNED } from './LeadTrackingTable'
 import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, NotSet, PhoneLine, Spinner } from './ui'
 import { formatDate, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
@@ -8,17 +8,12 @@ import { careIcon, careTone, interestIcon, interestTone } from '../lib/leadLabel
 import { useLeadOptions } from '../lib/leadOptions'
 import { queries } from '../lib/queries'
 import { LEAD_STAGES } from '../lib/types'
-import type { AgentLeadOverview, LeadStage } from '../lib/types'
+import type { AgentLeadOverview } from '../lib/types'
 import type { useUrlState } from '../lib/useUrlState'
 
-/** The leads still being worked: not issued, not lost. */
-const OPEN_STAGES: readonly LeadStage[] = LEAD_STAGES.filter((stage) => stage !== 'ISSUED' && stage !== 'LOST')
-/** How the URL names the row of unassigned leads, as the list's assignee filter does. */
-const UNASSIGNED = 'NONE'
 const PANEL_PAGE_SIZE = 20
 
 const keyOf = (row: AgentLeadOverview) => row.agentCode ?? UNASSIGNED
-const openCount = (row: AgentLeadOverview) => OPEN_STAGES.reduce((sum, stage) => sum + row.stages[stage], 0)
 const nameOf = (row: AgentLeadOverview) => (row.agentCode ? (row.name ?? row.agentCode) : t('leads.unassigned'))
 
 /**
@@ -83,109 +78,23 @@ function Count({ value, warn = false }: { value: number; warn?: boolean }) {
  * 10/12/2026 (owner): the details open in a dialog, so the table keeps the whole page.
  */
 export function LeadAgentOverview({ url }: { url: ReturnType<typeof useUrlState> }) {
+  // Decided 13/12/2026 (owner): the table is the GA's tracking sheet; the dialog keeps the agent's stages
+  const sheet = useQuery(queries.leadTracking())
   const overview = useQuery(queries.leadsByAgent())
   const rows = overview.data?.items ?? []
   const chosenKey = url.get('agent')
   const chosen = rows.find((row) => keyOf(row) === chosenKey)
-  const choose = (row: AgentLeadOverview) => url.set({ agent: keyOf(row), agentPage: null })
+  const choose = (key: string) => url.set({ agent: key, agentPage: null })
   const close = () => url.set({ agent: null, agentPage: null })
 
   return (
     <Container className="flex flex-col gap-4 pb-4 md:min-h-0 md:flex-1 md:pb-6">
       {/* The list card's frame (ui.tsx Card) */}
       <div className="list-card flex min-w-0 flex-none flex-col rounded-lg border border-band bg-canvas p-3 has-[>.data-grid]:overflow-hidden has-[>.data-grid]:p-0 md:min-h-0 md:flex-1 md:p-4 md:has-[>.data-grid]:p-0">
-        {overview.isPending && <Spinner />}
-        {overview.isError && <Alert className="m-4">{errorMessage(overview.error)}</Alert>}
-        {overview.data && rows.length === 0 && <EmptyState>{t('leads.byAgent.empty')}</EmptyState>}
-        {rows.length > 0 && (
-          <DataTable<AgentLeadOverview>
-            rows={rows}
-            rowKey={keyOf}
-            minWidth={1440}
-            rowClassName={(row) => `cursor-pointer ${keyOf(row) === chosenKey ? 'is-selected' : ''}`}
-            onRow={(row) => ({ onClick: () => choose(row) })}
-            columns={[
-              {
-                key: 'agent',
-                title: t('leads.byAgent.agent'),
-                width: 160,
-                fixed: 'left',
-                render: (_value, row) => (
-                  // The row is clickable; the button gives the keyboard the same way in
-                  <button
-                    type="button"
-                    className="flex w-full min-w-0 cursor-pointer flex-col items-start text-left"
-                    onClick={(event) => {
-                      // The row's own click would choose it a second time
-                      event.stopPropagation()
-                      choose(row)
-                    }}
-                    aria-pressed={keyOf(row) === chosenKey}
-                  >
-                    <span className={`w-full truncate ${keyOf(row) === chosenKey ? 'font-medium text-primary-deep' : row.agentCode ? 'text-ink' : 'font-medium text-ink'}`} title={nameOf(row)}>
-                      {nameOf(row)}
-                    </span>
-                    {row.agentCode && (
-                      <span className="flex items-center gap-1.5 text-caption text-ink-meta tabular-nums">
-                        {[row.rank, row.agentCode].filter(Boolean).join(' · ')}
-                        {!row.working && <Badge tone="warning">{t('agents.inactive')}</Badge>}
-                      </span>
-                    )}
-                  </button>
-                ),
-              },
-              {
-                key: 'total',
-                title: t('leads.byAgent.total'),
-                width: 72,
-                align: 'right',
-                render: (_value, row) => <span className="font-medium tabular-nums text-ink">{row.total}</span>,
-              },
-              ...WORK.map((column) => ({
-                key: column.key,
-                title: tDynamic(column.label, column.label),
-                width: column.width,
-                align: 'right' as const,
-                render: (_value: unknown, row: AgentLeadOverview) => <Count value={column.value(row)} />,
-              })),
-              {
-                key: 'open',
-                title: t('leads.byAgent.open'),
-                width: 138,
-                align: 'right',
-                render: (_value, row) => <Count value={openCount(row)} />,
-              },
-              {
-                key: 'issued',
-                title: t('leads.byAgent.issued'),
-                width: 100,
-                align: 'right',
-                render: (_value, row) => <Count value={row.stages.ISSUED} />,
-              },
-              {
-                key: 'lost',
-                title: t('leads.byAgent.lost'),
-                width: 88,
-                align: 'right',
-                render: (_value, row) => <Count value={row.stages.LOST} />,
-              },
-              {
-                key: 'overdue',
-                title: t('leads.byAgent.overdue'),
-                width: 88,
-                align: 'right',
-                render: (_value, row) => <Count value={row.overdue} warn />,
-              },
-              {
-                key: 'unseen',
-                title: t('leads.byAgent.unseen'),
-                width: 100,
-                align: 'right',
-                render: (_value, row) => <Count value={row.unseen} />,
-              },
-            ]}
-          />
-        )}
+        {sheet.isPending && <Spinner />}
+        {sheet.isError && <Alert className="m-4">{errorMessage(sheet.error)}</Alert>}
+        {sheet.data && sheet.data.items.length === 0 && <EmptyState>{t('leads.byAgent.empty')}</EmptyState>}
+        {sheet.data && sheet.data.items.length > 0 && <LeadTrackingTable data={sheet.data} chosenKey={chosenKey} onChoose={choose} />}
       </div>
 
       <Dialog title={chosen ? nameOf(chosen) : ''} description={chosen?.agentCode ? [chosen.rank, chosen.agentCode].filter(Boolean).join(' · ') : undefined} size="2xl" open={!!chosen} onClose={close}>
