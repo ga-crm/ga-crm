@@ -19,7 +19,7 @@ import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { AGENT_RANKS, AGENT_ROLES, TENANT_ROLES } from '../lib/types'
 import type { AgentRank } from '../lib/types'
 import { toast } from '../lib/toast'
-import type { User, UserStatus } from '../lib/types'
+import type { CodeChangeCounts, CodeChangeImpact, User, UserStatus } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 
@@ -94,7 +94,7 @@ const adminOnly = (roles: readonly string[]) => roles.includes('ADMIN') && !RANK
  * account has no agent role, or when the person may not edit the tree. Only agents of a higher rank
  * than the account's are offered (SUM > BM > UM > SA > FC), as the API requires.
  */
-function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>> }) {
+function ManagerField({ form, savedCode }: { form: ReturnType<typeof useForm<InviteValues>>; savedCode?: string | null }) {
   const { data: me } = useMe()
   const canEditTree = hasPermission(me, 'agents.edit_tree')
   const tree = useQuery({ ...queries.agentTree(), enabled: canEditTree })
@@ -103,18 +103,22 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
   const rank = RANK_OF_ROLE.find(([role]) => roles.includes(role))?.[1]
   const agents = useMemo(() => tree.data?.items ?? [], [tree.data])
   const onTree = code ? agents.find((agent) => agent.agentCode === code) : undefined
-  const joins = canEditTree && !!rank && /^\d+$/.test(code) && !onTree
+  // Decided 13/12/2026: a changed code that is not on the tree yet is given to the agent with the
+  // saved code, who keeps their place and team, so nothing joins the tree
+  const recoded = canEditTree && !onTree && /^\d+$/.test(code) && !!savedCode && code !== savedCode ? agents.find((agent) => agent.agentCode === savedCode) : undefined
+  const placed = onTree ?? recoded
+  const joins = canEditTree && !!rank && /^\d+$/.test(code) && !placed
   const underDirector = adminOnly(roles)
   // In tree order, so each choice still shows where it sits; then only those above the new rank
   const choices = useMemo(
-    () => (underDirector ? [] : pickerRows(agents).filter((row) => row.agent.agentCode !== code && (onTree || (!!rank && AGENT_RANKS.indexOf(row.agent.rank) < AGENT_RANKS.indexOf(rank))))),
-    [underDirector, agents, code, onTree, rank],
+    () => (underDirector ? [] : pickerRows(agents).filter((row) => row.agent.agentCode !== code && (placed || (!!rank && AGENT_RANKS.indexOf(row.agent.rank) < AGENT_RANKS.indexOf(rank))))),
+    [underDirector, agents, code, placed, rank],
   )
   const picked = form.watch('managerCode')
   // A role change can leave a manager who is no longer above the account
   useEffect(() => {
-    if (picked && !onTree && !choices.some((row) => row.agent.agentCode === picked)) form.setValue('managerCode', '')
-  }, [picked, onTree, choices, form])
+    if (picked && !placed && !choices.some((row) => row.agent.agentCode === picked)) form.setValue('managerCode', '')
+  }, [picked, placed, choices, form])
   // Decided 27/11/2026: the person adding the account is its manager unless someone else is picked,
   // when they are on the tree above the new rank. A choice by hand stays.
   const [chosenByHand, setChosenByHand] = useState(false)
@@ -133,11 +137,13 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
     ? t('users.managerNoRight')
     : onTree
       ? t('users.managerOnTree', { name: onTree.name })
-      : joins && underDirector
-        ? t('users.managerAdmin')
-        : joins
-          ? t('users.managerJoins', { rank: rank! })
-          : t('users.managerHint')
+      : recoded
+        ? t('users.managerRecode', { from: recoded.agentCode })
+        : joins && underDirector
+          ? t('users.managerAdmin')
+          : joins
+            ? t('users.managerJoins', { rank: rank! })
+            : t('users.managerHint')
   const { errors } = form.formState
   return (
     <Field label={t('users.manager')} htmlFor="user-manager" error={errors.managerCode?.message} hint={hint}>
@@ -150,7 +156,7 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
           setChosenByHand(true)
           void registered.onChange(event)
         }}
-        value={onTree ? (onTree.managerCode ?? '') : picked}
+        value={placed ? (placed.managerCode ?? '') : picked}
       >
         <option value="" disabled={needed}>
           {underDirector && joins ? t('users.managerDirector') : needed || !joins ? t('users.managerPick') : t('users.managerNone')}
@@ -165,7 +171,7 @@ function ManagerField({ form }: { form: ReturnType<typeof useForm<InviteValues>>
   )
 }
 
-function UserFormFields({ form, emailHint }: { form: ReturnType<typeof useForm<InviteValues>>; emailHint?: string }) {
+function UserFormFields({ form, emailHint, savedCode }: { form: ReturnType<typeof useForm<InviteValues>>; emailHint?: string; savedCode?: string | null }) {
   const roleOptions = useRoleOptions(form.getValues('roles') ?? [])
   const { errors } = form.formState
   const roles = form.watch('roles') ?? []
@@ -187,7 +193,7 @@ function UserFormFields({ form, emailHint }: { form: ReturnType<typeof useForm<I
       <Field label={t('users.agentCode')} htmlFor="user-agent" required={roles.some((role) => AGENT_ROLES.includes(role))} error={errors.agentCode?.message}>
           <Input id="user-agent" placeholder={t('placeholder.agentCode')} inputMode="numeric" aria-invalid={!!errors.agentCode} {...form.register('agentCode')} />
       </Field>
-      <ManagerField form={form} />
+      <ManagerField form={form} savedCode={savedCode} />
     </>
   )
 }
@@ -210,18 +216,49 @@ function InviteDialog({ onClose, onInvited }: { onClose: () => void; onInvited: 
   )
 }
 
+/** Decided 13/12/2026: "12 lead, 3 khách hàng" for the counts that are not zero. */
+function codeChangeWhat(counts: CodeChangeCounts): string {
+  const kinds = ['leads', 'clients', 'policies', 'tasks', 'requests'] as const
+  return kinds
+    .filter((kind) => counts[kind] > 0)
+    .map((kind) => t(`users.codeChangeCount.${kind}`, { count: counts[kind] }))
+    .join(', ')
+}
+
+/**
+ * Decided 13/12/2026 (owner): changing an account's agent code moves the leads, clients, policies,
+ * tasks and pending requests under the old code to the new one, so the change is confirmed first
+ * with what will move.
+ */
+function codeChangeMessage(user: User, to: string, impact: { data?: CodeChangeImpact; isError: boolean }): string {
+  const from = user.agentCode ?? ''
+  const question = t('users.codeChangeConfirm', { name: user.name, from, to })
+  if (impact.isError) return `${question} ${t('users.codeChangeUnknown', { from, to })}`
+  if (!impact.data) return `${question} ${t('users.codeChangeCounting', { from })}`
+  const what = codeChangeWhat(impact.data.counts)
+  return `${question} ${what ? t('users.codeChangeMoves', { from, to, what }) : t('users.codeChangeNothing', { from })}`
+}
+
 function EditDialog({ user, onClose }: { user: User; onClose: () => void }) {
   const queryClient = useQueryClient()
   const form = useForm<InviteValues>({
     resolver: zodResolver(inviteSchema),
     defaultValues: { name: user.name, roles: user.roles, agentCode: user.agentCode ?? '', email: user.email, managerCode: '' },
   })
+  // The edit waiting for the code change to be confirmed; the confirmation stays out of the URL
+  const [confirming, setConfirming] = useState<InviteValues | null>(null)
+  const impact = useQuery({ ...queries.userCodeChange(user.id), enabled: !!user.agentCode })
   const update = useMutation({
     mutationFn: ({ email, name, roles, agentCode, managerCode }: InviteValues) =>
-      api.patch<{ addedToTree: boolean }>(`/users/${user.id}`, { ...(email !== user.email && { email }), name, roles, agentCode: agentCode || null, managerCode: managerCode || null }),
-    onSuccess: async ({ addedToTree }, values) => {
+      api.patch<{ addedToTree: boolean; moved?: CodeChangeCounts }>(`/users/${user.id}`, { ...(email !== user.email && { email }), name, roles, agentCode: agentCode || null, managerCode: managerCode || null }),
+    onSuccess: async ({ addedToTree, moved }, values) => {
       await Promise.all([queryClient.invalidateQueries({ queryKey: keys.users }), queryClient.invalidateQueries({ queryKey: keys.agents })])
-      if (addedToTree) toast.success(t('toast.userAddedToTree', { name: values.name }), t('toast.userAddedToTreeDetail'))
+      const what = moved ? codeChangeWhat(moved) : ''
+      if (moved) {
+        // The leads and clients now sit under another code, so every list of them is stale
+        await Promise.all([queryClient.invalidateQueries({ queryKey: keys.leads }), queryClient.invalidateQueries({ queryKey: keys.clients })])
+        toast.success(t('toast.userCodeChanged', { name: values.name, to: values.agentCode }), what ? t('toast.userCodeChangedDetail', { what }) : undefined)
+      } else if (addedToTree) toast.success(t('toast.userAddedToTree', { name: values.name }), t('toast.userAddedToTreeDetail'))
       else toast.success(t('toast.userUpdated', { name: user.name }))
       onClose()
     },
@@ -230,10 +267,25 @@ function EditDialog({ user, onClose }: { user: User; onClose: () => void }) {
       if (field) form.setError(field, { message: errorMessage(error) })
     },
   })
+  const submit = (values: InviteValues) => {
+    const code = values.agentCode.trim()
+    if (user.agentCode && code && code !== user.agentCode) setConfirming(values)
+    else update.mutate(values)
+  }
   return (
-    <DialogForm onSubmit={form.handleSubmit((values) => update.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={update.isPending} error={update.isError && !errorField(update.error, USER_FIELD_ERRORS) ? errorMessage(update.error) : undefined}>
-      <UserFormFields form={form} emailHint={t('users.emailHint')} />
-    </DialogForm>
+    <>
+      <DialogForm onSubmit={form.handleSubmit(submit)} onCancel={onClose} submitLabel={t('common.save')} pending={update.isPending} error={update.isError && !errorField(update.error, USER_FIELD_ERRORS) ? errorMessage(update.error) : undefined}>
+        <UserFormFields form={form} emailHint={t('users.emailHint')} savedCode={user.agentCode} />
+      </DialogForm>
+      <ConfirmDialog
+        message={confirming ? codeChangeMessage(user, confirming.agentCode.trim(), impact) : null}
+        onConfirm={() => {
+          if (confirming) update.mutate(confirming)
+          setConfirming(null)
+        }}
+        onClose={() => setConfirming(null)}
+      />
+    </>
   )
 }
 

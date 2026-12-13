@@ -51,6 +51,28 @@ describe('access rules', () => {
     expect(directsGa({ roles: [Role.GAD] })).toBe(true);
   });
 
+  it('decided 13/12/2026: what opens the whole GA stays with the GA director and Admin, whatever the grants', () => {
+    const wide = [
+      Permission.UsersManage,
+      Permission.LeadsManage,
+      Permission.ReportsViewAll,
+      Permission.ImportsViewAll,
+      Permission.ImportsTenantWide,
+      Permission.AgentsEditTree,
+    ];
+    const granted = { BM: wide, UM: wide, FC: [...wide, Permission.AuditView] };
+    for (const role of [Role.BM, Role.UM, Role.FC]) {
+      const held = resolvePermissions([role], granted);
+      for (const permission of wide) expect(held).not.toContain(permission);
+    }
+    expect(resolvePermissions([Role.FC], granted)).toContain(
+      Permission.AuditView,
+    );
+    for (const role of [Role.GAD, Role.Admin])
+      for (const permission of wide)
+        expect(resolvePermissions([role], granted)).toContain(permission);
+  });
+
   it('PERM-2: default grants match the catalogue', () => {
     // Decided 04/12/2026: Admin left the matrix, and line managers no longer assign leads
     expect(Object.keys(DEFAULT_GRANTS).sort()).toEqual(['BM', 'FC', 'UM']);
@@ -80,7 +102,11 @@ describe('access rules', () => {
     for (const role of [Role.BM, Role.UM, Role.FC] as const)
       expect(DEFAULT_GRANTS[role]).toContain(Permission.AiUse);
     // Setting the assistant up stays with the director
-    expect(resolvePermissions([Role.Admin], DEFAULT_GRANTS)).toContain(Permission.AiUse);
-    expect(resolvePermissions([Role.Admin], DEFAULT_GRANTS)).not.toContain(Permission.AiManage);
+    expect(resolvePermissions([Role.Admin], DEFAULT_GRANTS)).toContain(
+      Permission.AiUse,
+    );
+    expect(resolvePermissions([Role.Admin], DEFAULT_GRANTS)).not.toContain(
+      Permission.AiManage,
+    );
   });
 });

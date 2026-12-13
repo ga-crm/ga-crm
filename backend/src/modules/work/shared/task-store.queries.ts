@@ -21,6 +21,27 @@ export async function cancelAutoAssignTasks(
   );
 }
 
+/**
+ * Decided 13/12/2026 (owner): each agent manages only their own data, so a reassigned lead's open
+ * tasks (next action, appointment) go to its new agent; the old agent no longer sees them, nor the
+ * lead's name, in their tasks, day and calendar. Done and cancelled tasks stay as the work of whoever
+ * did them.
+ */
+export async function handOverOpenTasks(
+  db: EntityManager,
+  tenantId: string,
+  leadIds: string[],
+  agentCode: string,
+): Promise<void> {
+  if (leadIds.length === 0) return;
+  await db.query(
+    `UPDATE tasks SET agent_code = $3
+        WHERE tenant_id = $1 AND lead_id = ANY($2::uuid[]) AND status = 'OPEN'
+          AND agent_code IS DISTINCT FROM $3`,
+    [tenantId, leadIds, agentCode],
+  );
+}
+
 /** Decided 27/11/2026: a lead back in the pool takes its agent's open tasks with it. */
 export async function cancelOpenTasks(
   db: EntityManager,

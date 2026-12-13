@@ -4,11 +4,14 @@ import { todayInVietnam } from '../../../common/validators.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
+import { LeadOptionsService } from '../options/lead-options.service.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import { LEAD_STAGES } from '../shared/lead.rules.js';
 import type { LeadStage } from '../shared/lead.rules.js';
 import { tallyByAgent } from './lead-list.queries.js';
+import { trackingByAgent } from './lead-tracking.queries.js';
+import { trackingColumns, trackingSheet } from './lead-tracking.rules.js';
 
 /** One row of the overview: an agent, or nobody for the leads not assigned yet. */
 export interface AgentLeadOverview {
@@ -61,7 +64,33 @@ export class LeadAgentOverviewService {
     private readonly leadAccess: LeadAccess,
     private readonly agents: AgentsService,
     private readonly deadlines: LeadDeadlineService,
+    private readonly options: LeadOptionsService,
   ) {}
+
+  /**
+   * Decided 13/12/2026 (owner): the same agents laid out as the GA's "Theo dõi lead theo nhân viên"
+   * sheet, by the interests, care statuses and sources of its catalogue (lead-tracking.rules.ts).
+   * Counts only (PDP-3).
+   */
+  async tracking(actor: Actor) {
+    if (!this.leadAccess.manages(actor)) throw forbidden();
+    const scope = this.leadAccess.scopeOf(actor);
+    const working = await this.agents.listForPicker(scope);
+    const columns = trackingColumns(await this.options.list(scope));
+    return this.tenantDb.run(scope, async (db) => {
+      const tallies = await trackingByAgent(
+        await this.leadAccess.visibleLeads(actor, db),
+        new Date(),
+        `${todayInVietnam().slice(0, 7)}-01`,
+      );
+      const onPicker = new Set(working.map((agent) => agent.agentCode));
+      const stopped = tallies
+        .map((tally) => tally.code)
+        .filter((code): code is string => !!code && !onPicker.has(code));
+      const names = await this.agents.namesByCode(scope, stopped, db);
+      return trackingSheet(columns, working, tallies, names);
+    });
+  }
 
   async overview(actor: Actor): Promise<{ items: AgentLeadOverview[] }> {
     if (!this.leadAccess.manages(actor)) throw forbidden();

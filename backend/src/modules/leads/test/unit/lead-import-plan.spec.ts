@@ -155,7 +155,7 @@ describe('planLeads: new leads', () => {
     expect(mine.writes.every((write) => write.createTask)).toBe(true);
   });
 
-  it("decided 10/12/2026: the uploader takes a lead nobody looks after, never another agent's", () => {
+  it("decided 10/12/2026: the uploader takes a lead nobody looks after; decided 13/12/2026: another agent's lead is refused", () => {
     const later = { rowDate: '2026-11-02' };
     const free = planLeads(
       [row(2, later)],
@@ -177,8 +177,23 @@ describe('planLeads: new leads', () => {
       new Set(),
       '00100003',
     );
-    expect(taken.counts.updated).toBe(1);
-    expect(taken.writes[0].assignTo).toBeUndefined();
+    // Decided 13/12/2026 (owner): another agent's lead is refused and left as it is
+    expect(taken.counts).toMatchObject({ updated: 0, rejected: 1 });
+    expect(taken.writes).toEqual([]);
+    expect(taken.issues[0]).toMatchObject({
+      code: 'lead_of_other_agent',
+      severity: 'error',
+    });
+    // The uploader's own lead is still updated
+    const own = planLeads(
+      [row(2, later)],
+      existing({ assignedAgentCode: '00100003' }),
+      AGENTS,
+      {},
+      new Set(),
+      '00100003',
+    );
+    expect(own.counts.updated).toBe(1);
   });
 
   it('decided 10/12/2026: an older row hands an unassigned lead to its uploader and keeps its data (IMP-26)', () => {
@@ -202,7 +217,7 @@ describe('planLeads: new leads', () => {
       expect(result.issues[0].code).toBe('lead_claimed');
       expect(result.counts).toMatchObject({ updated: 1, skipped: 0 });
     }
-    // Another agent's lead, or a lead manager's upload, is still skipped
+    // Another agent's lead is refused (decided 13/12/2026); a lead manager's upload is still skipped
     const taken = planLeads(
       [row(2)],
       existing({ assignedAgentCode: '00100001' }),
@@ -211,7 +226,7 @@ describe('planLeads: new leads', () => {
       new Set(),
       '00100003',
     );
-    expect(taken.counts.skipped).toBe(1);
+    expect(taken.counts.rejected).toBe(1);
     expect(
       plan([row(2, { agentValue: 'Minh' })], existing()).counts.skipped,
     ).toBe(1);

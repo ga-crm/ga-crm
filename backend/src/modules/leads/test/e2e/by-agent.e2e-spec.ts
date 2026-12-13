@@ -78,7 +78,10 @@ describe('Lead overview by agent (e2e)', () => {
         ).body.id,
       );
     // The FC classifies their first lead as interested in life insurance: contacted and reported
-    await fc.patch(`${API}/leads/${ids[0]}`).send({ interest: 'LIFE' }).expect(200);
+    await fc
+      .patch(`${API}/leads/${ids[0]}`)
+      .send({ interest: 'LIFE' })
+      .expect(200);
   });
 
   afterAll(async () => {
@@ -106,7 +109,9 @@ describe('Lead overview by agent (e2e)', () => {
   });
 
   it('counts leads new this month, potential, contacted and reported (decided 10/12/2026)', async () => {
-    const before = (await overview(head)).find((item) => item.agentCode === FC)!;
+    const before = (await overview(head)).find(
+      (item) => item.agentCode === FC,
+    )!;
     const id = (
       await head
         .post(`${API}/leads`)
@@ -156,5 +161,79 @@ describe('Lead overview by agent (e2e)', () => {
       items.some((item) => item.agentCode === FC || item.agentCode === UM),
     ).toBe(false);
     expect(items.some((item) => item.agentCode?.startsWith('001'))).toBe(false);
+  });
+  it("decided 13/12/2026: the tracking sheet counts by the GA's interests, care statuses and sources, and adds up", async () => {
+    type Sheet = {
+      columns: Record<string, { code: string; label: string }[]>;
+      total: Row & {
+        lateContact: number;
+        caringPotential: number;
+        interests: Record<string, number>;
+        careStatuses: Record<string, number>;
+        sources: Record<string, number>;
+        otherSource: number;
+      };
+      items: Sheet['total'][];
+    };
+    const sheet = async (agent: Agent) =>
+      (await agent.get(`${API}/leads/tracking`).expect(200)).body as Sheet;
+    const before = await sheet(head);
+    expect(before.columns.interests.map((item) => item.code)).toEqual(
+      expect.arrayContaining(['LIFE', 'NOT_REACHED', 'HEALTH_CARD']),
+    );
+    expect(before.columns.careStatuses.map((item) => item.code)).toContain(
+      'CARING',
+    );
+    expect(before.columns.sources.map((item) => item.code)).toContain(
+      'Facebook',
+    );
+    // The FC's lead: interested in life insurance and being cared for, from Facebook
+    const id = (
+      await head
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Lead Theo dõi 1',
+          phone: '0937100011',
+          assignedAgentCode: FC,
+          source: 'Facebook',
+          consent: true,
+        })
+        .expect(201)
+    ).body.id;
+    await fc
+      .patch(`${API}/leads/${id}`)
+      .send({ interest: 'LIFE', careStatus: 'CARING' })
+      .expect(200);
+    const after = await sheet(head);
+    const fcOf = (data: Sheet) =>
+      data.items.find((item) => item.agentCode === FC)!;
+    const was = fcOf(before);
+    const now = fcOf(after);
+    expect(now.total).toBe(was.total + 1);
+    expect(now.newThisMonth).toBe(was.newThisMonth + 1);
+    expect(now.interests.LIFE).toBe((was.interests.LIFE ?? 0) + 1);
+    expect(now.careStatuses.CARING).toBe((was.careStatuses.CARING ?? 0) + 1);
+    // LIFE is an opportunity value, so the lead is cared for with high potential
+    expect(now.caringPotential).toBe(was.caringPotential + 1);
+    expect(now.sources.Facebook).toBe((was.sources.Facebook ?? 0) + 1);
+    // Unassigned first; the GA row adds up the rows, and each row's sources make its total
+    expect(after.items[0].agentCode).toBeNull();
+    expect(after.total.total).toBe(
+      after.items.reduce((sum, item) => sum + item.total, 0),
+    );
+    for (const item of [after.total, ...after.items])
+      expect(
+        Object.entries(item.sources)
+          .filter(([code]) =>
+            after.columns.sources.some((column) => column.code === code),
+          )
+          .reduce((sum, [, n]) => sum + n, item.otherSource),
+      ).toBe(item.total);
+    // LEAD-6 + TEN-7: lead managers only, and only their own GA
+    await fc.get(`${API}/leads/tracking`).expect(403);
+    await um.get(`${API}/leads/tracking`).expect(403);
+    expect(
+      (await sheet(head2)).items.some((item) => item.agentCode === FC),
+    ).toBe(false);
   });
 });

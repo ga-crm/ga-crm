@@ -1,5 +1,6 @@
 import { IsNull, Not } from 'typeorm';
 import type { EntityManager } from 'typeorm';
+import { rowsOf } from '../../../core/persistence/sql.js';
 import type { AgentRank } from '../shared/agent.constants.js';
 import { Agent } from '../shared/agent.entities.js';
 
@@ -85,4 +86,28 @@ export function anyAgentOnTree(
   tenantId: string,
 ): Promise<boolean> {
   return db.getRepository(Agent).existsBy({ tenantId, removedAt: IsNull() });
+}
+
+/**
+ * Decided 13/12/2026 (owner): an account's new code takes its agent's place on the tree, its team
+ * following it. Returns whether an agent on the tree had the old code.
+ */
+export async function recodeAgent(
+  db: EntityManager,
+  tenantId: string,
+  from: string,
+  to: string,
+): Promise<boolean> {
+  const moved = await rowsOf<{ id: string }>(
+    db,
+    `UPDATE agents SET agent_code = $3, updated_at = now()
+      WHERE tenant_id = $1 AND agent_code = $2 AND removed_at IS NULL RETURNING id`,
+    [tenantId, from, to],
+  );
+  if (moved.length === 0) return false;
+  await db.query(
+    `UPDATE agents SET manager_code = $3 WHERE tenant_id = $1 AND manager_code = $2`,
+    [tenantId, from, to],
+  );
+  return true;
 }

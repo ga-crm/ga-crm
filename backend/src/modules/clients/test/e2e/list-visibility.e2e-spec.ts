@@ -414,7 +414,7 @@ describe('Clients from Success files (e2e)', () => {
     await open(fc, '1000000009', 404);
   });
 
-  it("section 12.2 (decided 06/12/2026): a FC's file makes another agent's client theirs too and writes its policies under the FC; a product of a policy outside scope is refused", async () => {
+  it("section 12.2 (decided 13/12/2026): a FC's file never takes or changes another agent's client and writes its policies under the FC; a product of a policy outside scope is refused", async () => {
     // The GA puts a policy and client on the peer FC in another branch. Only an uploader without
     // an agent code keeps the file's agents, and links no client to themselves
     await withoutAgentCode(demoEmail(1, 'head'), () =>
@@ -458,18 +458,20 @@ describe('Clients from Success files (e2e)', () => {
         rows: [['200000001', 'P001', 'Chính']],
       },
     ]);
+    // Decided 13/12/2026 (owner): each agent manages only their own data. The peer's client row is
+    // refused, so the FC neither owns nor changes it, and its contact data stays with the peer
     expect(problems.map((item) => [item.sheet, item.code])).toEqual([
+      ['02_Clients', 'client_of_other_agent'],
       ['04_Policy_Products', 'policy_not_found'],
     ]);
-    // Whoever imports customer data owns it: the peer keeps the client and the FC holds it too,
-    // so both see its contact data (PDP-3); the file never replaces a stored number (CUS-3)
-    const shared = await clientOf('2000000001');
-    expect(shared?.name).toBe('Đổi Tên');
+    const kept = await clientOf('2000000001');
+    expect(kept?.name).toBe('Khách Nhánh Khác');
+    expect(kept?.ownerAgentCodes).toEqual([PEER]);
     expect(
-      [...(shared?.ownerAgentCodes ?? [])].sort((a, b) => a.localeCompare(b)),
-    ).toEqual([FC, PEER]);
-    expect((await open(fc, '2000000001')).body.client.phone).toBe('0912700001');
-    // PDP-3 (changed 09/12/2026): the director sees it too; Admin gets it masked
+      kept?.agentLinks.map((link: { agentCode: string }) => link.agentCode),
+    ).toEqual([PEER, PEER]);
+    await open(fc, '2000000001', 404);
+    // PDP-3 (changed 09/12/2026): the director sees the number; Admin gets it masked
     expect((await open(head, '2000000001')).body.client.phone).toBe(
       '0912700001',
     );
@@ -490,6 +492,40 @@ describe('Clients from Success files (e2e)', () => {
     // Changed 11/12/2026: the tree permission is no longer granted below the director, so a FC
     // without an agent code cannot import client sheets at all (AGT-4); out_of_scope stays covered
     // by the plan's unit tests
+  });
+
+  it("CUS-7 (decided 13/12/2026): a manager's file writes no application or product line of their line", async () => {
+    const { problems } = await importFile(um, [
+      {
+        name: '05_Applications',
+        headers: [
+          'Số HSYCBH',
+          'Mã đại lý',
+          'Mã KH',
+          'Bên mua BH',
+          'Ngày tạo hồ sơ',
+          'Tình trạng',
+        ],
+        rows: [
+          [
+            '900000131',
+            FC,
+            '3100000131',
+            'Khách Của FC',
+            '01/12/2026',
+            'Đang chờ NB xử lý',
+          ],
+        ],
+      },
+    ]);
+    expect(problems.map((item) => [item.sheet, item.code])).toEqual([
+      ['05_Applications', 'out_of_scope'],
+    ]);
+    expect(
+      await connection
+        .collection('applications')
+        .findOne({ applicationNo: '900000131' }),
+    ).toBeNull();
   });
 
   it('IMP-16 + IMP-17 + CUS-12: a GA file from a director without an agent code splits a policy, then moves it; history keeps every change (IMP-21)', async () => {

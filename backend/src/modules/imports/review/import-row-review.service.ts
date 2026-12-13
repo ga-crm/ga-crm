@@ -29,8 +29,10 @@ import {
 import { ImportReviewService } from './import-review.service.js';
 
 /** CLAUDE.md rule 3: the cells of a file that hold a customer's contact data or care note. */
+// Decided 13/12/2026: the customer phone of an activity file is contact data too (PDP-3)
 const CONTACT_FIELDS = new Set([
   'phone',
+  'customerPhone',
   'homePhone',
   'email',
   'address',

@@ -167,28 +167,33 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(later.body.error).toBe('end_before_start');
   });
 
-  it('editing an account onto an agent role with a new code adds it then', async () => {
+  it("decided 13/12/2026: a new code on an account takes its agent's place on the tree", async () => {
+    const DIRECTOR = '00100001';
     const id = (
       await invite(head, {
         email: 'sau.nay@test.local',
         name: 'Trưởng Nhóm Sau Này',
         roles: ['ADMIN'],
-        // Every account carries a code since 29/11/2026; this one changes to a new code below
+        // Every account carries a code since 29/11/2026; an Admin joins under the director as FC
         agentCode: '00100089',
       }).expect(201)
     ).body.user.id as string;
 
+    // The agent with the old code takes the new one and keeps its place: the tree stays the place
+    // to move an agent, so the role and manager sent with it do not move it
     const saved = await head
       .patch(`${API}/users/${id}`)
       .send({ roles: ['UM'], agentCode: '00100094', managerCode: BM })
       .expect(200);
     expect(saved.body).toMatchObject({
       agentCode: '00100094',
-      addedToTree: true,
+      addedToTree: false,
     });
+    const agents = await tree(head);
+    expect(agents.some((agent) => agent.agentCode === '00100089')).toBe(false);
     expect(
-      (await tree(head)).find((agent) => agent.agentCode === '00100094'),
-    ).toMatchObject({ rank: 'UM', managerCode: BM });
+      agents.find((agent) => agent.agentCode === '00100094'),
+    ).toMatchObject({ rank: 'FC', managerCode: DIRECTOR });
 
     // Saving again changes nothing on the tree
     const again = await head
@@ -198,7 +203,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(again.body.addedToTree).toBe(false);
     expect(
       (await tree(head)).find((agent) => agent.agentCode === '00100094'),
-    ).toMatchObject({ name: 'Trưởng Nhóm Sau Này', managerCode: BM });
+    ).toMatchObject({ name: 'Trưởng Nhóm Sau Này', managerCode: DIRECTOR });
   });
 
   it('the direct manager must rank above the account (SUM > BM > UM > SA > FC)', async () => {
@@ -286,12 +291,13 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
         .query({ q: demoEmail(1, 'admin') })
         .expect(200)
     ).body.items as { id: string }[];
-    // The manager sent with it is ignored: an Admin always goes under the director
+    // The manager sent with it is ignored: an Admin always sits under the director. Their agent
+    // takes the new code in place (decided 13/12/2026), so nothing is added
     const saved = await head
       .patch(`${API}/users/${account.id}`)
       .send({ agentCode: ADMIN_CODE, managerCode: UM })
       .expect(200);
-    expect(saved.body.addedToTree).toBe(true);
+    expect(saved.body.addedToTree).toBe(false);
     expect(
       (await tree(head)).find((agent) => agent.agentCode === ADMIN_CODE),
     ).toMatchObject({
@@ -340,7 +346,8 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
   });
   it('decided 09/12/2026: nobody but the GA director heads the tree; Admin adds agents under themself', async () => {
     const DIRECTOR = '00100001';
-    const ADMIN = '00100011';
+    // The Admin's code since the test above (decided 13/12/2026: their agent took it in place)
+    const ADMIN = '00100095';
     const add = (agent: Agent, agentCode: string, managerCode?: string) =>
       agent.post(`${API}/agents`).send({
         agentCode,

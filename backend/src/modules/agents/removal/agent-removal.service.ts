@@ -43,7 +43,7 @@ export class AgentRemovalService {
       const reports = await directReports(db, scope.tenantId, code);
       const counts: Record<string, number> = {};
       for (const step of this.steps.all())
-        addCounts(counts, await step.count(db, scope, code));
+        addCounts(counts, await step.count(db, scope, code, 'agent_removed'));
       const names = await this.names(db, scope, [
         directorCode,
         ...this.managerOf(agent),
@@ -82,7 +82,15 @@ export class AgentRemovalService {
       for (const step of this.steps.all())
         addCounts(
           moved,
-          await step.move({ scope, actor, code, directorCode, now, db }),
+          await step.move({
+            scope,
+            actor,
+            code,
+            toCode: directorCode,
+            reason: 'agent_removed',
+            now,
+            db,
+          }),
         );
       await markRemoved(db, scope.tenantId, code, {
         stopped: STOPPED_AGENT_STATUS,
