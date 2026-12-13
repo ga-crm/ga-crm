@@ -224,6 +224,11 @@ export class LeadImportService {
       await this.taskStore
         .get()
         .cancelAutoAssignTasks(db, tenantId, rows.movedIds);
+    // Decided 13/12/2026: the open tasks follow the lead to the agent the file gives it
+    for (const [agentCode, ids] of rows.handedTo)
+      await this.taskStore
+        .get()
+        .handOverOpenTasks(db, tenantId, ids, agentCode);
     await insertHistoryRows(db, rows.historyRows);
     await insertNoteRows(db, rows.notes);
     await this.taskStore.get().insertTaskRows(db, rows.taskRows);

@@ -1,3 +1,4 @@
+import { writesFor } from '../success-import/success-plan-context.rules.js';
 import type { PlanContext } from '../success-import/success-plan-context.rules.js';
 import type { PolicyState } from '../success-import/success-plan.types.js';
 
@@ -36,12 +37,13 @@ export function policyOfProduct(
   let state = ctx.states.get(policyNo);
   if (!state) {
     const existing = input.existingPolicies.get(policyNo);
-    // Section 12.2: the policy is in this file, or already stored and in scope
+    // Section 12.2: the policy is in this file, or already stored and the uploader's own. Decided
+    // 13/12/2026: not a policy of their line, which is the downline agent's alone (CUS-7)
     if (
       !existing ||
       !(
         uploader.tenantWide ||
-        existing.currentAgentCodes.some((code) => uploader.scope.has(code))
+        existing.currentAgentCodes.some((code) => writesFor(uploader, code))
       )
     ) {
       return undefined;

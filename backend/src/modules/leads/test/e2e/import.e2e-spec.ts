@@ -246,6 +246,56 @@ describe('Lead file on existing leads (e2e)', () => {
     }
   });
 
+  it("decided 13/12/2026: an agent's file never writes over another agent's lead, nor finds it", async () => {
+    const { grants } = (await head.get(`${API}/permissions`).expect(200))
+      .body as { grants: Record<string, string[]> };
+    await head
+      .put(`${API}/permissions`)
+      .send({ grants: { ...grants, UM: [...grants.UM, 'leads.import'] } })
+      .expect(204);
+    try {
+      // The FC's lead, older than the file, so the row would otherwise win (IMP-26)
+      const theirs = await given();
+      await backdate(theirs.id);
+      const fresh = nextPhone();
+      const um = await as('um');
+      const importId = await importLeads(
+        [fileRow(theirs.phone, { province: 'TP HCM' }), fileRow(fresh)],
+        um,
+      );
+
+      // The FC's lead is untouched and stays theirs
+      expect(await stored(theirs.id)).toMatchObject({
+        assigned_agent_code: FC,
+        province: null,
+      });
+      // The row is refused; the uploader's own new lead goes in
+      const { body } = await head
+        .get(`${API}/imports/${importId}/errors`)
+        .expect(200);
+      expect(
+        (body.items as { row: number; code: string }[]).map((item) => [
+          item.row,
+          item.code,
+        ]),
+      ).toEqual([[2, 'lead_of_other_agent']]);
+      expect(
+        (
+          (
+            await ownerDb().query(
+              `SELECT assigned_agent_code FROM leads WHERE phone = $1`,
+              [fresh],
+            )
+          ).rows[0] as { assigned_agent_code: string }
+        ).assigned_agent_code,
+      ).toBe('00100003');
+      // LEAD-6: the uploader still cannot open the FC's lead
+      await um.get(`${API}/leads/${theirs.id}`).expect(404);
+    } finally {
+      await head.put(`${API}/permissions`).send({ grants }).expect(204);
+    }
+  });
+
   it('decided 26/11/2026: another province drops the commune, an unknown one unlinks both, the same one keeps them', async () => {
     const place = { provinceCode: '01', wardCode: '00004' };
     const moved = await given({ ...place, productCode: 'AN_TAM_SONG_HANH' });

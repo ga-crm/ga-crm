@@ -639,27 +639,56 @@ describe('planSuccess: 04, 05 and 02', () => {
     expect(codes(plan, '05_Applications')).toEqual([[2, 'owned_by_other']]);
   });
 
-  it("decided 06/12/2026: a file makes its clients the uploader's own, a client another agent holds included (both own it)", () => {
+  it("decided 13/12/2026: a staff file never takes a client another agent holds; the GA's file still does", () => {
     const stranger = {
       clientCode: '0000000005',
       name: 'Khách Lạ',
       visibleAgentCodes: [UM],
     };
+    const fileRow = {
+      clientCode: '0000000005',
+      name: 'Khách Lạ',
+      dob: '1985-05-12',
+    };
     const plan = planSuccess(
       input({
-        clients: rows({
-          clientCode: '0000000005',
-          name: 'Khách Lạ',
-          dob: '1985-05-12',
-        }),
+        clients: rows(fileRow),
         existingClients: new Map([['0000000005', stranger]]),
       }),
     );
-    expect(codes(plan, '02_Clients')).toEqual([]);
-    expect(plan.clients[0]).toMatchObject({
-      clientCode: '0000000005',
-      link: { agentCode: FC, source: 'CLIENTS_SHEET' },
-      set: { birthMonth: 5, nameNorm: 'KHACH LA' },
+    expect(codes(plan, '02_Clients')).toEqual([[2, 'client_of_other_agent']]);
+    expect(plan.clients).toEqual([]);
+
+    // The uploader's own client, and a client nobody holds, are theirs
+    for (const visibleAgentCodes of [[FC], []]) {
+      const own = planSuccess(
+        input({
+          clients: rows(fileRow),
+          existingClients: new Map([
+            ['0000000005', { ...stranger, visibleAgentCodes }],
+          ]),
+        }),
+      );
+      expect(codes(own, '02_Clients')).toEqual([]);
+      expect(own.clients[0]).toMatchObject({
+        clientCode: '0000000005',
+        link: { agentCode: FC, source: 'CLIENTS_SHEET' },
+        set: { birthMonth: 5, nameNorm: 'KHACH LA' },
+      });
+    }
+
+    // Decided 06/12/2026, kept: a tenant-wide file makes the client the uploader's too
+    const head = planSuccess(
+      input({
+        uploader: { ...gaUploader, agentCode: '00100001' },
+        clients: rows(fileRow),
+        existingClients: new Map([['0000000005', stranger]]),
+      }),
+    );
+    expect(codes(head, '02_Clients')).toEqual([]);
+    expect(head.clients[0].link).toEqual({
+      agentCode: '00100001',
+      source: 'CLIENTS_SHEET',
     });
   });
 

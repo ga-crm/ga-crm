@@ -38,31 +38,45 @@ describe('Permission matrix (e2e)', () => {
       const head1 = await signIn(demoEmail(1, 'head'));
       const um1 = await signIn(demoEmail(1, 'um'));
       const um2 = await signIn(demoEmail(2, 'um'));
-      await um1.get(`${API}/users`).expect(403);
+      await um1.get(`${API}/audit`).expect(403);
 
-      const { grants } = (await head1.get(`${API}/permissions`).expect(200))
-        .body;
+      const { grants, catalog } = (
+        await head1.get(`${API}/permissions`).expect(200)
+      ).body as { grants: Record<string, string[]>; catalog: string[] };
+      // Decided 13/12/2026: what opens the whole GA is not offered to other roles
+      for (const wide of [
+        'users.manage',
+        'leads.manage',
+        'reports.view_all',
+        'imports.view_all',
+        'imports.tenant_wide',
+        'agents.edit_tree',
+      ])
+        expect(catalog).not.toContain(wide);
       await head1
         .put(`${API}/permissions`)
         .send({
           grants: {
             ...grants,
-            UM: [...grants.UM, 'users.manage'],
+            UM: [...grants.UM, 'audit.view', 'users.manage'],
           },
         })
         .expect(204);
 
-      await um1.get(`${API}/users`).expect(200);
-      await um2.get(`${API}/users`).expect(403);
+      await um1.get(`${API}/audit`).expect(200);
+      await um2.get(`${API}/audit`).expect(403);
+      // ...and a grant of it is dropped: only the GA director and Admin manage accounts
+      await um1.get(`${API}/users`).expect(403);
 
       const audit = await head1
         .get(`${API}/audit`)
         .query({ action: 'PERMISSION_CHANGE' })
         .expect(200);
-      expect(audit.body.items[0].meta.after.UM).toContain('users.manage');
+      expect(audit.body.items[0].meta.after.UM).toContain('audit.view');
+      expect(audit.body.items[0].meta.after.UM).not.toContain('users.manage');
 
       await head1.put(`${API}/permissions`).send({ grants }).expect(204);
-      await um1.get(`${API}/users`).expect(403);
+      await um1.get(`${API}/audit`).expect(403);
     });
 
     it('rejects unknown permissions', async () => {

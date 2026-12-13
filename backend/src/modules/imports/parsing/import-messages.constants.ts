@@ -31,6 +31,10 @@ const MESSAGES: Record<string, string> = {
     'Khách hàng này đang thuộc đại lý khác và file không có hợp đồng hay hồ sơ nào của bạn cho khách hàng này.',
   policy_of_other_agent:
     'Hợp đồng này đã thuộc nhân viên khác nên không nhập được vào dữ liệu của bạn. Nếu hợp đồng đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
+  client_of_other_agent:
+    'Khách hàng này đã thuộc nhân viên khác nên không nhập được vào dữ liệu của bạn. Nếu khách đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
+  lead_of_other_agent:
+    'Số điện thoại này đang là lead của nhân viên khác nên dòng không được nhập. Nếu lead đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
   product_policy_missing:
     'Hợp đồng này chưa có trong dữ liệu khách hàng của bạn trên CRM. Hãy nhập file khách hàng có hợp đồng này trước, rồi nhập lại file sản phẩm.',
   product_holder_differs:

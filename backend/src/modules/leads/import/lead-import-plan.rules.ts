@@ -95,6 +95,16 @@ export function planLeads(
     state.seen.add(key);
 
     const current = existing.get(key);
+    // Decided 13/12/2026 (owner): each agent manages only their own data, so an agent's file never
+    // writes over a lead another agent looks after; the row is refused and the lead stays as it is
+    if (
+      uploaderCode &&
+      current?.assignedAgentCode &&
+      current.assignedAgentCode !== uploaderCode
+    ) {
+      reject(state, rowNo, key, 'lead_of_other_agent', 'Số điện thoại');
+      continue;
+    }
     const assignee = uploaderCode
       ? uploaderAssignee(current, uploaderCode)
       : resolveAssignee(state, rowNo, key, data, agents, agentMapping);
@@ -134,7 +144,7 @@ function reject(
 /**
  * Decided 10/12/2026 (owner): the leads an agent uploads are that agent's, whatever the file's
  * agent column says, and a lead manager reassigns them afterwards. A lead nobody looks after
- * becomes the uploader's too; another agent's lead keeps its agent.
+ * becomes the uploader's too; another agent's lead is refused before this (decided 13/12/2026).
  */
 function uploaderAssignee(
   current: ExistingLead | undefined,

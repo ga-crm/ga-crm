@@ -209,4 +209,33 @@ describe('Tasks (e2e)', () => {
       .send({ done: true })
       .expect(404);
   });
+  it("decided 13/12/2026: a reassigned lead's open tasks go to its new agent; the old one keeps nothing of it", async () => {
+    const lead = (
+      await head
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Khách Đổi Người',
+          phone: '0918130013',
+          source: 'Facebook',
+          assignedAgentCode: FC,
+        })
+        .expect(201)
+    ).body.id as string;
+    const task = (
+      await fc
+        .post(`${API}/leads/${lead}/tasks`)
+        .send({ title: 'Hẹn gặp tư vấn', dueAt: noon(inDays(2)) })
+        .expect(201)
+    ).body.id as string;
+    expect((await tasksOf(fc)).map((item) => item.id)).toContain(task);
+
+    await head
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [lead], agentCode: '00100003' })
+      .expect(201);
+    // LEAD-6: the old agent no longer sees the lead, nor its task; the new agent has it
+    expect((await tasksOf(fc)).map((item) => item.id)).not.toContain(task);
+    expect((await tasksOf(um)).map((item) => item.id)).toContain(task);
+    await fc.get(`${API}/leads/${lead}`).expect(404);
+  });
 });

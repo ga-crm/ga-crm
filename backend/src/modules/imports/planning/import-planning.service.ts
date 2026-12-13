@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { forbidden } from '../../../common/errors.js';
 import { Permission } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { withoutNulls } from '../../../core/persistence/ids.js';
@@ -200,6 +201,11 @@ export class ImportPlanningService {
     scope: Scope,
     db: EntityManager,
   ): Promise<LeadPlan> {
+    const manages = actor.permissions.includes(Permission.LeadsManage);
+    // Decided 13/12/2026 (owner): an agent's file is checked against their own leads; an account
+    // that neither manages leads nor has an agent code (ROLE-2, kept until edited) has none, so it
+    // may not bring in leads at all rather than write over any agent's
+    if (!manages && !actor.agentCode) throw forbidden();
     const parsed = rows as { rowNo: number; data: ParsedLeadRow }[];
     const { existing, locked } = await this.leadImports.existingForImport(
       scope,
@@ -220,9 +226,7 @@ export class ImportPlanningService {
       locked,
       // Decided 10/12/2026 (owner): an agent who uploads leads receives them; a lead manager
       // (leads.manage: GA director, Admin) still hands them out through the agent column (IMP-24)
-      actor.permissions.includes(Permission.LeadsManage)
-        ? undefined
-        : (actor.agentCode ?? undefined),
+      manages ? undefined : (actor.agentCode ?? undefined),
     );
   }
 

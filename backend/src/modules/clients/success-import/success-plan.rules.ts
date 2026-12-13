@@ -8,13 +8,14 @@ import { birthDayMonthOf } from '../shared/client.rules.js';
 import { planPolicies } from './policy-plan.rules.js';
 import { planProducts } from '../product-import/product-plan.rules.js';
 import {
-  inScope,
+  writesFor,
   newSheet,
   recordChange,
   reporter,
 } from './success-plan-context.rules.js';
 import type { PlanContext } from './success-plan-context.rules.js';
 import type {
+  ExistingClient,
   Fields,
   PolicyState,
   SheetResult,
@@ -122,9 +123,9 @@ function planApplications(ctx: PlanContext, sheet: SheetResult): void {
     if (seen.has(applicationNo)) report.error('duplicate_key', 'Số HSYCBH');
     else if (!input.knownAgents.has(agentCode))
       report.error('agent_not_found', 'Mã đại lý');
-    else if (!inScope(uploader, agentCode))
+    else if (!writesFor(uploader, agentCode))
       report.error('out_of_scope', 'Mã đại lý');
-    else if (existing && !inScope(uploader, existing.agentCode))
+    else if (existing && !writesFor(uploader, existing.agentCode))
       report.error('owned_by_other', 'Số HSYCBH');
     seen.add(applicationNo);
     if (report.rejected) continue;
@@ -179,9 +180,15 @@ function planClients(
     const { clientCode } = row.data;
     const report = reporter(sheet, row.rowNo, clientCode);
     const existing = input.existingClients.get(clientCode);
-    // Decided 06/12/2026 (owner): a client someone else already holds is not refused; whoever imports
-    // it owns it too (both see its contact data)
+    // Decided 13/12/2026 (owner), changing 06/12/2026: each agent manages only their own data, so a
+    // staff file never takes or writes over a client another agent holds. The GA director's and
+    // Admin's files (tenant-wide) still make the client theirs too.
     if (listed.has(clientCode)) report.error('duplicate_key', 'Mã Khách Hàng');
+    else if (
+      heldByOtherAgent(uploader, existing) &&
+      !ctx.clientsOfMine.has(clientCode)
+    )
+      report.error('client_of_other_agent', 'Mã Khách Hàng');
     listed.add(clientCode);
     if (report.rejected) continue;
 
@@ -218,6 +225,21 @@ function planClients(
     else if (changed) sheet.counts.updated++;
     else sheet.counts.skipped++;
   }
+}
+
+/**
+ * Decided 13/12/2026 (owner): a client already linked to agents that do not include the uploader
+ * belongs to someone else, unless the same file gives the uploader a policy of theirs
+ * (`clientsOfMine`, checked by the caller). Only a staff file (not tenant-wide) is held to it; a
+ * file without an agent code adds no link at all.
+ */
+function heldByOtherAgent(
+  uploader: SuccessUploader,
+  existing: ExistingClient | undefined,
+): boolean {
+  if (uploader.tenantWide || !uploader.agentCode || !existing) return false;
+  const holders = existing.visibleAgentCodes ?? [];
+  return holders.length > 0 && !holders.includes(uploader.agentCode);
 }
 
 /**

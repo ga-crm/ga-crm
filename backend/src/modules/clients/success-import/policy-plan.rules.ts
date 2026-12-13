@@ -1,10 +1,6 @@
 import { normalizeName } from '../../../common/normalize.js';
 import type { PolicyAgent } from '../shared/client.entities.js';
-import {
-  inScope,
-  recordChange,
-  reporter,
-} from './success-plan-context.rules.js';
+import { recordChange, reporter } from './success-plan-context.rules.js';
 import type { PlanContext } from './success-plan-context.rules.js';
 import type {
   ExistingPolicy,
@@ -71,7 +67,9 @@ function acceptedPolicyRows(
     if (seen.has(rowKey)) report.error('duplicate_key', 'Mã đại lý');
     else if (!input.knownAgents.has(agentCode))
       report.error('agent_not_found', 'Mã đại lý');
-    else if (!inScope(input.uploader, agentCode))
+    // Every policy of a staff file is written under the uploader's own code before the plan
+    // (success-planning.service.ts), so the scope only matters for a file without one
+    else if (!input.uploader.tenantWide && !input.uploader.scope.has(agentCode))
       report.error('out_of_scope', 'Mã đại lý');
     else if (heldByOthers(input, policyNo, agentCode))
       report.error('policy_of_other_agent', 'Số HĐBH');
