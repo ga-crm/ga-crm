@@ -125,6 +125,29 @@ export interface AgentLeadOverview {
   reported: number
 }
 
+/** Decided 13/12/2026 (owner): a row of the lead tracking sheet; see LeadTrackingService. */
+export interface LeadTrackingRow {
+  agentCode: string | null
+  name: string | null
+  rank: string | null
+  working: boolean
+  total: number
+  newThisMonth: number
+  contacted: number
+  lateContact: number
+  caringPotential: number
+  interests: Record<string, number>
+  careStatuses: Record<string, number>
+  sources: Record<string, number>
+  otherSource: number
+}
+
+export interface LeadTracking {
+  columns: Record<'interests' | 'careStatuses' | 'sources', { code: string; label: string }[]>
+  total: LeadTrackingRow
+  items: LeadTrackingRow[]
+}
+
 export interface LeadCounts {
   all: number
   mine: number

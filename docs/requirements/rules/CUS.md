@@ -69,7 +69,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:35`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:36`
 
-Đã trích dẫn trong: `backend/src/modules/clients/list/client-list.dto.ts`, `backend/src/modules/clients/list/client-list.queries.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/list/client-list.dto.ts`, `backend/src/modules/clients/list/client-list.queries.ts`, `backend/src/modules/clients/product-import/product-policy.rules.ts`, `backend/src/modules/clients/success-import/success-plan-context.rules.ts`, `backend/src/modules/clients/test/e2e/list-visibility.e2e-spec.ts`
 
 - **CUS-7** "Khách hàng của" trên danh sách = khách mà đại lý được chọn **sở hữu** (không tính `CLIENTS_SHEET_SCOPE`), để danh sách cá nhân của quản lý / Chủ GA không biến thành cả GA [Cooked].
 

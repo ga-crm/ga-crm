@@ -1,7 +1,7 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
-import type { ActivityDetails, ActivitySummary, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
+import type { ActivityDetails, ActivitySummary, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -205,6 +205,13 @@ export const queries = {
     queryOptions({
       queryKey: [...keys.leads, 'by-agent'],
       queryFn: ({ signal }) => api.get<{ items: AgentLeadOverview[] }>('/leads/by-agent', undefined, { signal }),
+      staleTime: 0,
+    }),
+
+  leadTracking: () =>
+    queryOptions({
+      queryKey: [...keys.leads, 'tracking'],
+      queryFn: ({ signal }) => api.get<LeadTracking>('/leads/tracking', undefined, { signal }),
       staleTime: 0,
     }),
 

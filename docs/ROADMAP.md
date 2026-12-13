@@ -46,6 +46,11 @@ Quyết định ở `docs/decisions.md` mục 2026-12-13.
 | Đổi mã đại lý thì lead, khách hàng, hợp đồng, hồ sơ, việc và yêu cầu phân công đang chờ của mã cũ chuyển sang mã mới | Xong |
 | Đại lý mã cũ trên cây nhận mã mới, giữ quản lý, vị trí và đội nhóm | Xong |
 | Hộp xác nhận khi đổi mã, kèm số lead / khách / hợp đồng / việc sẽ chuyển | Xong |
+| Nhập file: nhân viên không ghi đè, không nhận lead / khách của nhân viên khác | Xong |
+| Rà data lead / khách theo từng role; việc đi theo lead khi giao lại; trưởng tuyến không ghi hồ sơ của tuyến | Xong, còn 4 câu hỏi cho chủ dự án |
+| Quyền mở data toàn GA chỉ cho Giám đốc GA và Quản trị viên | Xong |
+| Tab "Theo nhân viên" theo mẫu bảng tính Theo dõi lead của GA | Xong |
+| Cột "Tiến độ tư vấn TVV" ngay sau cột điện thoại ở Danh sách lead | Xong |
 | Commit, PR, CI, merge | Chưa làm |
 
 ## Hai file mẫu khách chốt (03/12/2026)

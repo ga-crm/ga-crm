@@ -597,6 +597,8 @@ export function LeadsPage() {
                 },
                 { key: 'updated', title: t('leads.file.updated'), width: 164, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
                 { key: 'phone', title: t('leads.file.phone'), width: 180, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
+                // Decided 13/12/2026 (owner): the agent's progress right after the phone
+                { key: 'progress', title: t('leads.file.progress'), width: 260, render: (_value, lead) => <TextCell value={lead.progressNote} /> },
                 { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 130, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
                 { key: 'region', title: t('leads.file.region'), width: 172, render: (_value, lead) => <TextCell value={lead.province} /> },
                 {
@@ -622,7 +624,6 @@ export function LeadsPage() {
                   render: (_value, lead) => (lead.careStatus ? <Badge tone={careTone(lead.careStatus)} icon={careIcon(lead.careStatus)}>{catalogue.label('care_status', lead.careStatus)}</Badge> : <NotSet tag />),
                 },
                 { key: 'campaign', title: t('leads.file.campaign'), width: 150, render: (_value, lead) => <TextCell value={lead.campaignName} /> },
-                { key: 'progress', title: t('leads.file.progress'), width: 260, render: (_value, lead) => <TextCell value={lead.progressNote} /> },
                 { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
                 { key: 'leadDate', title: t('leads.leadDate'), width: 172, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
                 { key: 'lastContact', title: t('leads.lastContact'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },

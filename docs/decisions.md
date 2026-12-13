@@ -2134,3 +2134,47 @@ Chủ dự án hỏi 13/12/2026: nhân viên được nhập mã đại lý sau,
 | Hộp xác nhận | Form "Sửa người dùng": đổi mã đang có sang mã khác thì bấm Lưu hiện hộp xác nhận "Đổi mã đại lý của X từ A sang B?" kèm số lead, khách hàng, hợp đồng, việc, yêu cầu phân công sẽ chuyển (`GET /users/:id/code-change`). Ô "Quản lý trực tiếp" báo đại lý mã cũ sẽ nhận mã mới. Sau khi lưu, thông báo nói đã chuyển những gì | Như mọi thao tác ảnh hưởng nhiều dữ liệu (quyết định 11/12/2026) |
 | Audit | Bản ghi `UPDATE user` có `meta.moved` (số đã chuyển), cùng giao dịch với việc chuyển (AUD-3) | |
 
+## 2026-12-13: Nhân viên chỉ quản lý data của chính mình khi nhập file (đổi một phần quyết định 06/12/2026)
+
+Chủ dự án báo 13/12/2026: "FC nào thì tự quản lý data phần FC đó, hiện tại đang lỗi FC A đang bị lọt danh sách vào FC B", lỗi nghiêm trọng. Rà trên DB dev bằng từng tài khoản FC/UM của GA Thử nghiệm: danh sách khách hàng, hợp đồng, lịch sử nhập của mỗi FC chỉ có của chính họ; lead của FC khác chỉ hiện ở người được Giám đốc GA thêm làm **người hỗ trợ** (tab "Đang hỗ trợ", số đã che, quyết định 26/11/2026, giữ nguyên). Hai đường làm data của FC A sang FC B nằm ở **nhập file**:
+
+| Điểm | Trước | Từ 13/12/2026 |
+|---|---|---|
+| File khách hàng của nhân viên (không phải file toàn GA) có mã khách hàng đang thuộc nhân viên khác | Người nhập thành **đồng sở hữu** khách, thấy số điện thoại, và file ghi đè các cột của khách (quyết định 06/12/2026 "trùng khách thì cùng sở hữu"). Trưởng nhóm nhập mã khách của FC dưới mình cũng thành chủ | Dòng bị từ chối `client_of_other_agent` ("Khách hàng này đã thuộc nhân viên khác nên không nhập được vào dữ liệu của bạn..."); khách giữ nguyên, người nhập không thấy khách. Trừ khi chính file có hợp đồng của người nhập cho khách đó (người nhập phục vụ hợp đồng, như trước 06/12) |
+| File lead của nhân viên (không có `leads.manage`) có số điện thoại đang là lead của nhân viên khác | File mới hơn thì **ghi đè** lead của người kia (tên, nguồn, nhu cầu, kết quả chăm sóc, tiến độ, ghi chú); cũ hơn thì báo "bỏ qua" | Dòng bị từ chối `lead_of_other_agent`; lead giữ nguyên và vẫn của người kia |
+| File của Giám đốc GA, Quản trị viên (toàn GA) | | Không đổi: file khách làm khách thành của người nhập (06/12/2026), file lead chia theo cột tư vấn viên (IMP-24) |
+| Hợp đồng của nhân viên khác | Đã từ chối `policy_of_other_agent` từ 06/12/2026 | Không đổi |
+
+Code: `lead-import-plan.rules.ts` (`planLeads`), `success-plan.rules.ts` (`planClients`, `heldByOtherAgent`), lời nhắn ở `imports/parsing/import-messages.constants.ts`. Test: `leads/test/e2e/import.e2e-spec.ts`, `clients/test/e2e/list-visibility.e2e-spec.ts` (mục 12.2), unit `lead-import-plan.spec.ts`, `success-plan.spec.ts`.
+
+Rà tiếp cùng ngày theo yêu cầu "check lại luồng logic data khách hàng và lead của tất cả các role" (chạy thử từng role trên DB dev và đọc code mọi đường đọc lead / khách). Danh sách, chi tiết, tìm theo số, xuất file, bảng tin, báo cáo số liệu, AI đều đúng: Giám đốc GA thấy hết, Quản trị viên thấy hết với liên hệ bị che, Trưởng ban / Trưởng nhóm / FC chỉ thấy của mình (cộng lead mình hỗ trợ, số che). Sửa thêm:
+
+| Điểm | Trước | Từ 13/12/2026 |
+|---|---|---|
+| Việc của lead khi lead chuyển sang người khác (giao lại, nhập file) | Chỉ huỷ việc liên hệ tự động; lịch hẹn, việc tiếp theo vẫn ở người cũ, nên người cũ vẫn thấy tên lead ở Việc cần làm, Hôm nay, Lịch, file .ics | Việc còn mở chuyển sang người được giao mới; việc đã xong giữ ở người đã làm |
+| File 05_Applications của Trưởng ban / Trưởng nhóm có mã đại lý của FC dưới tuyến | Được ghi, và hồ sơ làm người nhập thành chủ khách của FC (thấy liên hệ) | Từ chối `out_of_scope`: file của nhân viên chỉ ghi hồ sơ dưới mã của chính họ |
+| Dòng sản phẩm không có "STT SP" trên hợp đồng của FC dưới tuyến | Trưởng tuyến ghi được, thêm được người được bảo hiểm | Chỉ hợp đồng của chính người nhập (như dòng có "STT SP") |
+| Số điện thoại khách trong file hoạt động (07) ở màn hình duyệt | Không che với người không phải người nhập / Giám đốc GA | Che như các cột liên hệ khác |
+| Nhập file lead bằng tài khoản nhân viên không có mã đại lý và không có `leads.manage` | Bỏ qua kiểm tra chủ lead, ghi đè được lead của bất kỳ ai | Không được nhập (403) |
+
+Còn để chủ dự án quyết:
+1. Người hỗ trợ có tiếp tục thấy lead của người khác trong danh sách không (hiện có, số che).
+2. ~~Ma trận phân quyền vẫn cho cấp cho FC/UM/BM các quyền mở data toàn GA.~~ Chủ dự án quyết 13/12/2026: "chỉ để Chủ GA và Admin có quyền xem". `users.manage`, `leads.manage`, `reports.view_all`, `imports.view_all`, `imports.tenant_wide`, `agents.edit_tree` vào `RUNNER_ONLY_PERMISSIONS` (`access/permissions/permissions.rules.ts`): trang phân quyền không còn hiện chúng, lưu ma trận thì bỏ đi, và quyền đã cấp từ trước (vd. trên staging) bị bỏ qua ngay khi chạy bản mới, không cần migration.
+3. Danh sách chi tiết báo cáo hoạt động (R2) cho trưởng tuyến thấy tên lead, tên khách và ghi chú liên hệ khách của FC dưới tuyến (quyết định 26/11 và 29/11/2026), trái tinh thần "trưởng tuyến không thấy khách của tuyến" (27/11/2026).
+4. File của nhân viên ghi một hợp đồng / hồ sơ mới của chính họ có mã khách của FC khác thì họ thành chủ khách đó (khách mua thêm hợp đồng qua người khác là thật, nhưng file cũng có thể khai sai); hiện chỉ có bước duyệt của Giám đốc GA chặn.
+5. Các cột lead "CDYT - TRANG CÁ NHÂN", "Link tham khảo", "Thông tin thêm" không bị che với Quản trị viên và người hỗ trợ.
+
+## 2026-12-13: Tab "Theo nhân viên" theo mẫu bảng tính "Theo dõi lead theo nhân viên" của GA
+
+Chủ dự án gửi mẫu bảng tính "THEO DÕI LEAD THEO NHÂN VIÊN", duyệt bản xem thử ở trang riêng rồi bảo thay luôn (13/12/2026). Bảng của tab "Theo nhân viên" ở Danh sách lead giờ theo mẫu (chỉ người có `leads.manage`: Giám đốc GA, Quản trị viên), API `GET /leads/tracking`, chỉ số lượng. Bấm một dòng nhân viên vẫn mở hộp chi tiết như trước (số theo giai đoạn, khách đang phụ trách, `GET /leads/by-agent`); trang xem thử đã gỡ. Các cột cũ Tiềm năng, Đã báo cáo / Chưa báo cáo, Phát hành, Thất bại, Quá hạn, Chưa xem không còn trên bảng, vẫn có trong hộp chi tiết.
+
+| Cột của mẫu | Trong CRM |
+|---|---|
+| Tổng lead, Mới trong tháng, Đã liên hệ | Như tab "Theo nhân viên" (quyết định 10/12/2026) |
+| Chưa liên hệ sau 12 giờ | Chưa có lần liên hệ, phân loại quan tâm hay trạng thái chăm sóc, đã giao quá 12 giờ (lead chưa giao: tính từ lúc vào CRM). Cố định 12 giờ theo mẫu, khác hạn liên hệ của GA (mặc định 48 giờ) |
+| Phân loại quan tâm | Mỗi giá trị "quan tâm" đang dùng trong danh mục của GA một cột |
+| Trạng thái hiện tại | Mỗi trạng thái chăm sóc trong danh mục một cột, thêm "Đang chăm sóc - Tiềm năng cao" = Đang chăm sóc và quan tâm thuộc loại cơ hội (nhân thọ, thẻ rời). chủ dự án xác nhận cách tính này 13/12/2026 (CRM không có trạng thái riêng) |
+| Nguồn gốc lead | Mỗi nguồn trong danh mục một cột; "Khác" là lead không có nguồn hoặc nguồn không còn trong danh mục |
+| Dòng Tổng cộng, Chưa phân công | Có; sau đó mỗi đại lý đang làm việc một dòng, cả người chưa có lead |
+
+Màu nền theo nhóm cột của mẫu (cam, tím, xanh) không làm vì quy tắc giao diện (chỉ màu xanh cho thao tác). 
