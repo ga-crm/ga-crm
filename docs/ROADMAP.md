@@ -21,7 +21,7 @@ Việc chưa làm, xếp theo thứ tự ưu tiên: [viec-con-lai.md](viec-con-l
 
 ## Duyệt file nhập và xóa dữ liệu lần nhập (11/12/2026)
 
-Nhánh `feature/ui-refactor`. Quyết định ở `docs/decisions.md` mục 2026-12-11.
+Đã merge vào `main` qua PR #25. Quyết định ở `docs/decisions.md` mục 2026-12-11.
 
 | Việc | Trạng thái |
 |---|---|
@@ -35,6 +35,17 @@ Nhánh `feature/ui-refactor`. Quyết định ở `docs/decisions.md` mục 2026
 | Xóa một phần lần nhập đã ghi (chọn lead / khách) | Xong |
 | Xóa khách hàng (cùng hợp đồng), có cảnh báo số liệu | Xong |
 | Nhập cây đại lý chỉ cho Giám đốc GA, Quản trị viên (đổi AGT-4) | Xong |
+| Commit, PR, CI, merge | Xong (PR #25) |
+
+## Đổi mã đại lý của tài khoản (13/12/2026)
+
+Quyết định ở `docs/decisions.md` mục 2026-12-13.
+
+| Việc | Trạng thái |
+|---|---|
+| Đổi mã đại lý thì lead, khách hàng, hợp đồng, hồ sơ, việc và yêu cầu phân công đang chờ của mã cũ chuyển sang mã mới | Xong |
+| Đại lý mã cũ trên cây nhận mã mới, giữ quản lý, vị trí và đội nhóm | Xong |
+| Hộp xác nhận khi đổi mã, kèm số lead / khách / hợp đồng / việc sẽ chuyển | Xong |
 | Commit, PR, CI, merge | Chưa làm |
 
 ## Hai file mẫu khách chốt (03/12/2026)

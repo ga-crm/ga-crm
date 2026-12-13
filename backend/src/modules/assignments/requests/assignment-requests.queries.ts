@@ -181,3 +181,19 @@ export async function cancelPendingToAgent(
   );
   return cancelled.length;
 }
+
+/** Decided 13/12/2026: a pending request to an account whose code changed goes to the new code. */
+export async function retargetPendingToAgent(
+  db: EntityManager,
+  tenantId: string,
+  from: string,
+  to: string,
+): Promise<number> {
+  const moved = await rowsOf<{ id: string }>(
+    db,
+    `UPDATE assignment_requests SET to_agent_code = $3
+      WHERE tenant_id = $1 AND to_agent_code = $2 AND status = 'PENDING' RETURNING id`,
+    [tenantId, from, to],
+  );
+  return moved.length;
+}

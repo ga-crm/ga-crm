@@ -58,8 +58,38 @@ export class UpdateUserDto {
   managerCode?: string | null;
 }
 
+/** Decided 13/12/2026 (owner): what is under an account's code and follows it to a new code. */
+export class CodeChangeCountsDto {
+  @ApiProperty()
+  leads: number;
+
+  @ApiProperty()
+  clients: number;
+
+  @ApiProperty()
+  policies: number;
+
+  @ApiProperty()
+  tasks: number;
+
+  @ApiProperty()
+  requests: number;
+}
+
 export class UpdatedUserDto extends UserDto {
   /** Decided 26/11/2026: whether the account was added to the agent tree. */
   @ApiProperty()
   addedToTree: boolean;
+
+  /** Decided 13/12/2026: what moved to the new code, when the code changed. */
+  @ApiPropertyOptional({ type: CodeChangeCountsDto })
+  moved?: CodeChangeCountsDto;
+}
+
+export class CodeChangeImpactDto {
+  @ApiProperty({ type: String, nullable: true })
+  agentCode: string | null;
+
+  @ApiProperty({ type: CodeChangeCountsDto })
+  counts: CodeChangeCountsDto;
 }

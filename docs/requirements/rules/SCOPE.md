@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/03-quy-tac-chung.md:13`
 
-Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/access/reach/access.service.ts`, `backend/src/modules/access/reach/reach.rules.ts`, `backend/src/modules/access/test/unit/permissions.spec.ts`, `backend/src/modules/agents/editing/user-agent.service.ts`, `backend/src/modules/agents/test/e2e/editing.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/agents/tree/agents.service.ts`
+Đã trích dẫn trong: `backend/src/common/rbac.ts`, `backend/src/modules/access/reach/access.service.ts`, `backend/src/modules/access/reach/reach.rules.ts`, `backend/src/modules/access/test/unit/permissions.spec.ts`, `backend/src/modules/agents/editing/user-agent.service.ts`, `backend/src/modules/agents/test/e2e/editing.e2e-spec.ts`, `backend/src/modules/agents/test/e2e/tree.e2e-spec.ts`, `backend/src/modules/agents/tree/agents.service.ts`, `backend/src/modules/users/test/e2e/code-change.e2e-spec.ts`
 
 - **SCOPE-1** Tầm nhìn (reach) suy ra từ vai trò (lấy rộng nhất khi có nhiều vai trò):
   | Vai trò có | Reach | Bản ghi thuộc đại lý được thấy |

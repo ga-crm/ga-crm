@@ -323,6 +323,20 @@ export interface ImportRowView {
 }
 
 /** Decided 11/12/2026: what deleting a client takes with it; linked leads stay, unlinked. */
+/** Decided 13/12/2026: what sits under an account's code and follows it to a new code. */
+export interface CodeChangeCounts {
+  leads: number
+  clients: number
+  policies: number
+  tasks: number
+  requests: number
+}
+
+export interface CodeChangeImpact {
+  agentCode: string | null
+  counts: CodeChangeCounts
+}
+
 export interface ClientRemovalImpact {
   policies: number
   applications: number

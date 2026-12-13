@@ -13,6 +13,8 @@ import { assignedNotice } from './lead-assignment.rules.js';
  * Decided 09/12/2026 (owner): when an agent is removed from the tree, their leads go to the GA
  * director so nothing is lost. Recorded like an assignment (LEAD-22): history and an audit event per
  * lead, the director told unless they did it. Their open tasks follow in the work module's step.
+ * Decided 13/12/2026 (owner): when an account's code changes, its leads follow the new code the same
+ * way, but stay as they were assigned (when, by whom, seen) and nobody is told: the person is the same.
  */
 @Injectable()
 export class RemovedAgentLeadsService implements OnModuleInit {
@@ -37,7 +39,8 @@ export class RemovedAgentLeadsService implements OnModuleInit {
     scope,
     actor,
     code,
-    directorCode,
+    toCode,
+    reason,
     now,
     db,
   }: AgentRemoval): Promise<Record<string, number>> {
@@ -45,14 +48,22 @@ export class RemovedAgentLeadsService implements OnModuleInit {
       (lead) => lead.id,
     );
     if (ids.length === 0) return { leads: 0 };
-    await updateLeads(db, scope, ids, {
-      updatedAt: now,
-      assignedAgentCode: directorCode,
-      assignedBy: actor.id,
-      assignedAt: now,
-      assigneeSeenAt: null,
-      assigneeViewedAt: null,
-    });
+    const recoded = reason === 'code_changed';
+    await updateLeads(
+      db,
+      scope,
+      ids,
+      recoded
+        ? { updatedAt: now, assignedAgentCode: toCode }
+        : {
+            updatedAt: now,
+            assignedAgentCode: toCode,
+            assignedBy: actor.id,
+            assignedAt: now,
+            assigneeSeenAt: null,
+            assigneeViewedAt: null,
+          },
+    );
     // CUS-4 + LEAD-32: clients linked to these leads follow their new agent
     await this.hooks.reassigned(scope, ids, now, db);
     await insertHistory(
@@ -62,7 +73,7 @@ export class RemovedAgentLeadsService implements OnModuleInit {
         leadId,
         field: 'assignee',
         oldValue: code,
-        newValue: directorCode,
+        newValue: toCode,
         changedBy: actor.id,
         changedAt: now,
       })),
@@ -75,17 +86,18 @@ export class RemovedAgentLeadsService implements OnModuleInit {
           action: AuditAction.Assign,
           entity: 'lead',
           entityId: leadId,
-          meta: { from: code, to: directorCode, reason: 'agent_removed' },
+          meta: { from: code, to: toCode, reason },
         },
         db,
       );
     // NTF-2: the GA director hears about the leads they now hold, unless they removed the agent
-    await this.notifications.notifyAgentLater(
-      scope,
-      directorCode,
-      assignedNotice(ids),
-      { except: actor.id, db },
-    );
+    if (!recoded)
+      await this.notifications.notifyAgentLater(
+        scope,
+        toCode,
+        assignedNotice(ids),
+        { except: actor.id, db },
+      );
     return { leads: ids.length };
   }
 }

@@ -14,8 +14,14 @@ import {
   agentWithCode,
   hasAgentOfRank,
   insertAgent,
+  recodeAgent,
 } from './agent-editing.queries.js';
 import { adminOnly, rankOfRoles } from './agent-editing.rules.js';
+
+/** Who may change the tree while saving an account (decided 26/11/2026). */
+const editsTree = (actor: Actor): boolean =>
+  actor.permissions.includes(Permission.AgentsEditTree) ||
+  actor.roles.includes(Role.PlatformAdmin);
 
 /** An account saved with an agent role and a new code joins the tree (decided 26/11/2026). */
 @Injectable()
@@ -37,6 +43,37 @@ export class UserAgentService {
   ): Promise<void> {
     if (agentCode && (await agentRemoved(db, scope.tenantId, agentCode)))
       throw new ApiException(HttpStatus.CONFLICT, ErrorCode.AgentRemoved);
+  }
+
+  /**
+   * Decided 13/12/2026 (owner): when an account's code changes and the new code is not on the tree
+   * yet, the agent with the old code takes the new one, keeping its place, its manager and its team
+   * (SCOPE-1). Without `agents.edit_tree`, or when the new code is already an agent, the tree is
+   * left alone. Returns whether the agent was given the new code.
+   */
+  async recodeForUser(
+    scope: Scope,
+    actor: Actor,
+    change: { from: string; to: string },
+    db: EntityManager,
+  ): Promise<boolean> {
+    if (!editsTree(actor)) return false;
+    if (await agentExists(db, scope.tenantId, change.to)) return false;
+    if (!(await recodeAgent(db, scope.tenantId, change.from, change.to)))
+      return false;
+    await this.agentTree.rebuildTree(scope, db);
+    await this.audit.record(
+      {
+        tenantId: scope.tenantId,
+        userId: actor.id,
+        action: AuditAction.Update,
+        entity: 'agent',
+        entityId: change.to,
+        meta: { from: change.from, to: change.to, reason: 'code_changed' },
+      },
+      db,
+    );
+    return true;
   }
 
   /**
@@ -65,11 +102,7 @@ export class UserAgentService {
   ): Promise<boolean> {
     const rank = rankOfRoles(user.roles);
     if (!rank || !user.agentCode) return false;
-    if (
-      !actor.permissions.includes(Permission.AgentsEditTree) &&
-      !actor.roles.includes(Role.PlatformAdmin)
-    )
-      return false;
+    if (!editsTree(actor)) return false;
     if (await agentExists(db, scope.tenantId, user.agentCode)) return false;
     const admin = adminOnly(user.roles);
     const managerCode = admin
