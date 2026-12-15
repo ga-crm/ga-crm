@@ -21,5 +21,6 @@ export { resolveReach } from './reach/reach.rules.js';
 export {
   hasClientBook,
   seesEveryContact,
+  seesClientContactOf,
   seesPhoneOf,
 } from './privacy/contact-privacy.rules.js';

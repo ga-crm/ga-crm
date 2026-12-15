@@ -25,11 +25,11 @@ export class LeadLinkSuggestionsService {
   async suggestions(actor: Actor, id: string, q?: string) {
     const scope = this.access.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
-      const lead = await this.leadAccess.requireWorkable(actor, id, db);
+      const lead = await this.leadAccess.requireLinkable(actor, id, db);
       // CUS-5: whose clients this person sees
       const reach = await this.access.reach(actor, db);
       const search = q?.trim();
-      const match = suggestionMatch(actor, lead, search);
+      const match = suggestionMatch(reach, lead, search);
       const candidates = await suggestionCandidates(
         db,
         scope,

@@ -35,12 +35,13 @@ export class TaskViewService {
     const leadOf = new Map(leads.map((lead) => [lead.id, lead]));
     const clientOf = new Map(clients.map((client) => [client.id, client]));
     const isHead = runsGa(actor);
+    const line = await this.leadAccess.lineOf(actor, db);
     return items.map((task) => {
       const lead = task.leadId ? leadOf.get(task.leadId) : undefined;
       const client = task.clientId ? clientOf.get(task.clientId) : undefined;
       // TASK-2 + NOTE-5: who may change it follows who works the lead or owns the client
       const canEdit = lead
-        ? this.leadAccess.canWork(actor, lead)
+        ? this.leadAccess.canWork(actor, lead, line)
         : client
           ? isHead ||
             (!!actor.agentCode &&

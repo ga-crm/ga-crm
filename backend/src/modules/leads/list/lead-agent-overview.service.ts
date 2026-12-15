@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 import { forbidden } from '../../../common/errors.js';
 import { todayInVietnam } from '../../../common/validators.js';
 import type { Actor } from '../../../common/rbac.js';
@@ -54,7 +55,8 @@ const noStages = () =>
 /**
  * Decided 09/12/2026 (owner): the lead list's "Theo nhân viên" tab, how many leads each agent holds
  * and where they stand, for whoever manages the GA's leads (they already see every lead, LEAD-6).
- * Every working agent has a row, so one with nothing to do shows too. Counts only: an agent's
+ * Changed 15/12/2026 (owner): a line manager (UM, BM) has the tab too, with the agents of their line
+ * only. Every working agent has a row, so one with nothing to do shows too. Counts only: an agent's
  * customers open through the list, which masks phones as it always does (PDP-3).
  */
 @Injectable()
@@ -73,13 +75,14 @@ export class LeadAgentOverviewService {
    * Counts only (PDP-3).
    */
   async tracking(actor: Actor) {
-    if (!this.leadAccess.manages(actor)) throw forbidden();
+    this.mayOverview(actor);
     const scope = this.leadAccess.scopeOf(actor);
-    const working = await this.agents.listForPicker(scope);
+    const everyone = await this.agents.listForPicker(scope);
     const columns = trackingColumns(await this.options.list(scope));
     return this.tenantDb.run(scope, async (db) => {
+      const working = await this.withRow(actor, everyone, db);
       const tallies = await trackingByAgent(
-        await this.leadAccess.visibleLeads(actor, db),
+        await this.leadAccess.visibleLeads(actor, db, { reachOnly: true }),
         new Date(),
         `${todayInVietnam().slice(0, 7)}-01`,
       );
@@ -92,14 +95,35 @@ export class LeadAgentOverviewService {
     });
   }
 
+  /** Lead managers, and since 15/12/2026 line managers (UM, BM) for their line. */
+  private mayOverview(actor: Actor): void {
+    if (
+      !this.leadAccess.manages(actor) &&
+      !(actor.reach === 'DOWNLINE' && actor.agentCode)
+    )
+      throw forbidden();
+  }
+
+  /** The working agents with a row: every one for a lead manager, the line for a line manager. */
+  private async withRow<T extends { agentCode: string }>(
+    actor: Actor,
+    working: T[],
+    db: EntityManager,
+  ): Promise<T[]> {
+    if (this.leadAccess.manages(actor)) return working;
+    const line = new Set(await this.leadAccess.lineOf(actor, db));
+    return working.filter((agent) => line.has(agent.agentCode));
+  }
+
   async overview(actor: Actor): Promise<{ items: AgentLeadOverview[] }> {
-    if (!this.leadAccess.manages(actor)) throw forbidden();
+    this.mayOverview(actor);
     const scope = this.leadAccess.scopeOf(actor);
-    const working = await this.agents.listForPicker(scope);
+    const everyone = await this.agents.listForPicker(scope);
     return this.tenantDb.run(scope, async (db) => {
+      const working = await this.withRow(actor, everyone, db);
       const { ms } = await this.deadlines.deadline(scope, db);
       const tallies = await tallyByAgent(
-        await this.leadAccess.visibleLeads(actor, db),
+        await this.leadAccess.visibleLeads(actor, db, { reachOnly: true }),
         new Date(),
         ms,
         `${todayInVietnam().slice(0, 7)}-01`,

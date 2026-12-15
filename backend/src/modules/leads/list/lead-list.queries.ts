@@ -20,14 +20,14 @@ export function filterLeads(
   query: ListLeadsQueryDto,
   now: Date,
   deadline: number,
-  options: { allStages?: boolean } = {},
+  options: { allStages?: boolean; line?: readonly string[] } = {},
 ): SelectQueryBuilder<Lead> {
   if (query.q) {
     const name = `%${escapeLike(normalizeName(query.q))}%`;
     const digits = query.q.replace(/\D/g, '');
     // PDP-3: searching by phone would let others confirm a number they only see masked, so a
-    // number finds only the leads whose phone the person sees: their own (03/12/2026), or any
-    // lead for the GA director (09/12/2026)
+    // number finds only the leads whose phone the person sees: their own (03/12/2026), any lead
+    // for the GA director (09/12/2026), their line's for a line manager (15/12/2026)
     if (digits.length >= 3 && seesEveryContact(actor))
       builder.andWhere('(lead.nameNorm LIKE :name OR lead.phone LIKE :digits)', {
         name,
@@ -35,8 +35,12 @@ export function filterLeads(
       });
     else if (digits.length >= 3 && actor.agentCode)
       builder.andWhere(
-        '(lead.nameNorm LIKE :name OR (lead.phone LIKE :digits AND lead.assignedAgentCode = :ownCode))',
-        { name, digits: `%${digits}%`, ownCode: actor.agentCode },
+        '(lead.nameNorm LIKE :name OR (lead.phone LIKE :digits AND lead.assignedAgentCode IN (:...ownCodes)))',
+        {
+          name,
+          digits: `%${digits}%`,
+          ownCodes: options.line?.length ? options.line : [actor.agentCode],
+        },
       );
     else builder.andWhere('lead.nameNorm LIKE :name', { name });
   }

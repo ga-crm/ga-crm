@@ -27,11 +27,11 @@ const ROLE_PARAGRAPHS: [Role, string][] = [
   ],
   [
     Role.BM,
-    'The user is a line manager (BM). Help them coach the agents of their line. They see only their own leads and clients, not those of their line; line totals are in the reports.',
+    'The user is a line manager (BM). Help them coach the agents of their line. They see the leads and clients of their whole line, their own included, so they can follow each agent’s work; line totals are in the reports.',
   ],
   [
     Role.UM,
-    'The user is a team manager (UM). Help them coach the agents of their team. They see only their own leads and clients, not those of their team; team totals are in the reports.',
+    'The user is a team manager (UM). Help them coach the agents of their team. They see the leads and clients of their whole team, their own included, so they can follow each agent’s work; team totals are in the reports.',
   ],
   [
     Role.FC,

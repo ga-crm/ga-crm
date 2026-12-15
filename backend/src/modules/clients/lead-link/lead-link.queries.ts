@@ -1,8 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { normalizeName } from '../../../common/normalize.js';
 import { escapeLike } from '../../../common/pagination.js';
-import type { Actor, Scope } from '../../../common/rbac.js';
-import { seesEveryContact } from '../../access/access.api.js';
+import type { Scope } from '../../../common/rbac.js';
 import { and, or, sql } from '../../../core/persistence/fragment.js';
 import type { Sql } from '../../../core/persistence/fragment.js';
 import { rowsOf } from '../../../core/persistence/sql.js';
@@ -11,6 +10,7 @@ import {
   applicationQuery,
   clientQuery,
   clientsSeen,
+  phoneSeen,
   policiesNaming,
   policiesSeen,
   policyQuery,
@@ -40,7 +40,7 @@ export function linkScope(
 
 /** LEAD-32: what a search finds, or without one the clients with the lead's name or phone. */
 export function suggestionMatch(
-  actor: Actor,
+  reach: Reach,
   lead: { nameNorm: string; phone: string },
   search: string | undefined,
 ): Sql {
@@ -54,13 +54,8 @@ export function suggestionMatch(
           sql`EXISTS (SELECT 1 FROM policies p
                        WHERE p.tenant_id = c.tenant_id AND p.client_ids @> ARRAY[c.id]
                          AND p.policy_no LIKE ${`${digits}%`})`,
-          // A number finds only clients whose phone the person sees: those they look after
-          // (PDP-3, decided 04/12/2026), or any client for the GA director (09/12/2026)
-          seesEveryContact(actor)
-            ? sql`c.phone LIKE ${`%${digits}%`}`
-            : actor.agentCode
-              ? sql`(c.phone LIKE ${`%${digits}%`} AND c.owner_agent_codes && ${[actor.agentCode]}::text[])`
-              : null,
+          // A number finds only clients whose phone the person sees (PDP-3)
+          phoneSeen(reach, digits),
         )
       : name;
   }

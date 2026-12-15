@@ -208,7 +208,9 @@ export class ClientProfileService {
     outer?: EntityManager,
   ): Promise<{ id: string }> {
     const scope = this.access.scopeOf(actor);
-    const reach = await this.access.reach(actor, outer); // MAN-1: someone with no book is refused here
+    // MAN-1: someone with no book is refused here. CUS-6 (15/12/2026): a line manager adds only to
+    // their own policies, not to the line's they read
+    const reach = this.access.changeReach(actor, await this.access.reach(actor, outer));
     if (!POLICY_NO.test(dto.policyNo))
       throw new ApiException(
         HttpStatus.BAD_REQUEST,

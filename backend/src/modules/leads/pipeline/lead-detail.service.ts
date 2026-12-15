@@ -75,10 +75,10 @@ export class LeadDetailService {
     );
   }
 
-  /** Section 17.7. Opening a lead also marks it seen for its agent (LEAD-25), without moving updatedAt. */
   /**
-   * `markSeen: false` reads the lead without counting it as seen by its assignee: the AI assistant
-   * reading it is not the person opening it (AI-6).
+   * Section 17.7. Opening a lead also marks it seen for its agent (LEAD-25), without moving
+   * updatedAt. `markSeen: false` reads it without counting it as seen by its assignee: the AI
+   * assistant reading it is not the person opening it (AI-6).
    */
   async detail(actor: Actor, id: string, options: { markSeen?: boolean } = {}) {
     const scope = this.leadAccess.scopeOf(actor);
@@ -94,13 +94,15 @@ export class LeadDetailService {
         await markSeen(db, lead.id, scope.tenantId);
 
       const activity = await this.loadActivity(actor, lead, scope, db);
-      const canWork = this.leadAccess.canWork(actor, lead);
+      // Decided 15/12/2026: a line manager works on, and sees the contact data of, their line's leads
+      const line = await this.leadAccess.lineOf(actor, db);
+      const canWork = this.leadAccess.canWork(actor, lead, line);
       const manages = this.leadAccess.manages(actor);
       const people = await this.loadPeople(actor, lead, scope, activity, db);
       const { agentNames, campaign, seesClients, linkedClient } = people;
 
       return {
-        lead: await this.leadFields(actor, lead, db, {
+        lead: await this.leadFields(actor, lead, db, line, {
           isNew: wasNew,
           newComment,
           ms: people.ms,
@@ -115,7 +117,7 @@ export class LeadDetailService {
           lead.campaignId && campaign !== undefined
             ? { id: lead.campaignId, name: campaign }
             : null,
-        ...this.activityView(actor, lead, activity, seesClients),
+        ...this.activityView(actor, lead, activity, seesClients, line),
         userNames: Object.fromEntries(
           people.users.map((user) => [user.id, user.name]),
         ),
@@ -207,14 +209,17 @@ export class LeadDetailService {
     actor: Actor,
     lead: Lead,
     db: EntityManager,
+    line: readonly string[],
     flags: { isNew: boolean; newComment: boolean; ms: number },
   ) {
+    // PDP-3 (03/12/2026): email and street address are contact data like the phone
+    const shown = (value: string | null) =>
+      this.leadAccess.contactFor(actor, lead, value, line);
     return {
       id: lead.id,
       fullName: lead.fullName,
-      phone: this.leadAccess.phoneFor(actor, lead),
-      // PDP-3 (03/12/2026): email and street address are contact data like the phone
-      email: this.leadAccess.contactFor(actor, lead, lead.email),
+      phone: this.leadAccess.phoneFor(actor, lead, line),
+      email: shown(lead.email),
       gender: lead.gender,
       dob: lead.dob,
       age: lead.age,
@@ -240,7 +245,7 @@ export class LeadDetailService {
       provinceName: this.geo.province(lead.provinceCode)?.name ?? null,
       wardCode: lead.wardCode,
       wardName: this.geo.ward(lead.wardCode)?.name ?? null,
-      addressLine: this.leadAccess.contactFor(actor, lead, lead.addressLine),
+      addressLine: shown(lead.addressLine),
       followUp10d: lead.followUp10d,
       followUp15d: lead.followUp15d,
       followUp20d: lead.followUp20d,
@@ -278,6 +283,7 @@ export class LeadDetailService {
     lead: Lead,
     { interactions, comments, tasks, history }: LeadActivity,
     seesClients: boolean,
+    line: readonly string[],
   ) {
     return {
       interactions: interactions.map((item) => ({
@@ -316,7 +322,7 @@ export class LeadDetailService {
           !value
             ? value
             : CONTACT_HISTORY_FIELDS.includes(item.field) &&
-                !this.leadAccess.seesPhone(actor, lead)
+                !this.leadAccess.seesPhone(actor, lead, line)
               ? maskPhone(value)
               : item.field === 'client' && !seesClients
                 ? null
@@ -366,8 +372,8 @@ export class LeadDetailService {
   ) {
     const { canWork, manages, seesNotes } = known;
     return {
-      // LEAD-32: from PROPOSAL on, or once won
-      canLink: canWork && canLinkLead(lead),
+      // LEAD-32: from PROPOSAL on, or once won; not a line manager's (requireLinkable)
+      canLink: this.leadAccess.canWork(actor, lead) && canLinkLead(lead),
       canWork,
       // Decided 29/11/2026: only the assignee writes notes and records contacts
       canNote: this.leadAccess.isAssignee(actor, lead),

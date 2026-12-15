@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccessModule } from '../access/access.api.js';
 import { AgentsModule } from '../agents/agents.api.js';
 import { AssignmentsModule } from '../assignments/assignments.api.js';
 import { LeadsModule } from '../leads/leads.api.js';
@@ -50,7 +51,7 @@ import { SuccessImportService } from './success-import/success-import.service.js
 /** Chapter 10: clients, policies, family, care and the lead-to-client link. */
 @Module({
   imports: [
-    AgentsModule, LeadsModule, NotificationsModule,
+    AccessModule, AgentsModule, LeadsModule, NotificationsModule,
     ProductsModule, AssignmentsModule, UsersModule,
   ],
   // Express matches routes in this order: the list's `clients/counts` comes before `clients/:clientId`
@@ -77,10 +78,8 @@ import { SuccessImportService } from './success-import/success-import.service.js
     ProductLinesService, ProductLinkService,
     ClientProfileService, ClientPlacementService, ClientRemovalService,
     ClientDetailService,
-    PolicyBuilderService,
-    PolicyCreateService,
-    PolicyUpdateService,
-    PolicyContactService,
+    PolicyBuilderService, PolicyCreateService,
+    PolicyUpdateService, PolicyContactService,
     ProductPoliciesService,
     ClientAssignmentService, RemovedAgentClientsService,
     ClientInsightsService,

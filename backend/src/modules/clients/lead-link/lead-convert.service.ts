@@ -32,7 +32,7 @@ export class LeadConvertService {
   ): Promise<{ clientId: string }> {
     const scope = this.access.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
-      const lead = await this.leadAccess.requireWorkable(actor, leadId, db);
+      const lead = await this.leadAccess.requireLinkable(actor, leadId, db);
       if (lead.linkStatus === 'CONFIRMED' && lead.clientId)
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.LeadAlreadyClient);
       // LEAD-11: the number the client is added on is the lead's policy number

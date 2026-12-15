@@ -127,27 +127,52 @@ export class LeadAccess {
     return actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin);
   }
 
-  /** LEAD-7 */
-  canWork(actor: Actor, lead: Pick<Lead, 'assignedAgentCode'>): boolean {
+  /**
+   * Decided 15/12/2026 (owner): the agent codes of this person's line (their own and, for a line
+   * manager, everyone below them), whose leads they work on and whose contact data they see. Pass
+   * it as `line` to `canWork`, `seesPhone`, `phoneFor` and `contactFor`; left out, those treat the
+   * person as working only their own leads.
+   */
+  lineOf(actor: Actor, db: EntityManager): Promise<string[]> {
+    return this.access.lineCodes(actor, db);
+  }
+
+  /** LEAD-7. Changed 15/12/2026 (owner): a line manager works on the leads of their line too. */
+  canWork(
+    actor: Actor,
+    lead: Pick<Lead, 'assignedAgentCode'>,
+    line: readonly string[] = [],
+  ): boolean {
     return (
       this.manages(actor) ||
-      (!!actor.agentCode && lead.assignedAgentCode === actor.agentCode)
+      (!!actor.agentCode &&
+        !!lead.assignedAgentCode &&
+        (lead.assignedAgentCode === actor.agentCode ||
+          line.includes(lead.assignedAgentCode)))
     );
   }
 
   /**
    * PDP-3, changed 03/12/2026: only whoever the lead is assigned to sees its phone, and since
-   * 09/12/2026 the GA director. A lead manager (Admin), a line manager and a supporter get it masked.
+   * 09/12/2026 the GA director, and since 15/12/2026 the line manager of that agent (`line`). A lead
+   * manager (Admin) and a supporter get it masked.
    */
-  seesPhone(actor: Actor, lead: Pick<Lead, 'assignedAgentCode'>): boolean {
-    return seesPhoneOf(actor, [lead.assignedAgentCode]);
+  seesPhone(
+    actor: Actor,
+    lead: Pick<Lead, 'assignedAgentCode'>,
+    line: readonly string[] = [],
+  ): boolean {
+    return seesPhoneOf(actor, [lead.assignedAgentCode], line);
   }
 
   phoneFor(
     actor: Actor,
     lead: Pick<Lead, 'assignedAgentCode' | 'phone'>,
+    line: readonly string[] = [],
   ): string {
-    return this.seesPhone(actor, lead) ? lead.phone : maskPhone(lead.phone);
+    return this.seesPhone(actor, lead, line)
+      ? lead.phone
+      : maskPhone(lead.phone);
   }
 
   /** PDP-3 (03/12/2026): any other contact field of the lead (email, street address), the same way. */
@@ -155,8 +180,11 @@ export class LeadAccess {
     actor: Actor,
     lead: Pick<Lead, 'assignedAgentCode'>,
     value: string | null,
+    line: readonly string[] = [],
   ): string | null {
-    return value && !this.seesPhone(actor, lead) ? maskPhone(value) : value;
+    return value && !this.seesPhone(actor, lead, line)
+      ? maskPhone(value)
+      : value;
   }
 
   async requireVisible(
@@ -177,6 +205,22 @@ export class LeadAccess {
 
   /** LEAD-32: the lead this person may work on (404 unseen, 403 lead_not_yours). */
   async requireWorkable(
+    actor: Actor,
+    id: string,
+    db: EntityManager,
+  ): Promise<Lead> {
+    const lead = await this.requireVisible(actor, id, db);
+    if (!this.canWork(actor, lead, await this.lineOf(actor, db)))
+      throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.LeadNotYours);
+    return lead;
+  }
+
+  /**
+   * LEAD-32, decided 15/12/2026: linking a lead to a client, or turning it into one, writes on the
+   * client side, which a line manager only reads for their line (CUS-6). So it stays with whoever
+   * the lead is assigned to and lead managers (404 unseen, 403 lead_not_yours).
+   */
+  async requireLinkable(
     actor: Actor,
     id: string,
     db: EntityManager,
@@ -228,7 +272,7 @@ export class LeadAccess {
   ): Promise<Lead> {
     const lead = await this.requireVisible(actor, id, db);
     if (
-      !this.canWork(actor, lead) &&
+      !this.canWork(actor, lead, await this.lineOf(actor, db)) &&
       !(await this.supportedBy(actor.id, [lead.id], db)).has(lead.id)
     )
       throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.LeadNotYours);
@@ -248,7 +292,8 @@ export class LeadAccess {
 
   /**
    * LEAD-1: one lead per phone. Decided 04/12/2026 (PDP-3): the conflict names the lead only to
-   * whoever sees its phone: the agent who looks after it and, since 09/12/2026, the GA director.
+   * whoever sees its phone: the agent who looks after it, since 09/12/2026 the GA director and,
+   * since 15/12/2026, that agent's line manager.
    * Naming it to Admin, who opens every lead, would let them find whose customer a number is.
    */
   async phoneConflict(
@@ -259,7 +304,11 @@ export class LeadAccess {
   ): Promise<ApiException | null> {
     const existing = await phoneHolder(db, scope.tenantId, phone);
     if (!existing) return null;
-    const visible = seesPhoneOf(actor, [existing.assigned_agent_code]);
+    const visible = seesPhoneOf(
+      actor,
+      [existing.assigned_agent_code],
+      await this.lineOf(actor, db),
+    );
     return new ApiException(
       HttpStatus.CONFLICT,
       ErrorCode.PhoneExists,

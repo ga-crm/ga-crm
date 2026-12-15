@@ -47,6 +47,8 @@ export class CampaignMembersService {
     visible: Visible,
   ) {
     const rows = await memberLeads(db, scope.tenantId, campaignId, visible);
+    // Decided 15/12/2026: a line manager works on their line's leads
+    const line = await this.leadAccess.lineOf(actor, db);
     return rows.map((row) => ({
       leadId: row.lead_id,
       fullName: row.full_name,
@@ -57,9 +59,11 @@ export class CampaignMembersService {
       // CMP-2: campaign managers, and whoever works the lead, mark attendance
       canUpdate:
         managesCampaigns(actor) ||
-        this.leadAccess.canWork(actor, {
-          assignedAgentCode: row.assigned_agent_code,
-        }),
+        this.leadAccess.canWork(
+          actor,
+          { assignedAgentCode: row.assigned_agent_code },
+          line,
+        ),
     }));
   }
 
@@ -161,7 +165,11 @@ export class CampaignMembersService {
       const member = await lockMember(db, scope.tenantId, campaign.id, leadId);
       const [lead] = await visibleLeads(db, scope.tenantId, [leadId], visible);
       if (!member || !lead) throw notFound();
-      if (!managesCampaigns(actor) && !this.leadAccess.canWork(actor, lead))
+      const line = await this.leadAccess.lineOf(actor, db);
+      if (
+        !managesCampaigns(actor) &&
+        !this.leadAccess.canWork(actor, lead, line)
+      )
         throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.LeadNotYours);
       const status: MemberStatus = dto.status;
       await setMemberStatus(db, scope.tenantId, member.id, {

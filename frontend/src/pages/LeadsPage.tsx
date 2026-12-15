@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
-import { hasPermission, runsGa } from '../auth/access'
+import { hasPermission, overseesLine, runsGa } from '../auth/access'
 import { canAssignLeads } from '../lib/nav'
 import { useContactDeadlineHours, useMe } from '../auth/useMe'
 import { useIsMobile } from '../hooks/use-mobile'
@@ -41,10 +41,11 @@ import { OptionLabel } from '../components/OptionIcon'
 type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'all' | 'unassigned' | 'released' | 'byAgent'
 
 /** LEAD-36 */
-const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: keyof LeadCounts; managerOnly?: boolean; query: Record<string, string> }[] = [
-  { key: 'all', label: 'leads.tabAll', count: 'all', managerOnly: true, query: {} },
+const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: keyof LeadCounts; managerOnly?: boolean; lineToo?: boolean; query: Record<string, string> }[] = [
+  // Decided 15/12/2026 (owner): a line manager sees every lead of their line here
+  { key: 'all', label: 'leads.tabAll', count: 'all', managerOnly: true, lineToo: true, query: {} },
   // Decided 10/12/2026 (owner): right after "Tất cả"
-  { key: 'byAgent', label: 'leads.tabByAgent', managerOnly: true, query: {} },
+  { key: 'byAgent', label: 'leads.tabByAgent', managerOnly: true, lineToo: true, query: {} },
   { key: 'mine', label: 'leads.tabMine', count: 'mine', query: { mine: '1' } },
   // Decided 29/11/2026: the leads someone supports are not theirs, but they need to find them
   { key: 'supporting', label: 'leads.tabSupporting', count: 'supporting', query: { supporting: '1' } },
@@ -232,7 +233,8 @@ export function LeadsPage() {
   const manages = hasPermission(me, 'leads.manage')
   const assigns = !!me && canAssignLeads(me)
   const canImport = hasPermission(me, 'leads.import')
-  const tabs = TABS.filter((tab) => manages || !tab.managerOnly)
+  const line = overseesLine(me)
+  const tabs = TABS.filter((tab) => manages || !tab.managerOnly || (line && tab.lineToo))
   const tabKey = url.oneOf(
     'tab',
     tabs.map((tab) => tab.key),

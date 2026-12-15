@@ -9,7 +9,13 @@ import {
 import { Role } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
-import { hasClientBook, runsGa, seesPhoneOf } from '../../access/access.api.js';
+import {
+  AccessService,
+  hasClientBook,
+  runsGa,
+  seesClientContactOf,
+  seesPhoneOf,
+} from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { maskPhone } from '../../leads/leads.api.js';
 import type { ClientPrivateField } from './client.constants.js';
@@ -27,6 +33,7 @@ export class ClientAccess {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly agents: AgentsService,
+    private readonly access: AccessService,
   ) {}
 
   scopeOf(actor: Actor): Scope {
@@ -35,47 +42,78 @@ export class ClientAccess {
   }
 
   /**
-   * CUS-5, changed 27/11/2026: the GA director and Admin see every client (Admin without the
-   * contact data, `contactOf`; the GA director with it since 09/12/2026); everyone else sees only the clients they look after: a line manager no
-   * longer sees the clients of their line. Someone with no agent code and neither role has no book.
+   * CUS-5, changed 27/11/2026: the GA director and Admin see every client (with the contact
+   * data, `contactOf`: the GA director since 09/12/2026, Admin since 15/12/2026); an FC sees the clients
+   * they look after. Changed 15/12/2026 (owner): a line manager (UM, BM) sees the clients of their
+   * whole line again, read-only (CUS-6), with the contact data but not the care note (PDP-3).
+   * Someone with no agent code and neither role has no book.
    */
-  // eslint-disable-next-line @typescript-eslint/require-await
-  async reach(actor: Actor, _db?: EntityManager): Promise<Reach> {
+  async reach(actor: Actor, db?: EntityManager): Promise<Reach> {
     this.scopeOf(actor);
     if (actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin))
       return { all: true, codes: [] };
     if (!actor.agentCode) throw forbidden();
-    return { all: false, codes: [actor.agentCode] };
+    return { all: false, codes: await this.access.lineCodes(actor, db) };
   }
 
-  /** PDP-3, changed 03/12/2026: a client's phone is only for whoever looks after them and, since 09/12/2026, the GA director. */
+  /**
+   * CUS-6, decided 15/12/2026: the part of a reach a person may change. A line manager reads the
+   * clients and policies of their line but adds and changes only their own.
+   */
+  changeReach(actor: Actor, reach: Reach): Reach {
+    if (reach.all) return reach;
+    return { all: false, codes: actor.agentCode ? [actor.agentCode] : [] };
+  }
+
+  /**
+   * PDP-3: whether this person sees the client's contact data: whoever looks after the client, the
+   * GA director (09/12/2026), and since 15/12/2026 Admin and a line manager for their line (`reach`).
+   */
+  seesContact(
+    actor: Actor,
+    client: { ownerAgentCodes: readonly string[] },
+    reach: Reach,
+  ): boolean {
+    return seesClientContactOf(
+      actor,
+      client.ownerAgentCodes,
+      reach.all ? [] : reach.codes,
+    );
+  }
+
+  /** PDP-3: the client's phone as this person may see it (`seesContact`). */
   phoneOf(
     actor: Actor,
     client: { phone: string | null; ownerAgentCodes: readonly string[] },
+    reach: Reach,
   ): string | null {
     if (!client.phone) return client.phone;
-    return seesPhoneOf(actor, client.ownerAgentCodes)
+    return this.seesContact(actor, client, reach)
       ? client.phone
       : maskPhone(client.phone);
   }
 
   /**
-   * PDP-3, changed 03/12/2026: the client's contact data as this person may see it. Decided
-   * 06/12/2026: the care note is masked the same way. 09/12/2026: the GA director sees it all.
+   * PDP-3: the client's contact data as this person may see it (`seesContact`). Decided
+   * 06/12/2026: the care note is masked too, and stays only for whoever looks after the client and
+   * the GA director (not Admin or the line, 15/12/2026).
    */
   contactOf(
     actor: Actor,
     client: Pick<Client, ClientPrivateField | 'ownerAgentCodes'>,
+    reach: Reach,
   ): Pick<Client, ClientPrivateField> {
-    const sees = seesPhoneOf(actor, client.ownerAgentCodes);
-    const shown = (value: string | null) =>
+    const masked = (sees: boolean) => (value: string | null) =>
       value && !sees ? maskPhone(value) : value;
+    const shown = masked(this.seesContact(actor, client, reach));
     return {
       phone: shown(client.phone),
       email: shown(client.email),
       homePhone: shown(client.homePhone),
       address: shown(client.address),
-      careInfo: shown(client.careInfo),
+      careInfo: masked(seesPhoneOf(actor, client.ownerAgentCodes))(
+        client.careInfo,
+      ),
     };
   }
 

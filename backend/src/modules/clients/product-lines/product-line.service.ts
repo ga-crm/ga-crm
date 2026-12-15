@@ -15,8 +15,8 @@ import { productLinePolicy } from './product-line.view.js';
 
 /**
  * Decided 07/12/2026 (owner): the products page shows the products customers hold, matched with the
- * client list by policy number. Only policies the viewer sees (CUS-8); the holder's phone is masked
- * unless the viewer looks after them or is the GA director (PDP-3, 09/12/2026).
+ * client list by policy number. Only policies the viewer sees (CUS-8); the holder's phone as
+ * `ClientAccess.seesContact` allows (PDP-3, changed 15/12/2026).
  */
 @Injectable()
 export class ProductLinesService {
@@ -76,7 +76,7 @@ export class ProductLinesService {
         catalogue,
         phoneOf: (id: string | null) => {
           const holder = id ? holderById.get(id) : undefined;
-          return holder ? this.access.phoneOf(actor, holder) : null;
+          return holder ? this.access.phoneOf(actor, holder, reach) : null;
         },
         codeOf: (id: string | null) =>
           (id && holderById.get(id)?.successCode) || null,
