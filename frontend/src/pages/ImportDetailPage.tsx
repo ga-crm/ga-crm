@@ -17,6 +17,7 @@ import { dropStaged, stagedKeyOf } from '../lib/stagedFiles'
 import { toast } from '../lib/toast'
 import type { ImportDetail, ImportProblem, ImportProgress, ImportSheet } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 const SEVERITIES = ['error', 'warning', 'skipped']
 /** Open question I: from this many rows the API writes a file batch by batch (BATCH_THRESHOLD). */
@@ -95,7 +96,7 @@ function SheetTable({ sheets }: { sheets: ImportSheet[] }) {
           key: 'status',
           title: t('imports.sheetStatus'),
           width: 200,
-          render: (_value, sheet) => <Badge tone={SHEET_STATUS_TONES[sheet.status]}>{tDynamic(`imports.sheetStatus.${sheet.status}`, sheet.status)}</Badge>,
+          ...statusCell<(typeof sheets)[number]>((sheet) => badgeStatus(SHEET_STATUS_TONES[sheet.status], tDynamic(`imports.sheetStatus.${sheet.status}`, sheet.status))),
         },
         figure('found', t('imports.found'), 80, true),
         figure('inserted', t('imports.inserted'), 80),
@@ -408,9 +409,9 @@ export function ImportDetailPage() {
                     {
                       key: 'severity',
                       title: t('imports.severity'),
-                      width: 100,
-                      render: (_value, item) => (
-                        <Badge tone={item.severity === 'error' ? 'danger' : item.severity === 'warning' ? 'warning' : 'muted'}>{t(item.severity === 'error' ? 'imports.error' : item.severity === 'warning' ? 'imports.warning' : 'imports.skippedLabel')}</Badge>
+                      width: 112,
+                      ...statusCell<ImportProblem>((item) =>
+                        badgeStatus(item.severity === 'error' ? 'danger' : item.severity === 'warning' ? 'warning' : 'muted', t(item.severity === 'error' ? 'imports.error' : item.severity === 'warning' ? 'imports.warning' : 'imports.skippedLabel')),
                       ),
                     },
                     { key: 'message', title: t('imports.message'), width: 370, className: 'whitespace-normal', render: (_value, item) => item.messageVi },

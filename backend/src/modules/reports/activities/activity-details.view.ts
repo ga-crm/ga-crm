@@ -1,4 +1,10 @@
-import type { CrmDetail, SuccessDetail } from './activities.types.js';
+import { vietnamDay } from '../shared/report-period.rules.js';
+import type {
+  CommentDetail,
+  CrmDetail,
+  NoteDetail,
+  SuccessDetail,
+} from './activities.types.js';
 import type { classifyActivities } from './activity-count.rules.js';
 
 /** One classified activity behind a number of R2. */
@@ -67,3 +73,61 @@ export function toDetailItem(entry: Entry, viewer: DetailViewer) {
     location: detailed ? item.location : null,
   };
 }
+
+/**
+ * Decided 15/12/2026: a comment behind the "Góp ý" number. Whoever reads the report sees the leads of
+ * the agents in it, so a lead's comment shows; a client's only to someone with a client book (CUS-16).
+ */
+export function toCommentItem(item: CommentDetail, viewer: DetailViewer) {
+  const onClient = !item.leadId && !!item.clientId;
+  return {
+    day: vietnamDay(item.createdAt),
+    type: 'COMMENT',
+    source: 'CRM' as const,
+    agentCode: item.agentCode,
+    agentName: viewer.names.get(item.agentCode) ?? null,
+    counted: true,
+    excluded: null,
+    at: item.createdAt,
+    ref: item.id,
+    status: null,
+    leadId: item.leadId,
+    clientId: viewer.detailed ? item.clientId : null,
+    person: item.leadName ?? (viewer.detailed && onClient ? item.clientName : null),
+    text: onClient && !viewer.detailed ? null : item.body,
+    location: null,
+  };
+}
+
+/**
+ * Decided 16/12/2026: a note behind the "Tiến độ tư vấn" number. Its text follows the rules of a
+ * contact's note: a lead's to the director, Admin and its author (29/11/2026), a client's to someone
+ * with a client book (CUS-16).
+ */
+export function toNoteItem(item: NoteDetail, viewer: DetailViewer) {
+  const onClient = !item.leadId && !!item.clientId;
+  return {
+    day: vietnamDay(item.occurredAt),
+    type: 'NOTE',
+    source: 'CRM' as const,
+    agentCode: item.agentCode,
+    agentName: viewer.names.get(item.agentCode) ?? null,
+    counted: true,
+    excluded: null,
+    at: item.occurredAt,
+    ref: item.id,
+    status: null,
+    leadId: item.leadId,
+    clientId: viewer.detailed ? item.clientId : null,
+    person: item.leadName ?? (viewer.detailed && onClient ? item.clientName : null),
+    text: onClient
+      ? viewer.detailed
+        ? item.note
+        : null
+      : viewer.readsLeadNotes || item.agentCode === viewer.agentCode
+        ? item.note
+        : null,
+    location: null,
+  };
+}
+

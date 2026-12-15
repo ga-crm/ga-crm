@@ -12,7 +12,11 @@ import { LEAD_STAGES } from '../shared/lead.rules.js';
 import type { LeadStage } from '../shared/lead.rules.js';
 import { tallyByAgent } from './lead-list.queries.js';
 import { trackingByAgent } from './lead-tracking.queries.js';
-import { trackingColumns, trackingSheet } from './lead-tracking.rules.js';
+import {
+  trackingColumns,
+  trackingPeriods,
+  trackingSheet,
+} from './lead-tracking.rules.js';
 
 /** One row of the overview: an agent, or nobody for the leads not assigned yet. */
 export interface AgentLeadOverview {
@@ -74,17 +78,26 @@ export class LeadAgentOverviewService {
    * sheet, by the interests, care statuses and sources of its catalogue (lead-tracking.rules.ts).
    * Counts only (PDP-3).
    */
-  async tracking(actor: Actor) {
+  async tracking(actor: Actor, range: { from?: string; to?: string } = {}) {
     this.mayOverview(actor);
     const scope = this.leadAccess.scopeOf(actor);
     const everyone = await this.agents.listForPicker(scope);
     const columns = trackingColumns(await this.options.list(scope));
     return this.tenantDb.run(scope, async (db) => {
       const working = await this.withRow(actor, everyone, db);
+      // Decided 15/12/2026 (owner): the leads received in the range; "new today / this week / this
+      // month" count back from its last day
+      const leads = await this.leadAccess.visibleLeads(actor, db, {
+        reachOnly: true,
+      });
+      if (range.from)
+        leads.andWhere('lead.leadDate >= :rangeFrom', { rangeFrom: range.from });
+      if (range.to)
+        leads.andWhere('lead.leadDate <= :rangeTo', { rangeTo: range.to });
       const tallies = await trackingByAgent(
-        await this.leadAccess.visibleLeads(actor, db, { reachOnly: true }),
+        leads,
         new Date(),
-        `${todayInVietnam().slice(0, 7)}-01`,
+        trackingPeriods(range.to ?? todayInVietnam()),
       );
       const onPicker = new Set(working.map((agent) => agent.agentCode));
       const stopped = tallies

@@ -1,10 +1,10 @@
-import { X, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleMinus, CircleX, Copy, Ellipsis, Eye, EyeOff, Info, Minus, Search, SlidersHorizontal, Star, TriangleAlert } from 'lucide-react'
+import { X, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleHelp, CircleMinus, CircleX, Copy, Ellipsis, Eye, EyeOff, Info, Minus, Search, SlidersHorizontal, Star, Trash2, TriangleAlert } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { isValidElement, useEffect, useRef, useState } from 'react'
+import { Fragment, isValidElement, use, useEffect, useRef, useState } from 'react'
 import { Button as AntButton } from 'antd'
 import type { ButtonProps as AntButtonProps } from 'antd'
 import { Link, useHref, useNavigate } from 'react-router-dom'
-import type { ComponentProps, ElementType, FormEvent, ReactNode, Ref } from 'react'
+import type { ComponentProps, CSSProperties, ElementType, FormEvent, ReactNode, Ref } from 'react'
 import { Alert as AlertBox } from '@/components/shadcn/alert'
 import {
   AlertDialog,
@@ -21,7 +21,7 @@ import { Checkbox as CheckboxBase } from '@/components/shadcn/checkbox'
 import { Switch as SwitchBase } from '@/components/shadcn/switch'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/shadcn/command'
 import { Dialog as DialogRoot, DialogContent, DialogDescription, DialogTitle } from '@/components/shadcn/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu'
 import { Input as InputBase } from '@/components/shadcn/input'
 import { Label } from '@/components/shadcn/label'
 import { NativeSelect } from '@/components/shadcn/native-select'
@@ -32,6 +32,9 @@ import { Textarea as TextareaBase } from '@/components/shadcn/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/shadcn/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/shadcn/tooltip'
 import { cn } from '@/lib/utils'
+import { CELL_ICONS } from '../lib/cellTones'
+import type { CellStatus } from '../lib/cellTones'
+import { DialogAccentContext } from '../lib/dialogAccent'
 import { t } from '../i18n'
 import { toast } from '../lib/toast'
 import type { ButtonVariant } from './buttonStyles'
@@ -51,14 +54,17 @@ export function Container({ className = '', children }: { className?: string; ch
   return <div className={`${CONTAINER} ${className}`}>{children}</div>
 }
 
-/** `compact` hides the name from 1024 px up, where the sidebar can collapse; phones always show it. */
-export function Logo({ compact = false }: { compact?: boolean }) {
+/**
+ * `compact` hides the name from 1024 px up, where the sidebar can collapse; phones always show it.
+ * `onNav` sets the name on the navy sidebar (decided 16/12/2026, layout B).
+ */
+export function Logo({ compact = false, onNav = false }: { compact?: boolean; onNav?: boolean }) {
   return (
     <span className="flex items-center gap-2 whitespace-nowrap">
       <span aria-hidden className="flex size-8 flex-none items-center justify-center rounded-md bg-primary text-caption font-bold text-on-primary">
         GA
       </span>
-      <span className={`text-nav font-medium text-ink transition-opacity duration-150 motion-reduce:transition-none ${compact ? 'lg:opacity-0' : 'delay-75'}`}>{t('app.name')}</span>
+      <span className={`text-nav font-medium ${onNav ? 'text-rail-ink' : 'text-ink'} transition-opacity duration-150 motion-reduce:transition-none ${compact ? 'lg:opacity-0' : 'delay-75'}`}>{t('app.name')}</span>
     </span>
   )
 }
@@ -632,7 +638,7 @@ export function Field({
       <Label htmlFor={htmlFor} className="mb-1 block text-caption leading-normal font-medium text-ink-body">
         {label}
         {required && (
-          <span aria-hidden className="ml-0.5 text-alert">
+          <span aria-hidden data-required className="ml-0.5 text-alert">
             *
           </span>
         )}
@@ -945,11 +951,11 @@ const BADGE_ICONS: Record<BadgeTone, LucideIcon> = {
  * room ends in "…", and the whole label shows on hover. `icon` names what the label is about; null
  * leaves the icon out.
  */
-export function Badge({ tone = 'info', icon, children }: { tone?: BadgeTone; icon?: LucideIcon | null; children: ReactNode }) {
+export function Badge({ tone = 'info', icon, title, children }: { tone?: BadgeTone; icon?: LucideIcon | null; /** A longer description on hover; the text itself otherwise. */ title?: string; children: ReactNode }) {
   const text = typeof children === 'string' ? children : undefined
   const Icon = icon === null ? null : (icon ?? BADGE_ICONS[tone])
   return (
-    <BadgeBase title={text} className={cn('max-w-full min-w-0 shrink gap-1 rounded-sm border px-1.5 py-px text-caption font-normal', BADGE_TONES[tone])}>
+    <BadgeBase title={title ?? text} className={cn('max-w-full min-w-0 shrink gap-1 rounded-sm border px-1.5 py-px text-caption font-normal', BADGE_TONES[tone])}>
       {Icon && <Icon aria-hidden className="size-[13px]! flex-none" />}
       {text ? <span className="min-w-0 truncate">{text}</span> : children}
     </BadgeBase>
@@ -1088,7 +1094,9 @@ const DIALOG_WIDTH: Record<DialogSize, string> = {
   full: 'h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)]',
 }
 const DIALOG_SHELL = 'flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0 text-ink-body'
-const DIALOG_HEADER = 'flex-none border-b border-band py-4 pr-12 pl-6'
+const DIALOG_HEADER = 'flex flex-none items-center gap-3 border-b border-band py-3.5 pr-12 pl-6'
+/** The icon at the head of a dialog: a 36 px tile. */
+const DIALOG_TILE = 'flex size-9 flex-none items-center justify-center rounded-md [&_svg]:size-5'
 const DIALOG_TITLE = 'text-subhead font-medium text-ink'
 const DIALOG_DESCRIPTION = 'mt-1 text-caption text-ink-meta'
 const DIALOG_BODY = 'min-h-0 flex-1 overflow-y-auto px-6 pt-4'
@@ -1102,6 +1110,7 @@ const DIALOG_FOOTER = 'flex flex-none flex-wrap items-center justify-end gap-2 b
 export function Dialog({
   title,
   description,
+  icon,
   open,
   onClose,
   size = 'md',
@@ -1110,11 +1119,17 @@ export function Dialog({
   title: string
   /** One line under the title saying what the dialog is for. */
   description?: string
+  /** The icon of the head; the screen's own icon by default. */
+  icon?: LucideIcon
   open: boolean
   onClose: () => void
   size?: DialogSize
   children: ReactNode
 }) {
+  // Decided 16/12/2026 (owner, form and dialog layout B): the head takes the hue and icon of the
+  // screen's menu group, so a dialog says where it belongs
+  const accent = use(DialogAccentContext)
+  const Icon = icon ?? accent?.icon
   return (
     <DialogRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
@@ -1123,9 +1138,17 @@ export function Dialog({
         onInteractOutside={(event) => event.preventDefault()}
         className={cn(DIALOG_SHELL, DIALOG_WIDTH[size])}
       >
-        <div className={DIALOG_HEADER}>
-          <DialogTitle className={DIALOG_TITLE}>{title}</DialogTitle>
-          {description && <DialogDescription className={DIALOG_DESCRIPTION}>{description}</DialogDescription>}
+        {/* A title alone sits level with the icon; with a description under it, both start at the icon's top */}
+        <div className={cn(DIALOG_HEADER, description && 'items-start', accent && 'dialog-band')} style={accent ? ({ '--hue': accent.hue } as CSSProperties) : undefined}>
+          {Icon && (
+            <span aria-hidden className={cn(DIALOG_TILE, accent ? 'dialog-tile' : 'bg-chrome text-ink-meta')}>
+              <Icon />
+            </span>
+          )}
+          <div className="min-w-0">
+            <DialogTitle className={DIALOG_TITLE}>{title}</DialogTitle>
+            {description && <DialogDescription className={DIALOG_DESCRIPTION}>{description}</DialogDescription>}
+          </div>
         </div>
         {children}
       </DialogContent>
@@ -1172,7 +1195,11 @@ export function DialogForm({
   submitLabel: string
   cancelLabel?: string
   pending?: boolean
-  submitDisabled?: boolean
+  /**
+   * The form is not ready to send. The button stays live and says why when pressed (decided 16/12/2026,
+   * form layout B: a greyed button gives no reason); a string is that reason.
+   */
+  submitDisabled?: boolean | string
   danger?: boolean
   error?: string
   /** Text or a control on the left of the footer, such as a count. */
@@ -1182,18 +1209,66 @@ export function DialogForm({
   bodyClassName?: string
   children: ReactNode
 }) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const [fields, setFields] = useState({ invalid: 0, required: false })
+  const [blocked, setBlocked] = useState(false)
+  // Decided 16/12/2026 (owner, form layout B): the footer counts the fields still marked wrong and
+  // says which fields are required; it reads the form's own marks, so every form gets it
+  useEffect(() => {
+    const form = formRef.current
+    if (!form) return
+    const read = () => setFields({ invalid: form.querySelectorAll('[aria-invalid="true"]').length, required: !!form.querySelector('[data-required]') })
+    const frame = requestAnimationFrame(read)
+    const observer = new MutationObserver(read)
+    observer.observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-invalid'] })
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [])
+  const goToFirst = () => {
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    const target = first?.matches('input, select, textarea, button') ? first : (first?.querySelector<HTMLElement>('input, select, textarea, button') ?? first)
+    target?.scrollIntoView({ block: 'center' })
+    target?.focus()
+  }
+  const blockedReason = submitDisabled && blocked ? (typeof submitDisabled === 'string' ? submitDisabled : t('form.notReady')) : undefined
   return (
-    <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={(event) => {
+        if (submitDisabled) {
+          event.preventDefault()
+          setBlocked(true)
+          return
+        }
+        setBlocked(false)
+        onSubmit(event)
+      }}
+      className="flex min-h-0 flex-1 flex-col"
+    >
       <DialogBody className={bodyClassName}>
         {children}
-        <FormError message={error} />
+        <FormError message={error ?? blockedReason} />
       </DialogBody>
-      <DialogFooter start={footerStart}>
+      <DialogFooter
+        start={
+          fields.invalid > 0 ? (
+            <button type="button" onClick={goToFirst} className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-alert hover:underline">
+              <CircleAlert aria-hidden size={16} className="flex-none" />
+              {t('form.invalidCount', { n: fields.invalid })}
+            </button>
+          ) : (
+            (footerStart ?? (fields.required ? t('form.requiredNote') : undefined))
+          )
+        }
+      >
         <Button variant="secondary" onClick={onCancel}>
           {cancelLabel ?? t('common.cancel')}
         </Button>
         {extraActions}
-        <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={pending || submitDisabled}>
+        <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={pending}>
           {submitLabel}
         </Button>
       </DialogFooter>
@@ -1201,9 +1276,98 @@ export function DialogForm({
   )
 }
 
+/**
+ * Decided 16/12/2026 (owner, form layout B): a titled group of a long form, its fields three across.
+ * A thin rule under the title separates the groups.
+ */
+export function FormSection({ title, icon: Icon, grid = WIDE_FORM_GRID, className, children }: { title: string; icon?: LucideIcon; grid?: string; className?: string; children: ReactNode }) {
+  // Decided 16/12/2026 (owner, form section A): each part of a long form opens on a pale band in its
+  // screen's group hue, with its icon on a tile, like a small dialog head; blue outside a screen's group
+  const accent = use(DialogAccentContext)
+  return (
+    <section className={cn('mt-2 first:mt-0', className)}>
+      <h3 className="form-band mb-3 flex min-h-10 items-center gap-2 rounded-md border px-2.5 py-1.5 text-link font-medium text-ink" style={accent ? ({ '--hue': accent.hue, '--hue-ink': 'var(--color-rail)' } as CSSProperties) : undefined}>
+        {Icon && (
+          <span aria-hidden className="form-band-tile flex size-6 flex-none items-center justify-center rounded-sm">
+            <Icon size={15} />
+          </span>
+        )}
+        {title}
+      </h3>
+      <div className={grid}>{children}</div>
+    </section>
+  )
+}
+
+/** A choice shown as a chip: its tone, icon and label, as the same value reads in a table. */
+export interface ChoiceOption {
+  value: string
+  status: CellStatus
+}
+
+/**
+ * Decided 16/12/2026 (owner, form layout B): a choice of a few values as a row of chips coloured like
+ * the same value in a table, so "Nhân thọ" picked here is the green cell in the list. One press
+ * picks; pressing the picked one again clears it only when `clearable`.
+ */
+export function ChoiceChips({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  onBlur,
+  disabled,
+  invalid,
+  clearable,
+  ref,
+}: {
+  id?: string
+  label: string
+  value: string
+  options: ChoiceOption[]
+  onChange: (value: string) => void
+  onBlur?: () => void
+  disabled?: boolean
+  invalid?: boolean
+  clearable?: boolean
+  ref?: Ref<HTMLDivElement>
+}) {
+  return (
+    <ToggleGroup
+      ref={ref}
+      id={id}
+      type="single"
+      spacing={2}
+      value={value}
+      disabled={disabled}
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      onBlur={onBlur}
+      onValueChange={(next) => (next ? onChange(next) : clearable && onChange(''))}
+      className="choice-chips flex-wrap justify-start"
+    >
+      {options.map(({ value: option, status }) => {
+        // `ok` has no band of its own; picked it fills green
+        const tone = status.tone === 'ok' ? 'green' : status.tone
+        // Decided 16/12/2026 (owner): the picked chip carries a tick in place of its icon, so it reads
+        // as chosen even in grey; the others fade once one is picked (index.css, .choice-chip)
+        const Icon = option === value ? Check : status.icon === null ? null : (status.icon ?? CELL_ICONS[status.tone])
+        return (
+          <ToggleGroupItem key={option} value={option} variant="outline" className={cn(`cell-tone-${tone}`, 'choice-chip')}>
+            {Icon && <Icon aria-hidden />}
+            {status.label}
+          </ToggleGroupItem>
+        )
+      })}
+    </ToggleGroup>
+  )
+}
+
 /** shadcn/ui AlertDialog: a question that must be answered; Esc or Cancel backs out. */
 export function ConfirmDialog({
   message,
+  title,
   danger,
   pending,
   error,
@@ -1211,6 +1375,8 @@ export function ConfirmDialog({
   onClose,
 }: {
   message: string | null
+  /** The question, such as "Xóa lead X?"; "Xác nhận" by default. */
+  title?: string
   danger?: boolean
   pending?: boolean
   error?: string
@@ -1223,8 +1389,12 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={message !== null} onOpenChange={(next) => !next && onClose()}>
       <AlertDialogContent className={cn(DIALOG_SHELL, DIALOG_WIDTH.sm)}>
-        <AlertDialogHeader className={cn(DIALOG_HEADER, 'gap-0 pr-6 text-left')}>
-          <AlertDialogTitle className={DIALOG_TITLE}>{t('common.confirm')}</AlertDialogTitle>
+        <AlertDialogHeader className={cn(DIALOG_HEADER, 'flex-row pr-6 text-left')}>
+          {/* Decided 16/12/2026 (owner, dialog layout B): a red tile for what cannot be undone */}
+          <span aria-hidden className={cn(DIALOG_TILE, danger ? 'bg-cell-red-band text-cell-red' : 'bg-cell-blue-band text-cell-blue')}>
+            {danger ? <Trash2 /> : <CircleHelp />}
+          </span>
+          <AlertDialogTitle className={DIALOG_TITLE}>{title ?? t('common.confirm')}</AlertDialogTitle>
         </AlertDialogHeader>
         <div className={DIALOG_BODY}>
           <AlertDialogDescription className="mb-2 text-link text-ink-body">{shown}</AlertDialogDescription>
@@ -1342,34 +1512,42 @@ export interface RowMenuItem {
   onSelect: () => void
   danger?: boolean
   disabled?: boolean
+  icon?: LucideIcon
 }
 
 /** Secondary row actions: shadcn/ui DropdownMenu, in a portal so a scrolling table cannot clip it. */
-export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] }) {
+export function RowMenu({ label, items, icon: Icon }: { label: string; items: RowMenuItem[]; /** The trigger's icon, as an IconButton beside it; "…" by default. */ icon?: LucideIcon }) {
   return (
     <DropdownMenu modal={false}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger
             aria-label={label}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md text-primary hover:bg-band-blue data-[state=open]:bg-band-blue md:min-h-8 md:min-w-8"
+            className={cn(
+              'inline-flex cursor-pointer items-center justify-center rounded-md text-primary hover:bg-band-blue data-[state=open]:bg-band-blue',
+              Icon ? 'size-11 flex-none md:size-9' : 'min-h-11 min-w-11 md:min-h-8 md:min-w-8',
+            )}
           >
-            <Ellipsis aria-hidden size={18} />
+            {Icon ? <Icon aria-hidden className="size-4" /> : <Ellipsis aria-hidden size={18} />}
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent className={TOOLTIP_CLASS}>{label}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-48 border-hairline bg-canvas text-ink-body">
-        {items.map((item) => (
-          <DropdownMenuItem
-            key={item.label}
-            disabled={item.disabled}
-            variant={item.danger ? 'destructive' : 'default'}
-            onSelect={item.onSelect}
-            className={cn('min-h-11 cursor-pointer rounded-md px-3 text-caption md:min-h-9', item.danger ? 'text-alert' : 'text-ink-list')}
-          >
-            {item.label}
-          </DropdownMenuItem>
+        {items.map((item, index) => (
+          <Fragment key={item.label}>
+            {/* What cannot be undone stands apart from the rest */}
+            {item.danger && index > 0 && !items[index - 1].danger && <DropdownMenuSeparator className="bg-band" />}
+            <DropdownMenuItem
+              disabled={item.disabled}
+              variant={item.danger ? 'destructive' : 'default'}
+              onSelect={item.onSelect}
+              className={cn('min-h-11 cursor-pointer gap-2 rounded-md px-3 text-caption md:min-h-9', item.danger ? 'text-alert' : 'text-ink-list')}
+            >
+              {item.icon && <item.icon aria-hidden className={cn('size-4 flex-none', item.danger ? 'text-alert' : 'text-ink-meta')} />}
+              {item.label}
+            </DropdownMenuItem>
+          </Fragment>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>

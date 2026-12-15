@@ -5,9 +5,18 @@ import { hasClientBook } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { ReportAccess } from '../shared/report-scope.access.js';
 import type { ActivityDetailsQueryDto } from './activities.dto.js';
-import { crmDetails, successDetails } from './activities.queries.js';
+import {
+  commentDetails,
+  crmDetails,
+  noteDetails,
+  successDetails,
+} from './activities.queries.js';
 import { classifyActivities } from './activity-count.rules.js';
-import { toDetailItem } from './activity-details.view.js';
+import {
+  toCommentItem,
+  toDetailItem,
+  toNoteItem,
+} from './activity-details.view.js';
 
 /** R2: the list behind one number of the report (decided 26/11/2026). */
 @Injectable()
@@ -32,8 +41,6 @@ export class ActivityDetailsService {
     const readsLeadNotes =
       actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin);
     return this.reports.run(actor, async (db, scope) => {
-      const crm = await crmDetails(db, scope, start, end, query.agents);
-      const success = await successDetails(db, scope, from, to, query.agents);
       const names = await this.agents.namesByCode(scope, query.agents, db);
       const viewer = {
         agentCode: actor.agentCode,
@@ -41,14 +48,28 @@ export class ActivityDetailsService {
         readsLeadNotes,
         names,
       };
-      const items = classifyActivities({ crm, success })
-        .filter(
-          (entry) =>
-            (!query.type || entry.type === query.type) &&
-            (!query.source || entry.source === query.source),
-        )
-        .map((entry) => toDetailItem(entry, viewer))
-        .sort((a, b) => b.at.getTime() - a.at.getTime());
+      // Decided 15/12/2026: the comments behind "Góp ý", which are not activities with a customer
+      // Decided 16/12/2026: the agents' own notes behind "Tiến độ tư vấn"
+      const items =
+        query.type === 'COMMENT'
+          ? (await commentDetails(db, scope, start, end, query.agents))
+              .map((item) => toCommentItem(item, viewer))
+              .sort((a, b) => b.at.getTime() - a.at.getTime())
+          : query.type === 'NOTE'
+            ? (await noteDetails(db, scope, start, end, query.agents))
+                .map((item) => toNoteItem(item, viewer))
+                .sort((a, b) => b.at.getTime() - a.at.getTime())
+            : classifyActivities({
+              crm: await crmDetails(db, scope, start, end, query.agents),
+              success: await successDetails(db, scope, from, to, query.agents),
+            })
+              .filter(
+                (entry) =>
+                  (!query.type || entry.type === query.type) &&
+                  (!query.source || entry.source === query.source),
+              )
+              .map((entry) => toDetailItem(entry, viewer))
+              .sort((a, b) => b.at.getTime() - a.at.getTime());
       return {
         from,
         to,

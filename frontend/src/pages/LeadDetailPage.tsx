@@ -1,14 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, ArrowLeft, CalendarClock, ChevronDown, Flag, Pencil, Plus, UserPlus, UserRound } from 'lucide-react'
-import { Children, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { AlarmClock, ArrowLeft, CalendarClock, Pencil, Phone, Plus, UserPlus, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import { CommentThread } from '../components/CommentThread'
 import { DataTable } from '../components/DataTable'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
 import { cn } from '@/lib/utils'
 import { LeadAssignDialog } from '../components/LeadAssignDialog'
 import { EditLeadForm } from '../components/LeadEditForm'
@@ -16,249 +14,29 @@ import { DeleteLeadForm, MergeLeadForm } from '../components/LeadRemoval'
 import { LeadLinkTab } from '../components/LeadClientLink'
 import { SupportTab } from '../components/LeadSupporters'
 import { NoteComposer, } from '../components/NoteComposer'
-import { LostReasonPicker } from '../components/OptionPicker'
 import { LeadConvertDialog } from '../components/LeadConvertDialog'
+import { LeadStatusDialog } from '../components/LeadStatusDialog'
+import { LeadStageSteps, LeadStatusTiles, OverdueBadge } from '../components/LeadStatusHeader'
 import { hasPermission, hasRole } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Button, ConfirmDialog, Container, Dialog, EmptyState, RowMenu, TruncatedText, Field, FormError, Input, Notice, NotSet, Select, Spinner, TabBar, Textarea, Checkbox, DialogForm } from '../components/ui'
+import { Alert, Badge, Button, ConfirmDialog, Container, Dialog, EmptyState, LinkButton, PhoneLine, RowMenu, TruncatedText, Field, Input, Notice, Spinner, TabBar, Textarea, Checkbox, DialogForm } from '../components/ui'
 import { formatDate, formatDateTime, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
-import { api, ApiError, errorMessage } from '../lib/api'
-import { careIcon, careTone, fromLocalInput, historyValue, interestIcon, interestTone, showDate, toLocalInput } from '../lib/leadLabels'
+import { api, errorMessage } from '../lib/api'
+import { fromLocalInput, historyValue, showDate, toLocalInput } from '../lib/leadLabels'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
-import { useLeadOptions, useKeepsLostReasons } from '../lib/leadOptions'
-import { LEAD_WORK_STAGES } from '../lib/types'
-import type { LeadOption, LeadOptionKind } from '../lib/types'
+import { useLeadOptions } from '../lib/leadOptions'
 import type { LeadDetail, LeadTask } from '../lib/types'
 import { useSelectedTabInView } from '../lib/useSelectedTabInView'
 import { useUrlState } from '../lib/useUrlState'
 import { requiredText } from '../lib/validation'
 import { OptionLabel } from '../components/OptionIcon'
+import { DetailPanel, Fact, FactGroup, LongFact } from '../components/DetailParts'
 
 function useRefresh(id: string) {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: keys.leads }).then(() => queries.lead(id))
-}
-
-/**
- * Decided 10/12/2026 (owner): a fact is its label over its value, two to a row in the side column;
- * `wide` gives a long one (an email, an address) the whole row.
- */
-function Fact({ label, value, wide = false }: { label: string; value?: ReactNode; wide?: boolean }) {
-  return (
-    <div className={cn('min-w-0', wide && 'col-span-2')}>
-      <dt className="text-ink-meta">{label}</dt>
-      <dd className="mt-0.5 break-words whitespace-pre-line text-ink-body">{value === null || value === undefined || value === '' ? <NotSet /> : value}</dd>
-    </div>
-  )
-}
-
-/**
- * Decided 10/12/2026 (owner): free text typed by people (progress, follow-ups, notes of a file) runs
- * the width of the panel under its label, and shows four lines with "Xem thêm" for the rest, so a
- * long entry never stretches the page.
- */
-function LongFact({ label, value }: { label: string; value?: string | null }) {
-  const box = useRef<HTMLParagraphElement>(null)
-  const [open, setOpen] = useState(false)
-  const [cut, setCut] = useState(false)
-  useLayoutEffect(() => {
-    const element = box.current
-    if (element && !open) setCut(element.scrollHeight > element.clientHeight + 1)
-  }, [value, open])
-  return (
-    <div className="col-span-2 min-w-0">
-      <dt className="text-ink-meta">{label}</dt>
-      <dd className="mt-0.5 min-w-0">
-        {value?.trim() ? (
-          <>
-            <p ref={box} className={cn('break-words whitespace-pre-line text-ink-body', !open && 'line-clamp-4')}>
-              {value}
-            </p>
-            {(cut || open) && (
-              <button type="button" className="mt-0.5 cursor-pointer text-caption text-primary hover:underline" aria-expanded={open} onClick={() => setOpen((shown) => !shown)}>
-                {t(open ? 'common.showLess' : 'common.showMore')}
-              </button>
-            )}
-          </>
-        ) : (
-          <NotSet />
-        )}
-      </dd>
-    </div>
-  )
-}
-
-/**
- * One group of facts under a band with its name, which folds the group away (decided 29/11/2026).
- * Every group starts open; a group with nothing in it is left out.
- */
-function FactGroup({ title, children }: { title: string; children: ReactNode }) {
-  if (Children.toArray(children).length === 0) return null
-  return (
-    <Collapsible defaultOpen className="group/facts border-b border-band last:border-b-0">
-      <h3>
-        <CollapsibleTrigger className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 bg-chrome px-4 py-2.5 text-left text-link font-medium text-ink transition-colors duration-200 ease-out hover:text-primary group-data-[state=open]/facts:border-b group-data-[state=open]/facts:border-band motion-reduce:transition-none sm:px-5">
-          {title}
-          <ChevronDown aria-hidden size={18} className="flex-none text-ink-meta transition-transform duration-200 ease-out group-data-[state=closed]/facts:-rotate-90 motion-reduce:transition-none" />
-        </CollapsibleTrigger>
-      </h3>
-      <CollapsibleContent asChild>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3 text-caption sm:px-5">{children}</dl>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-/** A section of the lead page: its title (and action) above, the content in a frame below. */
-function DetailPanel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section>
-      <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-        <h2 className="text-subhead text-ink">{title}</h2>
-        {action}
-      </div>
-      <div className="overflow-hidden rounded-lg border border-band bg-canvas">{children}</div>
-    </section>
-  )
-}
-
-/** OPT-8: a picker offers the shown values, plus the hidden one this lead still carries. */
-function choicesFor(catalogue: ReturnType<typeof useLeadOptions>, kind: LeadOptionKind, current?: string | null): LeadOption[] {
-  const shown = catalogue.active(kind)
-  if (!current || shown.some((option) => option.code === current)) return shown
-  const kept = catalogue.all(kind).find((option) => option.code === current)
-  return kept ? [...shown, kept] : shown
-}
-
-/** Section 16.4: the status box. It only sends what changed, so an unrelated lock cannot get in the way. */
-function StatusForm({ detail }: { detail: LeadDetail }) {
-  const refresh = useRefresh(detail.lead.id)
-  const { data: me } = useMe()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  // Who sees the pool keeps the lead on screen after dropping it
-  const seesPool = hasRole(me, 'GAD') || hasPermission(me, 'leads.manage')
-  const catalogue = useLeadOptions()
-  const { lead, interestLocked } = detail
-  const initial = {
-    interest: lead.interest ?? '',
-    careStatus: lead.careStatus ?? '',
-    stage: lead.stage,
-    lostReason: lead.lostReason ?? '',
-    nextActionAt: toLocalInput(lead.nextActionAt),
-  }
-  const [values, setValues] = useState(initial)
-  const url = useUrlState()
-  const keepsReasons = useKeepsLostReasons()
-  // Decided 10/12/2026 (owner): "Đã chốt" on a lead that is not a client yet goes on to the client form
-  const toClient = values.careStatus === 'WON' && values.careStatus !== initial.careStatus && !detail.link
-  const set = (patch: Partial<typeof initial>) => setValues((current) => ({ ...current, ...patch }))
-  const changedKeys = (Object.keys(initial) as (keyof typeof initial)[]).filter((key) => values[key] !== initial[key])
-
-  const save = useMutation({
-    mutationFn: async () => {
-      const body: Record<string, unknown> = {}
-      // The care status is set with the client, in the next step
-      for (const key of changedKeys.filter((key) => !(toClient && key === 'careStatus'))) {
-        if (key === 'nextActionAt') body[key] = values[key] ? fromLocalInput(values[key]) : null
-        else body[key] = values[key] || null
-      }
-      if (toClient) {
-        if (Object.keys(body).length) await api.patch(`/leads/${lead.id}`, body)
-        return { released: false, next: true }
-      }
-      return { ...(await api.patch<{ released?: boolean }>(`/leads/${lead.id}`, body)), next: false }
-    },
-    onSuccess: async (result) => {
-      if (result.next) {
-        await refresh()
-        url.set({ convert: lead.id }, { push: true })
-        return
-      }
-      // Decided 27/11/2026: a dropped lead goes back to the pool; its agent no longer sees it
-      if (result.released && !seesPool) {
-        toast.info(t('toast.leadReleased', { name: lead.fullName }), t('toast.leadReleasedDetail'))
-        await queryClient.invalidateQueries({ queryKey: keys.leads })
-        void navigate('/leads')
-        return
-      }
-      await refresh()
-      if (result.released) toast.info(t('toast.leadReleased', { name: lead.fullName }), t('toast.leadReleasedDetail'))
-      else if (values.careStatus !== initial.careStatus) toast.success(t('toast.careChanged', { value: catalogue.label('care_status', values.careStatus) }))
-      else if (values.interest !== initial.interest) toast.success(t('toast.interestChanged', { value: catalogue.label('interest', values.interest) }))
-      else if (values.stage !== initial.stage) toast.success(t('toast.stageChanged', { value: tDynamic(`stage.${values.stage}`, values.stage) }))
-      else if (values.nextActionAt !== initial.nextActionAt) toast.success(t(values.nextActionAt ? 'toast.nextActionSet' : 'toast.nextActionCleared'), values.nextActionAt ? t('toast.nextActionSetDetail') : undefined)
-      else toast.success(t('toast.leadStatusUpdated'))
-    },
-  })
-
-  // Errors from the API that belong to one field show under that field
-  const failure = save.error instanceof ApiError ? save.error.code : null
-  const fieldError = (...codes: string[]) => (failure && codes.includes(failure) ? errorMessage(save.error) : undefined)
-  const shownOnField = ['lost_reason_required', 'unknown_option', 'interest_locked'].includes(failure ?? '')
-
-  const stageOptions = LEAD_WORK_STAGES.includes(lead.stage) ? LEAD_WORK_STAGES : [lead.stage, ...LEAD_WORK_STAGES]
-
-  return (
-    <DetailPanel title={t('leads.updateStatus')}>
-      <div className="grid gap-x-4 px-4 pt-4 sm:grid-cols-2 sm:px-5 @4xl/work:grid-cols-4">
-        <Field label={t('leads.interest')} htmlFor="status-interest">
-          <Select id="status-interest" value={values.interest} disabled={interestLocked} onChange={(event) => set({ interest: event.target.value })}>
-            <option value="" disabled>
-              {t('leads.choose')}
-            </option>
-            {choicesFor(catalogue, 'interest', lead.interest).map((option) => (
-              <option key={option.id} value={option.code}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t('leads.care')} htmlFor="status-care">
-          <Select id="status-care" value={values.careStatus} onChange={(event) => set({ careStatus: event.target.value })}>
-            <option value="" disabled>
-              {t('leads.choose')}
-            </option>
-            {choicesFor(catalogue, 'care_status', lead.careStatus).map((option) => (
-              <option key={option.id} value={option.code}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t('leads.stage')} htmlFor="status-stage">
-          <Select id="status-stage" value={values.stage} onChange={(event) => set({ stage: event.target.value as typeof lead.stage })}>
-            {stageOptions.map((value) => (
-              <option key={value} value={value}>
-                {tDynamic(`stage.${value}`, value)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t('leads.nextAction')} htmlFor="status-next">
-          <Input id="status-next" type="datetime-local" value={values.nextActionAt} onChange={(event) => set({ nextActionAt: event.target.value })} />
-        </Field>
-        {values.careStatus === 'DROPPED' && (
-          <div className="sm:col-span-2">
-            <Field label={t('leads.lostReason')} htmlFor="status-reason" required hint={keepsReasons ? t('leads.lostReasonKeeperHint') : undefined} error={fieldError('lost_reason_required', 'unknown_option')}>
-              <LostReasonPicker id="status-reason" invalid={!!fieldError('lost_reason_required', 'unknown_option')} value={values.lostReason} onChange={(lostReason) => set({ lostReason })} />
-            </Field>
-          </div>
-        )}
-      </div>
-      <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-        {interestLocked && <p className="mb-2 text-caption text-ink-meta">{t('errors.interest_locked')}</p>}
-        <FormError message={save.isError && !shownOnField ? errorMessage(save.error) : undefined} />
-        <Button disabled={changedKeys.length === 0 || save.isPending} onClick={() => save.mutate()}>
-          {t(toClient ? 'leads.convertNext' : 'common.save')}
-        </Button>
-        {toClient && <p className="mt-2 text-caption text-ink-meta">{t('leads.wonNext')}</p>}
-      </div>
-      <LeadConvertDialog leadId={url.get('convert') || null} onClose={() => url.set({ convert: null })} />
-    </DetailPanel>
-  )
 }
 
 /**
@@ -415,7 +193,8 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
           </Notice>
         </div>
       )}
-      <div className="grid gap-6 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-cols-[20rem_minmax(0,1fr)] @6xl:grid-cols-[24rem_minmax(0,1fr)] @3xl:grid-rows-[minmax(0,1fr)] [&>*]:min-w-0">
+      {/* Decided 16/12/2026 (owner): the lead's facts and its work share the width equally */}
+      <div className="grid gap-6 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-cols-2 @3xl:grid-rows-[minmax(0,1fr)] [&>*]:min-w-0">
       <div className={COLUMN}>
         <DetailPanel title={t('leads.info')}>
           <FactGroup title={t('leads.infoContact')}>
@@ -462,20 +241,18 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
           {lead.cdytProfile && <LongFact label={t('leads.cdytProfile')} value={lead.cdytProfile} />}
           {lead.applicationNo && <Fact label={t('leads.applicationNo')} value={lead.applicationNo} />}
           {lead.policyNo && <Fact label={t('leads.policyNo')} value={lead.policyNo} />}
-          {lead.lostReason && <LongFact label={t('leads.lostReason')} value={lead.lostReason} />}
           </FactGroup>
         </DetailPanel>
       </div>
-      {/* Decided 10/12/2026 (owner): the status the agent updates first, then the comments
-          (decided 09/12/2026: in front of the agent on opening the lead), then the notes */}
+      {/* Decided 09/12/2026 (owner): the comments in front of the agent on opening the lead, then the notes */}
       <div className={cn('@container/work', COLUMN)}>
-        <div className="mb-6">
-          {canWork ? (
-            <StatusForm key={lead.updatedAt} detail={detail} />
-          ) : (
+        {/* Decided 16/12/2026 (owner, lead page layout A): the status is changed from the tiles under
+            the lead's name, so this column keeps the comments and the notes */}
+        {!canWork && (
+          <div className="mb-6">
             <Notice>{t(detail.supporting ? 'leads.supportingNotice' : 'leads.viewOnly', { name: detail.assignee?.name ?? '-' })}</Notice>
-          )}
-        </div>
+          </div>
+        )}
         <CommentsPanel detail={detail} />
         <Timeline detail={detail} />
       </div>
@@ -731,8 +508,11 @@ export function LeadDetailPage() {
   const { id = '' } = useParams()
   const url = useUrlState()
   const lead = useQuery(queries.lead(id))
-  const catalogue = useLeadOptions()
   const [assigning, setAssigning] = useState(false)
+  const navigate = useNavigate()
+  const { data: me } = useMe()
+  // Who sees the pool keeps the lead on screen after dropping it
+  const seesPool = hasRole(me, 'GAD') || hasPermission(me, 'leads.manage')
   const tab = url.oneOf('tab', ['tasks', 'support', 'history', 'link']) || 'info'
   useSelectedTabInView(tab, !!lead.data)
   // A comment notice links to `?tab=comments` (also in notices sent before 09/12/2026): open
@@ -757,6 +537,8 @@ export function LeadDetailPage() {
   }
   const { data } = lead
   const { lead: info, assignee, campaign } = data
+  // A phone that is shown whole can be called
+  const canCall = !!info.phone && !info.phone.includes('*')
 
   return (
     <>
@@ -769,20 +551,29 @@ export function LeadDetailPage() {
           <div className="min-w-0">
             <h1 className="flex flex-wrap items-center gap-2 text-page-title text-ink">
               {info.fullName}
-              <Badge tone="muted" icon={Flag}>{tDynamic(`stage.${info.stage}`, info.stage)}</Badge>
-              {info.careStatus && <Badge tone={careTone(info.careStatus)} icon={careIcon(info.careStatus)}>{catalogue.label('care_status', info.careStatus)}</Badge>}
-              {info.interest && <Badge tone={interestTone(info.interest)} icon={interestIcon(info.interest)}>{catalogue.label('interest', info.interest)}</Badge>}
+              {/* Decided 16/12/2026 (owner, lead page layout A): stage, need and care read from the steps and
+                  tiles below; the name keeps what says who the lead is and what is late */}
               {info.origin === 'FC_OWN' && <Badge tone="muted" icon={UserRound}>{t('leads.badgeOwn')}</Badge>}
               {info.isNew && <Badge tone="info" icon={UserPlus}>{t('leads.badgeNew')}</Badge>}
-              {info.overdue && <Badge tone="danger" icon={AlarmClock}>{t('leads.badgeOverdue')}</Badge>}
+              {info.overdue && <OverdueBadge assignedAt={info.assignedAt} />}
             </h1>
-            <p className="mt-1 text-caption text-ink-meta">
-              <span className="tabular-nums">{info.phone}</span> · {assignee ? `${assignee.name ?? assignee.agentCode} (${assignee.agentCode})` : t('leads.unassigned')} · {info.source}
-              {campaign && ` · ${campaign.name}`}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-1 text-caption text-ink-meta">
+              <PhoneLine phone={info.phone} name={info.fullName} label={false} />
+              <span>
+                · {assignee ? `${assignee.name ?? assignee.agentCode} (${assignee.agentCode})` : t('leads.unassigned')} · {info.source}
+                {campaign && ` · ${campaign.name}`}
+              </span>
+            </div>
           </div>
-          {(data.canWork || data.canAssign) && (
+          {(data.canWork || data.canAssign || canCall) && (
             <span className="flex items-center gap-2">
+              {/* Decided 16/12/2026 (owner): call the customer from the phone this browser runs on */}
+              {canCall && (
+                <LinkButton href={`tel:${info.phone}`} variant="secondary">
+                  <Phone aria-hidden className="size-4" />
+                  {t('leads.call')}
+                </LinkButton>
+              )}
               {/* Decided 29/11/2026: editing the lead sits with the page's other actions, by its name */}
               {data.canWork && (
                 <Button variant="secondary" onClick={() => url.set({ edit: 1 }, { push: true })}>
@@ -807,6 +598,11 @@ export function LeadDetailPage() {
             </span>
           )}
         </div>
+        {/* Decided 16/12/2026 (owner, lead page layout A): where the lead stands, at the top of every tab */}
+        <div className="mt-3 flex flex-col gap-2">
+          <LeadStageSteps stage={info.stage} />
+          <LeadStatusTiles detail={data} onEdit={data.canWork ? () => url.set({ status: info.id }, { push: true }) : undefined} />
+        </div>
       </Container>
 
       <Container className="flex-none">
@@ -827,6 +623,15 @@ export function LeadDetailPage() {
       {tab === 'history' && <HistoryTab detail={data} />}
       {tab === 'link' && <LeadLinkTab detail={data} />}
 
+      {data.canWork && (
+        <LeadStatusDialog
+          leadId={url.get('status') === info.id ? info.id : null}
+          onClose={() => url.set({ status: null })}
+          onWon={(id) => url.set({ status: null, convert: id })}
+          onReleased={seesPool ? undefined : () => navigate('/leads')}
+        />
+      )}
+      <LeadConvertDialog leadId={url.get('convert') || null} onClose={() => url.set({ convert: null })} />
       <Dialog size="xl" title={t('leads.editTitle')} open={editing && data.canWork} onClose={() => url.set({ edit: null })}>
         {editing && data.canWork && <EditLeadForm detail={data} onClose={() => url.set({ edit: null })} />}
       </Dialog>

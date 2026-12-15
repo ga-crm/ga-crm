@@ -6,7 +6,7 @@ import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import { ProductForm } from '../components/ProductForms'
 import { ProductLines } from '../components/ProductLines'
-import { Alert, Badge, Button, Card, ClearFilters, Container, Dialog, EmptyState, FilterBand, FilterField, IconButton, IconLink, LinkButton, NotSet, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '../components/ui'
+import { Alert, Button, Card, ClearFilters, Container, Dialog, EmptyState, FilterBand, FilterField, IconButton, IconLink, LinkButton, NotSet, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { canEditProducts, canUseClients } from '../lib/nav'
@@ -16,6 +16,7 @@ import { PRODUCT_ROLES } from '../lib/types'
 import type { ProductView } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
+import { statusCell } from '../lib/statusCell'
 
 /**
  * TENANT-5: the shared product catalogue as a GA reads it, shown products only, by name. Decided
@@ -135,11 +136,8 @@ function ProductCatalogue() {
                   title: t('products.role'),
                   width: 120,
                   // PRD-6: a main product carries the policy, a rider is added to it
-                  render: (_value, product) => (
-                    <Badge tone={product.productRole === 'Chính' ? 'info' : 'muted'} icon={null}>
-                      {product.productRole}
-                    </Badge>
-                  ),
+                  // Decided 16/12/2026 (owner, table layout B): a main product fills its cell in blue, a rider stays white
+                  ...statusCell<ProductView>((product) => ({ tone: product.productRole === 'Chính' ? 'blue' : 'gray', label: product.productRole, icon: null })),
                 },
                 { key: 'category', title: t('products.category'), width: 180, ellipsis: true, render: (_value, product) => (product.category ? <span title={product.category}>{product.category}</span> : <NotSet>{t('products.noCategory')}</NotSet>) },
                 { key: 'entryAge', title: t('products.entryAge'), width: 150, className: 'whitespace-nowrap', render: (_value, product) => entryAgeLabel(product) ?? <NotSet /> },

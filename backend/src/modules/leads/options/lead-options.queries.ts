@@ -1,3 +1,4 @@
+import { In } from 'typeorm';
 import type {
   DeepPartial,
   EntityManager,
@@ -7,6 +8,7 @@ import { pgError } from '../../../common/errors.js';
 import type { Scope } from '../../../common/rbac.js';
 import { rowsOf } from '../../../core/persistence/sql.js';
 import { LeadOption } from '../shared/lead.entities.js';
+import { LEAD_OPTION_KINDS } from '../shared/lead.entities.js';
 import type { LeadOptionKind } from '../shared/lead.entities.js';
 
 /** The lead column each list feeds. */
@@ -15,7 +17,6 @@ const LEAD_COLUMN: Record<LeadOptionKind, string> = {
   care_status: 'care_status',
   source: 'source',
   phone_source: 'phone_source',
-  lost_reason: 'lost_reason',
 };
 
 /** OPT-4: the unique index refused a second value with the same code or label. */
@@ -74,7 +75,8 @@ export function catalogue(
   scope: Scope,
 ): Promise<LeadOption[]> {
   return db.getRepository(LeadOption).find({
-    where: { tenantId: scope.tenantId },
+    // Decided 15/12/2026 (owner): a list no longer used (the reasons for Chốt xịt) stays stored, unread
+    where: { tenantId: scope.tenantId, kind: In([...LEAD_OPTION_KINDS]) },
     order: { kind: 'ASC', sortOrder: 'ASC', id: 'ASC' },
   });
 }

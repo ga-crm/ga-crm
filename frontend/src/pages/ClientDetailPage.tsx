@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight, ChevronDown, Pencil, Phone, Plus } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
 import { cn } from '@/lib/utils'
 import { Link, useParams } from 'react-router-dom'
@@ -17,7 +17,9 @@ import { VerifiedMark } from '../components/VerifiedMark'
 import { Fact, PolicyBadges } from '../components/PolicyParts'
 import { FACT_GRID } from '../lib/factGrid'
 import { money, policySumAssured, yesNo } from '../lib/clientLabels'
-import { Alert, Button, ConfirmDialog, Container, Dialog, EmptyState, Notice, Panel, RowMenu, Spinner, TabBar } from '../components/ui'
+import { Alert, Button, ConfirmDialog, Container, Dialog, EmptyState, LinkButton, Notice, Panel, PhoneLine, RowMenu, Spinner, TabBar } from '../components/ui'
+import { ClientStatusTiles } from '../components/ClientStatusTiles'
+import { DetailPanel, Fact as InfoFact, FactGroup, LongFact } from '../components/DetailParts'
 import { ClientRemoval } from '../components/ClientRemoval'
 import { useMe } from '../auth/useMe'
 import { runsGa } from '../auth/access'
@@ -31,6 +33,8 @@ import { useUrlState } from '../lib/useUrlState'
 import { CONTACT_HIDDEN } from '../lib/validation'
 import type { ClientDetail, ClientPolicy } from '../lib/types'
 import { NotFoundPage } from './ForbiddenPage'
+import { fitColumn } from '../lib/columnWidth'
+import { applicationStatus, statusCell } from '../lib/statusCell'
 
 /** The facts "Thông tin cơ bản" counts as complete, with how each is named in the tooltip. */
 /** Decided 29/11/2026: every basic fact is filled (hasBasicFacts in the API), so the name gets a check. */
@@ -38,59 +42,56 @@ const hasBasicFacts = (client: ClientDetail['client']) =>
   !!client.phone && !!(client.dob || client.birthDayMonth) && !!client.gender && !!client.maritalStatus && !!client.tier && client.agents.length > 0
 
 /**
- * CUS-15, reshaped 26/11/2026: "Thông tin cơ bản", the client in short. What Success adds (its
- * policy counts, eKYC, the ID-card flag, loyalty points) shows only when there is a value.
+ * CUS-15, reshaped 26/11/2026; decided 16/12/2026 (owner, client page layout A): the client in short,
+ * in folding groups as on the lead page. What Success adds (its policy counts, eKYC, the ID-card flag,
+ * loyalty points) shows only when there is a value.
  */
-function ClientInfo({ detail, onEdit }: { detail: ClientDetail; onEdit: () => void }) {
+function ClientInfo({ detail }: { detail: ClientDetail }) {
   const { client } = detail
   const active = detail.policies.filter((policy) => policy.active).length
   const ekyc = [yesNo(client.ekycRegistered), client.ekycRegisteredAt && formatDateTime(client.ekycRegisteredAt)].filter(Boolean).join(' · ')
   return (
-    <section className="rounded-lg border border-band bg-canvas p-5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-subhead text-ink">{t('clients.info')}</h2>
-        {detail.canEdit && (
-          <Button variant="ghost" onClick={onEdit}>
-            {t('clients.edit')}
-          </Button>
-        )}
-      </div>
-      {client.manual && <p className="mb-2 text-caption text-ink-meta">{t('clients.manualNote')}</p>}
-      <dl className={FACT_GRID.three}>
-        {/* Decided 03/12/2026: the client file's "Mã Khách Hàng" and contact data (masked unless the viewer looks after the client) */}
-        <Fact narrow label={t('clients.successCode')} value={client.successCode} />
-        <Fact narrow label={t('clients.phone')} value={client.phone} />
-        <Fact narrow label={t('clients.email')} value={client.email} />
-        <Fact narrow label={t('clients.homePhone')} value={client.homePhone} />
-        <Fact narrow label={t('clients.address')} value={client.address} />
-        <Fact narrow label={t('clients.province')} value={client.province} />
-        <Fact narrow label={t('clients.tier')}>{client.tier ? <TierBadge tier={client.tier} /> : '-'}</Fact>
-        <Fact narrow label={t('clients.dobAndBand')} value={showDate(client.dob) ?? client.birthDayMonth} />
-        <Fact narrow label={t('clients.gender')} value={client.gender} />
-        <Fact narrow label={t('clients.marital')} value={client.maritalStatus} />
-        <Fact narrow label={t('clients.policyCount')} value={detail.policies.length > 0 ? t('clients.policyCountValue', { active, total: detail.policies.length }) : null} />
-        <Fact narrow label={t('clients.agents')} value={client.agents.map((agent) => `${agent.name ?? agent.agentCode} (${agent.agentCode})`).join(', ') || null} />
+    <DetailPanel title={t('clients.info')}>
+      {client.manual && <p className="border-b border-band px-4 py-2 text-caption text-ink-meta sm:px-5">{t('clients.manualNote')}</p>}
+      {/* Decided 03/12/2026: contact data, masked unless the viewer looks after the client */}
+      <FactGroup title={t('clients.infoContact')}>
+        <InfoFact label={t('clients.phone')} value={client.phone && <span className="tabular-nums">{client.phone}</span>} />
+        <InfoFact label={t('clients.homePhone')} value={client.homePhone} />
+        <InfoFact wide label={t('clients.email')} value={client.email} />
+        <InfoFact wide label={t('clients.address')} value={client.address} />
+        <InfoFact label={t('clients.province')} value={client.province} />
+      </FactGroup>
+      <FactGroup title={t('clients.infoPersonal')}>
+        {/* Decided 03/12/2026: the client file's "Mã Khách Hàng" */}
+        <InfoFact label={t('clients.successCode')} value={client.successCode && <span className="tabular-nums">{client.successCode}</span>} />
+        <InfoFact label={t('clients.tier')} value={client.tier && <TierBadge tier={client.tier} />} />
+        <InfoFact label={t('clients.dobAndBand')} value={showDate(client.dob) ?? client.birthDayMonth} />
+        <InfoFact label={t('clients.gender')} value={client.gender} />
+        <InfoFact label={t('clients.marital')} value={client.maritalStatus} />
+        <InfoFact wide label={t('clients.agents')} value={client.agents.map((agent) => `${agent.name ?? agent.agentCode} (${agent.agentCode})`).join(', ') || null} />
+      </FactGroup>
+      <FactGroup title={t('clients.infoSuccess')}>
+        <InfoFact label={t('clients.policyCount')} value={detail.policies.length > 0 ? t('clients.policyCountValue', { active, total: detail.policies.length }) : null} />
         {(client.activePolicies !== null || client.lapsedPolicies !== null) && (
-          <Fact narrow label={t('clients.successPolicies')} value={t('clients.successPoliciesValue', { active: client.activePolicies ?? 0, lapsed: client.lapsedPolicies ?? 0 })} />
+          <InfoFact label={t('clients.successPolicies')} value={t('clients.successPoliciesValue', { active: client.activePolicies ?? 0, lapsed: client.lapsedPolicies ?? 0 })} />
         )}
-        {ekyc && <Fact narrow label={t('clients.ekyc')} value={ekyc} />}
+        {ekyc && <InfoFact label={t('clients.ekyc')} value={ekyc} />}
+        {client.usesDconnect !== null && <InfoFact label={t('clients.dconnect')} value={[yesNo(client.usesDconnect), client.dconnectLastLoginAt && formatDateTime(client.dconnectLastLoginAt)].filter(Boolean).join(' · ')} />}
         {/* PDP-1: only whether it was updated; the number is never stored */}
-        {client.idUpdated !== null && <Fact narrow label={t('clients.idUpdated')} value={yesNo(client.idUpdated)} />}
-        {client.loyaltyPoints !== null && <Fact narrow label={t('clients.loyalty')} value={client.loyaltyPoints} />}
-        {client.usesDconnect !== null && <Fact narrow label={t('clients.dconnect')} value={[yesNo(client.usesDconnect), client.dconnectLastLoginAt && formatDateTime(client.dconnectLastLoginAt)].filter(Boolean).join(' · ')} />}
-      </dl>
+        {client.idUpdated !== null && <InfoFact label={t('clients.idUpdated')} value={yesNo(client.idUpdated)} />}
+        {client.loyaltyPoints !== null && <InfoFact label={t('clients.loyalty')} value={client.loyaltyPoints} />}
+      </FactGroup>
       {client.careInfo && (
-        <div className="mt-3 border-t border-band pt-3">
-          <p className="text-caption text-ink-meta">{t('clients.careInfo')}</p>
+        <FactGroup title={t('clients.careInfo')}>
           {/* Decided 06/12/2026: like the phone, only the client's own agent reads the care note */}
           {client.careInfo === CONTACT_HIDDEN ? (
-            <p className="mt-1 text-caption text-ink-meta">{t('clients.contactHidden')}</p>
+            <div className="col-span-2 text-ink-meta">{t('clients.contactHidden')}</div>
           ) : (
-            <p className="mt-1 text-link whitespace-pre-line text-ink-body">{client.careInfo}</p>
+            <LongFact label={t('clients.careInfo')} value={client.careInfo} />
           )}
-        </div>
+        </FactGroup>
       )}
-    </section>
+    </DetailPanel>
   )
 }
 
@@ -168,7 +169,8 @@ function Applications({ detail }: { detail: ClientDetail }) {
         fill={false}
         columns={[
           { key: 'applicationNo', title: t('clients.applicationNo'), width: 130, className: 'tabular-nums', render: (_value, application) => application.applicationNo },
-          { key: 'agent', title: t('clients.agent'), width: 240, ellipsis: { showTitle: false }, render: (_value, application) => `${application.agentName ?? application.agentCode} (${application.agentCode})` },
+          // Decided 15/12/2026 (owner): an agent's name whole, on one line
+          { key: 'agent', title: t('clients.agent'), width: fitColumn(detail.applications.map((application) => `${application.agentName ?? application.agentCode} (${application.agentCode})`), { min: 140 }), className: 'whitespace-nowrap', render: (_value, application) => `${application.agentName ?? application.agentCode} (${application.agentCode})` },
           {
             key: 'product',
             title: t('clients.applicationProduct'),
@@ -178,7 +180,8 @@ function Applications({ detail }: { detail: ClientDetail }) {
           },
           { key: 'created', title: t('clients.created'), width: 120, render: (_value, application) => showDate(application.createdDate) },
           { key: 'issued', title: t('clients.issued'), width: 120, render: (_value, application) => showDate(application.issuedDate) ?? '-' },
-          { key: 'status', title: t('clients.applicationStatus'), width: 200, ellipsis: true, render: (_value, application) => <span title={application.status}>{application.status}</span> },
+          // Decided 16/12/2026 (owner, table layout B): issued green, refused or cancelled red, in progress blue
+          { key: 'status', title: t('clients.applicationStatus'), width: 200, ...statusCell<ClientDetail['applications'][number]>((application) => applicationStatus(application.status)) },
           { key: 'ape', title: t('clients.ape'), width: 140, align: 'right', className: 'tabular-nums', render: (_value, application) => formatVnd(application.apeVnd) },
         ]}
       />
@@ -212,6 +215,14 @@ export function ClientDetailPage() {
   // The policy open in the "Hợp đồng" tab, by its number
   const openNo = tab === 'policies' ? url.get('no') : null
   useSelectedTabInView(tab, !!client.data)
+  // A comment notice links to `?tab=comments` (decided 15/12/2026): open the main tab, where the
+  // comments sit (10/12/2026), and bring them into view (after the tab bar's own scroll, as on the lead page)
+  // Decided 16/12/2026 (owner, client list layout A): a list row's "Ghi chú / liên hệ" links to
+  // `?tab=notes`, the notes beside the comments
+  const jumpTo = url.get('tab') === 'comments' ? 'client-comments' : url.get('tab') === 'notes' ? 'client-notes' : null
+  useEffect(() => {
+    if (jumpTo && client.data) document.getElementById(jumpTo)?.scrollIntoView({ block: 'start' })
+  }, [jumpTo, client.data])
 
   if (client.isPending) return <Spinner />
   // An id that is not a uuid (an old link by client code) is a 400: as missing as a 404
@@ -222,6 +233,9 @@ export function ClientDetailPage() {
   const policyOpen = detail.canEdit && (policyKey === 'new' || !!editedPolicy)
   const openPolicy = openNo ? detail.policies.find((policy) => policy.policyNo === openNo) : undefined
   const editPolicy = (policy: ClientPolicy) => (detail.canEdit ? () => url.set({ policy: policy.policyNo }, { push: true }) : undefined)
+  // A phone that is shown whole can be called
+  const canCall = !!detail.client.phone && !detail.client.phone.includes('*')
+  const agentLine = detail.client.agents.map((agent) => `${agent.name ?? agent.agentCode} (${agent.agentCode})`).join(', ')
 
   return (
     <Container className="min-h-0 flex-1 overflow-y-auto pb-8">
@@ -229,17 +243,55 @@ export function ClientDetailPage() {
         <ArrowLeft size={14} aria-hidden />
         {t('clients.back')}
       </Link>
-      {/* Decided 29/11/2026: the tier on the name's line, and a check when the basic facts are all there */}
-      <header className="mt-2 mb-4 flex flex-wrap items-center gap-2">
-        <h1 className="text-page-title text-ink">{detail.client.name}</h1>
-        {hasBasicFacts(detail.client) && <VerifiedMark />}
-        {detail.client.tier && <TierBadge tier={detail.client.tier} />}
-        {runsGa(me) && (
-          <span className="ml-auto">
-            <ClientRemoval clientId={detail.client.id} name={detail.client.name} />
+      {/* Decided 29/11/2026: the tier on the name's line, and a check when the basic facts are all there.
+          Decided 16/12/2026 (owner, client page layout A): who the client is and what to do, then their
+          state in tiles, as on the lead page */}
+      <header className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="flex flex-wrap items-center gap-2 text-page-title text-ink">
+            {detail.client.name}
+            {hasBasicFacts(detail.client) && <VerifiedMark />}
+            {detail.client.tier && <TierBadge tier={detail.client.tier} />}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1 text-caption text-ink-meta">
+            {detail.client.successCode && <span className="tabular-nums">{t('clients.codeShort', { code: detail.client.successCode })} ·</span>}
+            <PhoneLine phone={detail.client.phone} name={detail.client.name} label={false} />
+            {agentLine && <span>· {agentLine}</span>}
+          </div>
+        </div>
+        {(canCall || detail.canEdit || runsGa(me)) && (
+          <span className="flex flex-wrap items-center gap-2">
+            {/* Decided 16/12/2026 (owner): call the client from the phone this browser runs on */}
+            {canCall && (
+              <LinkButton href={`tel:${detail.client.phone}`}>
+                <Phone aria-hidden className="size-4" />
+                {t('leads.call')}
+              </LinkButton>
+            )}
+            {detail.canEdit && (
+              <>
+                <Button variant="secondary" onClick={() => url.set({ edit: 1 }, { push: true })}>
+                  <Pencil aria-hidden className="size-4" />
+                  {t('clients.edit')}
+                </Button>
+                <Button variant="secondary" onClick={() => url.set({ policy: 'new' }, { push: true })}>
+                  <Plus aria-hidden className="size-4" />
+                  {t('clients.addPolicy')}
+                </Button>
+              </>
+            )}
+            {runsGa(me) && <ClientRemoval clientId={detail.client.id} name={detail.client.name} />}
           </span>
         )}
       </header>
+      <div className="mt-3 mb-4">
+        <ClientStatusTiles
+          detail={detail}
+          onPolicies={() => url.set({ tab: 'policies', no: null }, { push: true })}
+          onPolicy={(no) => url.set({ tab: 'policies', no }, { push: true })}
+          onCare={() => url.set({ tab: 'care', no: null }, { push: true })}
+        />
+      </div>
       {/* Section 16: "Lead nguồn" only when the client came from a lead (LEAD-34) */}
       <TabBar
         label={detail.client.name}
@@ -265,7 +317,6 @@ export function ClientDetailPage() {
             </div>
             <div className="min-w-0 space-y-6">
               <SignalsCard detail={detail} />
-              <NotesCard detail={detail} />
             </div>
           </div>
         </div>
@@ -315,13 +366,21 @@ export function ClientDetailPage() {
         <FamilyTab detail={detail} />
       ) : (
         // Decided 26/11/2026: the client in short, then their programmes. Decided 10/12/2026 (owner):
-        // the comments sit here, under the client's details, not on the care tab
-        <div className="space-y-6">
+        // the comments sit here, not on the care tab. Decided 16/12/2026 (owner, client page layout A):
+        // the details on the left, the comments and the notes beside them, the products below
+        <div className="@container space-y-6">
           {!detail.canEdit && <Notice>{t('clients.readOnly')}</Notice>}
-          <ClientInfo detail={detail} onEdit={() => url.set({ edit: 1 }, { push: true })} />
+          <div className="grid gap-6 @3xl:grid-cols-2">
+            <div className="min-w-0">
+              <ClientInfo detail={detail} />
+            </div>
+            <div className="min-w-0 space-y-6">
+              <CommentsCard detail={detail} />
+              <NotesCard detail={detail} />
+            </div>
+          </div>
           <ClientProgrammes detail={detail} onOpenPolicy={(policyNo) => url.set({ tab: 'policies', no: policyNo }, { push: true })} />
           <CoverageCard detail={detail} />
-          <CommentsCard detail={detail} />
         </div>
       )}
       <Dialog size="xl" title={t('clients.editTitle', { name: detail.client.name })} open={editing && detail.canEdit} onClose={() => url.set({ edit: null })}>

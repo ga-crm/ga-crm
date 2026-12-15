@@ -4,7 +4,10 @@ import { ApiException, ErrorCode } from '../../../common/errors.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
-import { NotificationsService } from '../../notifications/notifications.api.js';
+import {
+  NotificationsService,
+  TeamActivityService,
+} from '../../notifications/notifications.api.js';
 import type { NotificationInput } from '../../notifications/notifications.api.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
@@ -20,6 +23,7 @@ export class LeadCommentsService {
     private readonly leadAccess: LeadAccess,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /** CMT-5: up to 8 people who see the lead, for the @ picker. */
@@ -124,6 +128,22 @@ export class LeadCommentsService {
           notice('LEAD_COMMENT'),
           { except: [actor.id, ...mentions], db },
         );
+      // Decided 15/12/2026: the director, Admin and the author's manager, unless already told
+      const assignee = lead.assignedAgentCode
+        ? (
+            await this.notifications.usersByAgent(
+              scope,
+              [lead.assignedAgentCode],
+              db,
+            )
+          ).get(lead.assignedAgentCode)
+        : undefined;
+      await this.team.commented(
+        actor,
+        { leadId: lead.id },
+        [...mentions, ...(assignee ? [assignee] : [])],
+        db,
+      );
       return { id: comment.id };
     });
   }

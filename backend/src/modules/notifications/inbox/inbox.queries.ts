@@ -96,6 +96,8 @@ export async function subjectNames(
   await look('leads', 'leadId', 'id', 'full_name', ids('leadId'), 'uuid');
   await look('tasks', 'taskId', 'id', 'title', ids('taskId'), 'uuid');
   await look('users', 'userId', 'id', 'name', ids('userId'), 'uuid');
+  // Decided 15/12/2026: who wrote the comment a TEAM_COMMENT is about
+  await look('users', 'authorId', 'id', 'name', ids('authorId'), 'uuid');
   // A chat notice names its group; a one-to-one one names the other person (userId)
   await look(
     'conversations',

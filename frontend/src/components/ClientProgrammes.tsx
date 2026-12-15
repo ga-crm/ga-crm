@@ -10,7 +10,8 @@ import type { ClientDetail } from '../lib/types'
 import { columnsWidth, fitTitles } from '../lib/columnTitles'
 import { DataTable } from './DataTable'
 import type { DataColumns } from './DataTable'
-import { ProductName, ProductStatus, SumAssured } from './ProductCells'
+import { ProductName, SumAssured } from './ProductCells'
+import { productStatusCell } from '../lib/statusCell'
 import { LinkButton, NotSet, TruncatedText } from './ui'
 
 const MONEY = 'whitespace-nowrap tabular-nums'
@@ -56,7 +57,7 @@ export function ClientProgrammes({ detail, onOpenPolicy }: { detail: ClientDetai
     { key: 'premium', title: t('productLines.col.premium'), width: 150, align: 'right', className: MONEY, render: (_value, row) => (row.premiumVnd === null ? '-' : formatVnd(row.premiumVnd)) },
     ...(annual ? [{ key: 'annualPremium', title: t('clients.annualPremium'), width: 130, align: 'right' as const, className: MONEY, render: (_value: unknown, row: ProgrammeRow) => (row.annualPremiumVnd === null ? '-' : formatVnd(row.annualPremiumVnd)) }] : []),
     // Wide enough for "Đã chấm dứt hiệu lực BH" with its icon
-    { key: 'status', title: t('clients.productStatus'), width: 230, render: (_value, row) => <ProductStatus status={row.status} active={row.active} /> },
+    { key: 'status', title: t('clients.productStatus'), width: 230, ...productStatusCell<ProgrammeRow>((row) => row) },
     { key: 'group', title: t('clients.productGroup'), width: 210, className: 'whitespace-nowrap', render: (_value, row) => (row.group ? groupLabel(row.group) : '-') },
     { key: 'start', title: t('clients.programmeStart'), width: 128, className: 'tabular-nums', render: (_value, row) => showDate(row.startDate) ?? '-' },
   ])

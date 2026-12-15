@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
@@ -22,6 +23,7 @@ import { toast } from '../lib/toast'
 import type { CodeChangeCounts, CodeChangeImpact, User, UserStatus } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 // Spec section 20 codes that belong to one field of the user forms
 const USER_FIELD_ERRORS = { email_taken: 'email', agent_code_taken: 'agentCode', agent_code_required: 'agentCode', manager_not_found: 'managerCode', manager_rank_too_low: 'managerCode' } as const
@@ -600,7 +602,8 @@ export function UsersPage() {
                     </span>
                   ),
                 },
-                { key: 'status', title: t('users.status'), width: 140, render: (_value, user) => statusBadge(user.status) },
+                // Decided 16/12/2026 (owner, table layout B): the usual state stays white; only what differs is filled
+                { key: 'status', title: t('users.status'), width: 168, ...statusCell<User>((user) => (user.status === 'ACTIVE' ? { tone: 'ok', label: tDynamic(`status.${user.status}`, user.status), icon: CircleCheck } : badgeStatus(user.status === 'DISABLED' ? 'danger' : 'warning', tDynamic(`status.${user.status}`, user.status)))) },
                 { key: 'lastLogin', title: t('users.lastLogin'), width: 190, className: 'whitespace-nowrap text-ink-meta', render: (_value, user) => formatDateTime(user.lastLoginAt) },
                 { key: 'actions', title: t('common.actions'), width: 160, fixed: 'right', render: (_value, user) => actions(user) },
               ]}

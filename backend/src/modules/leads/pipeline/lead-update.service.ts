@@ -274,16 +274,6 @@ export class LeadUpdateService {
       );
     const nextCare = dto.careStatus ?? impliedCare;
     if (nextCare !== undefined) change('careStatus', nextCare);
-    // Decided 10/12/2026 (owner): a reason from the list the GA director and Admin keep
-    if (dto.lostReason)
-      await this.leadOptions.assertUsable(
-        scope,
-        'lost_reason',
-        dto.lostReason,
-        lead.lostReason,
-        db,
-      );
-    if (dto.lostReason !== undefined) change('lostReason', dto.lostReason);
     return { interestBefore, careBefore };
   }
 
@@ -308,11 +298,7 @@ export class LeadUpdateService {
     // LEAD-11: checked on the final values, so numbers can arrive with the status or before it
     if (lead.careStatus === 'WON' && !lead.applicationNo && !lead.policyNo)
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.WonNeedsNumbers);
-    if (lead.careStatus === 'DROPPED' && !lead.lostReason)
-      throw new ApiException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.LostReasonRequired,
-      );
+    // Decided 15/12/2026 (owner): Chốt xịt no longer asks for a reason (LEAD-11 changed)
   }
 
   /** LEAD-13 first contact, then the stage (LEAD-19, OPT-7). */

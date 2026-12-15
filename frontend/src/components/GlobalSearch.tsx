@@ -50,7 +50,14 @@ function Marked({ text: raw, query }: { text: string; query: string }) {
  * finds (CUS-8, LEAD scope); a number only finds a customer whose phone they may see (rule 3).
  * Ctrl / ⌘ + K opens it anywhere. Decided 03/12/2026: it also lists the quick adds (`QUICK_ACTIONS`).
  */
-export function GlobalSearch({ me }: { me: Me }) {
+export function GlobalSearch({
+  me,
+  fluid = false,
+}: {
+  me: Me
+  /** Layout A (decided 16/12/2026, owner): the box takes the room the header has left, up to 320 px. */
+  fluid?: boolean
+}) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
@@ -109,11 +116,13 @@ export function GlobalSearch({ me }: { me: Me }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t('search.open')}
-        className="flex h-9 w-9 flex-none cursor-pointer items-center justify-center gap-2 rounded-md border border-ink/15 bg-canvas text-caption text-ink/40 transition-colors duration-200 ease-out hover:border-primary/70 motion-reduce:transition-none sm:w-48 sm:justify-start sm:px-3 lg:w-64 xl:w-80"
+        className={`flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md border border-ink/15 bg-canvas text-caption text-ink/40 transition-colors duration-200 ease-out hover:border-primary/70 motion-reduce:transition-none sm:justify-start sm:px-3 ${
+          fluid ? 'w-9 min-w-9 flex-none sm:w-auto sm:flex-1 sm:max-w-80' : 'w-9 flex-none sm:w-40 xl:w-56 2xl:w-80'
+        }`}
       >
         <Search aria-hidden size={16} className="flex-none text-ink/45" />
         <span className="hidden min-w-0 flex-1 truncate text-left sm:inline">{t('search.placeholder')}</span>
-        <kbd className="hidden flex-none rounded-sm border border-band bg-chrome px-1.5 font-sans text-[12px] text-ink-meta sm:inline">{t('search.shortcut')}</kbd>
+        <kbd className={`hidden flex-none rounded-sm border border-band bg-chrome px-1.5 font-sans text-[12px] text-ink-meta ${fluid ? 'xl:inline' : 'sm:inline'}`}>{t('search.shortcut')}</kbd>
       </button>
 
       <Dialog

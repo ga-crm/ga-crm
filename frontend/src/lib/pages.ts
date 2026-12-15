@@ -44,6 +44,7 @@ export const pages = {
   calendar: () => import('../pages/CalendarPage').then((module) => module.CalendarPage),
   reports: () => import('../pages/ReportsPage').then((module) => module.ReportsPage),
   leadImport: () => import('../pages/LeadImportPage').then((module) => module.LeadImportPage),
+  leadReport: () => import('../pages/LeadReportPage').then((module) => module.LeadReportPage),
   agents: () => import('../pages/AgentsPage').then((module) => module.AgentsPage),
   clientImport: () => import('../pages/ImportNewPage').then((module) => module.ClientImportPage),
   productCodes: () => import('../pages/ProductCodesPage').then((module) => module.ProductCodesPage),

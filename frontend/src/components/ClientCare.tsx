@@ -13,6 +13,7 @@ import { addDays } from '../lib/calendarGrid'
 import { vietnamToday } from '../lib/reportPeriods'
 import { useUrlState } from '../lib/useUrlState'
 import { CommentThread } from './CommentThread'
+import { DetailPanel } from './DetailParts'
 import { NoteComposer } from './NoteComposer'
 import { TaskForm } from './Tasks'
 import { DataTable } from './DataTable'
@@ -126,17 +127,21 @@ export function SignalsCard({ detail }: { detail: ClientDetail }) {
 export function CommentsCard({ detail }: { detail: ClientDetail }) {
   const queryClient = useQueryClient()
   return (
-    <Panel className="p-5">
-      <h2 className="text-subhead text-ink">{t('clients.comments')}</h2>
-      <p className="mt-1 text-caption text-ink-meta">{t('clients.commentsHelp')}</p>
-      <CommentThread
-        comments={detail.comments}
-        userNames={detail.userNames}
-        path={`/clients/${detail.client.id}`}
-        sentDetail={t('toast.clientCommentSentDetail')}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: keys.clients })}
-      />
-    </Panel>
+    // Decided 16/12/2026 (owner, client page layout A): titled above its frame, as on the lead page
+    <div id="client-comments" className="scroll-mt-4">
+      <DetailPanel title={`${t('clients.comments')} (${detail.comments.length})`}>
+        <div className="p-4 sm:p-5">
+          <p className="text-caption text-ink-meta">{t('clients.commentsHelp')}</p>
+          <CommentThread
+            comments={detail.comments}
+            userNames={detail.userNames}
+            path={`/clients/${detail.client.id}`}
+            sentDetail={t('toast.clientCommentSentDetail')}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: keys.clients })}
+          />
+        </div>
+      </DetailPanel>
+    </div>
   )
 }
 
@@ -145,31 +150,34 @@ export function NotesCard({ detail }: { detail: ClientDetail }) {
   const queryClient = useQueryClient()
   const clientId = detail.client.id
   return (
-    <Panel className="p-5">
-      <h2 className="text-subhead text-ink">{t('clients.notes')}</h2>
-      {detail.canEdit ? <NoteComposer path={`/clients/${clientId}`} onSaved={() => queryClient.invalidateQueries({ queryKey: keys.clients })} /> : <p className="mt-2 text-caption text-ink-meta">{t('clients.notesReadOnly')}</p>}
-      {detail.notes.length === 0 ? (
-        <p className="mt-3 text-caption text-ink-meta">{t('clients.noNotes')}</p>
-      ) : (
-        <ol className="mt-4 max-h-96 space-y-2 overflow-y-auto">
-          {detail.notes.map((item) => (
-            <li key={item.id} className="border-b border-band pb-2 text-caption">
-              <p className="flex flex-wrap items-center gap-2 text-ink-meta">
-                {item.type !== 'NOTE' && <Badge tone="info">{tDynamic(`interaction.${item.type}`, item.type)}</Badge>}
-                <span>
-                  {formatDateTime(item.occurredAt)} ·{' '}
-                  {t('leads.by', {
-                    name: detail.userNames[item.createdBy] ?? '-',
-                  })}
-                </span>
-              </p>
-              {item.outcome && <p className="mt-1 font-medium text-ink-body">{item.outcome}</p>}
-              <p className="mt-1 whitespace-pre-wrap text-ink-body">{item.note}</p>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Panel>
+    <div id="client-notes" className="scroll-mt-4">
+      <DetailPanel title={t('clients.notes')}>
+        <div className="p-4 sm:p-5">
+          {detail.canEdit ? <NoteComposer path={`/clients/${clientId}`} onSaved={() => queryClient.invalidateQueries({ queryKey: keys.clients })} /> : <p className="text-caption text-ink-meta">{t('clients.notesReadOnly')}</p>}
+          {detail.notes.length === 0 ? (
+            <p className="mt-3 text-caption text-ink-meta">{t('clients.noNotes')}</p>
+          ) : (
+            <ol className="mt-4 max-h-96 space-y-2 overflow-y-auto">
+              {detail.notes.map((item) => (
+                <li key={item.id} className="border-b border-band pb-2 text-caption">
+                  <p className="flex flex-wrap items-center gap-2 text-ink-meta">
+                    {item.type !== 'NOTE' && <Badge tone="info">{tDynamic(`interaction.${item.type}`, item.type)}</Badge>}
+                    <span>
+                      {formatDateTime(item.occurredAt)} ·{' '}
+                      {t('leads.by', {
+                        name: detail.userNames[item.createdBy] ?? '-',
+                      })}
+                    </span>
+                  </p>
+                  {item.outcome && <p className="mt-1 font-medium text-ink-body">{item.outcome}</p>}
+                  <p className="mt-1 whitespace-pre-wrap text-ink-body">{item.note}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </DetailPanel>
+    </div>
   )
 }
 

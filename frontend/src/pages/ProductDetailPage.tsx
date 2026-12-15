@@ -12,6 +12,7 @@ import { entryAgeLabel } from '../lib/products'
 import { queries } from '../lib/queries'
 import type { ProductPolicy, ProductView } from '../lib/types'
 import { NotFoundPage } from './ForbiddenPage'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 /** The API returns at most this many policies (TENANT-5). */
 const MAX_POLICIES = 200
@@ -87,7 +88,7 @@ function ProductPolicies({ policies }: { policies: ProductPolicy[] }) {
                 key: 'status',
                 title: t('products.policyStatus'),
                 width: 150,
-                render: (_value, policy) => (policy.status ? <Badge tone={policy.active ? 'success' : 'warning'}>{policy.status}</Badge> : <Badge tone="muted">{t('products.noStatus')}</Badge>),
+                ...statusCell<ProductPolicy>((policy) => (policy.status ? badgeStatus(policy.active ? 'success' : 'warning', policy.status) : badgeStatus('muted', t('products.noStatus')))),
               },
               { key: 'people', title: t('products.people'), width: 220, render: (_value, policy) => <People people={policy.people} /> },
               // One line per insured person carrying this product

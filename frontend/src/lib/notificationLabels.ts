@@ -1,6 +1,9 @@
 import { t, tDynamic } from '../i18n'
 import type { NotificationItem } from './types'
 
+/** Decided 15/12/2026 (owner): events nobody can turn off; the settings page shows them ticked and locked. */
+export const ALWAYS_ON: readonly string[] = ['TEAM_COMMENT']
+
 /** NTF-2: every event this build sends, in the order the settings page lists them. */
 export const NOTIFICATION_TYPES = [
   'LEAD_ASSIGNED',
@@ -20,6 +23,7 @@ export const NOTIFICATION_TYPES = [
   'TEAM_CONTACT',
   'TEAM_LEAD',
   'TEAM_CLIENT',
+  'TEAM_COMMENT',
   'PRODUCT_CODES_PENDING',
   'IMPORT_REVIEW',
   'INVITE_ACCEPTED',
@@ -78,6 +82,9 @@ export function notificationText(item: NotificationItem): string {
       return t('notification.teamLeadStage', { name, count, stage: tDynamic(`stage.${item.data.stage}`, String(item.data.stage)) })
     case 'TEAM_CLIENT':
       return t(item.data.kind === 'POLICY_NEW' ? 'notification.teamPolicyNew' : 'notification.teamClientNew', { name, count })
+    // Decided 15/12/2026: an agent's comment, for the GA director, Admin and the agent's manager
+    case 'TEAM_COMMENT':
+      return t(item.data.clientId ? 'notification.teamCommentClient' : 'notification.teamCommentLead', { author: item.author ?? t('notification.unknown'), name })
     // Decided 09/12/2026: codes a client file named that wait for the GA director or Admin
     case 'PRODUCT_CODES_PENDING':
       return t('notification.productCodesPending', { count })

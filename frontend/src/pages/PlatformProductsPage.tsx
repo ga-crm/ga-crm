@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileUp, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Alert, Badge, Button, Card, ClearFilters, ConfirmDialog, Dialog, EmptyState, FilterBand, FilterField, PageHeader, Pagination, RowMenu, SearchInput, Select, Spinner } from '../components/ui'
+import { Alert, Button, Card, ClearFilters, ConfirmDialog, Dialog, EmptyState, FilterBand, FilterField, PageHeader, Pagination, RowMenu, SearchInput, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { ProductFileForm } from '../components/ProductFileImport'
 import { ProductForm } from '../components/ProductForms'
@@ -13,6 +13,7 @@ import { toast } from '../lib/toast'
 import type { Product } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 const STATUSES = ['shown', 'hidden'] as const
 
@@ -104,13 +105,13 @@ export function PlatformProductsPage() {
                 { key: 'name', title: t('products.name'), width: 240, ellipsis: true, className: 'font-medium text-ink', render: (_value, product) => <span title={product.productName}>{product.productName}</span> },
                 { key: 'code', title: t('products.code'), width: 210, ellipsis: true, className: 'tabular-nums', render: (_value, product) => <span title={product.productCode}>{product.productCode}</span> },
                 { key: 'type', title: t('products.type'), width: 190, ellipsis: true, render: (_value, product) => <span title={product.productType ?? undefined}>{product.productType ?? '-'}</span> },
-                { key: 'role', title: t('products.role'), width: 96, render: (_value, product) => product.productRole },
+                { key: 'role', title: t('products.role'), width: 96, ...statusCell<Product>((product) => ({ tone: product.productRole === 'Chính' ? 'blue' : 'gray', label: product.productRole, icon: null })) },
                 { key: 'category', title: t('products.category'), width: 150, ellipsis: true, render: (_value, product) => <span title={product.category ?? undefined}>{product.category ?? '-'}</span> },
                 {
                   key: 'status',
                   title: t('platformProducts.status'),
                   width: 132,
-                  render: (_value, product) => (product.active ? <Badge tone="success">{t('platformProducts.shown')}</Badge> : <Badge tone="muted">{t('platformProducts.hiddenStatus')}</Badge>),
+                  ...statusCell<Product>((product) => (product.active ? badgeStatus('success', t('platformProducts.shown')) : badgeStatus('muted', t('platformProducts.hiddenStatus')))),
                 },
                 {
                   key: 'actions',

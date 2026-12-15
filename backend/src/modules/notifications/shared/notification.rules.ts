@@ -24,6 +24,8 @@ export const NOTIFICATION_TYPES = [
   'TEAM_CONTACT',
   'TEAM_LEAD',
   'TEAM_CLIENT',
+  /** Decided 15/12/2026: an agent's comment on a lead or client, for the director, Admin and their manager */
+  'TEAM_COMMENT',
   /** Decided 10/12/2026: a client file named product codes the catalogue lacks; one per import */
   'PRODUCT_CODES_PENDING',
   /** Decided 11/12/2026: a file sent for review, and its approval, refusal or deletion */
@@ -49,10 +51,16 @@ export type NotificationPrefs = Partial<
   Record<NotificationType, { inApp?: boolean }>
 >;
 
+/**
+ * Decided 15/12/2026 (owner): events nobody can turn off, because the GA director, Admin and the
+ * agent's manager must see them ("bắt buộc hiển thị").
+ */
+export const ALWAYS_ON: readonly NotificationType[] = ['TEAM_COMMENT'];
+
 export const wantsInApp = (
   prefs: NotificationPrefs | undefined,
   type: NotificationType,
-): boolean => prefs?.[type]?.inApp !== false;
+): boolean => ALWAYS_ON.includes(type) || prefs?.[type]?.inApp !== false;
 
 /** Section 18.7: notifications are kept 180 days, then the nightly clean-up deletes them. */
 export const RETENTION_DAYS = 180;

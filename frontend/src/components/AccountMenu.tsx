@@ -1,12 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, LogOut, Settings } from 'lucide-react'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { t, tDynamic } from '../i18n'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { setSessionUser } from '../lib/queryClient'
 import { toast } from '../lib/toast'
 import type { Me } from '../lib/types'
+import { RoleTag } from './RoleTag'
 import { SidePanel } from './SidePanel'
 import { initials } from '../lib/initials'
 
@@ -44,9 +46,21 @@ export function AccountMenu({ me }: { me: Me }) {
       {initials(me.user.name)}
     </span>
   )
-  const facts = [
+  const roleNames = me.roles.map((role) => tDynamic(`role.${role}`, role)).join(', ')
+  const facts: { label: string; value: string; show?: ReactNode }[] = [
     { label: t('invite.ga'), value: me.tenant?.name ?? t('home.platform') },
-    { label: t('home.roles'), value: me.roles.map((role) => tDynamic(`role.${role}`, role)).join(', ') },
+    // Decided 16/12/2026 (owner): each role as a tag in its colour
+    {
+      label: t('home.roles'),
+      value: roleNames,
+      show: (
+        <span className="flex flex-wrap justify-end gap-1">
+          {me.roles.map((role) => (
+            <RoleTag key={role} role={role} />
+          ))}
+        </span>
+      ),
+    },
     ...(me.user.agentCode ? [{ label: t('home.agentCode'), value: me.user.agentCode }] : []),
     { label: t('home.reach'), value: tDynamic(`reach.${me.reach}`, me.reach) },
   ]
@@ -63,7 +77,7 @@ export function AccountMenu({ me }: { me: Me }) {
           className="group flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-nav text-ink-nav hover:text-ink"
         >
           {avatar('sm')}
-          <span className="hidden max-w-48 truncate sm:inline">{me.user.name}</span>
+          <span className="hidden max-w-48 truncate 2xl:inline">{me.user.name}</span>
           <ChevronDown aria-hidden size={16} className="shrink-0 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
         </button>
       }
@@ -91,7 +105,7 @@ export function AccountMenu({ me }: { me: Me }) {
           <div key={fact.label} className="flex justify-between gap-4 py-3">
             <dt className="flex-none text-ink-meta">{fact.label}</dt>
             <dd className="min-w-0 truncate text-right text-ink-body" title={fact.value}>
-              {fact.value}
+              {fact.show ?? fact.value}
             </dd>
           </div>
         ))}

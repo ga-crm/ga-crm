@@ -49,3 +49,42 @@ export const IsBirthDate = (options?: ValidationOptions) =>
     (value) => isCalendarDate(value) && value <= todayInVietnam(),
     options,
   );
+
+/**
+ * Decided 15/12/2026 (owner): a date filter over what already happened (leads received, activities
+ * done) is a real day not later than today in Vietnam.
+ */
+export const IsNotFutureDate = (options?: ValidationOptions) =>
+  dateDecorator(
+    'isNotFutureDate',
+    (value) => isCalendarDate(value) && value <= todayInVietnam(),
+    options,
+  );
+
+/**
+ * Decided 15/12/2026 (owner): the end of a date range is not before its start, the other field
+ * named here. Either may be missing; each is checked as a date by its own decorator.
+ */
+export function IsOnOrAfter(property: string, options?: ValidationOptions) {
+  return (target: object, propertyName: string | symbol) => {
+    registerDecorator({
+      name: 'isOnOrAfter',
+      target: target.constructor,
+      propertyName: propertyName as string,
+      constraints: [property],
+      options,
+      validator: {
+        validate: (value: unknown, args) => {
+          const start = (args?.object as Record<string, unknown> | undefined)?.[property];
+          return (
+            typeof value !== 'string' ||
+            typeof start !== 'string' ||
+            value >= start
+          );
+        },
+        defaultMessage: () =>
+          `${String(propertyName)} must not be before ${property}`,
+      },
+    });
+  };
+}

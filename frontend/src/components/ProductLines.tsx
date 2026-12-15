@@ -16,7 +16,8 @@ import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { DataTable } from './DataTable'
 import type { DataColumns } from './DataTable'
-import { ProductName, ProductStatus, SumAssured } from './ProductCells'
+import { ProductName, SumAssured } from './ProductCells'
+import { productStatusCell } from '../lib/statusCell'
 import { Alert, Card, ClearFilters, EmptyState, FilterBand, FilterField, IconLink, LinkButton, NotSet, Pagination, PhoneLine, SearchInput, Select, Spinner, TruncatedText } from './ui'
 
 /** One product of the list, with its policy and where it stands in the policy's run of rows. */
@@ -101,7 +102,7 @@ export function ProductLines() {
     { key: 'insured', title: t('productLines.col.insured'), width: 200, render: (_value, { line }) => text(line.insuredName) },
     { key: 'sumAssured', title: t('productLines.col.sumAssured'), width: 150, align: 'right', className: 'tabular-nums whitespace-nowrap', render: (_value, { line }) => <SumAssured value={line.sumAssuredVnd} note={line.sumAssuredNote} /> },
     { key: 'premium', title: t('productLines.col.premium'), width: 150, align: 'right', className: 'tabular-nums whitespace-nowrap', render: (_value, { line }) => (line.premiumVnd === null ? <NotSet /> : formatVnd(line.premiumVnd)) },
-    { key: 'status', title: t('productLines.col.status'), width: 230, render: (_value, { line }) => <ProductStatus status={line.status} active={line.active} /> },
+    { key: 'status', title: t('productLines.col.status'), width: 230, ...productStatusCell<LineRow>(({ line }) => line) },
     // Decided 10/12/2026 (owner): the policy on its holder's page, and its edit form for whoever may change the holder (CUS-6)
     {
       key: 'actions',

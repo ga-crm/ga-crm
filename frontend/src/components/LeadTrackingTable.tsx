@@ -1,56 +1,116 @@
 import { DataTable } from './DataTable'
-import type { DataColumns } from './DataTable'
-import { Badge } from './ui'
+import type { DataColumns, PinnedRow, SortOrder } from './DataTable'
+import { Badge, Button, FilterBand, FilterField, Select } from './ui'
+import type { ReactNode } from 'react'
 import { t } from '../i18n'
+import { CELL_FRAME, SORTER_WIDTH, fitColumn, titleWidth } from '../lib/columnWidth'
 import type { LeadTracking, LeadTrackingRow } from '../lib/types'
 
 /** The sheet's own first row: the whole GA. */
 const ALL = 'ALL'
 /** How the URL names the row of unassigned leads, as the list's assignee filter does. */
 export const UNASSIGNED = 'NONE'
-const AGENT_WIDTH = 190
 /** A count column is never narrower than its numbers need. */
 const MIN_COUNT_WIDTH = 72
-/** The header cell's padding (16 px a side) and rule, around its label. */
-const HEADER_FRAME = 40
 
-let canvas: HTMLCanvasElement | undefined
 /**
- * Decided 13/12/2026 (owner): each column is as wide as its label, so the header reads on one line as
- * in the GA's sheet instead of folding into a tall column. Measured in the header's font (500 14px).
+ * Decided 15/12/2026 (owner): a count column is as wide as its title needs, a short title on one line
+ * and a long one on two, so the short numbers do not sit in wide empty cells.
  */
-function labelWidth(label: string): number {
-  canvas ??= document.createElement('canvas')
-  const context = canvas.getContext('2d')
-  if (!context) return label.length * 8
-  context.font = `500 14px ${getComputedStyle(document.body).fontFamily}`
-  return Math.ceil(context.measureText(label).width)
-}
-const widthOf = (label: string) => Math.max(MIN_COUNT_WIDTH, labelWidth(label) + HEADER_FRAME)
+const widthOf = (title: string) => Math.max(MIN_COUNT_WIDTH, titleWidth(title) + CELL_FRAME + SORTER_WIDTH)
 
 type Row = LeadTrackingRow & { key: string }
 
+/** The column the sheet is sorted by, named by its key (`agent`, `total`, `interest:LIFE`...). */
+export interface TrackingSort {
+  key: string | null
+  order: SortOrder
+}
+
+/** A row's value in a column, to sort by: the agent's name, or a count. */
+function valueOf(row: Row, key: string): number | string {
+  if (key === 'agent') return row.key === UNASSIGNED ? '' : (row.name ?? row.agentCode ?? '')
+  const [group, code] = key.split(':')
+  if (code !== undefined) {
+    const counts = group === 'interest' ? row.interests : group === 'care' ? row.careStatuses : row.sources
+    return counts[code] ?? 0
+  }
+  const value = (row as unknown as Record<string, unknown>)[key]
+  return typeof value === 'number' ? value : 0
+}
+
+/**
+ * Decided 15/12/2026 (owner): any column sorts the agents, on the page since it holds every one.
+ * Equal values keep the API's order (most leads first). The totals and the unassigned are pinned below.
+ */
+function sortRows(rows: readonly Row[], sort: TrackingSort): Row[] {
+  const { key, order } = sort
+  if (!key || !order) return [...rows]
+  const sign = order === 'asc' ? 1 : -1
+  return [...rows].sort((a, b) => {
+    const left = valueOf(a, key)
+    const right = valueOf(b, key)
+    return sign * (typeof left === 'string' || typeof right === 'string' ? String(left).localeCompare(String(right), 'vi') : left - right)
+  })
+}
+
+/**
+ * Decided 15/12/2026 (owner): the choices of the sort bar above the sheet, one per column and with
+ * the same keys, grouped as the sheet's headers are.
+ */
+function trackingSortOptions(columns: LeadTracking['columns']): { group: string | null; options: { key: string; label: string }[] }[] {
+  return [
+    {
+      group: null,
+      options: [
+        { key: 'agent', label: t('leads.tracking.agent') },
+        { key: 'total', label: t('leads.tracking.total') },
+        { key: 'newToday', label: t('leads.tracking.newToday') },
+        { key: 'newThisWeek', label: t('leads.tracking.newThisWeek') },
+        { key: 'newThisMonth', label: t('leads.tracking.newThisMonth') },
+        { key: 'contacted', label: t('leads.tracking.contacted') },
+        { key: 'lateContact', label: t('leads.tracking.lateContact') },
+      ],
+    },
+    { group: t('leads.tracking.interests'), options: columns.interests.map((item) => ({ key: `interest:${item.code}`, label: item.label })) },
+    {
+      group: t('leads.tracking.careStatuses'),
+      options: [...columns.careStatuses.map((item) => ({ key: `care:${item.code}`, label: item.label })), { key: 'caringPotential', label: t('leads.tracking.caringPotential') }],
+    },
+    {
+      group: t('leads.tracking.sources'),
+      options: [...columns.sources.map((item) => ({ key: `source:${item.code}`, label: item.label })), { key: 'otherSource', label: t('leads.tracking.otherSource') }],
+    },
+  ]
+}
+
+/** Every column's key, for the table's sorting: the leaves under the groups too. */
+const keysOf = (columns: DataColumns<Row>): string[] => columns.flatMap((column) => ('children' in column && column.children ? keysOf(column.children) : [String(column.key)]))
+
 /** A count, muted when zero, as the sheet's empty cells read. */
 function Count({ value, warn = false, strong = false }: { value: number; warn?: boolean; strong?: boolean }) {
-  return <span className={`tabular-nums ${value === 0 ? 'text-ink-meta' : warn ? 'font-medium text-warning' : strong ? 'font-medium text-ink' : 'text-ink'}`}>{value}</span>
+  // In a filled cell the count takes the cell's colour; the pinned rows keep the amber text
+  return <span className={`tabular-nums ${value === 0 ? 'text-ink-meta' : warn ? 'font-medium text-warning [td.cell-tone_&]:text-inherit' : strong ? 'font-medium text-ink' : 'text-ink'}`}>{value}</span>
 }
 
 /** A column that counts one thing of a row. */
 const count = (key: string, title: string, value: (row: Row) => number, options: { warn?: boolean } = {}) => ({
   key,
-  title: <span className="whitespace-nowrap">{title}</span>,
+  title,
   width: widthOf(title),
   align: 'right' as const,
+  // Decided 16/12/2026 (owner, table layout B): a count that needs someone (late contact) fills red
+  onCell: (row: Row) => ({ className: options.warn && value(row) > 0 ? 'cell-tone cell-tone-red is-strong' : undefined }),
   render: (_value: unknown, row: Row) => <Count value={value(row)} warn={options.warn} strong={row.key === ALL} />,
 })
 
 /** The sheet's columns: the agent, the work done, then the three groups as the GA's catalogue names them. */
-function columnsOf(columns: LeadTracking['columns'], chosenKey: string | null, onChoose: (key: string) => void): DataColumns<Row> {
+function columnsOf(columns: LeadTracking['columns'], agentColumnWidth: number, chosenKey: string | null, onChoose: (key: string) => void): DataColumns<Row> {
   return [
     {
       key: 'agent',
       title: t('leads.tracking.agent'),
-      width: AGENT_WIDTH,
+      width: agentColumnWidth,
       fixed: 'left',
       render: (_value, row) =>
         row.key === ALL ? (
@@ -71,7 +131,7 @@ function columnsOf(columns: LeadTracking['columns'], chosenKey: string | null, o
               <span className={`font-medium ${row.key === chosenKey ? 'text-primary-deep' : 'text-ink'}`}>{t('leads.unassigned')}</span>
             ) : (
               <>
-                <span className={`w-full truncate ${row.key === chosenKey ? 'font-medium text-primary-deep' : 'text-ink'}`} title={row.name ?? row.agentCode ?? ''}>
+                <span className={`w-full whitespace-nowrap ${row.key === chosenKey ? 'font-medium text-primary-deep' : 'text-ink'}`}>
                   {row.name ?? row.agentCode}
                 </span>
                 <span className="flex items-center gap-1.5 text-caption text-ink-meta tabular-nums">
@@ -84,6 +144,9 @@ function columnsOf(columns: LeadTracking['columns'], chosenKey: string | null, o
         ),
     },
     count('total', t('leads.tracking.total'), (row) => row.total),
+    // Decided 15/12/2026 (owner): new today and this week, beside this month
+    count('newToday', t('leads.tracking.newToday'), (row) => row.newToday),
+    count('newThisWeek', t('leads.tracking.newThisWeek'), (row) => row.newThisWeek),
     count('newThisMonth', t('leads.tracking.newThisMonth'), (row) => row.newThisMonth),
     count('contacted', t('leads.tracking.contacted'), (row) => row.contacted),
     count('lateContact', t('leads.tracking.lateContact'), (row) => row.lateContact, { warn: true }),
@@ -112,14 +175,41 @@ function columnsOf(columns: LeadTracking['columns'], chosenKey: string | null, o
 }
 
 /**
- * Decided 13/12/2026 (owner): the lead list's "Theo nhân viên" tab laid out as the GA's "Theo dõi
- * lead theo nhân viên" sheet: the GA's totals first, then the leads nobody holds, then every working
- * agent; the work done, then the leads by interest, care status and source as the GA's catalogue
+ * Decided 13/12/2026 (owner): the "Báo cáo lead" screen (a tab of the lead list until 15/12/2026)
+ * laid out as the GA's "Theo dõi lead theo nhân viên" sheet: every working agent, then the leads nobody holds and the GA's
+ * totals, fixed at the bottom (15/12/2026); the work done, then the leads by interest, care status and source as the GA's catalogue
  * names them. A row other than the totals opens that agent (`onChoose`). Counts only (PDP-3).
  */
-export function LeadTrackingTable({ data, chosenKey, onChoose }: { data: LeadTracking; chosenKey: string | null; onChoose: (key: string) => void }) {
-  const rows: Row[] = [{ ...data.total, key: ALL }, ...data.items.map((item) => ({ ...item, key: item.agentCode ?? UNASSIGNED }))]
-  const columns = columnsOf(data.columns, chosenKey, onChoose)
+export function LeadTrackingTable({
+  data,
+  chosenKey,
+  onChoose,
+  sort,
+  onSort,
+}: {
+  data: LeadTracking
+  chosenKey: string | null
+  onChoose: (key: string) => void
+  sort: TrackingSort
+  onSort: (sort: TrackingSort) => void
+}) {
+  const names = data.items.map((item) => item.name ?? item.agentCode ?? '')
+  // Decided 15/12/2026 (owner): every agent's name whole, on one line
+  const columns = columnsOf(data.columns, fitColumn(names, { min: 190, extra: SORTER_WIDTH }), chosenKey, onChoose)
+  const keys = keysOf(columns)
+  // A key from an old link that is no longer a column sorts nothing
+  const active: TrackingSort = sort.key && keys.includes(sort.key) ? sort : { key: null, order: null }
+  const all = data.items.map((item) => ({ ...item, key: item.agentCode ?? UNASSIGNED }))
+  const unassigned = all.find((row) => row.key === UNASSIGNED)
+  const rows = sortRows(
+    all.filter((row) => row.key !== UNASSIGNED),
+    active,
+  )
+  // Decided 15/12/2026 (owner): the GA's totals and the leads nobody holds close the sheet, fixed at the bottom
+  const pinned: PinnedRow<Row>[] = [
+    ...(unassigned ? [{ row: unassigned, tone: 'attention' as const, onClick: () => onChoose(UNASSIGNED), selected: chosenKey === UNASSIGNED }] : []),
+    { row: { ...data.total, key: ALL }, tone: 'total' },
+  ]
   // The table scrolls sideways from the width its columns need
   const leaves = columns.flatMap((column) => ('children' in column && column.children ? column.children : [column]))
   const minWidth = leaves.reduce((sum, column) => sum + (typeof column.width === 'number' ? column.width : 0), 0)
@@ -128,9 +218,48 @@ export function LeadTrackingTable({ data, chosenKey, onChoose }: { data: LeadTra
       rows={rows}
       rowKey="key"
       minWidth={minWidth}
-      rowClassName={(row) => (row.key === ALL ? '' : `cursor-pointer ${row.key === chosenKey ? 'is-selected' : ''}`)}
-      onRow={(row) => ({ onClick: () => row.key !== ALL && onChoose(row.key) })}
+      pinned={pinned}
+      sort={{ key: active.key ?? '', order: active.order, keys, onChange: (order, key) => onSort({ key: order ? key : null, order }) }}
+      rowClassName={(row) => `cursor-pointer ${row.key === chosenKey ? 'is-selected' : ''}`}
+      onRow={(row) => ({ onClick: () => onChoose(row.key) })}
       columns={columns}
     />
+  )
+}
+
+/**
+ * Decided 15/12/2026 (owner): a sort bar above the sheet, since the arrows in the headers are easy to
+ * miss. It reads and writes the same sort as the headers do.
+ */
+export function TrackingSortBar({ columns, sort, onSort, children }: { columns: LeadTracking['columns'] | undefined; sort: TrackingSort; onSort: (sort: TrackingSort) => void; /** Decided 15/12/2026: the date filter, first in the band */ children?: ReactNode }) {
+  return (
+    <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      {children}
+      <FilterField label={t('leads.tracking.sortBy')} className="sm:w-72 sm:flex-none">
+        <Select value={sort.key ?? ''} onChange={(event) => onSort(event.target.value ? { key: event.target.value, order: sort.order ?? 'desc' } : { key: null, order: null })}>
+          <option value="">{t('leads.tracking.sortDefault')}</option>
+          {(columns ? trackingSortOptions(columns) : []).map(({ group, options }) => {
+            const items = options.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))
+            return group ? (
+              <optgroup key={group} label={group}>
+                {items}
+              </optgroup>
+            ) : (
+              items
+            )
+          })}
+        </Select>
+      </FilterField>
+      {/* Decided 15/12/2026 (owner): no order buttons; a chosen column sorts high to low, its header turns it */}
+      {sort.key && (
+        <Button variant="ghost" className="flex-none whitespace-nowrap" onClick={() => onSort({ key: null, order: null })}>
+          {t('leads.tracking.sortClear')}
+        </Button>
+      )}
+    </FilterBand>
   )
 }

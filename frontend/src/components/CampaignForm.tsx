@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { t, tDynamic } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
@@ -10,7 +10,9 @@ import { toast } from '../lib/toast'
 import { CAMPAIGN_STATUSES, CAMPAIGN_TYPES } from '../lib/types'
 import type { Campaign } from '../lib/types'
 import { optionalDate, optionalText, requiredText } from '../lib/validation'
-import { DialogForm, Field, Input, Select, WIDE_FORM_GRID, Textarea } from './ui'
+import { ChoiceChips, DialogForm, Field, Input, Select, WIDE_FORM_GRID, Textarea } from './ui'
+import { badgeStatus } from '../lib/statusCell'
+import { campaignStatusTone } from '../lib/campaignLabels'
 
 const schema = z
   .object({
@@ -111,14 +113,23 @@ export function CampaignForm({ campaign, onClose, onSaved }: { campaign?: Campai
             ))}
           </Select>
         </Field>
-        <Field label={t('campaigns.status')} htmlFor="campaign-status">
-          <Select id="campaign-status" {...form.register('status')}>
-            {CAMPAIGN_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {tDynamic(`campaignStatus.${status}`, status)}
-              </option>
-            ))}
-          </Select>
+        <Field label={t('campaigns.status')}>
+          {/* Decided 16/12/2026 (owner, form layout B): chips coloured as in the campaign list */}
+          <Controller
+            control={form.control}
+            name="status"
+            render={({ field }) => (
+              <ChoiceChips
+                ref={field.ref}
+                id="campaign-status"
+                label={t('campaigns.status')}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                options={CAMPAIGN_STATUSES.map((status) => ({ value: status, status: badgeStatus(campaignStatusTone(status), tDynamic(`campaignStatus.${status}`, status)) }))}
+              />
+            )}
+          />
         </Field>
         <Field label={t('campaigns.channel')} htmlFor="campaign-channel" error={errors.channel?.message}>
           <Input id="campaign-channel" maxLength={100} placeholder={t('placeholder.channel')} {...form.register('channel')} />

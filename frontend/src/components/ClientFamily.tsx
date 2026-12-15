@@ -15,7 +15,8 @@ import type { ClientDetail, FamilyMember, Relation } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 import { optionalText, phoneField, requiredText } from '../lib/validation'
 import { DataTable } from './DataTable'
-import { Badge, Button, ConfirmDialog, Dialog, DialogBody, DialogFooter, DialogForm, EmptyState, Field, FormError, Input, Notice, PickList, RowMenu, Select, Textarea, TruncatedText, WIDE_FORM_GRID } from './ui'
+import { Button, ConfirmDialog, Dialog, DialogBody, DialogFooter, DialogForm, EmptyState, Field, FormError, Input, Notice, PickList, RowMenu, Select, Textarea, TruncatedText, WIDE_FORM_GRID } from './ui'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 const relationLabel = (relation: Relation | null) => (relation ? tDynamic(`relation.${relation}`, relation) : t('family.unlabelled'))
 
@@ -461,7 +462,7 @@ export function FamilyTab({ detail }: { detail: ClientDetail }) {
               key: 'status',
               title: t('family.status'),
               width: 160,
-              render: (_value, member) => <Badge tone={member.isClient ? 'success' : 'muted'}>{t(member.isClient ? 'family.isClient' : 'family.notClient')}</Badge>,
+              ...statusCell<FamilyMember>((member) => badgeStatus(member.isClient ? 'success' : 'muted', t(member.isClient ? 'family.isClient' : 'family.notClient'))),
             },
             {
               key: 'shared',

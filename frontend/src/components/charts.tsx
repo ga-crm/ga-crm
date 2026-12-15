@@ -99,16 +99,19 @@ export function HorizontalBars({
   series,
   description,
   note,
+  stacked = false,
 }: {
   rows: BarRow[]
   series: string[]
   description: string
   /** An extra tooltip line for a row, such as the value of a pipeline stage. */
   note?: (rowIndex: number) => string | undefined
+  /** The series add up in one bar per row, such as an agent's activities by kind. */
+  stacked?: boolean
 }) {
   const colors = useChartColors()
   const style = themed(colors)
-  const height = Math.max(160, rows.length * (series.length > 1 ? 44 : 32) + 60)
+  const height = Math.max(160, rows.length * (series.length > 1 && !stacked ? 44 : 32) + 60)
   return (
     <Chart options={baseOptions(colors)} height={height} containerProps={{ className: 'w-full' }}>
       <Accessibility description={description} />
@@ -125,7 +128,7 @@ export function HorizontalBars({
           return [`<span style="font-size: 12px">${String(this.key ?? '')}</span>`, ...lines, ...(extra ? [extra] : [])].join('<br/>')
         }}
       />
-      <PlotOptions bar={{ borderRadius: { radius: 4, where: 'end' }, borderWidth: 0, groupPadding: 0.12, pointPadding: 0.08, maxPointWidth: 20 }} />
+      <PlotOptions bar={{ borderRadius: { radius: 4, where: 'end' }, borderWidth: 0, groupPadding: 0.12, pointPadding: 0.08, maxPointWidth: 20, ...(stacked ? { stacking: 'normal' as const } : {}) }} />
       {series.map((name, index) => (
         <BarSeries key={name} name={name} data={rows.map((row) => row.values[index])} />
       ))}

@@ -5,7 +5,7 @@ import type { Actor } from '../../../common/rbac.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { NotificationsService } from '../delivery/notifications.service.js';
 import { NotificationUsersService } from '../shared/notification-users.service.js';
-import { teamNotice } from './team-activity.rules.js';
+import { commentNotice, teamNotice } from './team-activity.rules.js';
 import type { TeamActivity } from './team-activity.rules.js';
 
 /**
@@ -33,6 +33,47 @@ export class TeamActivityService {
   ): Promise<void> {
     if (!actor.tenantId) return;
     const scope = { tenantId: actor.tenantId };
+    await this.notifications.notifyLater(
+      scope,
+      await this.audience(actor, db),
+      teamNotice(activity, actor.id, new Date()),
+      db,
+    );
+  }
+
+  /**
+   * Decided 15/12/2026 (owner): an agent's comment on a lead or a client reaches the GA director,
+   * Admin and the agent's direct manager, one notice per comment that opens it, and nobody can turn
+   * it off (`ALWAYS_ON`). `except` are the people the comment already reached (its assignee or
+   * owners, those mentioned), who hear it once. A comment by the director or Admin, who watch the
+   * agents, tells nobody more.
+   */
+  async commented(
+    actor: Actor,
+    on: { leadId: string } | { clientId: string },
+    except: readonly string[],
+    db: EntityManager,
+  ): Promise<void> {
+    if (!actor.tenantId) return;
+    if (actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin))
+      return;
+    const scope = { tenantId: actor.tenantId };
+    const skip = new Set(except);
+    const told = (await this.audience(actor, db)).filter(
+      (id) => !skip.has(id),
+    );
+    if (told.length === 0) return;
+    await this.notifications.notifyLater(
+      scope,
+      told,
+      commentNotice(on, actor.id),
+      db,
+    );
+  }
+
+  /** The agent's direct manager, the GA director and Admin, each once, never the actor. */
+  private async audience(actor: Actor, db: EntityManager): Promise<string[]> {
+    const scope = { tenantId: actor.tenantId! };
     const manager = actor.agentCode
       ? await this.agents.directManager(scope, actor.agentCode, db)
       : null;
@@ -49,11 +90,6 @@ export class TeamActivityService {
       ...running.map((user) => user.id),
     ]);
     told.delete(actor.id);
-    await this.notifications.notifyLater(
-      scope,
-      [...told],
-      teamNotice(activity, actor.id, new Date()),
-      db,
-    );
+    return [...told];
   }
 }

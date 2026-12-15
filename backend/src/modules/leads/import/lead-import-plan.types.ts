@@ -31,7 +31,6 @@ export interface ParsedLeadRow {
   careStatus?: LeadCareStatus;
   campaignName?: string;
   progressNote?: string;
-  lostReason?: string;
   messageStatus?: string;
   followUp10d?: string;
   followUp15d?: string;

@@ -24,7 +24,7 @@ export class ActivitiesController {
   @ApiOperation({
     summary: 'R2 Hoạt động đại lý',
     description:
-      'Liên hệ CRM và 07_Activities theo ngày Việt Nam, gộp trùng cùng số trong ngày.',
+      'Liên hệ CRM và 07_Activities theo ngày Việt Nam, gộp trùng cùng số trong ngày. Mỗi dòng còn có số hoạt động theo ngày (`day:YYYY-MM-DD`) và số góp ý theo ngày (`commentDay:YYYY-MM-DD`), chỉ những ngày khác 0, cho heatmap (15/12/2026).',
   })
   activities(@CurrentActor() actor: Actor, @Query() query: ReportRangeDto) {
     return this.activitiesReport.activities(actor, query);

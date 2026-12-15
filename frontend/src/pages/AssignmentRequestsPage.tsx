@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { hasRole, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Button, Card, ConfirmDialog, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, PageHeader, PickField, Select, Spinner } from '../components/ui'
+import { Alert, Button, Card, ConfirmDialog, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, PageHeader, PickField, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
@@ -11,6 +11,8 @@ import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { AssignmentRequest, AssignmentStatus } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
+import { StatusText } from '../components/StatusCell'
 
 const STATUSES: AssignmentStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']
 /** How many customer names a row shows before "+N". */
@@ -187,9 +189,11 @@ export function AssignmentRequestsPage() {
                 key: 'status',
                 title: t('assignments.status'),
                 width: 128,
+                // Decided 16/12/2026 (owner, table layout B): the status fills its cell; the note stays under it
+                onCell: statusCell<AssignmentRequest>((request) => badgeStatus(tone(request.status), '')).onCell,
                 render: (_value, request) => (
                   <>
-                    <Badge tone={tone(request.status)}>{tDynamic(`assignments.status.${request.status}`, request.status)}</Badge>
+                    <StatusText status={badgeStatus(tone(request.status), tDynamic(`assignments.status.${request.status}`, request.status))} />
                     {request.note && <span className="mt-1 block truncate text-ink-meta" title={request.note}>{request.note}</span>}
                   </>
                 ),

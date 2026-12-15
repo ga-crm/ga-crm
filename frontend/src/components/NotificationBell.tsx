@@ -6,14 +6,17 @@ import { t } from '../i18n'
 import { notificationAge, notificationText } from '../lib/notificationLabels'
 import { queries } from '../lib/queries'
 import { useNotificationActions } from '../lib/useNotificationOpen'
+import { HEADER_COUNT } from '../lib/workKinds'
+import type { WorkSignals } from '../lib/workSignals'
 import { SidePanel } from './SidePanel'
+import { WorkHoverCard } from './WorkCard'
 import { Button, Spinner } from './ui'
 
 /** The panel is as tall as the window, so it lists more than a dropdown did. */
 const LATEST = 20
 
 /** NTF-1: the bell in the global bar, with the unread count and the latest notifications. */
-export function NotificationBell() {
+export function NotificationBell({ signals }: { /** Decided 16/12/2026 (owner): hovering the count opens its work card. */ signals: WorkSignals }) {
   const [open, setOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const unread = useQuery(queries.notificationsUnread())
@@ -43,9 +46,17 @@ export function NotificationBell() {
         >
           <Bell aria-hidden size={20} />
           {count > 0 && (
-            <span aria-hidden className="absolute top-1.5 right-1 min-w-4.5 rounded-sm bg-primary px-1 text-center text-[11px] leading-4.5 font-medium text-on-primary tabular-nums">
-              {count > 99 ? '99+' : count}
-            </span>
+            <WorkHoverCard
+              kind="notifications"
+              signals={signals}
+              // The count sits high on the icon: the card opens below the header, level with the tiles' cards
+              sideOffset={24}
+              trigger={(show) => (
+                <span aria-hidden onClick={() => show(false)} className={HEADER_COUNT}>
+                  {count > 99 ? '99+' : count}
+                </span>
+              )}
+            />
           )}
         </button>
       }

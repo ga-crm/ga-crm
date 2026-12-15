@@ -3,7 +3,7 @@ import { Eye, Pencil, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CampaignForm } from '../components/CampaignForm'
 import { DataTable } from '../components/DataTable'
-import { Alert, Badge, Button, Card, ClearFilters, Dialog, DialogBody, EmptyState, FilterBand, FilterField, IconButton, IconLink, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
+import { Alert, Button, Card, ClearFilters, Dialog, DialogBody, EmptyState, FilterBand, FilterField, IconButton, IconLink, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
 import { formatVnd, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { campaignStatusTone } from '../lib/campaignLabels'
@@ -14,6 +14,7 @@ import type { CampaignRow } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 /** Start and end, or the seminar's day, as far as they are known. */
 function datesOf(campaign: CampaignRow): string {
@@ -127,7 +128,7 @@ export function CampaignsPage() {
                   key: 'status',
                   title: t('campaigns.status'),
                   width: 140,
-                  render: (_value, campaign) => <Badge tone={campaignStatusTone(campaign.status)}>{tDynamic(`campaignStatus.${campaign.status}`, campaign.status)}</Badge>,
+                  ...statusCell<CampaignRow>((campaign) => badgeStatus(campaignStatusTone(campaign.status), tDynamic(`campaignStatus.${campaign.status}`, campaign.status))),
                 },
                 {
                   key: 'type',

@@ -23,6 +23,11 @@ export function toInboxItem(item: Notification, names: Map<string, string>) {
     type: item.type,
     data: item.data ?? {},
     subject: names.get(subjectKey(item.data)) ?? null,
+    // Decided 15/12/2026: who wrote the comment, beside the lead or client it is on
+    author:
+      typeof item.data?.authorId === 'string'
+        ? (names.get(`authorId:${item.data.authorId}`) ?? null)
+        : null,
     link: item.link,
     read: !!item.readAt,
     createdAt: item.createdAt,
