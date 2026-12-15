@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import type { Actor } from '../../../common/rbac.js';
-import { AccessService, hasClientBook, runsGa } from '../../access/access.api.js';
+import {
+  AccessService,
+  hasClientBook,
+  runsGa,
+} from '../../access/access.api.js';
 import { readsCrm } from '../shared/ai.access.js';
 import {
   becomeReader,
@@ -43,7 +47,8 @@ export class AiDb {
       leadCodes: codes ?? [],
       // Decided 04/12/2026: Admin sees every client as the director does
       clientAll: clients && runsGa(actor),
-      clientCodes: clients && actor.agentCode ? [actor.agentCode] : [],
+      // Decided 15/12/2026: a line manager reads the clients of their line too
+      clientCodes: clients ? await this.access.lineCodes(actor) : [],
     };
   }
 

@@ -47,6 +47,7 @@ export class LeadListService {
     const scope = this.leadAccess.scopeOf(actor);
     const now = new Date();
     const deadline = (await this.deadlines.deadline(scope, db)).ms;
+    const line = await this.leadAccess.lineOf(actor, db);
     const filtered = async () =>
       filterLeads(
         await this.leadAccess.visibleLeads(actor, db, {
@@ -56,7 +57,7 @@ export class LeadListService {
         query,
         now,
         deadline,
-        { allStages: options.allStages },
+        { allStages: options.allStages, line },
       );
     const ordered = (builder: SelectQueryBuilder<Lead>) =>
       orderLeads(builder, query, now, deadline);
@@ -112,13 +113,14 @@ export class LeadListService {
         db,
       );
       const byId = new Map(rows.map((row) => [row.id, row]));
+      const line = await this.leadAccess.lineOf(actor, db);
       return {
         columns: columns.map((column) => ({
           stage: column.stage,
           total: column.total,
           items: column.items.map((lead) => ({
             ...byId.get(lead.id)!,
-            canWork: this.leadAccess.canWork(actor, lead),
+            canWork: this.leadAccess.canWork(actor, lead, line),
           })),
         })),
       };
@@ -182,11 +184,13 @@ export class LeadListService {
               .map((lead) => lead.id),
             db,
           );
+    const line = await this.leadAccess.lineOf(actor, db);
     return items.map((lead) => ({
       id: lead.id,
       fullName: lead.fullName,
-      // PDP-3: masked for whoever cannot work on the lead, a supporter included
-      phone: this.leadAccess.phoneFor(actor, lead),
+      // PDP-3: masked for whoever cannot work on the lead, a supporter included; since 15/12/2026
+      // shown to the line manager of its agent
+      phone: this.leadAccess.phoneFor(actor, lead, line),
       supporting: supported.has(lead.id),
       source: lead.source,
       phoneSource: lead.phoneSource,

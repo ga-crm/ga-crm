@@ -10,7 +10,6 @@ const FC = '00100004';
 const LEAD_PHONE = '0912000444';
 const LEAD_MASKED = '**********';
 const CLIENT_PHONE = '0912000555';
-const CLIENT_MASKED = '**********';
 type Agent = ReturnType<typeof request.agent>;
 
 /**
@@ -77,7 +76,7 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
     await stopApp(app);
   });
 
-  it('PDP-3 (changed 09/12/2026): a lead: its agent and the director see the phone; Admin sees the rest masked; the line manager sees nothing', async () => {
+  it('PDP-3 (changed 15/12/2026): a lead: its agent, their line manager and the director see the phone; Admin sees the rest masked', async () => {
     expect(
       (await fc.get(`${API}/leads/${leadId}`).expect(200)).body.lead.phone,
     ).toBe(LEAD_PHONE);
@@ -115,18 +114,28 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       ).items.map((item) => item.id),
     ).toContain(leadId);
 
-    // The FC's line manager: not in the list, not on the board, not by id
-    await um.get(`${API}/leads/${leadId}`).expect(404);
+    // Decided 15/12/2026: the FC's line manager sees the lead with its number: in the list, on
+    // the board, by id and by its number
+    expect(
+      (await um.get(`${API}/leads/${leadId}`).expect(200)).body.lead.phone,
+    ).toBe(LEAD_PHONE);
     const listed = (await um.get(`${API}/leads`).expect(200)).body.items as {
       id: string;
+      phone: string;
     }[];
-    expect(listed.some((item) => item.id === leadId)).toBe(false);
+    expect(listed.find((item) => item.id === leadId)?.phone).toBe(LEAD_PHONE);
     expect(
       JSON.stringify((await um.get(`${API}/leads/board`).expect(200)).body),
-    ).not.toContain('Khách Riêng Của FC');
+    ).toContain('Khách Riêng Của FC');
+    expect(
+      (
+        (await um.get(`${API}/leads`).query({ q: LEAD_PHONE }).expect(200))
+          .body as { items: { id: string }[] }
+      ).items.map((item) => item.id),
+    ).toContain(leadId);
   });
 
-  it('PDP-3 (changed 09/12/2026): a client: its agent and the director see the phone; Admin sees it masked; the line manager sees nothing', async () => {
+  it('PDP-3 (changed 15/12/2026): a client: its agent, the director, Admin and the line manager see the phone', async () => {
     expect(
       (await fc.get(`${API}/clients/${clientId}`).expect(200)).body.client
         .phone,
@@ -146,33 +155,30 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       ).items.map((item) => item.id),
     ).toContain(clientId);
 
-    const seen = (await admin.get(`${API}/clients/${clientId}`).expect(200))
-      .body;
-    expect(seen.client).toMatchObject({
-      name: 'Khách Hợp Đồng Của FC',
-      phone: CLIENT_MASKED,
-    });
-    expect(JSON.stringify(seen)).not.toContain(CLIENT_PHONE);
-    const all = (
-      await admin.get(`${API}/clients`).query({ agents: 'ALL' }).expect(200)
-    ).body.items as { id: string; phone: string }[];
-    expect(all.find((item) => item.id === clientId)?.phone).toBe(
-      CLIENT_MASKED,
-    );
-    expect(
-      (
-        await admin
-          .get(`${API}/clients`)
-          .query({ agents: 'ALL', q: CLIENT_PHONE })
-          .expect(200)
-      ).body.items,
-    ).toEqual([]);
-
-    await um.get(`${API}/clients/${clientId}`).expect(404);
-    const umList = (
-      await um.get(`${API}/clients`).query({ agents: 'ALL' }).expect(200)
-    ).body.items as { id: string }[];
-    expect(umList.some((item) => item.id === clientId)).toBe(false);
+    // Decided 15/12/2026 (owner): Admin, who sees every client, and the FC's line manager, who
+    // reads the clients of their line, see the client's contact data and find it by its number
+    for (const viewer of [admin, um]) {
+      expect(
+        (await viewer.get(`${API}/clients/${clientId}`).expect(200)).body
+          .client,
+      ).toMatchObject({ name: 'Khách Hợp Đồng Của FC', phone: CLIENT_PHONE });
+      const all = (
+        await viewer.get(`${API}/clients`).query({ agents: 'ALL' }).expect(200)
+      ).body.items as { id: string; phone: string }[];
+      expect(all.find((item) => item.id === clientId)?.phone).toBe(
+        CLIENT_PHONE,
+      );
+      expect(
+        (
+          (
+            await viewer
+              .get(`${API}/clients`)
+              .query({ agents: 'ALL', q: CLIENT_PHONE })
+              .expect(200)
+          ).body as { items: { id: string }[] }
+        ).items.map((item) => item.id),
+      ).toContain(clientId);
+    }
   });
 
   it("PDP-3 (decided 04/12/2026, changed 09/12/2026): email, street address, their history, the bin, the link search and a phone conflict stay with the customer's agent and the director", async () => {
@@ -241,7 +247,8 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
       ).body,
     ).toEqual({ error: 'phone_exists', leadId });
 
-    // Linking a lead: a number finds only the searcher's own clients, or any for the director
+    // Linking a lead: a number finds the clients whose phone the searcher sees: their own, or any
+    // for the director and (15/12/2026) Admin
     const suggested = async (agent: Agent) =>
       (
         (
@@ -251,7 +258,7 @@ describe('Customers stay with whoever looks after them (e2e)', () => {
             .expect(200)
         ).body as { items: { clientId: string }[] }
       ).items.map((item) => item.clientId);
-    expect(await suggested(admin)).not.toContain(clientId);
+    expect(await suggested(admin)).toContain(clientId);
     expect(await suggested(director)).toContain(clientId);
     expect(await suggested(fc)).toContain(clientId);
 

@@ -136,10 +136,10 @@ describe('Tasks (e2e)', () => {
         await um
           .post(`${API}/clients/${CLIENT}/tasks`)
           .send({ title: 'Quản lý', dueAt: noon(TODAY) })
-          // Changed 27/11/2026: a line manager no longer sees the clients of their line
-          .expect(404)
+          // Changed 15/12/2026: a line manager reads the clients of their line but does not work them
+          .expect(403)
       ).body.error,
-    ).toBe('not_found');
+    ).toBe('client_not_yours');
     const mine = await tasksOf(fc);
     expect(mine.find((task) => task.id === ids.signal)).toMatchObject({
       kind: 'client',
@@ -179,18 +179,15 @@ describe('Tasks (e2e)', () => {
       .patch(`${API}/tasks/${leadTask.id}`)
       .send({ dueAt: noon(inDays(-1)) })
       .expect(204);
-    expect(
-      (
-        await um
-          .patch(`${API}/tasks/${leadTask.id}`)
-          .send({ done: true })
-          .expect(404)
-      ).body.error,
-    ).toBe('not_found');
+    // Decided 15/12/2026: the FC's line manager works on the lead's tasks, not on the client's
+    await um
+      .patch(`${API}/tasks/${leadTask.id}`)
+      .send({ dueAt: noon(inDays(-1)) })
+      .expect(204);
     await um
       .patch(`${API}/tasks/${ids.signal}`)
       .send({ done: true })
-      .expect(404);
+      .expect(403);
     ids.cancel = (
       await fc
         .post(`${API}/tasks`)

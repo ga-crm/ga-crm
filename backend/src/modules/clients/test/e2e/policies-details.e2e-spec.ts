@@ -111,7 +111,7 @@ describe('Policy details (e2e)', () => {
     });
   });
 
-  it('reveals the contact address to the agent of the client and the director only, and audits every reveal (PDP-3, changed 09/12/2026; TEN-7)', async () => {
+  it('reveals the contact address to the agent of the client, the director and Admin, and audits every reveal (PDP-3, changed 15/12/2026; TEN-7)', async () => {
     const url = `${API}/clients/${clientId}/policies/${POLICY}/contact-address`;
     expect((await fc.get(url).expect(200)).body).toEqual({
       contactAddress: ADDRESS,
@@ -137,9 +137,18 @@ describe('Policy details (e2e)', () => {
       }),
     ).toBe(2);
 
-    // PDP-3 (03/12/2026): Admin sees the client but not its contact data; another GA does not
-    // see it at all
-    await marketing.get(url).expect(403);
+    // PDP-3 (changed 15/12/2026): Admin sees every client's contact data, audited too; another GA
+    // does not see the client at all
+    expect((await marketing.get(url).expect(200)).body).toEqual({
+      contactAddress: ADDRESS,
+    });
+    expect(
+      await connection.collection('auditEvents').countDocuments({
+        action: 'VIEW_CLIENT',
+        entity: 'policy',
+        entityId: POLICY,
+      }),
+    ).toBe(3);
     await head2.get(url).expect(404);
 
     // A FC does not see a client of another branch

@@ -225,10 +225,10 @@ describe('Client care records and referrals (e2e)', () => {
   });
 
   it('CUS-5, CUS-6, TEN-7: whoever sees the client reads; only its owner, the GA head and Admin (decided 04/12/2026) write', async () => {
-    // The FC's line manager does not see the client (decided 27/11/2026)
-    await um.get(`${API}/clients/${clientId}`).expect(404);
-    await care(um, { kind: 'VISIT' }).expect(404);
-    await referral(um, {}).expect(404);
+    // Decided 15/12/2026: the FC's line manager reads the client and its records, writes none
+    expect((await detail(um)).careRecords).toHaveLength(6);
+    await care(um, { kind: 'VISIT' }).expect(403);
+    await referral(um, {}).expect(403);
     // Someone who sees the client without owning it (a see-only link, as a client sheet's scope
     // gives) reads its records but writes none
     await ownerDb().query(

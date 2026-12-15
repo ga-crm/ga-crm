@@ -21,6 +21,17 @@ import type { Change } from './client.rules.js';
 /** CUS-5: whose clients a person sees: every client of the GA, or those of these agent codes. */
 export type Reach = { all: boolean; codes: string[] };
 
+/**
+ * PDP-3: clients (alias `c`) whose phone holds these digits and is shown to this reach. Since
+ * 15/12/2026 everyone who sees a client's contact has the reach of it: the GA director and Admin
+ * every client, anyone else the clients owned on their line (their own, or their line for a UM or
+ * BM). A number never finds a client whose phone is masked (decided 03/12/2026).
+ */
+export const phoneSeen = (reach: Reach, digits: string): Sql =>
+  reach.all
+    ? sql`c.phone LIKE ${`%${digits}%`}`
+    : sql`(c.phone LIKE ${`%${digits}%`} AND c.owner_agent_codes && ${reach.codes}::text[])`;
+
 /** CUS-5: clients (alias `c`) this reach sees. */
 export const clientsSeen = (reach: Reach): Sql | null =>
   reach.all ? null : sql`c.visible_agent_codes && ${reach.codes}::text[]`;

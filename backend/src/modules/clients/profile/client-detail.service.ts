@@ -101,7 +101,7 @@ export class ClientDetailService {
       return clientDetailView({
         client,
         clientId,
-        contact: this.access.contactOf(actor, client),
+        contact: this.access.contactOf(actor, client, reach),
         policies,
         applications,
         agentNames,

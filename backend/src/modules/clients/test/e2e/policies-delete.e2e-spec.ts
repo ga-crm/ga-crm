@@ -102,10 +102,10 @@ describe('Deleting a hand-entered policy (e2e)', () => {
     await fc.delete(`${API}/clients/${CLIENT}/policies/600000004`).expect(409);
   });
 
-  it('a line manager, who does not see the client, cannot; the GA head and Admin (decided 04/12/2026) can; another GA gets 404 (TEN-7)', async () => {
+  it('a line manager, who only reads the client, cannot; the GA head and Admin (decided 04/12/2026) can; another GA gets 404 (TEN-7)', async () => {
     await addPolicy('600000005');
-    // Decided 27/11/2026: a line manager does not see the customers of their line
-    await um.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(404);
+    // Decided 15/12/2026: a line manager reads the customers of their line but does not change them
+    await um.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(403);
     await head2.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(404);
     expect(await stored('600000005')).toBe(true);
     await head.delete(`${API}/clients/${CLIENT}/policies/600000005`).expect(204);

@@ -9,6 +9,7 @@ import { AgentsService } from '../../agents/agents.api.js';
 import { runsGa } from '../../access/access.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { ClientAccess } from '../shared/client.access.js';
+import type { Reach } from '../shared/client.queries.js';
 import type { ListContractsQueryDto } from './contract.dto.js';
 import {
   contractPage,
@@ -74,7 +75,7 @@ export class ContractListService {
         );
       if (exporting) await exporting.record(db, policies.length);
       const holders = await holdersOf(db, scope, policies);
-      const lookups = this.lookups(actor, query);
+      const lookups = this.lookups(actor, query, reach);
       return {
         items: policies.map((policy) =>
           contractRow(
@@ -90,9 +91,13 @@ export class ContractListService {
     });
   }
 
-  private lookups(actor: Actor, query: ListContractsQueryDto): ContractLookups {
+  private lookups(
+    actor: Actor,
+    query: ListContractsQueryDto,
+    reach: Reach,
+  ): ContractLookups {
     return {
-      contactOf: (client) => this.access.contactOf(actor, client),
+      contactOf: (client) => this.access.contactOf(actor, client, reach),
       shareOf: this.shareOf(actor, query),
       // CUS-6: owners, the director and Admin, as on the client page
       canEdit: (client) =>
@@ -115,7 +120,7 @@ export class ContractListService {
       });
       const policies = await policiesOfHolders(db, scope, reach, query, keys);
       const holders = await holdersOf(db, scope, policies);
-      const lookups = this.lookups(actor, query);
+      const lookups = this.lookups(actor, query, reach);
       const items = keys.map((key) => {
         const owned = policies.filter((policy) => holderKeyOf(policy) === key);
         return contractGroup(key, owned, holders.get(key), lookups);

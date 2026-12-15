@@ -2178,3 +2178,37 @@ Chủ dự án gửi mẫu bảng tính "THEO DÕI LEAD THEO NHÂN VIÊN", duy�
 | Dòng Tổng cộng, Chưa phân công | Có; sau đó mỗi đại lý đang làm việc một dòng, cả người chưa có lead |
 
 Màu nền theo nhóm cột của mẫu (cam, tím, xanh) không làm vì quy tắc giao diện (chỉ màu xanh cho thao tác). 
+
+## 2026-12-15: Quản lý tuyến (UM, BM) thấy lead và khách của tuyến dưới (đổi quyết định 27/11/2026, PDP-3)
+
+Chủ dự án yêu cầu 15/12/2026: "cho Role UM quản lý thấy được data lead của nhân viên nó quản lý", trả lời câu hỏi làm rõ cùng ngày: áp dụng cho cả UM và BM; thấy đầy đủ liên hệ của lead; xem và sửa lead; mở cả khách hàng của tuyến. Thay dòng "Thấy khách" và "Phần 2" của quyết định 27/11/2026 và phần "quản lý tuyến" của PDP-3 (03/12/2026, 09/12/2026).
+
+| Điểm | Trước | Từ 15/12/2026 |
+|---|---|---|
+| Tuyến của một người | | Mã đại lý của họ và mọi đại lý có họ trong `ancestors` trên Cây đại lý (SCOPE-1, SCOPE-2), tính trên server mỗi lần (`AccessService.lineCodes`). FC: chỉ mã của mình. Giám đốc GA, Quản trị viên: không đổi (toàn GA) |
+| Lead: thấy (LEAD-6) | Chỉ lead của mình | Lead của cả tuyến: danh sách (tab "Tất cả" hiện cho quản lý tuyến, lọc theo người phụ trách trong tuyến), bảng, chi tiết, số đếm các tab, chiến dịch, trợ lý AI, thông báo sáng |
+| Lead: liên hệ (PDP-3) | Che | Thấy số điện thoại, email, địa chỉ của lead tuyến dưới, cả trong lịch sử đổi số, file xuất và tìm theo số (số chỉ tìm ra lead của tuyến mình). Báo trùng số (LEAD-1) nêu lead nếu nó thuộc tuyến |
+| Lead: sửa (LEAD-7) | Không | Sửa thông tin, giai đoạn, quan tâm, trạng thái chăm sóc, việc cần làm của lead tuyến dưới, đánh dấu tham dự hội thảo, xin người hỗ trợ |
+| Lead: ghi chú cá nhân, ghi liên hệ | Chỉ người phụ trách viết; người phụ trách, Giám đốc GA, Quản trị viên đọc | Không đổi (quyết định 29/11/2026): quản lý tuyến dùng góp ý |
+| Lead: liên kết / chuyển thành khách (LEAD-32) | | Chỉ người phụ trách lead và người quản lý lead (`requireLinkable`), vì việc này ghi sang khách hàng, mà khách của tuyến quản lý tuyến chỉ được xem. Quản lý tuyến nhận `403 lead_not_yours`, nút ẩn (`canLink`) |
+| Lead: phân công | | Không đổi: cần `leads.assign_line` (mặc định không cấp từ 04/12/2026) và vẫn qua Giám đốc duyệt; nay chọn được lead của tuyến |
+| Khách: thấy (CUS-5, CUS-8) | Chỉ khách của mình | Khách và hợp đồng của cả tuyến. Trang Khách hàng: "Data khách hàng của tôi" (mặc định, CUS-7) và "Tổng data của tuyến", lọc theo đại lý trong tuyến; danh sách hợp đồng lọc theo đại lý |
+| Khách: liên hệ | Che | Thấy (bổ sung cùng ngày, xem dưới) |
+| Khách: ghi chú chăm sóc | Che | **Vẫn che** (chỉ người phụ trách và Giám đốc GA) |
+| Khách: sửa (CUS-6) | | Không: `403 client_not_yours` như trước; thêm người vào hợp đồng của đại lý tuyến dưới bị từ chối `policy_not_yours` (`ClientAccess.changeReach`) |
+| Trợ lý AI | Lead / khách của mình | Lead và khách của tuyến (RLS `crm_ai` nhận mã của tuyến); prompt BM / UM sửa theo. AI vẫn không nhận liên hệ hay danh tính thật |
+
+Bổ sung cùng ngày 15/12/2026, chủ dự án: "Tab Theo nhân viên ở danh sách lead mở cho Giám đốc và admin cả UM. Mở phần liên hệ khách cho role Chủ GA, Admin, UM luôn."
+
+| Điểm | Trước | Từ 15/12/2026 |
+|---|---|---|
+| Tab "Theo nhân viên" (`/leads/by-agent`, `/leads/tracking`) | Người quản lý lead (`leads.manage`: Giám đốc GA, Quản trị viên) | Thêm quản lý tuyến (UM, BM): chỉ các đại lý đang làm việc trong tuyến, không có dòng lead chưa giao; dòng "Tổng cộng" là tổng của tuyến. Lead một người chỉ hỗ trợ không tính (`reachOnly`). FC vẫn `403` |
+| Liên hệ của **khách** (số điện thoại, email, số nhà, địa chỉ, địa chỉ liên hệ của hợp đồng) | Người phụ trách khách, Giám đốc GA | Thêm Quản trị viên (mọi khách của GA) và quản lý tuyến (khách của tuyến): `seesClientContactOf`, `ClientAccess.seesContact`. Có ở danh sách khách, chi tiết, hợp đồng, file xuất hợp đồng, dòng sản phẩm, nút xem địa chỉ liên hệ của hợp đồng (vẫn ghi nhật ký). Tìm theo số ra mọi khách mà người tìm thấy số (`phoneSeen`) |
+| Ghi chú chăm sóc của khách | Người phụ trách, Giám đốc GA | **Không đổi**: chủ dự án chỉ nói "phần liên hệ"; Quản trị viên và quản lý tuyến vẫn thấy che |
+| Liên hệ của **lead** với Quản trị viên | Che | **Không đổi**: yêu cầu chỉ nói khách hàng. Quản lý tuyến vẫn thấy liên hệ lead của tuyến như trên |
+| Lịch sử đổi thông tin khách | Luôn lưu số đã che | Không đổi (PDP-9) |
+
+Chưa làm, để chủ dự án quyết nếu cần:
+1. Quản trị viên có thấy liên hệ của **lead** như của khách không.
+2. Ghi chú chăm sóc của khách có mở cho Quản trị viên và quản lý tuyến như phần liên hệ không.
+3. Câu hỏi mở 3 của quyết định 13/12/2026 (báo cáo R2 cho trưởng tuyến thấy tên lead, khách của tuyến) nay khớp với quyết định này.

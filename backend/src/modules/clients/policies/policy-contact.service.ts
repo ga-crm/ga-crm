@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { forbidden, notFound } from '../../../common/errors.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
-import { seesPhoneOf } from '../../access/access.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { ClientAccess } from '../shared/client.access.js';
 import { visibleClientPolicies } from '../shared/client.queries.js';
@@ -33,9 +32,8 @@ export class PolicyContactService {
         clientId,
         db,
       );
-      // PDP-3, changed 03/12/2026: contact data, like the phone, is only for whoever looks after
-      // the client, and since 09/12/2026 the GA director; Admin sees the client without it
-      if (!seesPhoneOf(actor, client.ownerAgentCodes)) throw forbidden();
+      // PDP-3: contact data, like the phone, for whoever sees the client's contact (`seesContact`)
+      if (!this.access.seesContact(actor, client, reach)) throw forbidden();
       const [policy] = await visibleClientPolicies(
         db,
         scope,

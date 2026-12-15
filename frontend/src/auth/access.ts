@@ -9,3 +9,10 @@ export const hasRole = (me: Me | null | undefined, role: Role) => !!me?.roles.in
  * the director. The API decides; this only shapes the screens.
  */
 export const runsGa = (me: Me | null | undefined) => hasRole(me, 'GAD') || hasRole(me, 'ADMIN')
+
+/**
+ * Decided 15/12/2026 (owner): a line manager (UM, BM) sees the leads and clients of their whole
+ * line: leads with their contact data and to work on, clients to read with the contact data masked.
+ * The API decides; this only shapes the screens.
+ */
+export const overseesLine = (me: Me | null | undefined) => me?.reach === 'DOWNLINE' && !!me.user.agentCode

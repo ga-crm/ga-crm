@@ -278,7 +278,7 @@ describe('Client assignment, history and Success activities (e2e)', () => {
       }).expect(400);
     });
 
-    it('ASG-1 (changed 27/11/2026): a manager granted clients.assign reaches only the clients they see', async () => {
+    it('ASG-1 (changed 15/12/2026): a manager granted clients.assign asks to move the clients of their line, within it', async () => {
       const { grants } = (await head.get(`${API}/permissions`).expect(200))
         .body;
       await head
@@ -286,11 +286,15 @@ describe('Client assignment, history and Success activities (e2e)', () => {
         .send({ grants: { ...grants, UM: [...grants.UM, 'clients.assign'] } })
         .expect(204);
       const manager = await as('um');
-      // The FC's client is no longer in the line manager's sight
-      await assign(manager, {
+      // Decided 15/12/2026: the FC's client is in the line manager's sight again; moving it waits
+      // for the director (27/11/2026)
+      const before = await manualOf(NO_POLICY);
+      const asked = await assign(manager, {
         clientIds: [NO_POLICY],
         agentCode: FC2,
-      }).expect(404);
+      }).expect(200);
+      expect(asked.body).toMatchObject({ assigned: 0, requested: 1 });
+      expect(await manualOf(NO_POLICY)).toEqual(before);
       await assign(head, { clientIds: [NO_POLICY], agentCode: FC2 }).expect(
         200,
       );
@@ -299,10 +303,12 @@ describe('Client assignment, history and Success activities (e2e)', () => {
         clientIds: [PEERS_CLIENT],
         agentCode: FC2,
       }).expect(404);
-      await assign(manager, {
+      // ...and only to an agent of the line
+      const outside = await assign(manager, {
         clientIds: [NO_POLICY],
         agentCode: PEER,
-      }).expect(404);
+      }).expect(400);
+      expect(outside.body.error).toBe('agent_not_found');
       await head.put(`${API}/permissions`).send({ grants }).expect(204);
       await assign(head, { clientIds: [NO_POLICY], agentCode: FC }).expect(200);
     });

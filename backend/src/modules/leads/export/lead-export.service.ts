@@ -48,6 +48,8 @@ export class LeadExportService {
     const scope = this.leadAccess.scopeOf(actor);
     const rows = await this.tenantDb.run(scope, async (db) => {
       const deadline = (await this.deadlines.deadline(scope, db)).ms;
+      // PDP-3: since 15/12/2026 a line manager's file shows the numbers of their line's leads
+      const line = await this.leadAccess.lineOf(actor, db);
       const filtered = async () =>
         filterLeads(
           await this.leadAccess.visibleLeads(actor, db),
@@ -55,6 +57,7 @@ export class LeadExportService {
           query,
           now,
           deadline,
+          { line },
         );
       const total = await countLeads(await filtered());
       if (total > LEAD_EXPORT_MAX)
@@ -84,7 +87,7 @@ export class LeadExportService {
         );
       const lookups = {
         phoneOf: (lead: (typeof leads)[number]) =>
-          this.leadAccess.phoneFor(actor, lead),
+          this.leadAccess.phoneFor(actor, lead, line),
         agentNames,
         campaignNames,
         interestLabels: labels('interest'),

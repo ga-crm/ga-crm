@@ -109,7 +109,7 @@ export class ClientListService {
     return this.tenantDb.run(scope, async (db) => {
       const reach = await this.access.reach(actor, db);
       const today = todayInVietnam();
-      const search = clientSearch(actor, query.q);
+      const search = clientSearch(reach, query.q);
       const where = and(
         listScope(actor, reach, query.agents),
         query.signal &&
@@ -139,7 +139,7 @@ export class ClientListService {
       return {
         items: items.map((client) =>
           clientListRow(client, {
-            phone: this.access.phoneOf(actor, client),
+            phone: this.access.phoneOf(actor, client, reach),
             policies,
             agentNames,
             today,

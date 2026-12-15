@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClientAssignDialog } from '../components/ClientAssignDialog'
 import { CreateClientForm } from '../components/ClientForms'
-import { hasPermission, hasRole, runsGa } from '../auth/access'
+import { hasPermission, hasRole, overseesLine, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import type { DataColumns } from '../components/DataTable'
@@ -102,11 +102,14 @@ export function ClientsPage() {
   // Decided 06/12/2026 (owner): the GA director and Admin keep two books apart: "Data khách hàng của
   // tôi" (the clients they imported or hold) and "Tổng data của GA" (everyone's). Contact data stays
   // with whoever holds the client in both (PDP-3)
+  // Decided 15/12/2026 (owner): a line manager has the same two books, "of mine" and "of my line"
   const runs = runsGa(me)
-  const mine = runs && url.oneOf('scope', ['all']) !== 'all'
-  const canPickAgents = runs && !mine
+  const line = !runs && overseesLine(me)
+  const mine = (runs || line) && url.oneOf('scope', ['all']) !== 'all'
+  const canPickAgents = (runs || line) && !mine
   const tree = useQuery({ ...queries.agentTree(), enabled: canPickAgents })
-  const agents = mine ? 'MINE' : canPickAgents ? url.get('agents') : ''
+  // CUS-7: the API starts anyone but the director and Admin from their own book, so the line asks for it
+  const agents = mine ? 'MINE' : canPickAgents ? url.get('agents') || (line ? 'ALL' : '') : ''
 
   const signal = url.oneOf('signal', LIST_SIGNALS)
   // Decided 03/12/2026 (owner): the page opens on the client file's layout, a policy per row. The
@@ -196,13 +199,13 @@ export function ClientsPage() {
         }
       />
       <Container className="flex flex-none flex-wrap gap-2 pb-3">
-        {runs && (
+        {(runs || line) && (
           <Segmented
             label={t('clients.scopeLabel')}
             value={mine ? 'mine' : 'all'}
             options={[
               { value: 'mine', label: t('clients.scopeMine') },
-              { value: 'all', label: t('clients.scopeAll') },
+              { value: 'all', label: t(line ? 'clients.scopeLine' : 'clients.scopeAll') },
             ]}
             onValueChange={(next) => {
               setSelected(new Set())
@@ -247,7 +250,7 @@ export function ClientsPage() {
         </FilterField>
         {canPickAgents && (
           <FilterField label={t('clients.ownedBy')} className="sm:w-64 sm:flex-none">
-            <Select value={agents} onChange={(event) => url.set({ agents: event.target.value, page: null })}>
+            <Select value={agents === 'ALL' ? '' : agents} onChange={(event) => url.set({ agents: event.target.value, page: null })}>
               {/* Decided 29/11/2026: the director and Admin start from every client */}
               <option value="">{t('clients.ownedByAll')}</option>
               {me?.user.agentCode && <option value="MINE">{t('clients.ownedByMe')}</option>}

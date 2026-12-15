@@ -102,7 +102,8 @@ describe('Team activity for managers (e2e)', () => {
     expect(raw).not.toContain('Khách Giấu Tên');
     expect(raw).not.toContain(String(phone));
     expect(raw).not.toContain(leadId);
-    await people.um.get(`${API}/leads/${leadId}`).expect(404);
+    // Decided 15/12/2026: the manager opens the lead from the list instead
+    await people.um.get(`${API}/leads/${leadId}`).expect(200);
   });
 
   it('contacts add up in one unread notice; once read, a new one starts', async () => {
@@ -192,7 +193,8 @@ describe('Team activity for managers (e2e)', () => {
   it('a change that is refused tells nobody', async () => {
     const before = await team(people.um);
     await people.fc.patch(`${API}/leads/${leadId}`).send({ stage: 'NEW' }).expect(400);
-    await call(people.um, leadId).expect(404);
+    // The contacts are the assignee's own record (decided 29/11/2026)
+    await call(people.um, leadId).expect(403);
     expect(await team(people.um)).toEqual(before);
   });
 

@@ -289,8 +289,9 @@ describe('Lead file on existing leads (e2e)', () => {
           ).rows[0] as { assigned_agent_code: string }
         ).assigned_agent_code,
       ).toBe('00100003');
-      // LEAD-6: the uploader still cannot open the FC's lead
-      await um.get(`${API}/leads/${theirs.id}`).expect(404);
+      // LEAD-6 (changed 15/12/2026): the UM opens the FC's lead as their line manager, but their
+      // file still does not write over it (decided 13/12/2026)
+      await um.get(`${API}/leads/${theirs.id}`).expect(200);
     } finally {
       await head.put(`${API}/permissions`).send({ grants }).expect(204);
     }

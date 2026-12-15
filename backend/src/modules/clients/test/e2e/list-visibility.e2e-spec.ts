@@ -280,13 +280,13 @@ describe('Clients from Success files (e2e)', () => {
     ).toEqual([HEAD2, '9000001']);
     // TEN-7: GA-1 does not see it
     await open(head, '0000000001', 404);
-    // Admin of GA-2 did not import it: masked (PDP-3)
+    // PDP-3 (changed 15/12/2026): Admin of GA-2 sees every client's contact data
     const shown = (await open(await as('admin', 2), '0000000001')).body.client;
     expect(shown).toMatchObject({
-      phone: MASKED,
-      email: MASKED,
-      address: MASKED,
+      email: 'khach@example.com',
+      address: 'Hà Nội',
     });
+    expect(shown.phone).not.toBe(MASKED);
     expect(body.policies).toHaveLength(1);
     // Decided 06/12/2026: the policy is written under the uploader, whatever agent the file names
     expect(body.policies[0]).toMatchObject({
@@ -351,10 +351,16 @@ describe('Clients from Success files (e2e)', () => {
     ).toEqual(['CLIENTS_SHEET', 'POLICY_HOLDER', 'POLICY_INSURED']);
     expect(stored?.ownerAgentCodes).toEqual([FC]);
 
-    // CUS-7, changed 27/11/2026: a line manager sees only their own clients, never the branch
+    // CUS-7, changed 15/12/2026: a line manager starts from their own book and asks for the line
     expect(await codesOf(await list(um))).toEqual([]);
-    expect(await codesOf(await list(um, { agents: 'ALL' }))).toEqual([]);
-    expect(await codesOf(await list(um, { agents: FC }))).toEqual([]);
+    expect(await codesOf(await list(um, { agents: 'ALL' }))).toEqual([
+      '0100000002',
+      '1000000001',
+    ]);
+    expect(await codesOf(await list(um, { agents: FC }))).toEqual([
+      '0100000002',
+      '1000000001',
+    ]);
     // Admin sees every client (phones masked), by owner too
     const admin = await as('admin');
     expect(await codesOf(await list(admin, { agents: FC }))).toEqual([
@@ -402,14 +408,11 @@ describe('Clients from Success files (e2e)', () => {
     expect(stored?.ownerAgentCodes).toEqual([UM]);
     expect(await codesOf(await list(um))).toContain('1000000009');
     expect((await open(um, '1000000009')).body.client.phone).toBe('0912600009');
-    // PDP-3 (changed 09/12/2026): the director sees every client's number; Admin, who does not
-    // look after the client, gets it masked
-    expect((await open(head, '1000000009')).body.client.phone).toBe(
-      '0912600009',
-    );
-    expect(
-      (await open(await as('admin'), '1000000009')).body.client.phone,
-    ).toBe(MASKED);
+    // PDP-3 (changed 09/12/2026 and 15/12/2026): the director and Admin see every client's number
+    for (const viewer of [head, await as('admin')])
+      expect((await open(viewer, '1000000009')).body.client.phone).toBe(
+        '0912600009',
+      );
     // The FC below sees nothing of it
     await open(fc, '1000000009', 404);
   });
@@ -471,14 +474,12 @@ describe('Clients from Success files (e2e)', () => {
       kept?.agentLinks.map((link: { agentCode: string }) => link.agentCode),
     ).toEqual([PEER, PEER]);
     await open(fc, '2000000001', 404);
-    // PDP-3 (changed 09/12/2026): the director sees the number; Admin gets it masked
-    expect((await open(head, '2000000001')).body.client.phone).toBe(
-      '0912700001',
-    );
-    expect(
-      (await open(await as('admin'), '2000000001')).body.client.phone,
-    ).toBe(MASKED);
-    // CUS-7: the UM is not an owner, and a line manager does not see the clients of the line
+    // PDP-3 (changed 09/12/2026 and 15/12/2026): the director and Admin see the number
+    for (const viewer of [head, await as('admin')])
+      expect((await open(viewer, '2000000001')).body.client.phone).toBe(
+        '0912700001',
+      );
+    // CUS-5: the peer is outside the UM's line (15/12/2026), so the UM does not see the client
     await open(um, '2000000001', 404);
     const policyOf = (policyNo: string) =>
       connection.collection('policies').findOne({ policyNo });
@@ -735,7 +736,7 @@ describe('Clients from Success files (e2e)', () => {
       expect(body.client.ekycRegisteredAt).toBe('2026-12-01T17:00:00.000Z');
     });
 
-    it('PDP-3 (changed 09/12/2026): only the agent of the client and the director see its contact data; the history is masked', async () => {
+    it('PDP-3 (changed 15/12/2026): Admin sees the contact data but not the care note; the history is masked', async () => {
       const id = await clientIdOf('3000000001');
       // The director sees every client's contact data, the care note included
       expect(
@@ -753,19 +754,20 @@ describe('Clients from Success files (e2e)', () => {
       )
         .get(`${API}/clients/${id}`)
         .expect(200);
+      // Decided 15/12/2026 (owner): Admin sees every client's contact data, not its care note
       expect(body.client).toMatchObject({
-        phone: '**********',
-        email: '**********',
-        homePhone: '**********',
-        address: '**********',
-        // Decided 06/12/2026: the care note too
+        phone: '0912300002',
+        email: 'tay@example.com',
+        homePhone: '02438000001',
+        address: 'Số 1 Hà Nội',
         careInfo: '**********',
         successCode: '3000000001',
       });
-      // The body holds the history tab too: the file's change of the care note never shows it
-      expect(JSON.stringify(body)).not.toMatch(
+      // The body holds the history tab too: it never shows contact data or the care note
+      expect(JSON.stringify(body.history)).not.toMatch(
         /0912300002|tay@example|Gọi buổi/,
       );
+      expect(JSON.stringify(body)).not.toMatch(/Gọi buổi/);
       expect(
         (await fc.get(`${API}/clients/${id}`).expect(200)).body.client.careInfo,
       ).toBe('Gọi buổi sáng');
