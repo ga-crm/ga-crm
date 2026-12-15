@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Button, Card, ClearFilters, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner } from '../components/ui'
+import { Alert, Button, Card, ClearFilters, EmptyState, FilterBand, FilterField, Notice, PageHeader, Pagination, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import type { BadgeTone } from '../components/ui'
 import { formatDateTime, t, tDynamic } from '../i18n'
@@ -12,6 +12,7 @@ import { queries } from '../lib/queries'
 import type { ImportSummary } from '../lib/types'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 const STATUS_TONES: Record<string, BadgeTone> = {
   PARSING: 'muted',
@@ -126,7 +127,7 @@ export function ImportsPage() {
                   title: t('imports.sheetStatus'),
                   // Wide enough for "Đã kiểm tra, chưa ghi" in full (06/12/2026)
                   width: 200,
-                  render: (_value, item) => <Badge tone={STATUS_TONES[item.status]}>{tDynamic(`imports.status.${item.status}`, item.status)}</Badge>,
+                  ...statusCell<ImportSummary>((item) => badgeStatus(STATUS_TONES[item.status], tDynamic(`imports.status.${item.status}`, item.status))),
                 },
                 {
                   key: 'result',

@@ -7,6 +7,8 @@ import { queries } from '../lib/queries'
 import type { ActivityDetail } from '../lib/types'
 import { DataTable } from './DataTable'
 import { Alert, Badge, Dialog, DialogBody, EmptyState, Notice, Spinner } from './ui'
+import { fitColumn } from '../lib/columnWidth'
+import type { CellTone } from '../lib/cellTones'
 
 export interface ActivityCell {
   /** What the number is: the row and column names. */
@@ -48,14 +50,17 @@ function Details({ cell, from, to }: { cell: ActivityCell; from: string; to: str
           {
             key: 'agent',
             title: t('reports.detail.agent'),
-            width: 150,
-            ellipsis: true,
-            render: (_value, item) => <span title={item.agentName ?? item.agentCode}>{item.agentName ?? item.agentCode}</span>,
+            // Decided 15/12/2026 (owner): an agent's name whole, on one line
+            width: fitColumn(items.map((item) => item.agentName ?? item.agentCode), { min: 120 }),
+            className: 'whitespace-nowrap',
+            render: (_value, item) => item.agentName ?? item.agentCode,
           },
           {
             key: 'kind',
             title: t('reports.detail.kind'),
             width: 96,
+            // Decided 16/12/2026 (owner, table layout B): a hue per kind of activity
+            onCell: (item) => ({ className: `cell-tone cell-tone-${KIND_TONES[item.type] ?? 'gray'}` }),
             render: (_value, item) => (
               <>
                 <span className="block truncate">{t(`reports.col.${item.type}` as MessageKey)}</span>
@@ -102,6 +107,9 @@ function Details({ cell, from, to }: { cell: ActivityCell; from: string; to: str
     </>
   )
 }
+
+/** Decided 16/12/2026 (owner, table layout B): the fill of each kind of activity in the list. */
+const KIND_TONES: Record<string, CellTone> = { CALL: 'blue', ZALO: 'teal', MEETING: 'violet', SEMINAR: 'amber', COMMENT: 'orange', NOTE: 'green' }
 
 export function ActivityDetailsDialog({ cell, from, to, onClose }: { cell: ActivityCell | null; from: string; to: string; onClose: () => void }) {
   return (

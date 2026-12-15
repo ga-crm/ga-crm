@@ -74,7 +74,6 @@ describe('Leads (e2e)', () => {
 
     head = await as('head');
     // Decided 10/12/2026: a lost reason comes from the GA's list, which the director keeps
-    await head.post(`${API}/lead-options/bulk`).send({ kind: 'lost_reason', labels: ['Đã mua bên khác', 'Hết nhu cầu', 'Không liên lạc được', 'Không đủ tài chính', 'Không còn nhu cầu'] }).expect(201);
     marketing = await as('admin');
     fc = await as('fc');
     um = await as('um');
@@ -563,15 +562,11 @@ describe('Leads (e2e)', () => {
       expect((await open(marketing, id)).interestLocked).toBe(false);
     });
 
-    it('LEAD-11 + test 22: WON needs a number and DROPPED needs a reason', async () => {
+    it('LEAD-11 + test 22: WON needs a number; DROPPED needs no reason (decided 15/12/2026)', async () => {
       const { id } = await newLead(fc);
       expect(
         (await update(fc, id, { careStatus: 'WON' }).expect(400)).body.error,
       ).toBe('won_needs_numbers');
-      expect(
-        (await update(fc, id, { careStatus: 'DROPPED' }).expect(400)).body
-          .error,
-      ).toBe('lost_reason_required');
       expect(
         (
           await update(fc, id, {
@@ -605,9 +600,10 @@ describe('Leads (e2e)', () => {
       const other = await newLead(fc);
       const dropped = await update(fc, other.id, {
         careStatus: 'DROPPED',
-        lostReason: 'Đã mua bên khác',
       }).expect(200);
       expect(dropped.body.stage).toBe('LOST');
+      // Decided 15/12/2026 (owner): the reason is gone, so the API refuses it as an unknown field
+      await update(fc, other.id, { lostReason: 'Đã mua bên khác' }).expect(400);
     });
 
     it('LEAD-13 and LEAD-17: classifying counts as first contact and moves the stage', async () => {
@@ -627,9 +623,6 @@ describe('Leads (e2e)', () => {
         (await update(fc, id, { stage: 'APPOINTMENT' }).expect(200)).body.stage,
       ).toBe('APPOINTMENT');
       expect(
-        (await update(fc, id, { stage: 'LOST' }).expect(400)).body.error,
-      ).toBe('lost_reason_required');
-      expect(
         (await update(fc, id, { stage: 'SUBMITTED' }).expect(400)).body.error,
       ).toBe('won_needs_numbers');
       await update(fc, id, { stage: 'ISSUED' }).expect(403);
@@ -647,7 +640,6 @@ describe('Leads (e2e)', () => {
       const other = await newLead(fc);
       const lost = await update(fc, other.id, {
         stage: 'LOST',
-        lostReason: 'Không còn nhu cầu',
       }).expect(200);
       expect(lost.body).toMatchObject({ stage: 'LOST', careStatus: 'DROPPED' });
 
@@ -1245,11 +1237,23 @@ describe('Leads (e2e)', () => {
         { source: 'Khác' },
         { assignee: 'NONE' },
         { stage: 'NEW' },
-        { from: '2099-01-01' },
         { to: '2000-01-01' },
       ]) {
         expect(await has(query), JSON.stringify(query)).toBe(false);
       }
+      // Decided 15/12/2026 (CLAUDE.md rule 11): lead dates are real days, not later than today, the
+      // end not before the start
+      for (const query of [
+        { from: '2099-01-01' },
+        { from: '2026-02-30' },
+        { to: '2026/11/30' },
+        { from: '2026-11-20', to: '2026-11-10' },
+      ])
+        expect(
+          (await marketing.get(`${API}/leads`).query(query).expect(400)).body
+            .error,
+          JSON.stringify(query),
+        ).toBe('invalid_input');
       // OPT-1: the filter takes any catalogue code, so an unknown one simply matches nothing
       expect(await has({ interest: 'BOGUS' })).toBe(false);
       await marketing.get(`${API}/leads`).query({ 'q[$ne]': 'x' }).expect(400);

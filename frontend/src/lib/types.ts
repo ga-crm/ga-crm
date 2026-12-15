@@ -48,7 +48,8 @@ export interface AgentDetail extends Omit<AgentNode, 'userId'> {
 
 /** OPT-1: a GA's lead catalogue. Interest and care status codes are no longer a fixed list. */
 /** OPT-1, then the GA's own lists of section 5.2 (open question D: they start empty). */
-export const LEAD_OPTION_KINDS = ['interest', 'care_status', 'source', 'phone_source', 'lost_reason'] as const
+/** Decided 15/12/2026 (owner): no list of reasons for Chốt xịt any more. */
+export const LEAD_OPTION_KINDS = ['interest', 'care_status', 'source', 'phone_source'] as const
 export type LeadOptionKind = (typeof LEAD_OPTION_KINDS)[number]
 export interface LeadOption {
   id: string
@@ -132,6 +133,9 @@ export interface LeadTrackingRow {
   rank: string | null
   working: boolean
   total: number
+  /** Decided 15/12/2026 (owner): received today and this week (from Monday). */
+  newToday: number
+  newThisWeek: number
   newThisMonth: number
   contacted: number
   lateContact: number
@@ -188,7 +192,8 @@ export interface LeadSupporter {
 }
 
 export interface LeadDetail {
-  lead: Omit<LeadRow, 'agentName' | 'campaignName' | 'assignedAt'> & {
+  // The API sends `assignedAt` here too: the page counts how long a lead has waited past its deadline
+  lead: Omit<LeadRow, 'agentName' | 'campaignName'> & {
     releasedAt: string | null
     releasedFrom: string | null
     email: string | null
@@ -213,7 +218,6 @@ export interface LeadDetail {
     handlingNote: string | null
     cdytStats: string | null
     cdytProfile: string | null
-    lostReason: string | null
     applicationNo: string | null
     policyNo: string | null
     updatedAt: string
@@ -413,6 +417,8 @@ export interface ImportProblem {
 export interface Appearance {
   theme: 'light' | 'dark' | 'midnight' | 'soft' | 'contrast' | 'system'
   accent: string
+  /** Decided 16/12/2026 (owner): layout B (navy band) or A (the theme's own surface). */
+  sidebar: 'navy' | 'light'
 }
 
 export interface Me {
@@ -529,7 +535,15 @@ export type ClientRow = {
   gender: string | null
   /** The policies the client is on, with their roles there. */
   policies: { policyNo: string; roles: PolicyRole[] }[]
+  /** Decided 03/12/2026: "Mã Khách Hàng" (Success). */
+  successCode: string | null
   activePolicies: number
+  /** Decided 16/12/2026 (owner, client list layout A): every policy the client is on, for "1/2". */
+  totalPolicies: number
+  /** Premium not paid and the automatic premium loan on the policies the client pays for. */
+  debtVnd: number
+  /** CUS-6: whether the viewer may change the client. */
+  canEdit: boolean
   nextDue: string | null
   agents: { agentCode: string; name: string | null }[]
   manual: boolean
@@ -1138,6 +1152,8 @@ export interface NotificationItem {
   type: string
   data: Record<string, string | number>
   subject: string | null
+  /** Decided 15/12/2026: who wrote the comment a TEAM_COMMENT is about */
+  author?: string | null
   link: string
   read: boolean
   createdAt: string

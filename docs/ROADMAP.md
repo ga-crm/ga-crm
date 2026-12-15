@@ -52,6 +52,15 @@ Quyết định ở `docs/decisions.md` mục 2026-12-13.
 | Tab "Theo nhân viên" theo mẫu bảng tính Theo dõi lead của GA | Xong |
 | Cột "Tiến độ tư vấn TVV" ngay sau cột điện thoại ở Danh sách lead | Xong |
 | Quản lý tuyến (UM, BM) thấy, sửa lead của tuyến (cả liên hệ); xem khách của tuyến (thấy liên hệ, ghi chú chăm sóc che); tab "Theo nhân viên" cho quản lý tuyến; Quản trị viên thấy liên hệ khách; quyết định 15/12/2026 | Xong |
+| Tách tab "Theo nhân viên" thành trang "Báo cáo lead" trên thanh bên (`/leads/report`), quyết định 15/12/2026 | Xong |
+| Báo cáo lead: cột Mới trong ngày / trong tuần, sắp xếp theo cột; căn cột bảng lead (15/12/2026) | Xong |
+| Góp ý của nhân viên báo cho Giám đốc GA, Quản trị viên, quản lý trực tiếp (luôn bật); cột "Góp ý" ở R2; biểu đồ hoạt động theo nhân viên (15/12/2026) | Xong |
+| Báo cáo lead lọc "Từ ngày – Đến ngày" theo ngày nhận lead; quy tắc kiểm tra bộ lọc (CLAUDE.md quy tắc 11), 15/12/2026 | Xong |
+| Chuyển bộ lọc ngày của Danh sách lead và Báo cáo sang quy tắc kiểm tra bộ lọc (ngày có thật, đến ngày không trước từ ngày), 15/12/2026 | Xong |
+| Heatmap tần suất hoạt động theo ngày của từng nhân viên ở R2 (15/12/2026) | Xong |
+| Giao diện phương án B: thanh bên navy, số đếm việc gấp, tô nền ô trạng thái, form và hộp thoại theo màu nhóm (16/12/2026) | Xong |
+| Phương án A: trang chi tiết lead, chi tiết khách hàng, danh sách khách hàng; chọn kiểu thanh bên A / B trong Cài đặt (16/12/2026) | Xong |
+| Đầu trang theo phương án A; popup tổng quan khi rê chuột vào số đếm ở đầu trang và thanh bên (16/12/2026) | Xong |
 | Commit, PR, CI, merge | Chưa làm |
 
 ## Hai file mẫu khách chốt (03/12/2026)

@@ -114,6 +114,23 @@ export function AntdTheme({ children }: { children: ReactNode }) {
 export type DataColumns<T> = TableColumnsType<T>
 export type SortOrder = 'asc' | 'desc' | null
 
+/**
+ * Decided 15/12/2026 (owner): a row that sums up the table or stands apart from its rows (the totals,
+ * the leads nobody holds) sits under the rows, fixed at the bottom, in the colour of what it is:
+ * `total` for a sum, `attention` for what needs someone to act. It is drawn by the same columns.
+ */
+export interface PinnedRow<T> {
+  row: T
+  tone: 'total' | 'attention'
+  /** The row opens something, as a row of the table would. */
+  onClick?: () => void
+  /** The row is the one chosen (as rowClassName 'is-selected'). */
+  selected?: boolean
+}
+
+/** The columns that draw cells: the leaves under the groups, in order. */
+const leavesOf = <T,>(columns: DataColumns<T>): DataColumns<T> => columns.flatMap((column) => ('children' in column && column.children ? leavesOf(column.children) : [column]))
+
 interface DataTableProps<T extends object> {
   columns: DataColumns<T>
   rows: readonly T[]
@@ -129,6 +146,8 @@ interface DataTableProps<T extends object> {
   fill?: boolean
   /** A totals row, fixed at the bottom: `Table.Summary.Cell`s. */
   summary?: ReactNode
+  /** Rows fixed under the rows and tinted by their tone, drawn by the columns (decided 15/12/2026). */
+  pinned?: readonly PinnedRow<T>[]
   /** One column sorted by the server, named by the column's `key`. */
   sort?: {
     key: string
@@ -147,6 +166,11 @@ interface DataTableProps<T extends object> {
    */
   virtual?: boolean
   rowClassName?: TableProps<T>['rowClassName']
+  /**
+   * Decided 16/12/2026 (owner, table layout B): a row that needs someone to act now is tinted as a
+   * whole, `alert` for what is late (a lead past its contact deadline).
+   */
+  rowTone?: (row: T) => 'alert' | null | undefined
   onRow?: TableProps<T>['onRow']
   className?: string
 }
@@ -157,20 +181,32 @@ const TO_ANTD = { asc: 'ascend', desc: 'descend' } as const
  * The app's table: Ant Design's Table in a frame, rules between every cell, a grey header, the pager
  * (`Pagination`) of the list below it. Pages render their own empty state, so this never shows antd's.
  */
-export function DataTable<T extends object>({ columns: given, rows, rowKey, minWidth, loading = false, fill = true, summary, sort, rowSelection: givenSelection, expandable: givenExpandable, virtual = false, rowClassName, onRow, className }: DataTableProps<T>) {
+export function DataTable<T extends object>({ columns: given, rows, rowKey, minWidth, loading = false, fill = true, summary, pinned, sort, rowSelection: givenSelection, expandable: givenExpandable, virtual = false, rowClassName: givenRowClassName, rowTone, onRow, className }: DataTableProps<T>) {
+  const rowClassName: TableProps<T>['rowClassName'] = rowTone
+    ? (row, index, indent) => {
+        const given = typeof givenRowClassName === 'function' ? givenRowClassName(row, index, indent) : givenRowClassName
+        const tone = rowTone(row)
+        return [given, tone && `is-${tone}`].filter(Boolean).join(' ')
+      }
+    : givenRowClassName
   // Decided 04/12/2026 (owner): columns stay fixed while the table scrolls sideways on a desktop
   // screen only; below it (the sidebar's drawer width) every column scrolls with the rest
   const mobile = useIsMobile()
   const columns = mobile ? given.map(({ fixed: _fixed, ...column }) => column) : given
   const rowSelection = mobile && givenSelection ? { ...givenSelection, fixed: false } : givenSelection
   const expandable = mobile && givenExpandable ? { ...givenExpandable, fixed: false } : givenExpandable
-  const sorted = sort
-    ? columns.map((column) =>
-        column.key === sort.key || sort.keys?.includes(String(column.key))
-          ? { ...column, sorter: true, sortDirections: ['descend', 'ascend'] as const, sortOrder: column.key === sort.key && sort.order ? TO_ANTD[sort.order] : null, showSorterTooltip: false }
-          : column,
-      )
-    : columns
+  // A column inside a group (the lead tracking sheet, 15/12/2026) sorts as a top-level one does
+  const withSort = (list: DataColumns<T>): DataColumns<T> =>
+    !sort
+      ? list
+      : list.map((column) =>
+          'children' in column && column.children
+            ? { ...column, children: withSort(column.children) }
+            : column.key === sort.key || sort.keys?.includes(String(column.key))
+              ? { ...column, sorter: true, sortDirections: ['descend', 'ascend'] as const, sortOrder: column.key === sort.key && sort.order ? TO_ANTD[sort.order] : null, showSorterTooltip: false }
+              : column,
+        )
+  const sorted = withSort(columns)
   const frame = useRef<HTMLDivElement>(null)
   // A virtual list needs its height in pixels: the box the table fills, less its header row
   const [listHeight, setListHeight] = useState(400)
@@ -225,10 +261,27 @@ export function DataTable<T extends object>({ columns: given, rows, rowKey, minW
         onRow={onRow}
         locale={{ emptyText: ' ' }}
         summary={
-          summary
+          summary || pinned?.length
             ? () => (
                 <Table.Summary fixed="bottom">
-                  <Table.Summary.Row>{summary}</Table.Summary.Row>
+                  {pinned?.map((item, rowIndex) => (
+                    <Table.Summary.Row
+                      key={rowIndex}
+                      className={cn(`is-${item.tone}`, item.onClick && 'cursor-pointer', item.selected && 'is-selected')}
+                      onClick={item.onClick}
+                    >
+                      {leavesOf(columns).map((column, index) => {
+                        const dataIndex = 'dataIndex' in column ? column.dataIndex : undefined
+                        const value = typeof dataIndex === 'string' ? (item.row as Record<string, unknown>)[dataIndex] : undefined
+                        return (
+                          <Table.Summary.Cell key={String(column.key ?? index)} index={index} align={column.align}>
+                            {column.render ? (column.render(value, item.row, index) as ReactNode) : (value as ReactNode)}
+                          </Table.Summary.Cell>
+                        )
+                      })}
+                    </Table.Summary.Row>
+                  ))}
+                  {summary && <Table.Summary.Row className="is-total">{summary}</Table.Summary.Row>}
                 </Table.Summary>
               )
             : undefined

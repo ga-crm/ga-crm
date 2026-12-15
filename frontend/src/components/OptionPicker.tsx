@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Ref } from 'react'
 import { t } from '../i18n'
 import { normalizeName } from '../lib/agentTree'
-import { useKeepsLostReasons, useLeadOptions } from '../lib/leadOptions'
+import { useLeadOptions } from '../lib/leadOptions'
 import type { LeadOptionKind } from '../lib/types'
 import { OptionIcon } from './OptionIcon'
 import { PickField } from './ui'
@@ -75,28 +75,6 @@ export function OptionPicker({
       }}
       onBlur={onBlur}
       invalid={invalid}
-    />
-  )
-}
-
-/**
- * Decided 10/12/2026 (owner): a lost reason is picked from the GA's list; nobody types a new one
- * here. The GA director and Admin add reasons on "Danh mục > Lý do chốt xịt".
- */
-export function LostReasonPicker({ id, value, onChange, invalid }: { id: string; value: string; onChange: (value: string) => void; invalid?: boolean }) {
-  const keeps = useKeepsLostReasons()
-  return (
-    <OptionPicker
-      kind="lost_reason"
-      id={id}
-      label={t('leads.lostReason')}
-      maxLength={500}
-      pickOnly
-      noneText={t(keeps ? 'leads.lostReasonNoneKeeper' : 'leads.lostReasonNone')}
-      invalid={invalid}
-      placeholder={t('leads.lostReasonPick')}
-      value={value}
-      onChange={onChange}
     />
   )
 }

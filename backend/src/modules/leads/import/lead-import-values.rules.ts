@@ -12,7 +12,6 @@ const COPIED = [
   'source',
   'externalId',
   'phoneSource',
-  'lostReason',
   'messageStatus',
   'followUp10d',
   'followUp15d',

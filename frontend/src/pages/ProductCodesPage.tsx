@@ -2,13 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
-import { Alert, Badge, Button, Card, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, Input, PageHeader, Select, Spinner, TruncatedText } from '../components/ui'
+import { Alert, Button, Card, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, Input, PageHeader, Select, Spinner, TruncatedText } from '../components/ui'
 import { formatDate, formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { ProductCodeRequest, ProductCodeStatus } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
+import { StatusText } from '../components/StatusCell'
 
 const STATUSES: ProductCodeStatus[] = ['PENDING', 'ADDED', 'MERGED', 'SKIPPED']
 const ROLES = ['Chính', 'Bổ trợ'] as const
@@ -177,9 +179,11 @@ export function ProductCodesPage() {
                 key: 'status',
                 title: t('productCodes.status'),
                 width: 160,
+                // Decided 16/12/2026 (owner, table layout B): the status fills its cell; who decided stays under it
+                onCell: statusCell<ProductCodeRequest>((request) => badgeStatus(tone(request.status), '')).onCell,
                 render: (_value, request) => (
                   <>
-                    <Badge tone={tone(request.status)}>{tDynamic(`productCodes.status.${request.status}`, request.status)}</Badge>
+                    <StatusText status={badgeStatus(tone(request.status), tDynamic(`productCodes.status.${request.status}`, request.status))} />
                     {request.status !== 'PENDING' && (
                       <span className="mt-1 block truncate text-caption text-ink-meta">
                         {[request.mergedInto && t('productCodes.mergedInto', { code: request.mergedInto }), request.decidedByName, formatDateTime(request.decidedAt)].filter(Boolean).join(' · ')}

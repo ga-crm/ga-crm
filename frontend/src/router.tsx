@@ -6,7 +6,7 @@ import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
 import { RouteError } from './components/RouteError'
 import { Spinner } from './components/ui'
-import { canSeeAssignments, canImport, canImportProducts, canImportLeads, canImportAgents, canEditProducts, canReviewProductCodes, canManageProducts, canReadImports, canSeeCatalog, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
+import { canSeeAssignments, canImport, canImportProducts, canImportLeads, canImportAgents, canEditProducts, canReviewProductCodes, canManageProducts, canReadImports, canSeeCatalog, canSeeLeadReport, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
 import { pages } from './lib/pages'
 import type { Me } from './lib/types'
 import { NotFoundPage } from './pages/ForbiddenPage'
@@ -51,6 +51,8 @@ export const router = createBrowserRouter([
                   { index: true, lazy: screen(pages.home) },
                   { path: 'leads', lazy: screen(pages.leads, canUseLeads) },
                   { path: 'leads/import', lazy: screen(pages.leadImport, canImportLeads) },
+                  // Decided 15/12/2026 (owner): the per-agent lead sheet, out of the lead list's tabs
+                  { path: 'leads/report', lazy: screen(pages.leadReport, canSeeLeadReport) },
                   // LEAD-40: the bin, for whoever manages leads
                   { path: 'leads/deleted', lazy: screen(pages.deletedLeads, (me) => hasPermission(me, 'leads.manage')) },
                   { path: 'leads/:id', lazy: screen(pages.leadDetail, canUseLeads) },

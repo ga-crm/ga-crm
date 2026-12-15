@@ -27,3 +27,28 @@ export interface SuccessDetail {
   location: string | null;
   customerName: string | null;
 }
+
+/** A comment behind the "Góp ý" number of R2 (decided 15/12/2026). */
+export interface CommentDetail {
+  id: string;
+  agentCode: string;
+  createdAt: Date;
+  body: string;
+  leadId: string | null;
+  leadName: string | null;
+  clientId: string | null;
+  clientName: string | null;
+}
+
+/** A note behind the "Tiến độ tư vấn" number of R2 (decided 16/12/2026). */
+export interface NoteDetail {
+  id: string;
+  agentCode: string;
+  occurredAt: Date;
+  note: string;
+  leadId: string | null;
+  leadName: string | null;
+  clientId: string | null;
+  clientName: string | null;
+}
+

@@ -5,7 +5,10 @@ import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import type { AddCommentDto } from '../../leads/leads.api.js';
-import { NotificationsService } from '../../notifications/notifications.api.js';
+import {
+  NotificationsService,
+  TeamActivityService,
+} from '../../notifications/notifications.api.js';
 import { ClientAccess } from '../shared/client.access.js';
 import { saveComment, seenClientOwners } from './care.queries.js';
 
@@ -17,6 +20,7 @@ export class ClientCommentsService {
     private readonly access: ClientAccess,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /** The client, if this person sees it: 403 for roles without a client book, else 404. */
@@ -106,8 +110,9 @@ export class ClientCommentsService {
         },
         db,
       );
-      // Comments sit in the client's care tab (26/11/2026)
-      const link = `/clients/${clientId}?tab=care`;
+      // Decided 10/12/2026 (owner): the comments sit on the client's main tab; `?tab=comments` opens
+      // it and brings them into view (fixed 15/12/2026: the link went to the care tab)
+      const link = `/clients/${clientId}?tab=comments`;
       if (mentions.length > 0)
         await this.notifications.notifyLater(
           scope,
@@ -124,6 +129,8 @@ export class ClientCommentsService {
           { type: 'CLIENT_COMMENT', data: { clientId }, link },
           db,
         );
+      // Decided 15/12/2026: the director, Admin and the author's manager, unless already told
+      await this.team.commented(actor, { clientId }, [...mentions, ...told], db);
       return { id: comment.id };
     });
   }

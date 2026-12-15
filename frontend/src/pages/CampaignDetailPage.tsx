@@ -18,6 +18,8 @@ import { MEMBER_STATUSES } from '../lib/types'
 import type { CampaignDetail, MemberStatus } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 import { NotFoundPage } from './ForbiddenPage'
+import { stageStatus, statusCell } from '../lib/statusCell'
+import type { LeadStage } from '../lib/types'
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
@@ -167,7 +169,8 @@ function Members({ detail, onAdd }: { detail: CampaignDetail; onAdd: () => void 
                 </Link>
               ),
             },
-            { key: 'stage', title: t('campaigns.stage'), width: 170, ellipsis: true, render: (_value, member) => tDynamic(`stage.${member.stage}`, member.stage) },
+            // Decided 16/12/2026 (owner, table layout B): a hue per stage, as on the Kanban
+            { key: 'stage', title: t('campaigns.stage'), width: 170, ...statusCell<CampaignDetail['members'][number]>((member) => stageStatus(member.stage as LeadStage)) },
             {
               key: 'status',
               title: t('campaigns.memberStatus'),

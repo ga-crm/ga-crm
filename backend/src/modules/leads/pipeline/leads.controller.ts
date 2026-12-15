@@ -61,7 +61,7 @@ export class LeadsController {
   @ApiOperation({
     summary: 'Cập nhật lead',
     description:
-      'Lỗi: `lead_not_yours`, `interest_locked`, `lost_reason_required`, `won_needs_numbers`, `invalid_phone`, `phone_exists`, `campaign_not_found`.',
+      'Lỗi: `lead_not_yours`, `interest_locked`, `won_needs_numbers`, `invalid_phone`, `phone_exists`, `campaign_not_found`.',
   })
   update(
     @CurrentActor() actor: Actor,

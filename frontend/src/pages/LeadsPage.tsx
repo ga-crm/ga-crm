@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, Columns3, Eye, Pencil, Download, FileUp, Table2, Handshake, MessageSquareText, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
+import { AlarmClock, Columns3, ContactRound, ListChecks, UserX, Eye, Pencil, Download, FileUp, Table2, Handshake, Mail, MessageSquareText, Phone, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
@@ -10,22 +10,28 @@ import { canAssignLeads } from '../lib/nav'
 import { useContactDeadlineHours, useMe } from '../auth/useMe'
 import { useIsMobile } from '../hooks/use-mobile'
 import { LeadBoard } from '../components/LeadBoard'
-import { LeadAgentOverview } from '../components/LeadAgentOverview'
 import { LeadAssignDialog } from '../components/LeadAssignDialog'
 import { LeadStatusDialog } from '../components/LeadStatusDialog'
 import { LeadConvertDialog } from '../components/LeadConvertDialog'
 import { LeadPeek } from '../components/LeadPeek'
 import { LeadEditDialog } from '../components/LeadEditForm'
+import { LeadDeleteDialog } from '../components/LeadRemoval'
 import { OptionPicker } from '../components/OptionPicker'
 import { PlaceFields } from '../components/PlaceFields'
 import { ProvincePicker, WardPicker } from '../components/PlacePicker'
 import { ProductPicker } from '../components/ProductPicker'
 import { DataTable } from '../components/DataTable'
-import { Alert, Badge, Button, Card, Container, Dialog, EmptyState, IconButton, Field, FilterBand, FilterField, FilterTags, Input, MoreFilters, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Segmented, Select, Spinner, TabBar, Textarea, TruncatedText, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
+import { Alert, Badge, Button, Card, Container, Dialog, EmptyState, IconButton, Field, FilterBand, FilterField, FilterTags, Input, MoreFilters, NotSet, PageHeader, Pagination, PhoneLine, RowMenu, SearchInput, Segmented, Select, Spinner, TabBar, Textarea, TruncatedText, FormSection, DialogForm, LinkButton } from '../components/ui'
 import { formatDate, formatDateTime, t, tDynamic } from '../i18n'
+import type { MessageKey } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
-import { careIcon, careTone, interestIcon, interestTone, showDate } from '../lib/leadLabels'
+import { careStatus, interestStatus, showDate } from '../lib/leadLabels'
+import { DueDate } from '../components/DueDate'
+import { statusCell } from '../lib/statusCell'
+import { fitColumn } from '../lib/columnWidth'
 import { keys, queries } from '../lib/queries'
+import { dateRangeProblem, readDateRange } from '../lib/dateRange'
+import { vietnamToday } from '../lib/reportPeriods'
 import { toast } from '../lib/toast'
 import { useLeadOptions } from '../lib/leadOptions'
 import { DepartedWorkNotice } from '../components/DepartedWorkNotice'
@@ -38,14 +44,12 @@ import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { optionalBirthDate, optionalEmail, optionalText, phoneField, requiredText } from '../lib/validation'
 import { OptionLabel } from '../components/OptionIcon'
 
-type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'all' | 'unassigned' | 'released' | 'byAgent'
+type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'all' | 'unassigned' | 'released'
 
 /** LEAD-36 */
 const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: keyof LeadCounts; managerOnly?: boolean; lineToo?: boolean; query: Record<string, string> }[] = [
   // Decided 15/12/2026 (owner): a line manager sees every lead of their line here
   { key: 'all', label: 'leads.tabAll', count: 'all', managerOnly: true, lineToo: true, query: {} },
-  // Decided 10/12/2026 (owner): right after "Tất cả"
-  { key: 'byAgent', label: 'leads.tabByAgent', managerOnly: true, lineToo: true, query: {} },
   { key: 'mine', label: 'leads.tabMine', count: 'mine', query: { mine: '1' } },
   // Decided 29/11/2026: the leads someone supports are not theirs, but they need to find them
   { key: 'supporting', label: 'leads.tabSupporting', count: 'supporting', query: { supporting: '1' } },
@@ -55,7 +59,7 @@ const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: keyof LeadCou
   { key: 'unassigned', label: 'leads.tabUnassigned', count: 'unassigned', managerOnly: true, query: { assignee: 'NONE' } },
   // Decided 27/11/2026: leads their agent dropped or left without care, waiting for someone else
   { key: 'released', label: 'leads.tabReleased', count: 'released', managerOnly: true, query: { released: '1' } },
-  // Decided 09/12/2026 (owner): how many leads each agent holds, for whoever manages the leads
+  // Decided 15/12/2026 (owner): the per-agent sheet moved to its own screen, "Báo cáo lead" (/leads/report)
 ]
 
 /** LEAD-21: one assignment takes at most this many leads. */
@@ -125,13 +129,26 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
   return (
     <DialogForm onSubmit={form.handleSubmit((values) => create.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={create.isPending} error={create.isError && !errorField(create.error, FIELD_ERRORS) ? errorMessage(create.error) : undefined}>
       {!manages && <p className="mb-3 text-caption text-ink-meta">{t('leads.ownHint')}</p>}
-      <div className={WIDE_FORM_GRID}>
+      {/* Decided 16/12/2026 (owner, form layout B): the fields in titled groups */}
+      <FormSection title={t('form.section.contact')} icon={ContactRound}>
         <Field label={t('leads.fullName')} htmlFor="lead-name" required error={errors.fullName?.message}>
-          <Input id="lead-name" placeholder={t('placeholder.name')} aria-invalid={!!errors.fullName} {...form.register('fullName')} />
+          <Input id="lead-name" icon={<UserRound aria-hidden />} placeholder={t('placeholder.name')} aria-invalid={!!errors.fullName} {...form.register('fullName')} />
         </Field>
         <Field label={t('leads.phone')} htmlFor="lead-phone" required error={errors.phone?.message}>
-          <Input id="lead-phone" placeholder={t('agents.phonePlaceholder')} inputMode="tel" aria-invalid={!!errors.phone} {...form.register('phone')} />
+          <Input id="lead-phone" icon={<Phone aria-hidden />} placeholder={t('agents.phonePlaceholder')} inputMode="tel" aria-invalid={!!errors.phone} {...form.register('phone')} />
         </Field>
+        <Field label={t('leads.email')} htmlFor="lead-email" error={errors.email?.message}>
+          <Input id="lead-email" icon={<Mail aria-hidden />} type="email" placeholder={t('placeholder.email')} aria-invalid={!!errors.email} {...form.register('email')} />
+        </Field>
+        <Field label={t('leads.dob')} htmlFor="lead-dob" error={errors.dob?.message}>
+          <Input id="lead-dob" type="date" min="1900-01-01" aria-invalid={!!errors.dob} {...form.register('dob')} />
+        </Field>
+        <Field label={t('agents.gender')} htmlFor="lead-gender" error={errors.gender?.message}>
+          <Input id="lead-gender" placeholder={t('agents.genderPlaceholder')} {...form.register('gender')} />
+        </Field>
+        <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="lead" ward={false} />
+      </FormSection>
+      <FormSection title={t('form.section.interest')} icon={Handshake}>
         <Field label={t('leads.source')} htmlFor="lead-source" required error={errors.source?.message}>
           {/* OPT-13 (24/11/2026): pick one of the GA's shown sources or type a new one, which joins the list */}
           <Controller
@@ -141,16 +158,6 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
               <OptionPicker ref={field.ref} kind="source" pickOnly id="lead-source" label={t('leads.source')} maxLength={60} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={fieldState.invalid} />
             )}
           />
-        </Field>
-        <Field label={t('leads.email')} htmlFor="lead-email" error={errors.email?.message}>
-          <Input id="lead-email" type="email" placeholder={t('placeholder.email')} aria-invalid={!!errors.email} {...form.register('email')} />
-        </Field>
-        <Field label={t('leads.dob')} htmlFor="lead-dob" error={errors.dob?.message}>
-          <Input id="lead-dob" type="date" min="1900-01-01" aria-invalid={!!errors.dob} {...form.register('dob')} />
-        </Field>
-        <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="lead" ward={false} />
-        <Field label={t('agents.gender')} htmlFor="lead-gender" error={errors.gender?.message}>
-          <Input id="lead-gender" placeholder={t('agents.genderPlaceholder')} {...form.register('gender')} />
         </Field>
         <Field label={t('leads.productInterest')} htmlFor="lead-product" error={errors.productCode?.message}>
           <Controller
@@ -162,30 +169,32 @@ function CreateLeadForm({ manages, onClose, onCreated }: { manages: boolean; onC
           />
         </Field>
         {manages && (
-          <>
-            <Field label={t('leads.campaign')} htmlFor="lead-campaign" error={errors.campaignId?.message}>
-              <Select id="lead-campaign" {...form.register('campaignId')}>
-                <option value="">{t('leads.noCampaign')}</option>
-                {facets.data?.campaigns.map((campaign) => (
-                  <option key={campaign.id} value={campaign.id}>
-                    {campaign.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('leads.assignee')} htmlFor="lead-assignee" error={errors.assignedAgentCode?.message}>
-              <Select id="lead-assignee" {...form.register('assignedAgentCode')}>
-                <option value="">{t('leads.unassigned')}</option>
-                {assignees.data?.items.map((agent) => (
-                  <option key={agent.agentCode} value={agent.agentCode}>
-                    {agent.name} ({agent.agentCode})
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </>
+          <Field label={t('leads.campaign')} htmlFor="lead-campaign" error={errors.campaignId?.message}>
+            <Select id="lead-campaign" {...form.register('campaignId')}>
+              <option value="">{t('leads.noCampaign')}</option>
+              {facets.data?.campaigns.map((campaign) => (
+                <option key={campaign.id} value={campaign.id}>
+                  {campaign.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
-      </div>
+      </FormSection>
+      {manages && (
+        <FormSection title={t('form.section.assignment')} icon={UserPen}>
+          <Field label={t('leads.assignee')} htmlFor="lead-assignee" error={errors.assignedAgentCode?.message}>
+            <Select id="lead-assignee" {...form.register('assignedAgentCode')}>
+              <option value="">{t('leads.unassigned')}</option>
+              {assignees.data?.items.map((agent) => (
+                <option key={agent.agentCode} value={agent.agentCode}>
+                  {agent.name} ({agent.agentCode})
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </FormSection>
+      )}
       <Field label={t('leads.initialNote')} htmlFor="lead-note" error={errors.note?.message}>
         <Textarea id="lead-note" rows={2} placeholder={t('leads.notePlaceholder')} {...form.register('note')} />
       </Field>
@@ -256,8 +265,15 @@ export function LeadsPage() {
   // Decided 26/11/2026: leads in a province, and in one of its communes
   const province = url.get('province')
   const ward = province ? url.get('ward') : ''
-  const from = url.get('from')
-  const to = url.get('to')
+  // Decided 15/12/2026 (CLAUDE.md rule 11): lead dates up to today, the end not before the start; a
+  // hand-edited value the API would refuse is dropped, a wrong pick is not applied and says why
+  const today = vietnamToday()
+  const { from, to } = readDateRange({ from: url.get('from'), to: url.get('to') }, today)
+  const setDates = (next: { from: string; to: string }, changed: 'from' | 'to') => {
+    const problem = dateRangeProblem(next, today, changed)
+    if (problem) toast.warning(t(`filter.date.${problem}` as MessageKey))
+    else url.set({ from: next.from || null, to: next.to || null, page: null })
+  }
   const order = url.oneOf('order', ['asc', 'desc']) as 'asc' | 'desc' | ''
   // Section 16: table or kanban
   const board = url.oneOf('view', ['board']) === 'board'
@@ -281,8 +297,7 @@ export function LeadsPage() {
     assignee,
     ...tab.query,
   }
-  const byAgent = tab.key === 'byAgent'
-  const leads = useQuery({ ...queries.leads(params), enabled: !board && !byAgent })
+  const leads = useQuery({ ...queries.leads(params), enabled: !board })
   usePrefetchNextPage(queries.leads, params, leads.data)
   useLeaveEmptyPage(url, leads.data?.items.length)
   const counts = useQuery(queries.leadCounts())
@@ -345,6 +360,8 @@ export function LeadsPage() {
   const provinces = useQuery({ ...queries.provinces(), enabled: !!province })
   const wards = useQuery({ ...queries.wards(province), enabled: !!ward })
   const drop = (patch: Record<string, null>) => () => url.set({ ...patch, page: null })
+  // Decided 15/12/2026 (owner): the agent column fits every agent's name on one line, the GA's agents rather than the page's so it keeps its width
+  const agentColumnWidth = fitColumn([t('leads.unassigned'), ...(facets.data?.agents ?? []).map((agent) => agent.name)], { min: 120 })
   const agentName = (code: string) => (code === 'NONE' ? t('leads.unassigned') : code === 'DEPARTED' ? t('departed.filter') : (facets.data?.agents.find((agent) => agent.code === code)?.name ?? code))
   const tags = [
     search.committed && { key: 'q', label: t('leads.searchTag'), value: search.committed, onRemove: () => search.onChange('') },
@@ -400,7 +417,7 @@ export function LeadsPage() {
           value={tab.key}
           onValueChange={(key) => {
             setSelected(new Set())
-            url.set({ tab: key, page: null, agent: null, agentPage: null })
+            url.set({ tab: key, page: null })
           }}
           items={tabs.map((item) => ({
             value: item.key,
@@ -413,9 +430,8 @@ export function LeadsPage() {
           }))}
         />
       </Container>
-      {byAgent && <LeadAgentOverview url={url} />}
       {/* The notice may render nothing; the frame then hides, so it adds no gap */}
-      {manages && !byAgent && assignee !== 'DEPARTED' && (
+      {manages && assignee !== 'DEPARTED' && (
         <Container className="flex-none space-y-2 pb-3 empty:hidden">
           <DepartedWorkNotice variant="leads" onShowLeads={() => url.set({ assignee: 'DEPARTED', page: null }, { push: true })} />
           {/* Decided 10/12/2026: the leads agents imported before their uploads went to them */}
@@ -423,7 +439,6 @@ export function LeadsPage() {
         </Container>
       )}
 
-      {!byAgent && (
       <FilterBand className="flex flex-col gap-2.5">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterField label={t('common.search')} className="sm:max-w-sm sm:min-w-56 sm:flex-1">
@@ -516,10 +531,10 @@ export function LeadsPage() {
             </FilterField>
           )}
           <FilterField label={t('leads.from')} showLabel>
-            <Input type="date" title={t('leads.from')} value={from} onChange={(event) => url.set({ from: event.target.value, page: null })} />
+            <Input type="date" title={t('leads.from')} value={from} min="1900-01-01" max={to || today} onChange={(event) => setDates({ from: event.target.value, to }, 'from')} />
           </FilterField>
           <FilterField label={t('leads.to')} showLabel>
-            <Input type="date" title={t('leads.to')} value={to} onChange={(event) => url.set({ to: event.target.value, page: null })} />
+            <Input type="date" title={t('leads.to')} value={to} min={from || '1900-01-01'} max={today} onChange={(event) => setDates({ from, to: event.target.value }, 'to')} />
           </FilterField>
         </MoreFilters>
         <span className="flex items-center gap-1 sm:ml-auto">
@@ -552,9 +567,8 @@ export function LeadsPage() {
         </div>
         <FilterTags items={tags} onClearAll={clearFilters} />
       </FilterBand>
-      )}
 
-      {byAgent ? null : board ? (
+      {board ? (
         <Card>
           <LeadBoard params={filterParams} manages={manages} />
         </Card>
@@ -570,6 +584,8 @@ export function LeadsPage() {
               rowKey="id"
               loading={leads.isPlaceholderData}
               minWidth={2450}
+              // Decided 16/12/2026 (owner, table layout B): a lead past its contact deadline (LEAD-36) is tinted red
+              rowTone={(lead) => (lead.overdue ? 'alert' : null)}
               sort={{ key: 'leadDate', order: order || null, onChange: (next) => url.set({ order: next, page: null }) }}
               rowSelection={
                 assigns
@@ -593,16 +609,22 @@ export function LeadsPage() {
                 {
                   key: 'agent',
                   title: t('leads.file.agent'),
-                  width: 140,
-                  render: (_value, lead) =>
-                    lead.assignedAgentCode ? <TruncatedText text={lead.agentName ?? lead.assignedAgentCode} /> : <span className="text-ink-meta">{t('leads.unassigned')}</span>,
+                  width: agentColumnWidth,
+                  className: 'whitespace-nowrap',
+                  // Decided 16/12/2026 (owner, table layout B): a lead nobody holds fills its cell in amber
+                  ...statusCell<LeadRow>(
+                    (lead) => (lead.assignedAgentCode ? null : { tone: 'amber', label: t('leads.unassigned'), icon: UserX }),
+                    (lead) => lead.agentName ?? lead.assignedAgentCode,
+                  ),
                 },
-                { key: 'updated', title: t('leads.file.updated'), width: 164, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
-                { key: 'phone', title: t('leads.file.phone'), width: 180, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
+                // Decided 15/12/2026 (owner): each column fits its content (a date, a number, the "not set" tag); a longer title takes two lines
+                { key: 'updated', title: t('leads.file.updated'), width: 112, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
+                { key: 'phone', title: t('leads.file.phone'), width: 160, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
                 // Decided 13/12/2026 (owner): the agent's progress right after the phone
+                // Decided 16/12/2026 (owner): the agent's progress note is called "Tư vấn" on every screen
                 { key: 'progress', title: t('leads.file.progress'), width: 260, render: (_value, lead) => <TextCell value={lead.progressNote} /> },
-                { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 130, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
-                { key: 'region', title: t('leads.file.region'), width: 172, render: (_value, lead) => <TextCell value={lead.province} /> },
+                { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 160, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
+                { key: 'region', title: t('leads.file.region'), width: 160, render: (_value, lead) => <TextCell value={lead.province} /> },
                 {
                   key: 'source',
                   title: t('leads.file.source'),
@@ -616,25 +638,25 @@ export function LeadsPage() {
                 {
                   key: 'interest',
                   title: t('leads.file.interest'),
-                  width: 176,
-                  render: (_value, lead) => (lead.interest ? <Badge tone={interestTone(lead.interest)} icon={interestIcon(lead.interest)}>{catalogue.label('interest', lead.interest)}</Badge> : <NotSet tag />),
+                  width: 196,
+                  ...statusCell<LeadRow>((lead) => (lead.interest ? interestStatus(lead.interest, catalogue.label('interest', lead.interest)) : null)),
                 },
                 {
                   key: 'care',
                   title: t('leads.file.care'),
-                  width: 176,
-                  render: (_value, lead) => (lead.careStatus ? <Badge tone={careTone(lead.careStatus)} icon={careIcon(lead.careStatus)}>{catalogue.label('care_status', lead.careStatus)}</Badge> : <NotSet tag />),
+                  width: 196,
+                  ...statusCell<LeadRow>((lead) => (lead.careStatus ? careStatus(lead.careStatus, catalogue.label('care_status', lead.careStatus)) : null)),
                 },
-                { key: 'campaign', title: t('leads.file.campaign'), width: 150, render: (_value, lead) => <TextCell value={lead.campaignName} /> },
+                { key: 'campaign', title: t('leads.file.campaign'), width: 160, render: (_value, lead) => <TextCell value={lead.campaignName} /> },
                 { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
-                { key: 'leadDate', title: t('leads.leadDate'), width: 172, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
-                { key: 'lastContact', title: t('leads.lastContact'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
-                { key: 'nextAction', title: t('leads.nextAction'), width: 150, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.nextActionAt ? formatDateTime(lead.nextActionAt) : <NotSet tag />) },
+                { key: 'leadDate', title: t('leads.leadDate'), width: 128, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
+                { key: 'lastContact', title: t('leads.lastContact'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
+                { key: 'nextAction', title: t('leads.nextAction'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.nextActionAt ? <DueDate at={lead.nextActionAt} /> : <NotSet tag />) },
                 // Decided 10/12/2026 (owner): update the interest and care status without opening the lead
                 {
                   key: 'actions',
                   title: t('common.actions'),
-                  width: 152,
+                  width: 104,
                   align: 'center',
                   fixed: wide ? 'right' : undefined,
                   render: (_value, lead) => (
@@ -643,13 +665,19 @@ export function LeadsPage() {
                       <IconButton label={t('leads.peekTitle')} onClick={() => url.set({ peek: lead.id }, { push: true })}>
                         <Eye className="size-4" aria-hidden />
                       </IconButton>
-                      <IconButton label={t('leads.editStatus')} onClick={() => url.set({ status: lead.id }, { push: true })}>
-                        <Pencil className="size-4" aria-hidden />
-                      </IconButton>
-                      {/* Decided 10/12/2026 (owner): the detail page's "Sửa thông tin lead" form, over the list */}
-                      <IconButton label={t('leads.editLead')} onClick={() => url.set({ editLead: lead.id }, { push: true })}>
-                        <UserPen className="size-4" aria-hidden />
-                      </IconButton>
+                      {/* Decided 16/12/2026 (owner): one edit button opening the lead's actions, each over the
+                          list: the detail page's info form and status box, assigning and deleting */}
+                      <RowMenu
+                        label={t('leads.rowActions')}
+                        icon={UserPen}
+                        items={[
+                          { label: t('leads.editLead'), icon: Pencil, onSelect: () => url.set({ editLead: lead.id }, { push: true }) },
+                          { label: t('leads.updateStatus'), icon: ListChecks, onSelect: () => url.set({ status: lead.id }, { push: true }) },
+                          ...(assigns ? [{ label: t('leads.assign'), icon: UserPlus, onSelect: () => url.set({ assignLead: lead.id }, { push: true }) }] : []),
+                          // LEAD-40: only who manages leads deletes them (the API checks it again)
+                          ...(manages ? [{ label: t('leads.delete'), icon: Trash2, danger: true, onSelect: () => url.set({ deleteLead: lead.id }, { push: true }) }] : []),
+                        ]}
+                      />
                     </span>
                   ),
                 },
@@ -688,6 +716,17 @@ export function LeadsPage() {
       <LeadStatusDialog leadId={url.get('status') || null} onClose={() => url.set({ status: null })} onWon={(id) => url.set({ status: null, convert: id })} />
       <LeadConvertDialog leadId={url.get('convert') || null} onClose={() => url.set({ convert: null })} />
       <LeadEditDialog leadId={url.get('editLead') || null} onClose={() => url.set({ editLead: null })} />
+      {manages && <LeadDeleteDialog leadId={url.get('deleteLead') || null} onClose={() => url.set({ deleteLead: null })} />}
+      {/* One lead from its row menu; the bar below assigns the picked ones */}
+      {assigns && (
+        <LeadAssignDialog
+          leadIds={url.get('assignLead') ? [url.get('assignLead')] : []}
+          allowUnassign={manages}
+          open={!!url.get('assignLead')}
+          onClose={() => url.set({ assignLead: null })}
+          onDone={() => url.set({ assignLead: null })}
+        />
+      )}
       {/* The board opens its own */}
       {!board && <LeadPeek id={url.get('peek') || null} onClose={() => url.set({ peek: null })} />}
       <LeadAssignDialog

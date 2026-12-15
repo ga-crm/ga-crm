@@ -11,7 +11,7 @@ import {
 } from '../../../common/auth.decorators.js';
 import type { Actor } from '../../../common/rbac.js';
 import { LeadAgentOverviewService } from './lead-agent-overview.service.js';
-import { ListLeadsQueryDto } from './lead-list.dto.js';
+import { LeadTrackingQueryDto, ListLeadsQueryDto } from './lead-list.dto.js';
 import { LeadCountsService } from './lead-counts.service.js';
 import { LeadListService } from './lead-list.service.js';
 
@@ -79,10 +79,13 @@ export class LeadListController {
   @ApiOperation({
     summary: 'Theo dõi lead theo nhân viên (theo mẫu bảng tính của GA)',
     description:
-      'Người quản lý lead, hoặc quản lý tuyến (UM, BM) với các đại lý trong tuyến (15/12/2026). Dòng tổng (của GA, hoặc của tuyến), dòng lead chưa giao và mỗi đại lý đang làm việc một dòng: tổng, mới trong tháng, đã liên hệ, chưa liên hệ sau 12 giờ, số theo phân loại quan tâm, trạng thái chăm sóc và nguồn (cột theo danh mục của GA, `columns`). Chỉ số lượng.',
+      'Người quản lý lead, hoặc quản lý tuyến (UM, BM) với các đại lý trong tuyến (15/12/2026). Dòng tổng (của GA, hoặc của tuyến), dòng lead chưa giao và mỗi đại lý đang làm việc một dòng: tổng, mới trong ngày / tuần / tháng (tính theo `to`, mặc định hôm nay), đã liên hệ, chưa liên hệ sau 12 giờ, số theo phân loại quan tâm, trạng thái chăm sóc và nguồn (cột theo danh mục của GA, `columns`). Chỉ số lượng. Lọc theo ngày nhận lead với `from` / `to` (15/12/2026).',
   })
-  trackingSheet(@CurrentActor() actor: Actor) {
-    return this.byAgent.tracking(actor);
+  trackingSheet(
+    @CurrentActor() actor: Actor,
+    @Query() query: LeadTrackingQueryDto,
+  ) {
+    return this.byAgent.tracking(actor, query);
   }
 
   @Get('facets')

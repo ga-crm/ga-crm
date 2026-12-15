@@ -119,7 +119,6 @@ export const ErrorCode = {
   InvalidPhone: 'invalid_phone',
   PhoneExists: 'phone_exists',
   InterestLocked: 'interest_locked',
-  LostReasonRequired: 'lost_reason_required',
   OwnLeadLocked: 'own_lead_locked',
   /** POL-7: only a hand-entered policy no import has touched, within 7 days */
   PolicyNotDeletable: 'policy_not_deletable',

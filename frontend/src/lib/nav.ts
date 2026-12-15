@@ -1,6 +1,6 @@
-import { Activity, BarChart3, PackageSearch, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
+import { Activity, BarChart3, ChartNoAxesColumn, PackageSearch, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { hasPermission, hasRole, runsGa } from '../auth/access'
+import { hasPermission, hasRole, overseesLine, runsGa } from '../auth/access'
 import type { MessageKey } from '../i18n'
 import { pages } from './pages'
 import { queries } from './queries'
@@ -42,6 +42,11 @@ export const canReadImports = (me: Me) => canImport(me) || hasPermission(me, 'im
 export const canUseLeads = (me: Me) => hasPermission(me, 'leads.manage') || !!me.user.agentCode
 /** RPT-3: agents see their line; GAD, reports.view_all and lead managers see the GA. */
 export const canSeeReports = (me: Me) => !!me.tenant && (!!me.user.agentCode || hasRole(me, 'GAD') || hasPermission(me, 'reports.view_all') || hasPermission(me, 'leads.manage'))
+/**
+ * Decided 15/12/2026 (owner): the per-agent lead sheet, for whoever manages the leads and for a
+ * line manager (UM, BM) over the agents of their line.
+ */
+export const canSeeLeadReport = (me: Me) => hasPermission(me, 'leads.manage') || overseesLine(me)
 export const canImportLeads = (me: Me) => hasPermission(me, 'leads.import')
 /** Decided 11/12/2026 (owner): only the GA director and Admin import the agent tree (AGT-4). */
 export const canImportAgents = (me: Me) => hasPermission(me, 'imports.agent_tree')
@@ -79,6 +84,8 @@ export const canImportProducts = (me: Me) => canImportProductLines(me) || canEdi
 export const NAV_ITEMS: NavItem[] = [
   // Overview: what is happening, and the numbers behind it
   { to: '/', label: 'nav.home', icon: House, visible: () => true, chunk: pages.home },
+  // Decided 15/12/2026 (owner): the lead report right under the home page, outside any group
+  { to: '/leads/report', label: 'nav.leadReport', icon: ChartNoAxesColumn, visible: canSeeLeadReport, chunk: pages.leadReport, prefetch: queries.leadTracking },
   { to: '/reports', label: 'nav.reports', icon: BarChart3, visible: canSeeReports, chunk: pages.reports },
   { to: '/assignment-requests', label: 'nav.assignments', icon: ClipboardCheck, visible: canSeeAssignments, chunk: pages.assignmentRequests },
   // The person's own day
@@ -168,6 +175,19 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
 
 /** The settings screen the path is on, for the breadcrumb under "Cài đặt". */
 const activeSettingsItem = (pathname: string) => SETTINGS_ITEMS.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+
+/** Decided 16/12/2026 (owner, layout B): the hue of each menu group, a `--color-group-*` token. */
+const GROUP_HUES: Record<string, string> = {
+  'nav.groupWork': 'work',
+  'nav.groupSales': 'sales',
+  'nav.groupComms': 'comms',
+  'nav.groupTeam': 'team',
+  'nav.groupData': 'data',
+  'nav.groupOversight': 'oversight',
+  'nav.groupSetup': 'setup',
+  'nav.groupPlatform': 'platform',
+}
+export const groupHue = (item: NavItem) => `var(--color-group-${item.bottom ? 'setup' : (item.group && GROUP_HUES[item.group]) || 'main'})`
 
 /** The most specific entry wins, so /leads/import is not also "Leads", yet /imports/123 is "history". */
 export function activeNavItem(me: Me, pathname: string): NavItem | undefined {

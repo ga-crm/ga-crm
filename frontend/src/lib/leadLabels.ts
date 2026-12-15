@@ -1,6 +1,7 @@
 import { CircleDot, CircleHelp, CircleX, HandHeart, HeartPulse, PhoneMissed, ShieldCheck, ThumbsDown, Trophy } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { BadgeTone } from '../components/ui'
+import type { CellStatus, CellTone } from './cellTones'
 import { t, tDynamic } from '../i18n'
 import type { LeadCatalogue } from './leadOptions'
 
@@ -38,6 +39,32 @@ const CARE_ICONS: Record<string, LucideIcon> = {
 }
 export const interestIcon = (value: string): LucideIcon => INTEREST_ICONS[value] ?? CircleDot
 export const careIcon = (value: string): LucideIcon => CARE_ICONS[value] ?? CircleDot
+
+/**
+ * Decided 16/12/2026 (owner, table layout B): in a table each value fills its cell with a hue of its own,
+ * so life and health-card interest, or caring and won, no longer share a colour. Values that say nothing
+ * has happened yet stay white; a GA's own values too, with a plain dot.
+ */
+const INTEREST_CELLS: Record<string, CellTone> = {
+  NOT_REACHED: 'gray',
+  UNDETERMINED: 'gray',
+  NOT_INTERESTED: 'orange',
+  LIFE: 'green',
+  HEALTH_CARD: 'teal',
+}
+const CARE_CELLS: Record<string, CellTone> = {
+  CARING: 'blue',
+  WON: 'green',
+  DROPPED: 'red',
+  NOT_INTERESTED: 'orange',
+}
+export const interestStatus = (value: string, label: string): CellStatus => ({ tone: INTEREST_CELLS[value] ?? 'gray', label, icon: interestIcon(value) })
+// The two final outcomes read heavier
+export const careStatus = (value: string, label: string): CellStatus => ({ tone: CARE_CELLS[value] ?? 'gray', label, icon: careIcon(value), strong: value === 'WON' || value === 'DROPPED' })
+
+/** Decided 16/12/2026 (owner, form layout B): the GA's interest or care values as chips, coloured as in the list. */
+export const leadChoices = (kind: 'interest' | 'care_status', options: { code: string; label: string }[]) =>
+  options.map((option) => ({ value: option.code, status: (kind === 'interest' ? interestStatus : careStatus)(option.code, option.label) }))
 
 /** DATA-2: stored as YYYY-MM-DD, shown as dd/mm/yyyy. */
 export const showDate = (value?: string | null): string | null => (value ? value.split('-').reverse().join('/') : null)

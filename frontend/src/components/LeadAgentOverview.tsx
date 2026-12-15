@@ -1,12 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { LeadTrackingTable, UNASSIGNED } from './LeadTrackingTable'
-import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, NotSet, PhoneLine, Spinner } from './ui'
+import { DateRangeFilter } from './DateRangeFilter'
+import { LeadTrackingTable, TrackingSortBar, UNASSIGNED } from './LeadTrackingTable'
+import type { TrackingSort } from './LeadTrackingTable'
+import type { SortOrder } from './DataTable'
+import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, LinkButton, NotSet, PhoneLine, Spinner } from './ui'
 import { formatDate, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { careIcon, careTone, interestIcon, interestTone } from '../lib/leadLabels'
 import { useLeadOptions } from '../lib/leadOptions'
+import { readDateRange } from '../lib/dateRange'
 import { queries } from '../lib/queries'
+import { vietnamToday } from '../lib/reportPeriods'
 import { LEAD_STAGES } from '../lib/types'
 import type { AgentLeadOverview } from '../lib/types'
 import type { useUrlState } from '../lib/useUrlState'
@@ -79,28 +84,40 @@ function Count({ value, warn = false }: { value: number; warn?: boolean }) {
  */
 export function LeadAgentOverview({ url }: { url: ReturnType<typeof useUrlState> }) {
   // Decided 13/12/2026 (owner): the table is the GA's tracking sheet; the dialog keeps the agent's stages
-  const sheet = useQuery(queries.leadTracking())
+  // Decided 15/12/2026 (owner): the leads received from one day to another, read from the URL
+  // strictly (lib/dateRange.ts), so a hand-edited link never sends a range the API refuses
+  const today = vietnamToday()
+  const range = readDateRange({ from: url.get('from'), to: url.get('to') }, today)
+  const sheet = useQuery(queries.leadTracking(range))
   const overview = useQuery(queries.leadsByAgent())
   const rows = overview.data?.items ?? []
   const chosenKey = url.get('agent')
   const chosen = rows.find((row) => keyOf(row) === chosenKey)
   const choose = (key: string) => url.set({ agent: key, agentPage: null })
+  // Decided 15/12/2026 (owner): the sheet sorts by any column; the URL keeps it across a reload
+  const sort: TrackingSort = { key: url.get('sort') || null, order: (url.oneOf('order', ['asc', 'desc']) || null) as SortOrder }
+  const onSort = (next: TrackingSort) => url.set({ sort: next.key, order: next.order })
   const close = () => url.set({ agent: null, agentPage: null })
 
   return (
-    <Container className="flex flex-col gap-4 pb-4 md:min-h-0 md:flex-1 md:pb-6">
-      {/* The list card's frame (ui.tsx Card) */}
-      <div className="list-card flex min-w-0 flex-none flex-col rounded-lg border border-band bg-canvas p-3 has-[>.data-grid]:overflow-hidden has-[>.data-grid]:p-0 md:min-h-0 md:flex-1 md:p-4 md:has-[>.data-grid]:p-0">
-        {sheet.isPending && <Spinner />}
-        {sheet.isError && <Alert className="m-4">{errorMessage(sheet.error)}</Alert>}
-        {sheet.data && sheet.data.items.length === 0 && <EmptyState>{t('leads.byAgent.empty')}</EmptyState>}
-        {sheet.data && sheet.data.items.length > 0 && <LeadTrackingTable data={sheet.data} chosenKey={chosenKey} onChoose={choose} />}
-      </div>
+    <>
+      <TrackingSortBar columns={sheet.data?.columns} sort={sort} onSort={onSort}>
+        <DateRangeFilter from={range.from} to={range.to} today={today} onChange={(next) => url.set({ from: next.from || null, to: next.to || null })} />
+      </TrackingSortBar>
+      <Container className="flex flex-col gap-4 pb-4 md:min-h-0 md:flex-1 md:pb-6">
+        {/* The list card's frame (ui.tsx Card) */}
+        <div className="list-card flex min-w-0 flex-none flex-col rounded-lg border border-band bg-canvas p-3 has-[>.data-grid]:overflow-hidden has-[>.data-grid]:p-0 md:min-h-0 md:flex-1 md:p-4 md:has-[>.data-grid]:p-0">
+          {sheet.isPending && <Spinner />}
+          {sheet.isError && <Alert className="m-4">{errorMessage(sheet.error)}</Alert>}
+          {sheet.data && sheet.data.items.length === 0 && <EmptyState>{t('leads.byAgent.empty')}</EmptyState>}
+          {sheet.data && sheet.data.items.length > 0 && <LeadTrackingTable data={sheet.data} chosenKey={chosenKey} onChoose={choose} sort={sort} onSort={onSort} />}
+        </div>
 
-      <Dialog title={chosen ? nameOf(chosen) : ''} description={chosen?.agentCode ? [chosen.rank, chosen.agentCode].filter(Boolean).join(' · ') : undefined} size="2xl" open={!!chosen} onClose={close}>
-        {chosen && <AgentLeads key={keyOf(chosen)} row={chosen} url={url} onClose={close} />}
-      </Dialog>
-    </Container>
+        <Dialog title={chosen ? nameOf(chosen) : ''} description={chosen?.agentCode ? [chosen.rank, chosen.agentCode].filter(Boolean).join(' · ') : undefined} size="2xl" open={!!chosen} onClose={close}>
+          {chosen && <AgentLeads key={keyOf(chosen)} row={chosen} url={url} onClose={close} />}
+        </Dialog>
+      </Container>
+    </>
   )
 }
 
@@ -264,23 +281,10 @@ function AgentLeads({ row, url, onClose }: { row: AgentLeadOverview; url: Return
         </div>
       </DialogBody>
       <DialogFooter>
-        <Button
-          variant="ghost"
-          onClick={() =>
-            url.set(
-              {
-                tab: 'all',
-                assignee: keyOf(row),
-                agent: null,
-                agentPage: null,
-                page: null,
-              },
-              { push: true },
-            )
-          }
-        >
+        {/* Decided 15/12/2026 (owner): the sheet has its own screen, so this opens the lead list */}
+        <LinkButton variant="ghost" to={`/leads?tab=all&assignee=${encodeURIComponent(keyOf(row))}`}>
           {t('leads.byAgent.openList')}
-        </Button>
+        </LinkButton>
         <Button onClick={onClose}>{t('common.close')}</Button>
       </DialogFooter>
     </>

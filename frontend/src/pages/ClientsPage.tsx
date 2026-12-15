@@ -1,7 +1,10 @@
 import { VerifiedMark } from '../components/VerifiedMark'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Cake, CalendarClock, CircleOff, FileUp, Hourglass, Plus, Wallet } from 'lucide-react'
+import { Cake, CalendarClock, CircleOff, FileText, FileUp, Hourglass, Plus, Wallet, UserX, UsersRound, Info } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { CLIENT_ACTIONS_WIDTH, ClientRowActions, EditClientDialog } from '../components/ClientRowActions'
+import type { CellTone } from '../lib/cellTones'
 import type { LucideIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClientAssignDialog } from '../components/ClientAssignDialog'
@@ -11,31 +14,49 @@ import { useMe } from '../auth/useMe'
 import { DataTable } from '../components/DataTable'
 import type { DataColumns } from '../components/DataTable'
 import { columnsWidth, fitTitles } from '../lib/columnTitles'
-import { TierBadge } from '../components/TierBadge'
 import { ContractList } from '../components/ContractList'
 import { Alert, Badge, Button, Card, Container, Dialog, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, PageHeader, Pagination, PhoneLine, SearchInput, Segmented, Select, Spinner, TabBar, LinkButton } from '../components/ui'
 import { t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { canImport } from '../lib/nav'
-import { showDate } from '../lib/leadLabels'
 import { queries } from '../lib/queries'
 import { CLIENT_TIERS, LIST_SIGNALS } from '../lib/types'
-import type { ClientRow } from '../lib/types'
+import type { ClientRow, ListSignal } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
+import { badgeStatus, figureCell, statusCell } from '../lib/statusCell'
+import { TierText } from '../components/TierBadge'
+import { DueDay } from '../components/DueDate'
 
 /** CUS-14: name, the policies the client is on with their roles, tier and the phone the GA keeps. */
 /** The client, first in the row: their name, then the phone with a button that copies it. */
 function ClientCell({ client }: { client: ClientRow }) {
   return (
-    <span className="flex min-w-0 items-center gap-1">
-      <Link to={`/clients/${client.id}`} title={client.name} className="truncate font-medium text-primary hover:underline">
-        {client.name}
-      </Link>
-      {/* Decided 30/11/2026: the verified check of the client's page, on the list too */}
-      {client.verified && <VerifiedMark size={16} />}
+    <span className="block min-w-0">
+      <span className="flex min-w-0 items-center gap-1">
+        <Link to={`/clients/${client.id}`} title={client.name} className="truncate font-medium text-primary hover:underline">
+          {client.name}
+        </Link>
+        {/* Decided 30/11/2026: the verified check of the client's page, on the list too */}
+        {client.verified && <VerifiedMark size={16} />}
+      </span>
+      {/* Decided 16/12/2026 (owner, client list layout A): the client code under the name */}
+      {client.successCode && <span className="block text-caption text-ink-meta tabular-nums">{t('clients.codeShort', { code: client.successCode })}</span>}
+    </span>
+  )
+}
+
+/** SIG-1: the tone a tab's count takes when it has something in it. */
+const TAB_TONES: Record<ListSignal, CellTone> = { due: 'amber', debt: 'red', maturity: 'violet', birthday: 'blue', lapsed: 'red' }
+
+/** A tab's count: in its tone when there is something to do, grey at zero. */
+function TabCount({ signal, count }: { signal: ListSignal | ''; count: number }) {
+  if (!signal || count === 0) return <span className="ml-1 text-ink-meta tabular-nums">({count})</span>
+  return (
+    <span className={cn('ml-1.5 rounded-sm px-1.5 font-medium tabular-nums', `cell-tone-${TAB_TONES[signal]}`)} style={{ background: 'var(--tone-band)', color: 'var(--tone-ink)' }}>
+      {count}
     </span>
   )
 }
@@ -112,13 +133,17 @@ export function ClientsPage() {
   const agents = mine ? 'MINE' : canPickAgents ? url.get('agents') || (line ? 'ALL' : '') : ''
 
   const signal = url.oneOf('signal', LIST_SIGNALS)
-  // Decided 03/12/2026 (owner): the page opens on the client file's layout, a policy per row. The
-  // list by client stays one click away: the signal tabs and client assignment work on clients
-  const byClient = url.oneOf('view', ['clients']) === 'clients'
+  // Decided 03/12/2026 (owner): the client file's layout, a policy per row. Decided 16/12/2026 (owner,
+  // client list layout A): the page opens on the list by client; the file's layout is one click away,
+  // and the tabs work on both
+  const byClient = url.oneOf('view', ['contracts']) !== 'contracts'
   const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agents: agents || undefined, signal: signal || undefined }
   const clients = useQuery({ ...queries.clients(params), enabled: byClient })
-  // SIG-1: the tabs count the same "Khách hàng của" as the list
-  const counts = useQuery({ ...queries.clientCounts(agents || undefined), enabled: byClient })
+  // SIG-1: the tabs count the same "Khách hàng của" as the list; on the contract list, its agent
+  const contractAgent = mine ? (me?.user.agentCode ?? undefined) : canPickAgents ? url.get('agent') || undefined : undefined
+  const clientCounts = useQuery({ ...queries.clientCounts(agents || undefined), enabled: byClient })
+  const contractCounts = useQuery({ ...queries.contractCounts(contractAgent), enabled: !byClient })
+  const counts = byClient ? clientCounts : contractCounts
   usePrefetchNextPage(queries.clients, params, clients.data)
   useLeaveEmptyPage(url, clients.data?.items.length)
 
@@ -144,38 +169,92 @@ export function ClientsPage() {
       }
       return next
     })
-  const filtered = !!(search.input || tier || agents)
+  // Only what the person picked counts as a filter: "my data" and a line's default are the page's own scope
+  const filtered = !!(search.input || tier || (canPickAgents && url.get('agents')))
   // CUS-14: "nothing in this list" differs from "the GA has no clients yet"
   const emptyText = signal && !filtered ? t('clients.noSignalMatch') : agents === 'MINE' || (!canPickAgents && me?.user.agentCode && !filtered) ? t('clients.emptyMine') : filtered ? t('clients.noMatch') : t('clients.empty')
 
-  // Decided 07/12/2026 (owner): widths fit what each column holds; every title shows whole
+  // Decided 07/12/2026 (owner): widths fit what each column holds; every title shows whole.
+  // Decided 16/12/2026 (owner, client list layout A): the client and their code, the policies, the
+  // money owed, then who looks after them; the gender is on the client's page
   const columns: DataColumns<ClientRow> = fitTitles([
     { key: 'client', title: t('clients.client'), width: 240, fixed: 'left', render: (_value, client) => <ClientCell client={client} /> },
     // Decided 07/12/2026 (owner): the phone in a column of its own (masked unless the viewer looks after the client)
     { key: 'phone', title: t('clients.phone'), width: 170, render: (_value, client) => (client.phone ? <PhoneLine phone={client.phone} name={client.name} label={false} /> : <NotSet />) },
     { key: 'policies', title: t('clients.policiesCol'), width: 140, render: (_value, client) => <PoliciesCell client={client} /> },
-    { key: 'tier', title: t('clients.tier'), width: 168, render: (_value, client) => (client.tier ? <TierBadge tier={client.tier} /> : <NotSet tag />) },
+    { key: 'tier', title: t('clients.tier'), width: 140, render: (_value, client) => (client.tier ? <TierText tier={client.tier} /> : <NotSet />) },
     {
-      key: 'origin',
-      title: t('clients.originCol'),
-      width: 148,
-      render: (_value, client) => (client.manual ? <Badge tone="muted">{t('clients.badgeManual')}</Badge> : <Badge tone="info">{t('clients.badgeSuccess')}</Badge>),
+      key: 'activePolicies',
+      title: t('clients.activePolicies'),
+      width: 120,
+      align: 'right',
+      // In force of all; a policy out of force fills the cell red
+      ...statusCell<ClientRow>(
+        (client) => (client.lapsed ? { tone: 'red', label: t('clients.policiesActive', { active: client.activePolicies, total: client.totalPolicies }), icon: CircleOff, strong: true, end: true } : null),
+        (client) => <span className="block text-right tabular-nums">{t('clients.policiesActive', { active: client.activePolicies, total: client.totalPolicies })}</span>,
+      ),
     },
-    { key: 'gender', title: t('clients.gender'), width: 144, className: 'whitespace-nowrap text-ink-meta', render: (_value, client) => client.gender || <NotSet /> },
-    { key: 'activePolicies', title: t('clients.activePolicies'), width: 120, align: 'right', className: 'tabular-nums', render: (_value, client) => client.activePolicies },
-    { key: 'nextDue', title: t('clients.nextDue'), width: 150, className: 'whitespace-nowrap', render: (_value, client) => showDate(client.nextDue) ?? <NotSet /> },
+    // Decided 16/12/2026 (owner, table layout B): a premium past due in red, due within 7 days in amber
+    { key: 'nextDue', title: t('clients.nextDue'), width: 150, className: 'whitespace-nowrap', render: (_value, client) => (client.nextDue ? <DueDay day={client.nextDue} /> : <NotSet />) },
+    { key: 'debt', title: t('clients.debtCol'), width: 150, align: 'right', ...figureCell<ClientRow>((client) => client.debtVnd, 'red', { money: true }) },
     {
       key: 'agents',
       title: t('clients.agents'),
       width: 230,
       ellipsis: true,
-      render: (_value, client) => {
-        const names = client.agents.map((agent) => agent.name ?? agent.agentCode).join(', ')
-        return <span title={names}>{names || <NotSet>{t('leads.unassigned')}</NotSet>}</span>
-      },
+      // Decided 16/12/2026 (owner, table layout B): a client nobody looks after fills its cell in amber
+      ...statusCell<ClientRow>(
+        (client) => (client.agents.length === 0 ? { tone: 'amber', label: t('leads.unassigned'), icon: UserX } : null),
+        (client) => {
+          const names = client.agents.map((agent) => agent.name ?? agent.agentCode).join(', ')
+          return <span title={names}>{names}</span>
+        },
+      ),
+    },
+    {
+      key: 'origin',
+      title: t('clients.originCol'),
+      width: 148,
+      // Decided 16/12/2026 (owner, table layout B): Success is the usual source and stays white; a client added by hand fills violet
+      ...statusCell<ClientRow>((client) => (client.manual ? badgeStatus('notable', t('clients.badgeManual')) : badgeStatus('muted', t('clients.badgeSuccess'), { icon: Info }))),
     },
     { key: 'signal', title: t('clients.signalCol'), width: 200, render: (_value, client) => <SignalFlags client={client} /> },
+    // Decided 16/12/2026 (owner, client list layout A): the eye and the menu, as on the lead list
+    { key: 'actions', title: t('common.actions'), width: CLIENT_ACTIONS_WIDTH, align: 'center', fixed: 'right', render: (_value, client) => <ClientRowActions clientId={client.id} name={client.name} canEdit={client.canEdit} /> },
   ])
+
+  // Decided 16/12/2026 (owner, client list layout A): the way of listing sits at the end of the filters
+  const viewToggle = (
+    <Segmented
+      label={t('contracts.view')}
+      value={byClient ? 'clients' : 'contracts'}
+      options={[
+        {
+          value: 'clients',
+          label: (
+            <>
+              <UsersRound aria-hidden size={16} />
+              {t('contracts.viewClients')}
+            </>
+          ),
+        },
+        {
+          value: 'contracts',
+          label: (
+            <>
+              <FileText aria-hidden size={16} />
+              {t('contracts.viewContracts')}
+            </>
+          ),
+        },
+      ]}
+      onValueChange={(next) => {
+        setSelected(new Set())
+        // The tab stays: it means the same on both lists
+        url.set({ view: next === 'contracts' ? 'contracts' : null, page: null, q: null, tier: null, agents: null, agent: null })
+      }}
+    />
+  )
 
   return (
     <>
@@ -198,8 +277,9 @@ export function ClientsPage() {
           </span>
         }
       />
-      <Container className="flex flex-none flex-wrap gap-2 pb-3">
-        {(runs || line) && (
+      {/* Decided 06/12/2026 and 15/12/2026: whose book; shown only to who has more than their own */}
+      {(runs || line) && (
+        <Container className="flex flex-none flex-wrap gap-2 pb-3">
           <Segmented
             label={t('clients.scopeLabel')}
             value={mine ? 'mine' : 'all'}
@@ -212,23 +292,9 @@ export function ClientsPage() {
               url.set({ scope: next === 'all' ? 'all' : null, page: null, agents: null, agent: null })
             }}
           />
-        )}
-        <Segmented
-          label={t('contracts.view')}
-          value={byClient ? 'clients' : 'contracts'}
-          options={[
-            { value: 'contracts', label: t('contracts.viewContracts') },
-            { value: 'clients', label: t('contracts.viewClients') },
-          ]}
-          onValueChange={(next) => {
-            setSelected(new Set())
-            url.set({ view: next === 'clients' ? 'clients' : null, page: null, q: null, tier: null, agents: null, agent: null, signal: null })
-          }}
-        />
-      </Container>
-      {!byClient && <ContractList ownerCode={mine ? (me?.user.agentCode ?? null) : undefined} />}
-      {byClient && (
-        <>
+        </Container>
+      )}
+      {/* SIG-1: the tabs, on both ways of listing (decided 16/12/2026, owner) */}
       <Container className="flex-none">
         <TabBar
           label={t('clients.title')}
@@ -238,12 +304,16 @@ export function ClientsPage() {
             value: key,
             label: (
               <>
-                {key ? tDynamic(`clients.tab.${key}`, key) : t('clients.tabAll')} <span className="tabular-nums">({counts.data?.[key || 'all'] ?? 0})</span>
+                {key ? tDynamic(`clients.tab.${key}`, key) : t('clients.tabAll')}
+                <TabCount signal={key} count={counts.data?.[key || 'all'] ?? 0} />
               </>
             ),
           }))}
         />
       </Container>
+      {!byClient && <ContractList ownerCode={mine ? (me?.user.agentCode ?? null) : undefined} signal={signal as ListSignal | ''} viewToggle={viewToggle} />}
+      {byClient && (
+        <>
       <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterField label={t('common.search')} className="sm:w-72 sm:flex-none">
           <SearchInput label={t('common.search')} placeholder={t('clients.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />
@@ -275,6 +345,7 @@ export function ClientsPage() {
           </Select>
         </FilterField>
         <ClearFilters active={filtered} onClear={() => url.set({ q: null, tier: null, agents: null, page: null })} />
+        <span className="sm:ml-auto">{viewToggle}</span>
       </FilterBand>
 
       <Card>
@@ -284,6 +355,9 @@ export function ClientsPage() {
         {clients.data && items.length > 0 && (
           <>
             <DataTable<ClientRow>
+              // Decided 16/12/2026 (owner, table layout B): a client with a lapsed policy is tinted red
+              // Decided 16/12/2026 (owner, client list layout A): and one who owes premium
+              rowTone={(client) => (client.lapsed || client.debtVnd > 0 ? 'alert' : null)}
               rows={items}
               rowKey="id"
               loading={clients.isPlaceholderData}
@@ -330,6 +404,7 @@ export function ClientsPage() {
       )}
         </>
       )}
+      <EditClientDialog />
       <ClientAssignDialog
         clientIds={[...selected]}
         open={assigning}

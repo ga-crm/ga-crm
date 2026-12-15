@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type CSSProperties } from 'react'
 import { formatDateTime, t, tDynamic } from '../i18n'
-import { api, ApiError, errorField, errorMessage } from '../lib/api'
+import { api, errorField, errorMessage } from '../lib/api'
 import { APPLICATION_NO, POLICY_NO, canMove } from '../lib/leadStages'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
@@ -9,7 +9,6 @@ import type { LeadBoard as Board, LeadStage } from '../lib/types'
 import { LEAD_STAGES } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 import { LeadPeek } from './LeadPeek'
-import { LostReasonPicker } from './OptionPicker'
 import { Alert, Badge, Dialog, DialogForm, EmptyState, Field, Input, RowMenu, Spinner, TabBar, Textarea } from './ui'
 
 type Card = Board['columns'][number]['items'][number]
@@ -24,22 +23,20 @@ const MOVE_ERRORS: Record<string, 'applicationNo' | 'policyNo'> = {
   invalid_policy_no: 'policyNo',
 }
 
-/** LEAD-19: the move form. LOST asks for a reason, SUBMITTED for an application or policy number. */
+/** LEAD-19: the move form. SUBMITTED asks for an application or policy number; LOST for nothing (decided 15/12/2026). */
 function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: () => void }) {
   const queryClient = useQueryClient()
   const [note, setNote] = useState('')
-  const [reason, setReason] = useState('')
   const [applicationNo, setApplicationNo] = useState('')
   const [policyNo, setPolicyNo] = useState('')
   const appBad = applicationNo.trim() !== '' && !APPLICATION_NO.test(applicationNo.trim())
   const policyBad = policyNo.trim() !== '' && !POLICY_NO.test(policyNo.trim())
-  const ready = to === 'LOST' ? reason.trim() !== '' : to === 'SUBMITTED' ? (applicationNo.trim() !== '' || policyNo.trim() !== '') && !appBad && !policyBad : true
+  const ready = to === 'SUBMITTED' ? (applicationNo.trim() !== '' || policyNo.trim() !== '') && !appBad && !policyBad : true
   const move = useMutation({
     mutationFn: () =>
       api.patch(`/leads/${lead.id}`, {
         stage: to,
         ...(note.trim() && { stageNote: note.trim() }),
-        ...(to === 'LOST' && { lostReason: reason.trim() }),
         ...(to === 'SUBMITTED' && applicationNo.trim() && { applicationNo: applicationNo.trim() }),
         ...(to === 'SUBMITTED' && policyNo.trim() && { policyNo: policyNo.trim() }),
       }),
@@ -60,15 +57,9 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
       submitLabel={t('leads.moveSubmit')}
       pending={move.isPending}
       submitDisabled={!ready}
-      error={move.isError && !fieldError && !(move.error instanceof ApiError && move.error.code === 'unknown_option') ? errorMessage(move.error) : undefined}
+      error={move.isError && !fieldError ? errorMessage(move.error) : undefined}
     >
       <p className="mb-3 text-caption text-ink-meta">{t('leads.moveHelp', { from: tDynamic(`stage.${lead.stage}`, lead.stage), to: tDynamic(`stage.${to}`, to) })}</p>
-      {to === 'LOST' && (
-        <Field label={t('leads.lostReason')} htmlFor="move-reason" required error={move.error instanceof ApiError && move.error.code === 'unknown_option' ? errorMessage(move.error) : undefined}>
-          {/* Decided 10/12/2026: a reason from the GA's list */}
-          <LostReasonPicker id="move-reason" value={reason} onChange={setReason} />
-        </Field>
-      )}
       {to === 'SUBMITTED' && (
         <div className="grid gap-x-4 sm:grid-cols-2">
           <Field label={t('leads.applicationNo')} htmlFor="move-app" error={appBad ? t('errors.invalid_application_no') : fieldError === 'applicationNo' ? errorMessage(move.error) : undefined} hint={t('leads.moveNumbersHint')}>

@@ -217,13 +217,6 @@ export class UpdateLeadDto {
   @MaxLength(60)
   careStatus?: LeadCareStatus;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(500)
-  lostReason?: string | null;
-
   /** Decided 03/12/2026: "NGUỒN SĐT" of the GA's lead file is edited on the lead too; null clears it. */
   @ApiPropertyOptional({ nullable: true, example: 'Xin số' })
   @IsOptional()

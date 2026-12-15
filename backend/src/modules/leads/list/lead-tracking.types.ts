@@ -4,6 +4,9 @@
 export interface TrackingTally {
   code: string | null;
   total: number;
+  /** Decided 15/12/2026 (owner): received today and this week (from Monday), beside this month. */
+  newToday: number;
+  newThisWeek: number;
   newThisMonth: number;
   contacted: number;
   lateContact: number;
@@ -21,6 +24,9 @@ export interface LeadTrackingRow {
   /** Still on the tree and working: false for an agent who stopped but still holds leads. */
   working: boolean;
   total: number;
+  /** Decided 15/12/2026 (owner): received today and this week (from Monday), beside this month. */
+  newToday: number;
+  newThisWeek: number;
   newThisMonth: number;
   contacted: number;
   lateContact: number;
@@ -30,6 +36,13 @@ export interface LeadTrackingRow {
   sources: Record<string, number>;
   /** "Khác": leads with no source, or one the catalogue no longer lists. */
   otherSource: number;
+}
+
+/** The first days the "new" counts start from, in Vietnam time (`trackingPeriods`). */
+export interface TrackingPeriods {
+  today: string;
+  weekStart: string;
+  monthStart: string;
 }
 
 /** A column of a group: a value of the GA's catalogue. */

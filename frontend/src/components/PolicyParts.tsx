@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { DataTable } from './DataTable'
 import type { DataColumns } from './DataTable'
-import { ProductName, ProductStatus, SumAssured } from './ProductCells'
+import { ProductName, SumAssured } from './ProductCells'
+import { productStatusCell } from '../lib/statusCell'
 import { Badge, FoldPanel, NotSet, TruncatedText } from './ui'
 import { formatVnd, t } from '../i18n'
 import { groupLabel, rolesLabel } from '../lib/clientLabels'
@@ -88,7 +89,7 @@ export function PolicyProducts({ policy }: { policy: ClientPolicy }) {
     { key: 'sumAssured', title: t('clients.sumAssured'), width: 140, align: 'right', className: MONEY, render: (_value, product) => <SumAssured value={product.sumAssuredVnd} note={product.sumAssuredNote} /> },
     { key: 'premium', title: t('productLines.col.premium'), width: 140, align: 'right', className: MONEY, render: (_value, product) => (product.premiumVnd === null ? '-' : formatVnd(product.premiumVnd)) },
     ...(annual ? [{ key: 'annualPremium', title: t('clients.annualPremium'), width: 120, align: 'right' as const, className: MONEY, render: (_value: unknown, product: ProductLine) => (product.annualPremiumVnd === null ? '-' : formatVnd(product.annualPremiumVnd)) }] : []),
-    { key: 'status', title: t('clients.productStatus'), width: 230, render: (_value, product) => <ProductStatus status={product.status} active={product.active} /> },
+    { key: 'status', title: t('clients.productStatus'), width: 230, ...productStatusCell<ProductLine>((product) => product) },
     { key: 'group', title: t('clients.productGroup'), width: 210, className: 'whitespace-nowrap', render: (_value, product) => groupLabel(product.group) },
   ])
   return (

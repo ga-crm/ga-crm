@@ -11,12 +11,20 @@ import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { ClientAccess } from '../shared/client.access.js';
 import type { Reach } from '../shared/client.queries.js';
 import type { ListContractsQueryDto } from './contract.dto.js';
+import { LIST_SIGNALS } from '../care/care-signals.rules.js';
+import type { ListSignal } from '../care/care-signals.rules.js';
+import { policyStatuses } from '../list/client-list.queries.js';
+import { isActiveStatus } from '../shared/client-links.rules.js';
+import { todayInVietnam } from '../shared/client.rules.js';
+import type { Sql } from '../../../core/persistence/fragment.js';
 import {
   contractPage,
+  countHolders,
   holderKeyOf,
   holderPage,
   holdersOf,
   policiesOfHolders,
+  signalWhere,
 } from './contract.queries.js';
 import { contractGroup, contractRow } from './contract.view.js';
 import type { ContractLookups, ContractRow } from './contract.view.js';
@@ -39,6 +47,51 @@ export class ContractListService {
     private readonly agents: AgentsService,
     private readonly audit: AuditService,
   ) {}
+
+  /**
+   * SIG-1: the policies behind a tab. Statuses are free text from Success, so the ones in force are
+   * read from what this person sees, as on the client list.
+   */
+  private async signalOf(
+    db: EntityManager,
+    actor: Actor,
+    reach: Reach,
+    signal: ListSignal | undefined,
+  ): Promise<Sql | null> {
+    if (!signal) return null;
+    const scope = this.access.scopeOf(actor);
+    const inForce = (await policyStatuses(db, scope, reach)).filter((status) =>
+      isActiveStatus(status),
+    );
+    return signalWhere(signal, todayInVietnam(), inForce);
+  }
+
+  /** SIG-1 (decided 16/12/2026, owner): how many owners each tab of the contract list gathers. */
+  async counts(actor: Actor, query: { agent?: string }) {
+    const scope = this.access.scopeOf(actor);
+    return this.tenantDb.run(scope, async (db) => {
+      const reach = await this.access.reach(actor, db);
+      const view = { agent: query.agent } as ListContractsQueryDto;
+      const result: Record<'all' | ListSignal, number> = {
+        all: await countHolders(db, scope, reach, view, null),
+        due: 0,
+        debt: 0,
+        maturity: 0,
+        birthday: 0,
+        lapsed: 0,
+      };
+      // One transaction is one connection: the tabs are counted one after the other
+      for (const signal of LIST_SIGNALS)
+        result[signal] = await countHolders(
+          db,
+          scope,
+          reach,
+          view,
+          await this.signalOf(db, actor, reach, signal),
+        );
+      return result;
+    });
+  }
 
   /** Whose share "Tỉ lệ chia" shows: the agent filtered on, else the viewer when the list is theirs. */
   private shareOf(actor: Actor, query: ListContractsQueryDto): string | null {
@@ -67,6 +120,7 @@ export class ContractListService {
         reach,
         query,
         page,
+        await this.signalOf(db, actor, reach, query.signal),
       );
       if (exporting && total > exporting.max)
         throw new ApiException(
@@ -114,10 +168,17 @@ export class ContractListService {
     const scope = this.access.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const reach = await this.access.reach(actor, db);
-      const { keys, total } = await holderPage(db, scope, reach, query, {
-        offset: (query.page - 1) * query.pageSize,
-        limit: query.pageSize,
-      });
+      const { keys, total } = await holderPage(
+        db,
+        scope,
+        reach,
+        query,
+        {
+          offset: (query.page - 1) * query.pageSize,
+          limit: query.pageSize,
+        },
+        await this.signalOf(db, actor, reach, query.signal),
+      );
       const policies = await policiesOfHolders(db, scope, reach, query, keys);
       const holders = await holdersOf(db, scope, policies);
       const lookups = this.lookups(actor, query, reach);

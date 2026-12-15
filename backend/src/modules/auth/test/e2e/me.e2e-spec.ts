@@ -90,14 +90,29 @@ describe('The signed-in person (e2e)', () => {
       expect(before.body.appearance).toEqual({
         theme: 'light',
         accent: '#0057d2',
+        sidebar: 'navy',
       });
 
-      const appearance = { theme: 'midnight', accent: '#0f766e' };
+      // Decided 16/12/2026 (owner): the sidebar's layout A or B is part of it
+      const appearance = {
+        theme: 'midnight',
+        accent: '#0f766e',
+        sidebar: 'light',
+      };
       await device.patch(`${API}/me`).send({ appearance }).expect(204);
 
       const otherDevice = await signIn(email);
       const after = await otherDevice.get(`${API}/me`).expect(200);
       expect(after.body.appearance).toEqual(appearance);
+
+      // An older browser that sends no sidebar gets the navy one
+      await device
+        .patch(`${API}/me`)
+        .send({ appearance: { theme: 'dark', accent: '#0f766e' } })
+        .expect(204);
+      expect((await device.get(`${API}/me`)).body.appearance.sidebar).toBe(
+        'navy',
+      );
 
       // Another user keeps their own appearance
       const fc = await signIn(demoEmail(1, 'fc'));
@@ -108,6 +123,7 @@ describe('The signed-in person (e2e)', () => {
         { theme: 'dark', accent: 'red' },
         { theme: 'dark' },
         { theme: 'dark', accent: '#0057d2', radius: 0 },
+        { theme: 'dark', accent: '#0057d2', sidebar: 'pink' },
       ]) {
         await device
           .patch(`${API}/me`)

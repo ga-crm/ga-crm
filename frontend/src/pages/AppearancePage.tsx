@@ -6,7 +6,8 @@ import { Button, Container, PageHeader, RadioCard, RadioGroup } from '../compone
 import { t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys } from '../lib/queries'
-import { ACCENT_PRESETS, DEFAULT_APPEARANCE, THEMES } from '../lib/theme'
+import { ACCENT_PRESETS, DEFAULT_APPEARANCE, SIDEBARS, THEMES } from '../lib/theme'
+import { cn } from '@/lib/utils'
 import { toast } from '../lib/toast'
 import type { Appearance, Me } from '../lib/types'
 
@@ -18,6 +19,35 @@ function ThemeSample({ theme }: { theme: string }) {
       <span className="h-2 bg-chrome" />
       <span className="h-1.5 w-2/3 bg-ink-body" />
       <span className="h-3 w-8 rounded-sm bg-primary" />
+    </span>
+  )
+}
+
+/** A small picture of the sidebar's layout, beside a grey content area. */
+function SidebarSample({ sidebar }: { sidebar: Appearance['sidebar'] }) {
+  const light = sidebar === 'light'
+  return (
+    <span aria-hidden className="flex h-20 overflow-hidden rounded-sm border border-band">
+      <span className={cn('flex w-1/2 flex-col gap-1 p-1.5', light ? 'border-r border-band bg-canvas' : 'bg-rail')}>
+        {['sales', 'work', 'comms', 'team'].map((group, index) => {
+          const hue = `var(--color-group-${group})`
+          return (
+            <span
+              key={group}
+              className={cn('relative flex items-center gap-1.5 rounded-sm px-1 py-0.5', index === 0 && !light && 'bg-rail-active')}
+              style={index === 0 && light ? { background: `color-mix(in srgb, ${hue} 18%, var(--color-canvas))` } : undefined}
+            >
+              {index === 0 && <span className="absolute inset-y-0.5 left-0 w-0.5 rounded-sm" style={{ background: light ? `color-mix(in srgb, ${hue} 60%, var(--color-ink))` : hue }} />}
+              <span className="size-2.5 flex-none rounded-sm" style={{ background: light ? `color-mix(in srgb, ${hue} 60%, var(--color-ink))` : hue, outline: light ? `2px solid color-mix(in srgb, ${hue} 24%, var(--color-canvas))` : undefined }} />
+              <span className={cn('h-1 flex-1 rounded-sm', light ? 'bg-ink-meta' : 'bg-rail-meta')} />
+            </span>
+          )
+        })}
+      </span>
+      <span className="flex flex-1 flex-col gap-1.5 bg-chrome p-1.5">
+        <span className="h-2 rounded-sm bg-canvas" />
+        <span className="flex-1 rounded-sm bg-canvas" />
+      </span>
     </span>
   )
 }
@@ -105,6 +135,28 @@ export function AppearancePage() {
                 <span className="flex min-h-6 items-center justify-between gap-1 text-caption text-ink-list">
                   {tDynamic(`theme.${theme}`, theme)}
                   {appearance.theme === theme && <Check aria-hidden size={16} className="shrink-0 text-primary" />}
+                </span>
+              </RadioCard>
+            ))}
+          </RadioGroup>
+        </fieldset>
+
+        {/* Decided 16/12/2026 (owner): layout B (navy) or A (light) of the sidebar */}
+        <fieldset className="mt-8">
+          <legend className="mb-1 text-nav font-medium text-ink">{t('settings.sidebar')}</legend>
+          <p className="mb-4 max-w-2xl text-caption text-ink-meta">{t('settings.sidebarHint')}</p>
+          <RadioGroup
+            aria-label={t('settings.sidebar')}
+            value={appearance.sidebar}
+            onValueChange={(sidebar) => update({ sidebar }, t('toast.sidebarChanged', { name: tDynamic(`settings.sidebar.${sidebar}`, sidebar) }))}
+            className="grid max-w-xl grid-cols-2 gap-3"
+          >
+            {SIDEBARS.map((sidebar) => (
+              <RadioCard key={sidebar} value={sidebar} className="flex flex-col gap-2 p-2">
+                <SidebarSample sidebar={sidebar} />
+                <span className="flex min-h-6 items-center justify-between gap-1 text-caption text-ink-list">
+                  {tDynamic(`settings.sidebar.${sidebar}`, sidebar)}
+                  {appearance.sidebar === sidebar && <Check aria-hidden size={16} className="shrink-0 text-primary" />}
                 </span>
               </RadioCard>
             ))}

@@ -10,7 +10,8 @@ import type { ProductFileState } from '../lib/useProductFile'
 import { useUrlState } from '../lib/useUrlState'
 import { DataTable } from './DataTable'
 import { TemplatePreview } from './TemplatePreview'
-import { Alert, Badge, Button, Checkbox, Container, DialogBody, DialogFooter, FormError, LinkButton, NotSet, TruncatedText } from './ui'
+import { Alert, Button, Checkbox, Container, DialogBody, DialogFooter, FormError, LinkButton, NotSet, TruncatedText } from './ui'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 /** How many rows of the file each type has, in the file's order. */
 const typeCounts = (rows: readonly ProductFileRow[]) => {
@@ -237,7 +238,7 @@ export function ProductTypeImport() {
                 key: 'result',
                 title: t('imports.typesResult'),
                 width: 130,
-                render: (_value, row) => (codes.has(row.productCode) ? <Badge tone="muted">{t('imports.typesUpdate')}</Badge> : <Badge tone="success">{t('imports.typesNew')}</Badge>),
+                ...statusCell<ProductFileRow>((row) => (codes.has(row.productCode) ? badgeStatus('muted', t('imports.typesUpdate')) : badgeStatus('success', t('imports.typesNew')))),
               },
             ]}
           />

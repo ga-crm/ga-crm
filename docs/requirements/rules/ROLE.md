@@ -48,6 +48,6 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:19`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:20`
 
-Chưa có trong code
+Đã trích dẫn trong: `frontend/src/lib/agentRoles.ts`
 
 - **ROLE-6** Vai trò quản lý (UM, BM, GAD) và cấp bậc là hai khái niệm khác nhau: vai trò quyết định scope trong app; cấp bậc Success (SUM, BM, UM, SA, FC) quyết định nhãn nhóm trong báo cáo.

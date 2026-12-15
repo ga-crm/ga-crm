@@ -4,6 +4,7 @@ import type { Actor, Scope } from '../../../common/rbac.js';
 import type { Sql } from '../../../core/persistence/fragment.js';
 import { and } from '../../../core/persistence/fragment.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
+import { runsGa } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { signalWindows } from '../care/care-signals.rules.js';
 import type { ListSignal } from '../care/care-signals.rules.js';
@@ -143,6 +144,11 @@ export class ClientListService {
             policies,
             agentNames,
             today,
+            // CUS-6, as on the client page and the contract list
+            canEdit:
+              runsGa(actor) ||
+              (!!actor.agentCode &&
+                client.ownerAgentCodes.includes(actor.agentCode)),
           }),
         ),
         page: query.page,

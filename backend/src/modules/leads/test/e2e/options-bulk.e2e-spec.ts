@@ -39,7 +39,11 @@ describe('GA lists and adding many values (e2e)', () => {
   });
 
   it('D: the section 5.2 lists start empty; the GA head fills them', async () => {
-    for (const kind of ['phone_source', 'lost_reason']) expect(await listOf(head, kind)).toEqual([]);
+    expect(await listOf(head, 'phone_source')).toEqual([]);
+  });
+
+  it('decided 15/12/2026: there is no list of reasons for Chốt xịt any more', async () => {
+    await head.post(`${API}/lead-options/bulk`).send({ kind: 'lost_reason', labels: ['Phí cao'] }).expect(400);
   });
 
   it('decided 26/11/2026: there is no region list any more', async () => {
@@ -53,25 +57,25 @@ describe('GA lists and adding many values (e2e)', () => {
   it('adds a pasted list in order, skipping what is already there or repeated (OPT-4)', async () => {
     const first = await head
       .post(`${API}/lead-options/bulk`)
-      .send({ kind: 'lost_reason', labels: ['Đã mua bên khác', ' Không còn nhu cầu ', 'đã mua bên khác', 'Khong con nhu cau', 'Phí cao'] })
+      .send({ kind: 'phone_source', labels: ['Đã mua bên khác', ' Không còn nhu cầu ', 'đã mua bên khác', 'Khong con nhu cau', 'Phí cao'] })
       .expect(201);
     expect(first.body).toEqual({
       created: ['Đã mua bên khác', 'Không còn nhu cầu', 'Phí cao'],
       skipped: ['đã mua bên khác', 'Khong con nhu cau'],
     });
 
-    const again = await head.post(`${API}/lead-options/bulk`).send({ kind: 'lost_reason', labels: ['Phí cao', 'Không liên lạc được'] }).expect(201);
+    const again = await head.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['Phí cao', 'Không liên lạc được'] }).expect(201);
     expect(again.body).toEqual({ created: ['Không liên lạc được'], skipped: ['Phí cao'] });
 
-    const reasons = await listOf(head, 'lost_reason');
-    expect(reasons.map((item) => [item.label, item.code])).toEqual([
+    const sources = await listOf(head, 'phone_source');
+    expect(sources.map((item) => [item.label, item.code])).toEqual([
       ['Đã mua bên khác', 'Đã mua bên khác'],
       ['Không còn nhu cầu', 'Không còn nhu cầu'],
       ['Phí cao', 'Phí cao'],
       ['Không liên lạc được', 'Không liên lạc được'],
     ]);
     const { rows } = await ownerDb().query(
-      `SELECT count(*)::int AS n FROM audit_events WHERE entity = 'lead_option' AND action = 'CREATE' AND meta ->> 'kind' = 'lost_reason'`,
+      `SELECT count(*)::int AS n FROM audit_events WHERE entity = 'lead_option' AND action = 'CREATE' AND meta ->> 'kind' = 'phone_source'`,
     );
     expect(rows[0].n).toBe(4);
   });
@@ -89,7 +93,7 @@ describe('GA lists and adding many values (e2e)', () => {
   it('only the GA head and Admin (decided 04/12/2026) add; labels over 60 characters, empty lists and more than 200 are refused', async () => {
     for (const key of ['bm', 'um', 'fc'])
       await (await as(key)).post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['Quảng cáo'] }).expect(403);
-    expect(await listOf(head, 'phone_source')).toEqual([]);
+    expect((await listOf(head, 'phone_source')).some((item) => item.label === 'Quảng cáo')).toBe(false);
     const byAdmin = await admin.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['Quảng cáo'] }).expect(201);
     expect(byAdmin.body).toEqual({ created: ['Quảng cáo'], skipped: [] });
     await admin.post(`${API}/lead-options/bulk`).send({ kind: 'phone_source', labels: ['x'.repeat(61)] }).expect(400);
@@ -102,24 +106,20 @@ describe('GA lists and adding many values (e2e)', () => {
     await head.post(`${API}/lead-options/bulk`).send({ kind: 'colour', labels: ['Đỏ'] }).expect(400);
   });
 
-  it('a value a lead uses can only be hidden (OPT-5); a reason the GA has not listed is refused (decided 10/12/2026)', async () => {
-    const drop = async (phone: string, lostReason: string, status = 200) => {
-      const { id } = (
-        await head.post(`${API}/leads`).send({ fullName: 'Khách chốt xịt', phone, source: 'Facebook', consent: true }).expect(201)
-      ).body as { id: string };
-      return head.patch(`${API}/leads/${id}`).send({ careStatus: 'DROPPED', lostReason }).expect(status);
-    };
-    await drop('0912777001', 'Phí cao');
-    expect((await drop('0912777002', 'Chuyển công tác', 400)).body.error).toBe('unknown_option');
-    const reasons = await listOf(head, 'lost_reason');
-    const used = reasons.find((item) => item.label === 'Phí cao')!;
+  it('a value a lead uses can only be hidden (OPT-5)', async () => {
+    const { id } = (
+      await head.post(`${API}/leads`).send({ fullName: 'Khách nguồn số', phone: '0912777001', source: 'Facebook', consent: true }).expect(201)
+    ).body as { id: string };
+    await head.patch(`${API}/leads/${id}`).send({ phoneSource: 'Phí cao' }).expect(200);
+    const sources = await listOf(head, 'phone_source');
+    const used = sources.find((item) => item.label === 'Phí cao')!;
     const res = await head.delete(`${API}/lead-options/${used.id}`).expect(409);
     expect(res.body.error).toBe('option_in_use');
-    const unused = reasons.find((item) => item.label === 'Không liên lạc được')!;
+    const unused = sources.find((item) => item.label === 'Không liên lạc được')!;
     await head.delete(`${API}/lead-options/${unused.id}`).expect(204);
   });
 
   it('TEN-7: another GA has its own lists', async () => {
-    expect(await listOf(head2, 'lost_reason')).toEqual([]);
+    expect(await listOf(head2, 'phone_source')).toEqual([]);
   });
 });

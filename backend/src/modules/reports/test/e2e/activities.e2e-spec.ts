@@ -153,7 +153,8 @@ describe('Reports (e2e)', () => {
       },
     ]);
     const { rows } = await report(fc, 'activities');
-    expect(row(rows, `agent:${FC}`)).toEqual({
+    const values = row(rows, `agent:${FC}`);
+    expect(values).toMatchObject({
       CALL: 1,
       MEETING: 1,
       ZALO: 1,
@@ -161,6 +162,12 @@ describe('Reports (e2e)', () => {
       fromCrm: 1,
       fromSuccess: 2,
     });
+    // Decided 15/12/2026: the same activities per Vietnam day, for the heatmap, add up to the total
+    expect(
+      Object.entries(values)
+        .filter(([key]) => key.startsWith('day:'))
+        .reduce((sum, [, n]) => sum + n, 0),
+    ).toBe(3);
   });
 
   it('R2, decided 26/11/2026: the activities behind a number, each counted or not and why; Success data as of', async () => {
@@ -261,5 +268,38 @@ describe('Reports (e2e)', () => {
         .expect(200)
     ).body;
     expect(body.successAsOf.lastActivityDate).toBe(TODAY);
+  });
+
+  it('R2, decided 16/12/2026: an agent\'s own notes count in "Tiến độ tư vấn", apart from the total', async () => {
+    const before = row((await report(head, 'activities')).rows, `agent:${FC}`);
+    // Admin writes the first note for the agent: it is not the agent's work
+    const { id } = (
+      await admin
+        .post(`${API}/leads`)
+        .send({ fullName: 'Lead ghi chú', phone: '0911000009', source: 'Facebook', consent: true, assignedAgentCode: FC, note: 'Ghi chú ban đầu' })
+        .expect(201)
+    ).body as { id: string };
+    await fc.post(`${API}/leads/${id}/notes`).send({ body: 'Khách hẹn gọi lại' }).expect(201);
+    await fc.post(`${API}/leads/${leadIds[0]}/notes`).send({ body: 'Đã gửi bảng minh họa' }).expect(201);
+
+    const after = row((await report(head, 'activities')).rows, `agent:${FC}`);
+    expect(after.NOTE).toBe((before.NOTE ?? 0) + 2);
+    expect(after[`noteDay:${TODAY}`]).toBe(after.NOTE);
+    expect(after.total).toBe(before.total);
+
+    const details = async (agent: Agent) =>
+      (
+        await agent
+          .get(`${API}/reports/activities/details`)
+          .query({ from: TODAY, to: TODAY, agents: FC, type: 'NOTE' })
+          .expect(200)
+      ).body as { items: { type: string; leadId: string; text: string | null }[] };
+    const byHead = await details(head);
+    expect(byHead.items.map((item) => item.text).sort()).toEqual(['Khách hẹn gọi lại', 'Đã gửi bảng minh họa']);
+    expect(byHead.items.every((item) => item.type === 'NOTE')).toBe(true);
+    // Decided 29/11/2026: a lead's notes are its assignee's; the line manager sees that one was written
+    const byUm = await details(um);
+    expect(byUm.items).toHaveLength(2);
+    expect(byUm.items.every((item) => item.text === null)).toBe(true);
   });
 });

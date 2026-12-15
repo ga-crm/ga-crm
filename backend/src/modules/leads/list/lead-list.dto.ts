@@ -9,6 +9,10 @@ import {
 } from 'class-validator';
 import { PageQueryDto } from '../../../common/pagination.js';
 import {
+  IsNotFutureDate,
+  IsOnOrAfter,
+} from '../../../common/validators.js';
+import {
   PRODUCT_KEY,
   PROVINCE_CODE,
   WARD_CODE,
@@ -20,7 +24,6 @@ import {
   type LeadStage,
 } from '../shared/lead.rules.js';
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class ListLeadsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
@@ -98,14 +101,17 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @MaxLength(20)
   assignee?: string;
 
-  @ApiPropertyOptional({ example: '2026-11-01' })
+  // Decided 15/12/2026 (owner, CLAUDE.md rule 11): lead dates from one day to another, real days not
+  // later than today, the end not before the start
+  @ApiPropertyOptional({ example: '2026-11-01', description: 'Từ ngày nhận lead (YYYY-MM-DD)' })
   @IsOptional()
-  @Matches(ISO_DATE)
+  @IsNotFutureDate()
   from?: string;
 
-  @ApiPropertyOptional({ example: '2026-11-30' })
+  @ApiPropertyOptional({ example: '2026-11-30', description: 'Đến ngày nhận lead (YYYY-MM-DD), không trước `from`' })
   @IsOptional()
-  @Matches(ISO_DATE)
+  @IsNotFutureDate()
+  @IsOnOrAfter('from')
   to?: string;
 
   @ApiPropertyOptional({ enum: ['1'] })
@@ -146,4 +152,22 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(['asc', 'desc'])
   order?: 'asc' | 'desc';
+}
+
+/**
+ * Decided 15/12/2026 (owner): the "Báo cáo lead" sheet over the leads received (LEAD-5 lead date)
+ * from one day to another, both included; either end may be left open. Days are real, not later
+ * than today, and the end is not before the start.
+ */
+export class LeadTrackingQueryDto {
+  @ApiPropertyOptional({ example: '2026-12-01', description: 'Từ ngày nhận lead (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsNotFutureDate()
+  from?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-15', description: 'Đến ngày nhận lead (YYYY-MM-DD), không trước `from`' })
+  @IsOptional()
+  @IsNotFutureDate()
+  @IsOnOrAfter('from')
+  to?: string;
 }

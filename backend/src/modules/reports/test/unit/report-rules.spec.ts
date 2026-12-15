@@ -137,6 +137,9 @@ describe('R2 activities', () => {
       total: 7,
       fromCrm: 5,
       fromSuccess: 2,
+      // Decided 15/12/2026: per Vietnam day for the heatmap; the days add up to the total
+      'day:2026-11-10': 6,
+      'day:2026-11-11': 1,
     });
   });
 });

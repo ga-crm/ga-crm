@@ -59,3 +59,21 @@ export function teamNotice(
     adds: true,
   };
 }
+
+/**
+ * Decided 15/12/2026 (owner): one notice per comment, naming the lead or client and the agent who
+ * wrote it (`authorId`, named when the list is read, NTF-4), opening the comments.
+ */
+export function commentNotice(
+  on: { leadId: string } | { clientId: string },
+  authorId: string,
+) {
+  return {
+    type: 'TEAM_COMMENT' as const,
+    data: { ...on, authorId },
+    link:
+      'leadId' in on
+        ? `/leads/${on.leadId}?tab=comments`
+        : `/clients/${on.clientId}?tab=comments`,
+  };
+}

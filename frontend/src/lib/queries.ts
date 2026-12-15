@@ -208,10 +208,13 @@ export const queries = {
       staleTime: 0,
     }),
 
-  leadTracking: () =>
+  // Decided 15/12/2026 (owner): the leads received from one day to another; empty ends are open
+  leadTracking: (range: { from?: string; to?: string } = {}) =>
     queryOptions({
-      queryKey: [...keys.leads, 'tracking'],
-      queryFn: ({ signal }) => api.get<LeadTracking>('/leads/tracking', undefined, { signal }),
+      queryKey: [...keys.leads, 'tracking', range.from ?? '', range.to ?? ''],
+      queryFn: ({ signal }) =>
+        api.get<LeadTracking>('/leads/tracking', { ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}) }, { signal }),
+      placeholderData: keepPreviousData,
       staleTime: 0,
     }),
 
@@ -604,6 +607,14 @@ export const queries = {
     queryOptions({
       queryKey: [...keys.clients, 'counts', agents ?? ''],
       queryFn: ({ signal }) => api.get<ClientCounts>('/clients/counts', { agents }, { signal }),
+      staleTime: 0,
+    }),
+
+  /** SIG-1 (decided 16/12/2026, owner): the tab counts of the contract list, for the same agent. */
+  contractCounts: (agent?: string) =>
+    queryOptions({
+      queryKey: [...keys.clients, 'contract-counts', agent ?? ''],
+      queryFn: ({ signal }) => api.get<ClientCounts>('/clients/contracts/counts', { agent }, { signal }),
       staleTime: 0,
     }),
 

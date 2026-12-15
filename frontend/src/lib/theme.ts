@@ -12,7 +12,9 @@ export const ACCENT_PRESETS = [
   { id: 'slate', color: '#334155' },
 ] as const
 
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'light', accent: '#0057d2' }
+export const SIDEBARS: Appearance['sidebar'][] = ['navy', 'light']
+
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'light', accent: '#0057d2', sidebar: 'navy' }
 
 const STORAGE_KEY = 'crm-appearance'
 const ACCENT_VARS = ['--color-primary', '--color-primary-deep', '--color-on-primary', '--color-hero', '--color-band-blue']
@@ -80,6 +82,8 @@ export function applyAppearance(appearance: Appearance): void {
   const root = document.documentElement
   const theme = resolveTheme(appearance.theme)
   root.dataset.theme = theme
+  // Decided 16/12/2026 (owner): the sidebar's layout, `[data-rail='light']` in index.css
+  root.dataset.rail = appearance.sidebar === 'light' ? 'light' : 'navy'
   for (const name of ACCENT_VARS) root.style.removeProperty(name)
 
   // The default accent uses the colours designed for each theme
@@ -108,7 +112,7 @@ export function applyAppearance(appearance: Appearance): void {
 export function readCachedAppearance(): Appearance {
   try {
     const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
-    if (THEMES.includes(cached?.theme) && HEX.test(cached?.accent)) return cached
+    if (THEMES.includes(cached?.theme) && HEX.test(cached?.accent)) return { ...cached, sidebar: SIDEBARS.includes(cached.sidebar) ? cached.sidebar : DEFAULT_APPEARANCE.sidebar }
   } catch {
     // Fall through to the default
   }

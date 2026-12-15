@@ -76,7 +76,7 @@ Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:39`
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:40`
 
-Đã trích dẫn trong: `backend/src/modules/leads/options/lead-options.queries.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/components/LeadEditForm.tsx`, `frontend/src/components/LeadStatusDialog.tsx`, `frontend/src/lib/leadOptions.ts`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/options/lead-options.queries.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/components/LeadEditForm.tsx`, `frontend/src/components/LeadStatusDialog.tsx`, `frontend/src/lib/leadOptions.ts`
 
 - **OPT-8** Giá trị bị ẩn rời khỏi ô chọn nhưng vẫn hiện đúng nhãn trên lead đang mang nó; sửa trường khác của lead không lỗi vì giá trị cũ đã ẩn. Gán giá trị không có trong danh mục hoặc đã ẩn → `400 unknown_option`.
 

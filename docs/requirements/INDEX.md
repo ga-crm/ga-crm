@@ -2,7 +2,7 @@
 
 # Chỉ mục đặc tả
 
-Tổng cộng 317 quy tắc, 287 quy tắc đã được trích dẫn trong code. "Đã trích dẫn" chỉ nghĩa là code hoặc test có nhắc mã quy tắc, không có nghĩa là đã làm đủ. Phần còn thiếu xem `docs/ROADMAP.md` và `docs/decisions.md`.
+Tổng cộng 317 quy tắc, 288 quy tắc đã được trích dẫn trong code. "Đã trích dẫn" chỉ nghĩa là code hoặc test có nhắc mã quy tắc, không có nghĩa là đã làm đủ. Phần còn thiếu xem `docs/ROADMAP.md` và `docs/decisions.md`.
 
 ## Quy tắc theo miền
 
@@ -14,7 +14,7 @@ Tổng cộng 317 quy tắc, 287 quy tắc đã được trích dẫn trong code
 | [AUD](rules/AUD.md) | Kiểm toán | 5 | 5 |
 | [DATA](rules/DATA.md) | Quy ước dữ liệu | 9 | 8 |
 | [UI](rules/UI.md) | Ngôn ngữ và giao diện | 4 | 3 |
-| [ROLE](rules/ROLE.md) | Vai trò | 6 | 5 |
+| [ROLE](rules/ROLE.md) | Vai trò | 6 | 6 |
 | [PERM](rules/PERM.md) | Quyền hạn | 4 | 4 |
 | [TENANT](rules/TENANT.md) | Quản lý GA | 6 | 5 |
 | [OPT](rules/OPT.md) | Danh mục lead | 13 | 13 |

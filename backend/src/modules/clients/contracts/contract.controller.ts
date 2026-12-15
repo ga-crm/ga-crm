@@ -16,7 +16,10 @@ import {
 import { Permission } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 import { sendXlsx, XLSX_MIME } from '../../../common/xlsx.js';
-import { ListContractsQueryDto } from './contract.dto.js';
+import {
+  ContractCountsQueryDto,
+  ListContractsQueryDto,
+} from './contract.dto.js';
 import { ContractListService } from './contract.service.js';
 import { CONTRACT_TEMPLATE_NAME } from './contract-file.constants.js';
 import {
@@ -44,6 +47,16 @@ export class ContractListController {
   })
   list(@CurrentActor() actor: Actor, @Query() query: ListContractsQueryDto) {
     return this.contracts.list(actor, query);
+  }
+
+  @Get('counts')
+  @ApiOperation({
+    summary: 'Số bên mua của từng tab trên danh sách hợp đồng (SIG-1)',
+    description:
+      '`all` và từng tab `due`, `debt`, `maturity`, `birthday`, `lapsed`, trong cùng phạm vi và đại lý với danh sách.',
+  })
+  counts(@CurrentActor() actor: Actor, @Query() query: ContractCountsQueryDto) {
+    return this.contracts.counts(actor, query);
   }
 
   @Get('export.xlsx')
