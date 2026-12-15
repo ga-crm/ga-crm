@@ -5,7 +5,6 @@ import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
-import { liveLeads } from '../shared/lead.queries.js';
 import {
   assignedTo,
   countLeads,
@@ -32,20 +31,16 @@ export class LeadCountsService {
 
   /**
    * NTF-2: the overdue leads of a manager's morning summary: the GA's for who sees every lead, else
-   * those of the manager's line on the agent tree. Only the number: a line manager does not open
-   * the leads of their line (decided 27/11/2026), so `visibleLeads` would count only their own.
+   * those of the manager's line on the agent tree, which they open again since 15/12/2026.
    */
   async overdueCount(actor: Actor, now = new Date()): Promise<number> {
     const scope = this.leadAccess.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const { ms } = await this.deadlines.deadline(scope, db);
-      const leads =
-        actor.reach === 'DOWNLINE' && !this.leadAccess.manages(actor)
-          ? liveLeads(db, scope).andWhere(
-              'lead.assignedAgentCode = ANY(:line)',
-              { line: await this.agents.scopeCodes(actor, db) },
-            )
-          : await this.leadAccess.visibleLeads(actor, db);
+      // A line manager's summary counts their line, not the leads they only support
+      const leads = await this.leadAccess.visibleLeads(actor, db, {
+        reachOnly: actor.reach === 'DOWNLINE',
+      });
       return countLeads(overdueLeads(leads, now, ms));
     });
   }

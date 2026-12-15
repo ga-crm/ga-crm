@@ -199,12 +199,12 @@ describe('Notes and contacts on a client (e2e)', () => {
         .post(`${API}/clients/${HOLDER}/notes`)
         .send({ body: 'Quản trị' })
         .expect(201);
-      // A line manager neither writes nor reads a client of their line
+      // Decided 15/12/2026: a line manager reads a client of their line but writes no note on it
       await um
         .post(`${API}/clients/${HOLDER}/notes`)
         .send({ body: 'Quản lý' })
-        .expect(404);
-      await um.get(`${API}/clients/${HOLDER}`).expect(404);
+        .expect(403);
+      await um.get(`${API}/clients/${HOLDER}`).expect(200);
       const { notes, userNames } = await detail(admin, HOLDER);
       expect(notes.map((note) => [note.type, note.note])).toEqual([
         ['NOTE', 'Quản trị'],

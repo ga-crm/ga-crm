@@ -26,7 +26,10 @@ type Row = {
   reported: number;
 };
 
-/** Decided 09/12/2026 (owner): the lead list's overview by agent, for lead managers only. */
+/**
+ * Decided 09/12/2026 (owner): the lead list's overview by agent, for lead managers; since
+ * 15/12/2026 for line managers (UM, BM) too, with the agents of their line.
+ */
 describe('Lead overview by agent (e2e)', () => {
   let app: INestApplication;
   let head: Agent;
@@ -150,9 +153,21 @@ describe('Lead overview by agent (e2e)', () => {
     }
   });
 
-  it('LEAD-6: only lead managers get it; an agent and a line manager are refused', async () => {
+  it('LEAD-6: an agent is refused', async () => {
     await fc.get(`${API}/leads/by-agent`).expect(403);
-    await um.get(`${API}/leads/by-agent`).expect(403);
+  });
+
+  it('decided 15/12/2026: a line manager gets the rows of their line only, with the same counts', async () => {
+    const line = await overview(um);
+    const codes = line.map((item) => item.agentCode);
+    expect(codes).toEqual(expect.arrayContaining([UM, FC]));
+    // Not the unassigned leads, nor the agents above or beside them on the tree
+    expect(codes).not.toContain(null);
+    expect(codes).not.toContain('00100001');
+    expect(codes).not.toContain('00100002');
+    const all = await overview(head);
+    for (const item of line)
+      expect(item).toEqual(all.find((row) => row.agentCode === item.agentCode));
   });
 
   it('TEN-7: GA-2 sees none of GA-1’s agents or leads', async () => {
@@ -229,9 +244,15 @@ describe('Lead overview by agent (e2e)', () => {
           )
           .reduce((sum, [, n]) => sum + n, item.otherSource),
       ).toBe(item.total);
-    // LEAD-6 + TEN-7: lead managers only, and only their own GA
+    // LEAD-6 + TEN-7: not an agent, and only their own GA
     await fc.get(`${API}/leads/tracking`).expect(403);
-    await um.get(`${API}/leads/tracking`).expect(403);
+    // Decided 15/12/2026: a line manager's sheet holds their line, and its total adds up the line
+    const line = await sheet(um);
+    expect(line.items.map((item) => item.agentCode)).not.toContain(null);
+    expect(fcOf(line)).toEqual(fcOf(after));
+    expect(line.total.total).toBe(
+      line.items.reduce((sum, item) => sum + item.total, 0),
+    );
     expect(
       (await sheet(head2)).items.some((item) => item.agentCode === FC),
     ).toBe(false);

@@ -75,8 +75,11 @@ export class LeadSupportersService implements OnModuleInit {
         ),
         // Decided 29/11/2026: whoever works the lead asks for a supporter
         canRequestSupport:
-          this.leadAccess.canWork(actor, lead) &&
-          !(await this.leadAccess.managesSupport(actor, lead, db)),
+          this.leadAccess.canWork(
+            actor,
+            lead,
+            await this.leadAccess.lineOf(actor, db),
+          ) && !(await this.leadAccess.managesSupport(actor, lead, db)),
         supportRequest: await this.requests.waitingSupport(
           scope,
           actor,

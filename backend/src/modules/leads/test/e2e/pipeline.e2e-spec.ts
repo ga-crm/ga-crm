@@ -322,19 +322,30 @@ describe('Leads (e2e)', () => {
   });
 
   describe('who sees what', () => {
-    it('LEAD-6 (changed 27/11/2026) + PDP-3 (changed 09/12/2026): each sees their own leads; Admin sees all, masked; the director sees all with the phone', async () => {
+    it('LEAD-6 + PDP-3 (changed 15/12/2026): a line manager sees the leads of their line with the phone; Admin sees all, masked; the director sees all with the phone', async () => {
       const { id, phone } = await newLead(fc);
       const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
       // Decided 29/11/2026: a hidden phone shows no digit at all
       const masked = '**********';
 
-      // A line manager no longer sees the leads of their line
-      await um.get(`${API}/leads/${id}`).expect(404);
+      // Decided 15/12/2026: the UM above the FC sees the FC's lead, number and email included
+      const umView = await open(um, id);
+      expect(umView.lead.phone).toBe(phone);
       expect(
-        (await list(um)).items.some((item: { id: string }) => item.id === id),
+        (await list(um)).items.find((item: { id: string }) => item.id === id)
+          .phone,
+      ).toBe(phone);
+      // ...but not a lead of another branch of the BM above them
+      await um.get(`${API}/leads/${peer.id}`).expect(404);
+      expect(
+        (await list(um)).items.some(
+          (item: { id: string }) => item.id === peer.id,
+        ),
       ).toBe(false);
+      // The BM sees both branches of their line
       const bm = await as('bm');
-      await bm.get(`${API}/leads/${peer.id}`).expect(404);
+      expect((await open(bm, peer.id)).lead.phone).toBe(peer.phone);
+      expect((await open(bm, id)).lead.phone).toBe(phone);
 
       await fc.get(`${API}/leads/${peer.id}`).expect(404);
       const fcIds = (await list(fc)).items.map(
@@ -368,7 +379,7 @@ describe('Leads (e2e)', () => {
       await head.get(`${API}/leads/${id}`).expect(200);
     });
 
-    it('PDP-3 (changed 09/12/2026): a number finds a lead only for the agent it belongs to and the director', async () => {
+    it('PDP-3 (changed 15/12/2026): a number finds a lead only for its agent, their line managers and the director', async () => {
       const { id, phone } = await newLead(fc);
       const found = async (agent: Agent) =>
         (await list(agent, { q: phone })).items.map(
@@ -376,10 +387,17 @@ describe('Leads (e2e)', () => {
         );
       expect(await found(fc)).toEqual([id]);
       expect(await found(head)).toEqual([id]);
-      // Admin, a line manager and another agent still do not find it
+      expect(await found(um)).toEqual([id]);
+      expect(await found(await as('bm'))).toEqual([id]);
+      // Admin does not find it
       expect(await found(marketing)).toEqual([]);
-      expect(await found(um)).toEqual([]);
-      expect(await found(await as('bm'))).toEqual([]);
+      // A peer's lead outside the UM's line is not found by its number either
+      const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
+      expect(
+        (await list(um, { q: peer.phone })).items.map(
+          (item: { id: string }) => item.id,
+        ),
+      ).toEqual([]);
       // TEN-7: nor does the director of another GA
       expect(await found(await as('head', 2))).toEqual([]);
     });
@@ -454,28 +472,35 @@ describe('Leads (e2e)', () => {
   });
 
   describe('working on a lead', () => {
-    it('LEAD-7 (changed 27/11/2026): a line manager does not reach the leads of their line at all', async () => {
+    it('LEAD-7 (changed 15/12/2026): a line manager works on the leads of their line; notes and the client link stay with the assignee', async () => {
       const { id } = await newLead(fc);
-      const expectNotYours = async (req: request.Test) =>
-        expect((await req.expect(404)).body.error).toBe('not_found');
-      await expectNotYours(update(um, id, { interest: 'LIFE' }));
-      await expectNotYours(
-        um.post(`${API}/leads/${id}/notes`).send({ body: 'x' }),
-      );
-      await expectNotYours(
+      const view = await open(um, id);
+      expect(view.canWork).toBe(true);
+      expect(view.canNote).toBe(false);
+      await update(um, id, { careStatus: 'CARING' }).expect(200);
+      expect((await rawLead(id))?.careStatus).toBe('CARING');
+      await um
+        .post(`${API}/leads/${id}/tasks`)
+        .send({ title: 'Gọi lại', dueAt: new Date() })
+        .expect(201);
+      await um
+        .post(`${API}/leads/${id}/comments`)
+        .send({ body: 'Góp ý' })
+        .expect(201);
+      // Decided 29/11/2026: the notes are the assignee's own
+      const notYours = async (req: request.Test) =>
+        expect((await req.expect(403)).body.error).toBe('lead_not_yours');
+      await notYours(um.post(`${API}/leads/${id}/notes`).send({ body: 'x' }));
+      await notYours(
         um
           .post(`${API}/leads/${id}/activities`)
           .send({ type: 'CALL', note: 'x' }),
       );
-      await expectNotYours(
-        um
-          .post(`${API}/leads/${id}/tasks`)
-          .send({ title: 'x', dueAt: new Date() }),
-      );
-      await um
-        .post(`${API}/leads/${id}/comments`)
-        .send({ body: 'Góp ý' })
-        .expect(404);
+      // LEAD-32: linking writes on the client side, which the line only reads
+      await notYours(um.get(`${API}/leads/${id}/link-suggestions`));
+      // A lead of another branch stays out of reach
+      const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
+      await update(um, peer.id, { careStatus: 'CARING' }).expect(404);
     });
 
     it('LEAD-8: the agent edits details; source and campaign are for lead managers', async () => {
@@ -899,7 +924,9 @@ describe('Leads (e2e)', () => {
         .patch(`${API}/leads/${id}/tasks/${randomUUID().toString()}`)
         .send({ done: true })
         .expect(404);
-      await um.patch(url).send({ done: true }).expect(404);
+      // Decided 15/12/2026: the FC's line manager works on the lead's tasks too; another GA does not
+      await um.patch(url).send({ done: true }).expect(200);
+      await (await as('head', 2)).patch(url).send({ done: false }).expect(404);
     });
 
     it('TASK-4: listed by due date', async () => {
@@ -1172,9 +1199,9 @@ describe('Leads (e2e)', () => {
       expect(afterFc.isNew).toBe(beforeFc.isNew + 1);
       expect(afterFc.unassigned).toBe(0);
 
-      // Changed 27/11/2026: the line manager does not count the leads of their line
+      // Changed 15/12/2026: the line manager counts the leads of their line, not as their own
       const afterUm = await count(um);
-      expect(afterUm.all).toBe(beforeUm.all);
+      expect(afterUm.all).toBe(beforeUm.all + 1);
       expect(afterUm.mine).toBe(beforeUm.mine);
       expect(afterUm.unassigned).toBe(0);
 

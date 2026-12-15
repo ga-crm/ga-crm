@@ -78,9 +78,13 @@ describe('Lead assignment within a line (e2e)', () => {
     }
   });
 
-  it('a UM granted leads.assign_line asks to move their own lead to an agent of the line; the director approves it, with the usual history (LEAD-22)', async () => {
-    // Changed 27/11/2026: a UM sees only their own leads, and their assignments wait for the director
-    await um.post(`${API}/leads/assign`).send({ leadIds: [await lead(FC)], agentCode: UM }).expect(404);
+  it('a UM granted leads.assign_line asks to move a lead of their line to an agent of the line; the director approves it, with the usual history (LEAD-22)', async () => {
+    // Changed 15/12/2026: a UM sees the leads of their line again; their assignments still wait for
+    // the director (27/11/2026)
+    const theirs = await lead(FC);
+    const asked = await um.post(`${API}/leads/assign`).send({ leadIds: [theirs], agentCode: UM }).expect(201);
+    expect(asked.body).toMatchObject({ assigned: 0, requested: 1 });
+    expect(await assigneeOf(theirs)).toBe(FC);
     const id = await lead(UM);
     const res = await um.post(`${API}/leads/assign`).send({ leadIds: [id], agentCode: FC }).expect(201);
     expect(res.body).toMatchObject({ assigned: 0, requested: 1 });
@@ -121,8 +125,8 @@ describe('Lead assignment within a line (e2e)', () => {
       .post(`${API}/leads`)
       .send({ fullName: 'Khách tự khai thác', phone: `0${phone++}`, source: 'Facebook', consent: true })
       .expect(201);
-    // Changed 27/11/2026: the UM no longer sees it; even the director cannot move it
-    await um.post(`${API}/leads/assign`).send({ leadIds: [body.id], agentCode: UM }).expect(404);
+    // Neither the UM above the FC (who sees it again since 15/12/2026) nor the director moves it
+    expect((await um.post(`${API}/leads/assign`).send({ leadIds: [body.id], agentCode: UM }).expect(409)).body.error).toBe('own_lead_locked');
     const res = await head.post(`${API}/leads/assign`).send({ leadIds: [body.id], agentCode: UM }).expect(409);
     expect(res.body.error).toBe('own_lead_locked');
   });
@@ -142,8 +146,8 @@ describe('Lead assignment within a line (e2e)', () => {
 
   it("the lead page offers the action to whoever sees the lead and may assign, not to agents", async () => {
     const id = await lead(FC);
-    // Changed 27/11/2026: a line manager no longer opens the leads of their line
-    await um.get(`${API}/leads/${id}`).expect(404);
+    // Changed 15/12/2026: a line manager opens the leads of their line again
+    expect((await um.get(`${API}/leads/${id}`).expect(200)).body.canAssign).toBe(true);
     expect((await head.get(`${API}/leads/${id}`).expect(200)).body.canAssign).toBe(true);
     expect((await fc.get(`${API}/leads/${id}`).expect(200)).body.canAssign).toBe(false);
   });

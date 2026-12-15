@@ -458,11 +458,11 @@ describe('Clients and policies entered by hand (e2e)', () => {
         .patch(`${API}/clients/${ids.peer}`)
         .send({ tier: 'Bạc' })
         .expect(404);
-      // A line manager does not see the clients of their line (decided 27/11/2026)
+      // Decided 15/12/2026: a line manager reads the clients of their line but does not edit them
       await um
         .patch(`${API}/clients/${ids.holder}`)
         .send({ tier: 'Bạc' })
-        .expect(404);
+        .expect(403);
       // CUS-6: someone who sees a client without owning it (a see-only link, as a client sheet's
       // scope gives) reads it but does not edit it
       await ownerDb().query(
@@ -535,11 +535,11 @@ describe('Clients and policies entered by hand (e2e)', () => {
           .sort(),
       ).toEqual(['MANUAL', 'POLICY_HOLDER', 'POLICY_INSURED']);
 
-      // A line manager does not see the client of their line (decided 27/11/2026)
+      // Decided 15/12/2026: a line manager reads the client of their line but adds no policy to it
       await um
         .post(`${API}/clients/${ids.second}/policies`)
         .send(policyBody('500000030'))
-        .expect(404);
+        .expect(403);
       expect(await policyOf('500000030')).toBeNull();
       // Decided 04/12/2026: Admin edits every client; the policy is still served by the client's agent
       await admin
@@ -673,11 +673,12 @@ describe('Clients and policies entered by hand (e2e)', () => {
         .patch(`${API}/clients/${ids.holder}/policies/500000020`)
         .send(edit)
         .expect(404);
-      // A line manager does not see it; Admin edits it as the director does (decided 04/12/2026)
+      // A line manager reads it but does not edit it (15/12/2026); Admin edits it as the director
+      // does (decided 04/12/2026)
       await um
         .patch(`${API}/clients/${ids.second}/policies/500000020`)
         .send(edit)
-        .expect(404);
+        .expect(403);
       await admin
         .patch(`${API}/clients/${ids.second}/policies/500000020`)
         .send({ ...edit, status: 'Đang hiệu lực' })

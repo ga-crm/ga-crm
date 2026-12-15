@@ -15,7 +15,6 @@ const POLICY = '730000001';
 const OTHERS = '730000002';
 const CODE = '0073000001';
 const PHONE = '0912730001';
-const MASKED = '**********';
 const MAIN = 'Liên kết đơn vị Thử Nghiệm Thịnh Vượng';
 const RIDER = 'Bảo Hiểm Hỗ Trợ Viện Phí Thử Nghiệm';
 const HEADERS = [
@@ -351,24 +350,25 @@ describe('Products on customers’ policies (e2e)', () => {
     ];
     expect(await usage(fc)).toEqual(both);
     expect(await usage(head)).toEqual(both);
-    expect(await usage(um)).toEqual([]);
+    // Decided 15/12/2026: the FC's line manager counts the line's policies too
+    expect(await usage(um)).toEqual(both);
     expect(await usage(head2)).toEqual([both[0]]);
     await request(app.getHttpServer())
       .get(`${API}/clients/product-lines/usage`)
       .expect(401);
   });
 
-  it('CUS-8 + PDP-3 (changed 09/12/2026): the director sees the products with the phone, Admin without it; a line manager and another GA see nothing (TEN-7)', async () => {
+  it('CUS-8 + PDP-3 (changed 15/12/2026): the director, Admin and the line manager see the products with the phone; another GA sees nothing (TEN-7)', async () => {
     expect((await list(head)).items[0]).toMatchObject({
       policyNo: POLICY,
       phone: PHONE,
     });
-    const byAdmin = await list(admin);
-    expect(byAdmin.items[0]).toMatchObject({ policyNo: POLICY, phone: MASKED });
-    expect(JSON.stringify(byAdmin)).not.toContain(PHONE);
-    // A number never finds a customer whose phone the searcher cannot see
-    expect((await list(admin, { q: PHONE })).total).toBe(0);
-    expect((await list(um)).total).toBe(0);
+    // Decided 15/12/2026 (owner): Admin, and the line manager of the holder's agent
+    for (const viewer of [admin, um])
+      expect((await list(viewer)).items[0]).toMatchObject({
+        policyNo: POLICY,
+        phone: PHONE,
+      });
     expect((await list(head2)).items.map((item) => item.holderName)).toEqual([
       'Khách GA Hai',
     ]);

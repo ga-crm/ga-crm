@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Download, Eye, Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { hasPermission, runsGa } from '../auth/access'
+import { hasPermission, overseesLine, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { useIsMobile } from '../hooks/use-mobile'
 import { formatDateTime, formatVnd, t } from '../i18n'
@@ -90,8 +90,9 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
   const url = useUrlState()
   const search = useListSearch(url)
   const tier = url.oneOf('tier', CLIENT_TIERS)
-  // Only who sees every policy filters by agent; an agent's list is their own
-  const canPickAgent = runsGa(me) && !ownerCode
+  // Only who sees every policy filters by agent; an agent's list is their own. Decided 15/12/2026:
+  // a line manager's list is their line's, by agent of the line
+  const canPickAgent = (runsGa(me) || overseesLine(me)) && !ownerCode
   const tree = useQuery({ ...queries.agentTree(), enabled: canPickAgent })
   const agent = ownerCode ?? (canPickAgent ? url.get('agent') : '')
   const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agent: agent || undefined }

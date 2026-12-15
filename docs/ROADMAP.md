@@ -51,6 +51,7 @@ Quyết định ở `docs/decisions.md` mục 2026-12-13.
 | Quyền mở data toàn GA chỉ cho Giám đốc GA và Quản trị viên | Xong |
 | Tab "Theo nhân viên" theo mẫu bảng tính Theo dõi lead của GA | Xong |
 | Cột "Tiến độ tư vấn TVV" ngay sau cột điện thoại ở Danh sách lead | Xong |
+| Quản lý tuyến (UM, BM) thấy, sửa lead của tuyến (cả liên hệ); xem khách của tuyến (thấy liên hệ, ghi chú chăm sóc che); tab "Theo nhân viên" cho quản lý tuyến; Quản trị viên thấy liên hệ khách; quyết định 15/12/2026 | Xong |
 | Commit, PR, CI, merge | Chưa làm |
 
 ## Hai file mẫu khách chốt (03/12/2026)

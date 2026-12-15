@@ -1303,10 +1303,11 @@ describe('Agent tree and imports (e2e)', () => {
           dob: null,
         },
       ]);
-      // Decided 06/12/2026: whoever imports customer data owns it; their line manager does not see it
+      // Decided 06/12/2026: whoever imports customer data owns it; their line manager reads it
+      // (15/12/2026) with the contact data, not the care note
       await fc.get(`${API}/clients/${rows[0].id}`).expect(200);
       const um = await signIn(demoEmail(1, 'um'));
-      await um.get(`${API}/clients/${rows[0].id}`).expect(404);
+      await um.get(`${API}/clients/${rows[0].id}`).expect(200);
     });
 
     it('decided 07/12/2026: blank policy cells stay blank, and never clear what is stored', async () => {

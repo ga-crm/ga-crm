@@ -316,11 +316,11 @@ describe('Family, coverage and care opportunities (e2e)', () => {
     });
 
     it('test 44 + FAM-8: only the owner, GA_HEAD and Admin (decided 04/12/2026) change the family, with an audit', async () => {
-      // A line manager does not even see the client of their line
+      // Decided 15/12/2026: a line manager reads the client of their line but does not change it
       await family(um, HOLDER, {
         relation: 'OTHER',
         fullName: 'Người Quen',
-      }).expect(404);
+      }).expect(403);
       const byAdmin = await family(admin, HOLDER, {
         relation: 'OTHER',
         fullName: 'Người Quen Của Quản Trị',

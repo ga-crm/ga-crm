@@ -108,11 +108,8 @@ describe('Comments on clients and mentions (e2e)', () => {
   });
 
   it('CMT-5: someone who does not see the client cannot comment; another GA gets 404 (TEN-7)', async () => {
-    // A line manager no longer sees the clients of their line (27/11/2026)
-    await um
-      .post(`${API}/clients/${CLIENT}/comments`)
-      .send({ body: 'x' })
-      .expect(404);
+    // Decided 15/12/2026: a line manager sees the clients of their line again, so may mention there
+    await um.get(`${API}/clients/${CLIENT}/mentionable`).expect(200);
     await head2
       .post(`${API}/clients/${CLIENT}/comments`)
       .send({ body: 'x' })
@@ -127,7 +124,8 @@ describe('Comments on clients and mentions (e2e)', () => {
     const clientIds = onClient.map((item) => item.id);
     expect(clientIds).toEqual(expect.arrayContaining([ids.head, ids.fc]));
     expect(clientIds).not.toContain(ids.admin);
-    expect(clientIds).not.toContain(ids.um);
+    // Decided 15/12/2026: the FC's line manager sees the client
+    expect(clientIds).toContain(ids.um);
     // Admin sees every client (decided 27/11/2026), so the director may mention them on one
     const forHead = (
       await head.get(`${API}/clients/${CLIENT}/mentionable`).expect(200)
@@ -184,7 +182,7 @@ describe('Comments on clients and mentions (e2e)', () => {
   });
 
   it('CMT-5: mentioning someone who cannot see the record is refused', async () => {
-    for (const mention of [ids.um, ids.head2]) {
+    for (const mention of [ids.head2]) {
       const { body } = await admin
         .post(`${API}/clients/${CLIENT}/comments`)
         .send({ body: '@ai đó', mentions: [mention] })

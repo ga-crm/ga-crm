@@ -220,7 +220,7 @@ describe('Assignments wait for the GA director (e2e)', () => {
     expect(await owner(id)).toBe(UM);
   });
 
-  it("a line manager's assignment of their own lead waits too; they cannot move a lead they do not see", async () => {
+  it("a line manager's assignment of a lead of their line waits too (15/12/2026); they cannot move a lead they do not see", async () => {
     const own = await lead(director, UM);
     const sent = await um
       .post(`${API}/leads/assign`)
@@ -229,12 +229,21 @@ describe('Assignments wait for the GA director (e2e)', () => {
     expect(sent.body).toMatchObject({ assigned: 0, requested: 1 });
     expect(await owner(own)).toBe(UM);
 
+    // Decided 15/12/2026: the FC's lead is in the UM's line, so they may ask to move it
     const theirs = await lead(director, FC);
-    await um
+    const asked = await um
       .post(`${API}/leads/assign`)
       .send({ leadIds: [theirs], agentCode: UM })
-      .expect(404);
+      .expect(201);
+    expect(asked.body).toMatchObject({ assigned: 0, requested: 1 });
     expect(await owner(theirs)).toBe(FC);
+    // A lead of the director, above the UM, is out of their sight
+    const above = await lead(director, '00100001');
+    await um
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [above], agentCode: UM })
+      .expect(404);
+    expect(await owner(above)).toBe('00100001');
   });
 
   it('clients follow the same rule: Admin assigns outright (decided 04/12/2026), someone granted clients.assign asks', async () => {

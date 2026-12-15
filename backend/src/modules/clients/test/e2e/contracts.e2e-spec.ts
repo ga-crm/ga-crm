@@ -116,7 +116,7 @@ describe('Contract list (e2e)', () => {
     expect((await list(head, { q: POLICY })).items[0].canEdit).toBe(true);
   });
 
-  it('CUS-8: a row per policy owner the viewer sees, with their policies; only the agent of the owner and the director see the contact (PDP-3, changed 09/12/2026)', async () => {
+  it('CUS-8: a row per policy owner the viewer sees, with their policies; the contact for the agent of the owner, the director, Admin and the line; the care note for the first two (PDP-3, changed 15/12/2026)', async () => {
     const mine = (await list(fc, { q: POLICY })).items;
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({
@@ -134,15 +134,22 @@ describe('Contract list (e2e)', () => {
       email: 'hopdong@example.com',
       careInfo: 'Gọi buổi tối',
     });
-    // Decided 06/12/2026: the care note is private like the phone; Admin sees them masked
+    // Decided 15/12/2026 (owner): Admin sees the contact data, not the care note (06/12/2026)
     const byAdmin = (await list(admin, { q: POLICY })).items;
     expect(byAdmin[0].holder).toMatchObject({
-      phone: MASKED,
-      email: MASKED,
+      phone: PHONE,
+      email: 'hopdong@example.com',
       careInfo: MASKED,
     });
-    // A line manager does not see the policies of their line; another GA sees nothing (TEN-7)
-    expect((await list(um, { q: POLICY })).total).toBe(0);
+    // Decided 15/12/2026: a line manager sees the policies of their line with the contact data,
+    // the care note masked; another GA sees nothing (TEN-7)
+    const byManager = (await list(um, { q: POLICY })).items;
+    expect(byManager[0].holder).toMatchObject({
+      phone: PHONE,
+      email: 'hopdong@example.com',
+      careInfo: MASKED,
+    });
+    expect(byManager[0].canEdit).toBe(false);
     expect((await list(head2, { q: POLICY })).total).toBe(0);
   });
 
@@ -216,7 +223,8 @@ describe('Contract list (e2e)', () => {
   it('needs exports.data to download; the template is for whoever imports', async () => {
     await um.get(`${API}/clients/contracts/export.xlsx`).expect(403);
     await fc.get(`${API}/clients/contracts/export.xlsx`).expect(403);
-    // Decided 04/12/2026: Admin holds exports.data as the director does; contact data stays masked
+    // Decided 04/12/2026: Admin holds exports.data as the director does. 15/12/2026: with the
+    // contact data, the care note masked
     const byAdmin = await admin
       .get(`${API}/clients/contracts/export.xlsx`)
       .query({ q: POLICY })
@@ -230,14 +238,13 @@ describe('Contract list (e2e)', () => {
       ),
     ).toMatchObject({
       'Số HĐBH': POLICY,
-      'Điện thoại di động': MASKED,
-      Email: MASKED,
+      'Điện thoại di động': PHONE,
+      Email: 'hopdong@example.com',
       'Lịch sử chăm sóc': MASKED,
     });
-    for (const secret of [PHONE, 'hopdong@example.com', 'Gọi buổi tối'])
-      expect((byAdmin.body as Buffer).includes(Buffer.from(secret))).toBe(
-        false,
-      );
+    expect((byAdmin.body as Buffer).includes(Buffer.from('Gọi buổi tối'))).toBe(
+      false,
+    );
     const res = await fc
       .get(`${API}/clients/contracts/template.xlsx`)
       .buffer(true)

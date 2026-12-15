@@ -76,7 +76,7 @@ export class LeadLinkService implements OnModuleInit {
     const now = new Date();
     try {
       await this.tenantDb.run(scope, async (db) => {
-        const lead = await this.leadAccess.requireWorkable(actor, id, db);
+        const lead = await this.leadAccess.requireLinkable(actor, id, db);
         if (!canLinkLead(lead))
           throw new ApiException(
             HttpStatus.CONFLICT,
@@ -169,7 +169,7 @@ export class LeadLinkService implements OnModuleInit {
     const scope = this.access.scopeOf(actor);
     const now = new Date();
     await this.tenantDb.run(scope, async (db) => {
-      const lead = await this.leadAccess.requireWorkable(actor, id, db);
+      const lead = await this.leadAccess.requireLinkable(actor, id, db);
       if (lead.linkStatus !== 'CONFIRMED' || !lead.clientId) throw notFound();
       const clientId = lead.clientId;
       const [client] = await clientName(db, scope, clientId);

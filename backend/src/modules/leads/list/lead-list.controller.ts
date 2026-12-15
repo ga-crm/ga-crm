@@ -7,10 +7,8 @@ import {
 } from '@nestjs/swagger';
 import {
   CurrentActor,
-  RequirePermissions,
   SESSION_COOKIE,
 } from '../../../common/auth.decorators.js';
-import { Permission } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
 import { LeadAgentOverviewService } from './lead-agent-overview.service.js';
 import { ListLeadsQueryDto } from './lead-list.dto.js';
@@ -68,22 +66,20 @@ export class LeadListController {
   }
 
   @Get('by-agent')
-  @RequirePermissions(Permission.LeadsManage)
   @ApiOperation({
     summary: 'Tổng quan lead theo nhân viên',
     description:
-      'Người quản lý lead. Mỗi đại lý đang làm việc một dòng (cả người chưa có lead), thêm dòng lead chưa giao (`agentCode` null): tổng, số theo giai đoạn, quá hạn (LEAD-29), chưa xem. Chỉ số lượng; khách của một người xem qua danh sách với `assignee`.',
+      'Người quản lý lead, hoặc quản lý tuyến (UM, BM) với các đại lý trong tuyến (15/12/2026). Mỗi đại lý đang làm việc một dòng (cả người chưa có lead), thêm dòng lead chưa giao (`agentCode` null): tổng, số theo giai đoạn, quá hạn (LEAD-29), chưa xem. Chỉ số lượng; khách của một người xem qua danh sách với `assignee`.',
   })
   overview(@CurrentActor() actor: Actor) {
     return this.byAgent.overview(actor);
   }
 
   @Get('tracking')
-  @RequirePermissions(Permission.LeadsManage)
   @ApiOperation({
     summary: 'Theo dõi lead theo nhân viên (theo mẫu bảng tính của GA)',
     description:
-      'Người quản lý lead. Dòng tổng của GA, dòng lead chưa giao và mỗi đại lý đang làm việc một dòng: tổng, mới trong tháng, đã liên hệ, chưa liên hệ sau 12 giờ, số theo phân loại quan tâm, trạng thái chăm sóc và nguồn (cột theo danh mục của GA, `columns`). Chỉ số lượng.',
+      'Người quản lý lead, hoặc quản lý tuyến (UM, BM) với các đại lý trong tuyến (15/12/2026). Dòng tổng (của GA, hoặc của tuyến), dòng lead chưa giao và mỗi đại lý đang làm việc một dòng: tổng, mới trong tháng, đã liên hệ, chưa liên hệ sau 12 giờ, số theo phân loại quan tâm, trạng thái chăm sóc và nguồn (cột theo danh mục của GA, `columns`). Chỉ số lượng.',
   })
   trackingSheet(@CurrentActor() actor: Actor) {
     return this.byAgent.tracking(actor);

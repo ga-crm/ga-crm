@@ -231,6 +231,7 @@
   "clients.scopeLabel": "Dữ liệu khách hàng",
   "clients.scopeMine": "Data khách hàng của tôi",
   "clients.scopeAll": "Tổng data của GA",
+  "clients.scopeLine": "Tổng data của tuyến",
   "contracts.viewContracts": "Theo hợp đồng",
   "contracts.viewClients": "Theo khách hàng",
   "contracts.searchPlaceholder": "Tên, số HĐBH hoặc mã khách hàng",

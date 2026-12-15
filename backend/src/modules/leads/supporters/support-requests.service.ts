@@ -68,7 +68,8 @@ export class SupportRequestsService {
     const scope = this.leadAccess.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
       const lead = await this.leadAccess.requireVisible(actor, id, db);
-      if (!this.leadAccess.canWork(actor, lead)) throw forbidden();
+      const line = await this.leadAccess.lineOf(actor, db);
+      if (!this.leadAccess.canWork(actor, lead, line)) throw forbidden();
       const waiting = await this.waitingSupport(scope, actor, lead.id, db);
       if (waiting) return { requestId: waiting.id };
       const requestId = await requestAssignment(
