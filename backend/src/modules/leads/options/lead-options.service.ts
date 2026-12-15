@@ -119,7 +119,7 @@ export class LeadOptionsService {
    */
   async assertUsable(
     scope: Scope,
-    kind: 'interest' | 'care_status' | 'lost_reason',
+    kind: 'interest' | 'care_status',
     code: string,
     current: string | null | undefined,
     db?: EntityManager,

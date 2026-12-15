@@ -189,7 +189,6 @@ export const LEAD_OPTION_KINDS = [
   'care_status',
   'source',
   'phone_source',
-  'lost_reason',
 ] as const;
 
 /**
@@ -200,7 +199,6 @@ export const LEAD_OPTION_KINDS = [
 export const TEXT_CODE_KINDS: readonly string[] = [
   'source',
   'phone_source',
-  'lost_reason',
 ];
 export type LeadOptionKind = (typeof LEAD_OPTION_KINDS)[number];
 

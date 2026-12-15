@@ -56,7 +56,6 @@ export async function leadData(
       stage: lead.stage,
       interest: lead.interest,
       careStatus: lead.careStatus,
-      lostReason: lead.lostReason,
       overdue: lead.overdue || null,
       isNew: lead.isNew || null,
       source: lead.source,

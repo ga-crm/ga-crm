@@ -15,7 +15,7 @@ describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () =
   it('the GA director sees every group, in the order of the working day', () => {
     const head = person(['GAD'], ['users.manage', 'imports.upload', 'imports.view_all', 'imports.agent_tree', 'leads.manage', 'leads.import', 'audit.view', 'ai.manage', 'reports.view_all'])
     expect(sidebar(head)).toEqual([
-      [null, ['/', '/reports', '/assignment-requests']],
+      [null, ['/', '/leads/report', '/reports', '/assignment-requests']],
       ['nav.groupWork', ['/tasks', '/calendar']],
       ['nav.groupSales', ['/leads', '/clients', '/campaigns', '/products']],
       ['nav.groupComms', ['/chat', '/notifications']],
@@ -35,6 +35,15 @@ describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () =
       ['nav.groupComms', ['/chat', '/notifications']],
       ['nav.groupTeam', ['/agents']],
     ])
+  })
+
+  // Decided 15/12/2026 (owner): "Báo cáo lead" for lead managers and line managers, not plain agents
+  it('a line manager gets the lead report of their line; a plain agent does not', () => {
+    const um = person(['UM'], [], { user: { id: 'u3', agentCode: '00100003' }, reach: 'DOWNLINE' } as unknown as Partial<Me>)
+    const fc = person(['FC'], [], { user: { id: 'u2', agentCode: '00100004' }, reach: 'SELF' } as unknown as Partial<Me>)
+    const rowsOf = (me: Me) => NAV_ITEMS.filter((item) => item.visible(me)).map((item) => item.to)
+    expect(rowsOf(um)).toContain('/leads/report')
+    expect(rowsOf(fc)).not.toContain('/leads/report')
   })
 
   it('a Platform Admin sees the platform only', () => {

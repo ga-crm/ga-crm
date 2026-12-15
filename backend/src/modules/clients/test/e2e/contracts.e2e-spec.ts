@@ -181,6 +181,62 @@ describe('Contract list (e2e)', () => {
     expect((await list(head2, { q: SECOND })).total).toBe(0);
   });
 
+  it('SIG-1 (decided 16/12/2026): the contract list has the tabs of the client list, with their counts', async () => {
+    await ownerDb().query(
+      `UPDATE policies SET unpaid_premium_vnd = 500000 WHERE policy_no = $1`,
+      [SECOND],
+    );
+    // The owner of a policy with money owed, with every policy they own (a search and a tab both
+    // apply to the same policy, so the owner is found by name here)
+    const OWNER = 'khach danh sach hop dong';
+    expect((await list(fc, { q: POLICY, signal: 'debt' })).total).toBe(0);
+    const owed = await list(fc, { q: OWNER, signal: 'debt' });
+    expect(owed.total).toBe(1);
+    expect(owed.items[0].policies.map((policy) => policy.policyNo)).toEqual([
+      POLICY,
+      SECOND,
+    ]);
+    expect((await list(fc, { q: OWNER, signal: 'maturity' })).total).toBe(0);
+    // The counts follow the same view: the tab holds the owner
+    const counts = (await fc.get(`${API}/clients/contracts/counts`).expect(200))
+      .body as Record<string, number>;
+    expect(Object.keys(counts).sort()).toEqual(
+      ['all', 'birthday', 'debt', 'due', 'lapsed', 'maturity'].sort(),
+    );
+    expect(counts.debt).toBeGreaterThanOrEqual(1);
+    expect(counts.all).toBeGreaterThanOrEqual(counts.debt);
+    // A tab the API does not know is refused; another GA finds nothing (TEN-7)
+    const refused = await fc
+      .get(`${API}/clients/contracts`)
+      .query({ signal: 'everything' })
+      .expect(400);
+    expect(refused.body.error).toBe('invalid_input');
+    expect((await list(head2, { q: OWNER, signal: 'debt' })).total).toBe(0);
+  });
+
+  it('decided 16/12/2026 (owner, client list layout A): a client row says how many policies are in force of all, the money owed and whether the viewer may change the client', async () => {
+    const rows = (
+      await fc.get(`${API}/clients`).query({ q: POLICY }).expect(200)
+    ).body.items as {
+      activePolicies: number;
+      totalPolicies: number;
+      debtVnd: number;
+      canEdit: boolean;
+    }[];
+    expect(rows[0]).toMatchObject({
+      totalPolicies: 2,
+      debtVnd: 500000,
+      canEdit: true,
+    });
+    const byManager = (
+      await um
+        .get(`${API}/clients`)
+        .query({ q: POLICY, agents: 'ALL' })
+        .expect(200)
+    ).body.items as { canEdit: boolean }[];
+    expect(byManager[0]?.canEdit).toBe(false);
+  });
+
   it('downloads as the insurer writes the file, audited (PDP-8); the director gets the contact (PDP-3, changed 09/12/2026)', async () => {
     const res = await head
       .get(`${API}/clients/contracts/export.xlsx`)

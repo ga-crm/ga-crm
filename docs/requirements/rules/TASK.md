@@ -40,7 +40,7 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:25`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:26`
 
-Đã trích dẫn trong: `backend/src/modules/clients/shared/client-lookups.queries.ts`, `backend/src/modules/work/shared/task.queries.ts`, `backend/src/modules/work/shared/work.rules.ts`, `backend/src/modules/work/test/e2e/today.e2e-spec.ts`, `backend/src/modules/work/test/unit/work-rules.spec.ts`, `backend/src/modules/work/today/today.controller.ts`, `backend/src/modules/work/today/today.service.ts`, `frontend/src/components/TodayPanel.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/HomePage.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/shared/client-lookups.queries.ts`, `backend/src/modules/work/shared/task.queries.ts`, `backend/src/modules/work/shared/work.rules.ts`, `backend/src/modules/work/test/e2e/today.e2e-spec.ts`, `backend/src/modules/work/test/unit/work-rules.spec.ts`, `backend/src/modules/work/today/today.controller.ts`, `backend/src/modules/work/today/today.service.ts`, `frontend/src/components/TodayPanel.tsx`, `frontend/src/components/WorkSignalLinks.tsx`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`, `frontend/src/lib/workSignals.ts`, `frontend/src/pages/HomePage.tsx`
 
 - **TASK-5** **NEW "Hôm nay"**: màn hình chính của FC trên điện thoại: việc đến hạn hôm nay và quá hạn, lead mới, lead quá hạn, góp ý chưa đọc, khách hàng có cơ hội chăm sóc (phí đến hạn trong 7 ngày, sinh nhật hôm nay / tuần này), thêm ghi chú nhanh. Quản lý thấy số lead quá hạn của đội.
 

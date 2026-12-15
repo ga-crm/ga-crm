@@ -2,6 +2,7 @@ import type {
   CatalogueValue,
   LeadTrackingRow,
   TrackingColumn,
+  TrackingPeriods,
   TrackingTally,
 } from './lead-tracking.types.js';
 
@@ -11,6 +12,8 @@ const emptyRow = (agentCode: string | null): LeadTrackingRow => ({
   rank: null,
   working: false,
   total: 0,
+  newToday: 0,
+  newThisWeek: 0,
   newThisMonth: 0,
   contacted: 0,
   lateContact: 0,
@@ -27,6 +30,8 @@ const GROUPS = ['interests', 'careStatuses', 'sources'] as const;
 function add(into: LeadTrackingRow, from: TrackingTally | LeadTrackingRow) {
   for (const key of [
     'total',
+    'newToday',
+    'newThisWeek',
     'newThisMonth',
     'contacted',
     'lateContact',
@@ -41,6 +46,22 @@ function add(into: LeadTrackingRow, from: TrackingTally | LeadTrackingRow) {
     for (const [code, n] of values)
       into[group][code] = (into[group][code] ?? 0) + n;
   }
+}
+
+/**
+ * Decided 15/12/2026 (owner): the sheet counts the leads received today, this week and this month
+ * (LEAD-5 lead date). `today` is Vietnam's date (YYYY-MM-DD); the week starts on Monday.
+ */
+export function trackingPeriods(today: string): TrackingPeriods {
+  const [year, month, day] = today.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  // Days since Monday: getUTCDay() counts from Sunday
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return {
+    today,
+    weekStart: date.toISOString().slice(0, 10),
+    monthStart: `${today.slice(0, 7)}-01`,
+  };
 }
 
 /** The sheet's columns: the values of the GA's catalogue still in use, in its order. */

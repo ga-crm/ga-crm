@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { formatVnd, t } from '../i18n'
 import type { MessageKey } from '../i18n'
@@ -17,7 +17,8 @@ import { CARE_RECORD_KINDS, REFERRAL_RELATIONS, REFERRAL_RESULTS } from '../lib/
 import type { CareRecord, CareRecordKind, ClientDetail, ClientReferral } from '../lib/types'
 import { useUrlState } from '../lib/useUrlState'
 import { optionalText, requiredDate, requiredText } from '../lib/validation'
-import { Badge, Button, ConfirmDialog, Dialog, DialogForm, Field, Input, Panel, RowMenu, Select, Textarea } from './ui'
+import { Badge, Button, ChoiceChips, ConfirmDialog, Dialog, DialogForm, Field, Input, Panel, RowMenu, Select, Textarea } from './ui'
+import type { CellTone } from '../lib/cellTones'
 
 const money = z.string().trim().regex(/^\d*$/, t('validation.money'))
 const amount = (value: string) => (value === '' ? null : Number(value))
@@ -191,14 +192,23 @@ function ReferralForm({ detail, referral, onClose }: { detail: ClientDetail; ref
         <Field label={t('referral.date')} htmlFor="referral-date" required error={errors.referredOn?.message}>
           <Input id="referral-date" type="date" aria-invalid={!!errors.referredOn} {...form.register('referredOn')} />
         </Field>
-        <Field label={t('referral.resultLabel')} htmlFor="referral-result" required>
-          <Select id="referral-result" {...form.register('result')}>
-            {REFERRAL_RESULTS.map((value) => (
-              <option key={value} value={value}>
-                {t(`referral.result.${value}`)}
-              </option>
-            ))}
-          </Select>
+        <Field label={t('referral.resultLabel')} required>
+          {/* Decided 16/12/2026 (owner, form layout B): waiting blue, signed green, failed red */}
+          <Controller
+            control={form.control}
+            name="result"
+            render={({ field }) => (
+              <ChoiceChips
+                ref={field.ref}
+                id="referral-result"
+                label={t('referral.resultLabel')}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                options={REFERRAL_RESULTS.map((value) => ({ value, status: { tone: REFERRAL_TONES[value], label: t(`referral.result.${value}`) } }))}
+              />
+            )}
+          />
         </Field>
         <Field label={t('referral.premium')} htmlFor="referral-premium" hint={t('referral.premiumHint')} error={errors.premiumVnd?.message}>
           <Input id="referral-premium" inputMode="numeric" disabled={!succeeded} placeholder={t('placeholder.money')} aria-invalid={!!errors.premiumVnd} {...form.register('premiumVnd')} />
@@ -255,6 +265,9 @@ function Row({ date, tag, main, detail, amountVnd, menu }: { date: string; tag?:
  * (claims; seminars and health checks; gifts and visits; cash and gifts on signing) and the people
  * the client referred, with their totals. Whoever may edit the client adds, changes and removes.
  */
+/** Decided 16/12/2026 (owner, form layout B): the colour of each referral result. */
+const REFERRAL_TONES: Record<(typeof REFERRAL_RESULTS)[number], CellTone> = { PENDING: 'blue', SUCCESS: 'green', FAILED: 'red' }
+
 export function ClientCareRecords({ detail }: { detail: ClientDetail }) {
   const url = useUrlState()
   const refresh = useRefresh()

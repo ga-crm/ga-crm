@@ -3,7 +3,7 @@ import { t } from '../i18n'
 
 const EARLIEST_DATE = '1900-01-01'
 
-const todayInVietnam = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
+export const todayInVietnam = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
 /** A real day on the calendar, written `YYYY-MM-DD`. */
 export function isCalendarDate(value: string): boolean {

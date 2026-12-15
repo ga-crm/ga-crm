@@ -2212,3 +2212,300 @@ Chưa làm, để chủ dự án quyết nếu cần:
 1. Quản trị viên có thấy liên hệ của **lead** như của khách không.
 2. Ghi chú chăm sóc của khách có mở cho Quản trị viên và quản lý tuyến như phần liên hệ không.
 3. Câu hỏi mở 3 của quyết định 13/12/2026 (báo cáo R2 cho trưởng tuyến thấy tên lead, khách của tuyến) nay khớp với quyết định này.
+
+## 2026-12-15: "Theo nhân viên" thành trang "Báo cáo lead" riêng trên thanh bên
+
+Chủ dự án yêu cầu (15/12/2026): tách tab "Theo nhân viên" ở Danh sách lead ra thành một mục riêng trên thanh bên, tên "Báo cáo lead".
+
+| Điểm | Quyết định |
+|---|---|
+| Đường dẫn | `/leads/report` (`frontend/src/pages/LeadReportPage.tsx`); trên thanh bên ngay dưới "Trang chủ", ngoài các nhóm (chủ dự án chỉnh cùng ngày) |
+| Ai thấy | Như tab cũ: người có `leads.manage` (Giám đốc GA, Quản trị viên) và quản lý tuyến UM, BM (`canSeeLeadReport` ở `lib/nav.ts`); FC không thấy, vào thẳng đường dẫn thì bị chặn |
+| Nội dung | Giữ nguyên: bảng theo dõi lead theo nhân viên, bấm dòng mở hộp chi tiết (`?agent=`); API không đổi (`GET /leads/tracking`, `GET /leads/by-agent`) |
+| Danh sách lead | Bỏ tab "Theo nhân viên"; liên kết cũ `?tab=byAgent` rơi về tab đầu tiên |
+| "Mở trong danh sách" | Mở `/leads?tab=all&assignee=<mã>` (Danh sách lead, lọc theo nhân viên) |
+
+## 2026-12-15: Căn cột bảng: tên nhân viên không bị cắt, cột ngắn vừa nội dung, tiêu đề xuống 2 dòng
+
+Chủ dự án yêu cầu (15/12/2026): "cột tên FC đừng để bị ẩn tên", các cột ngắn (số điện thoại, ngày...) thu lại cho vừa, tiêu đề dài hơn nội dung thì cho xuống 2 dòng.
+
+| Điểm | Quyết định |
+|---|---|
+| Tiêu đề bảng (mọi bảng `DataTable`) | Được xuống dòng (`index.css`, `.data-grid ... th { white-space: normal }`), kể cả khi ô của cột giữ một dòng |
+| Báo cáo lead (`LeadTrackingTable.tsx`) | Thay quyết định 13/12/2026 (tiêu đề một dòng): cột đếm rộng vừa tiêu đề trên tối đa 2 dòng; cột Nhân viên rộng vừa tên dài nhất (190 đến 280 px), dài hơn thì xuống dòng, không còn cắt "…" |
+| Danh sách lead (`LeadsPage.tsx`) | Tên FC hiện đủ (xuống dòng nếu dài, rộng 160); Ngày cập nhật 112, Ngày nhận lead 128; Số điện thoại, Nguồn SĐT, Khu vực, Chiến dịch, Liên hệ gần nhất, Hẹn liên hệ tiếp 160 (vừa số và nhãn "Chưa cập nhật"); Nhu cầu, Kết quả chăm sóc 196 (vừa nhãn) |
+| Giữ nguyên | Tiến độ tư vấn và Chiến dịch vẫn cắt "…" khi chữ dài, di chuột xem đủ |
+
+## 2026-12-15: Báo cáo lead thêm "Mới trong ngày", "Mới trong tuần" và sắp xếp theo cột
+
+Chủ dự án yêu cầu (15/12/2026): thêm cột số lead mới trong ngày và trong tuần cạnh cột "Mới trong tháng", và cho sắp xếp.
+
+| Điểm | Quyết định |
+|---|---|
+| Đếm | Theo ngày nhận lead (LEAD-5), giờ Việt Nam, như "Mới trong tháng": trong ngày = ngày nhận là hôm nay; trong tuần = từ **thứ Hai** của tuần này (`trackingPeriods` ở `leads/list/lead-tracking.rules.ts`); API `GET /leads/tracking` trả thêm `newToday`, `newThisWeek` |
+| Vị trí | Thứ tự: Tổng lead, Mới trong ngày, Mới trong tuần, Mới trong tháng, Đã liên hệ... |
+| Sắp xếp | Bấm tiêu đề bất kỳ cột nào (kể cả cột trong nhóm Phân loại quan tâm, Trạng thái, Nguồn và cột Nhân viên theo tên): giảm dần, tăng dần, bỏ sắp xếp. Sắp xếp ngay trên trang (bảng đã có đủ nhân viên). Dòng "Tổng cộng" luôn ở trên cùng; cột đang sắp xếp lưu trên URL (`?sort=&order=`) |
+| Thanh sắp xếp | Chủ dự án không thấy mũi tên trên tiêu đề (15/12/2026): thêm thanh phía trên bảng gồm ô "Sắp xếp theo" (mọi cột, nhóm theo tiêu đề), nút "Giảm dần" / "Tăng dần" và "Bỏ sắp xếp" (`TrackingSortBar` ở `LeadTrackingTable.tsx`); thanh và mũi tên tiêu đề dùng chung một trạng thái |
+| Tuần | Chủ dự án xác nhận 15/12/2026: tuần tính từ thứ Hai (không phải 7 ngày gần nhất) |
+
+## 2026-12-15: Quy tắc căn cột bảng: ô vừa nội dung, cột tên nhân viên vừa một dòng
+
+Chủ dự án yêu cầu (15/12/2026) đưa thành quy tắc chung cho mọi bảng: ô bảng vừa với nội dung, và cột tên nhân viên phải vừa chiều ngang (hiện đủ tên trên một dòng).
+
+| Điểm | Quy tắc |
+|---|---|
+| Cột ngắn | Ngày, giờ, số điện thoại, số đếm, mã, nhãn trạng thái / "Chưa cập nhật": cột vừa đủ nội dung, không để khoảng trống rộng |
+| Tiêu đề | Tiêu đề ngắn (khoảng 3 chữ, tối đa `ONE_LINE_TITLE` = 112 px) nằm một dòng: "Tổng lead", "Đã liên hệ", "Mới trong ngày" (chủ dự án: "thử dãn ra"); dài hơn thì xuống 2 dòng cân đối ("Chưa liên hệ / sau 12 giờ"), không kéo rộng cột; cột số dùng `titleWidth` |
+| Cột tên nhân viên | Luôn hiện đủ tên trên một dòng, không cắt "…": độ rộng đo theo tên dài nhất bằng `fitColumn` (`frontend/src/lib/columnWidth.ts`), đo trên mọi nhân viên của GA với danh sách có phân trang để cột không đổi độ rộng khi chuyển trang. Thay cách làm buổi trước ở Danh sách lead (tên dài xuống dòng) |
+| Được cắt "…" | Chỉ chữ tự do (ghi chú, tiến độ, tên chiến dịch / sản phẩm, địa chỉ), di chuột xem đủ |
+| Ghi ở đâu | Skill giao diện `.claude/skills/ga-crm-ui/SKILL.md` (mục bảng) để mọi màn hình sau theo |
+| Đã áp | Danh sách lead (cột Tên FC), Báo cáo lead (cột Nhân viên), Hôm nay (tải file của nhân viên), Hồ sơ yêu cầu bảo hiểm ở trang khách hàng, chi tiết hoạt động ở Báo cáo |
+
+## 2026-12-15: Góp ý của nhân viên báo cho Giám đốc GA, Quản trị viên và quản lý trực tiếp; báo cáo đếm góp ý; biểu đồ hoạt động
+
+Chủ dự án yêu cầu: góp ý của nhân viên trên lead hoặc khách hàng bắt buộc hiện thông báo cho Chủ GA, Quản trị viên và UM; ghi nhận để đánh giá mức tham gia; thêm biểu đồ xem tần suất hoạt động của nhân viên. Đã hỏi và chủ dự án chọn:
+
+- **Ai nhận:** quản lý trực tiếp của người góp ý trên cây đại lý (như thông báo hoạt động đội 09/12/2026), cùng mọi Giám đốc GA và Quản trị viên của GA. Không gửi cho chính người góp ý. Người đã được góp ý đó báo rồi (người phụ trách lead, chủ khách, người được nhắc tên) không nhận thêm thông báo này. Góp ý của Giám đốc GA hoặc Quản trị viên không báo thêm ai, vì họ là người theo dõi.
+- **Dạng:** mỗi góp ý một thông báo (loại `TEAM_COMMENT`), ghi tên người góp ý và tên lead / khách, bấm vào mở tab góp ý của lead (`?tab=comments`) hoặc phần góp ý ở tab thông tin của khách (`?tab=comments`; ban đầu trỏ nhầm sang tab chăm sóc, đã sửa cùng ngày, cả cho thông báo góp ý và nhắc tên gửi chủ khách). Thông báo không chứa nội dung góp ý. Tên được đọc khi mở danh sách thông báo (NTF-4), nên người nhận không thấy lead của tuyến khác qua thông báo nhiều hơn quyền của họ cho phép mở.
+- **Bắt buộc:** loại này luôn bật, không tắt được trong Cài đặt thông báo (`ALWAYS_ON` ở `notification.rules.ts`; trang cài đặt hiện ô đã tick và khóa).
+- **Ghi nhận hoạt động:** báo cáo R2 "Hoạt động đại lý" có cột "Góp ý" riêng: số góp ý nhân viên viết trên lead và khách trong kỳ, theo mã đại lý của tài khoản viết; **không cộng** vào cột Tổng (Tổng vẫn là hoạt động với khách). Bấm vào số mở danh sách từng góp ý (loại `COMMENT` của `/reports/activities/details`); góp ý trên lead đã xóa không tính. Nội dung góp ý trên khách chỉ hiện cho người có sổ khách (như ghi chú hoạt động, CUS-16).
+- **Biểu đồ:** tab R2 có nút "Bảng / Biểu đồ" (`view=chart` trên URL). Biểu đồ thanh ngang, mỗi nhân viên một thanh chồng hai phần: hoạt động với khách (Tổng) và góp ý, người nhiều nhất ở trên; dựng từ chính dữ liệu R2 nên theo đúng phạm vi người xem (RPT-3) và kỳ đã chọn.
+
+## 2026-12-15: Báo cáo lead lọc theo ngày nhận lead; quy tắc kiểm tra bộ lọc
+
+Chủ dự án yêu cầu thêm phần chọn ngày bằng lịch ở thanh lọc của Báo cáo lead, kiểm tra dữ liệu nhập chặt chẽ và thêm quy tắc kiểm tra bộ lọc. Chủ dự án chọn **"Từ ngày – Đến ngày"**:
+
+- Bảng chỉ đếm những lead có ngày nhận (LEAD-5) nằm trong khoảng đã chọn, tính cả hai đầu, cho mọi cột. "Mới trong ngày / tuần / tháng" tính lùi từ "Đến ngày" (bỏ trống thì từ hôm nay). Bỏ trống một đầu là để mở đầu đó; bỏ trống cả hai thì như trước: mọi lead.
+- Chọn nhanh: Hôm nay, Tuần này (từ thứ Hai), Tháng này, Tháng trước; mỗi khoảng dừng muộn nhất ở hôm nay. Bấm lại nút đang chọn để bỏ lọc.
+- Thanh lọc bỏ cặp nút "Giảm dần / Tăng dần" (chủ dự án yêu cầu cùng ngày): chọn một cột ở ô "Sắp xếp" thì xếp từ cao xuống thấp; đổi chiều bằng cách bấm tiêu đề cột.
+- Kiểm tra: ngày phải có thật, không sau hôm nay, "Đến ngày" không trước "Từ ngày". Lịch không cho chọn ngày sai (giới hạn `min` / `max`); ngày gõ tay sai thì không áp dụng và báo lý do; đường link bị sửa tay sai thì bị bỏ qua, không gửi lên API. API kiểm tra lại cùng các quy tắc (`GET /leads/tracking?from&to`, `LeadTrackingQueryDto`) và trả `invalid_input`.
+- **Quy tắc chung (CLAUDE.md quy tắc 11):** mọi bộ lọc được kiểm tra ở cả hai phía. Trình duyệt coi giá trị trên URL là không tin cậy và bỏ giá trị sai thay vì gửi đi; ô chọn không cho chọn giá trị API sẽ từ chối. API kiểm tra lại trong DTO (`IsCalendarDate`, `IsNotFutureDate`, `IsOnOrAfter`, `IsIn`, `Matches`, `MaxLength`). Chủ dự án yêu cầu chuyển luôn (cùng ngày):
+  - **Danh sách lead** ("Nhận từ ngày / đến ngày" trong "Bộ lọc"): như Báo cáo lead, ngày có thật, không sau hôm nay, "đến ngày" không trước "từ ngày" (`ListLeadsQueryDto`). Giá trị sai trên đường link bị bỏ đi; chọn sai thì không áp dụng và báo lý do.
+  - **Báo cáo** (R1–R6, xuất file, danh sách chi tiết): ngày có thật, "Đến ngày" không trước "Từ ngày" (`ReportRangeDto`), dài nhất 400 ngày như trước (RPT-4, `MAX_DAYS`). Đầu cuối **được phép** sau hôm nay, vì một kỳ là cả tuần, tháng hoặc quý (nút "Tháng này" kết thúc ngày cuối tháng). Kỳ sai trên đường link thì về tháng này. Đường dẫn từ báo cáo sang Danh sách lead cắt ngày ở hôm nay (`untilToday`), vì danh sách không nhận ngày sau hôm nay.
+
+## 2026-12-15: Heatmap tần suất hoạt động của nhân viên
+
+Chủ dự án hỏi heatmap hoạt động nhân viên xem ở đâu; CRM chưa có, chủ dự án yêu cầu làm. Tab R2 "Hoạt động đại lý" có thêm lựa chọn thứ ba **"Heatmap"** cạnh "Bảng / Biểu đồ" (`view=heatmap` trên URL):
+
+- Mỗi hàng một nhân viên, mỗi cột một ngày của kỳ đã chọn, chỉ đến hôm nay. Mỗi ô có màu đậm nhạt theo số hoạt động với khách (như cột Tổng: gộp trùng cùng số trong ngày, bỏ Success nháp / từ chối) **cộng** số góp ý của nhân viên đó trong ngày, theo ngày Việt Nam. Một màu (xanh của biểu đồ) chia 4 bậc so với ô nhiều nhất; ô nhạt xám là ngày không có gì.
+- Người hoạt động nhiều nhất trong kỳ ở trên; cột "Tổng" cạnh tên. Rê chuột vào ô hiện tên, thứ và ngày, số hoạt động với khách và số góp ý.
+- Số theo ngày lấy từ chính báo cáo R2 (giá trị `day:YYYY-MM-DD` và `commentDay:YYYY-MM-DD` của mỗi dòng, chỉ ngày khác 0), nên khớp với bảng và theo đúng phạm vi người xem (RPT-3).
+- Cùng ngày, chủ dự án yêu cầu bỏ đoạn mô tả phía trên bảng của tab "Hoạt động đại lý" (cách đếm hoạt động, cột Góp ý, và dòng "Dữ liệu Success" đến ngày nào). Các tab báo cáo khác vẫn giữ đoạn mô tả của mình.
+
+## 2026-12-15: Cây đại lý ghi rõ vai trò từng cấp; người đứng đầu là "Giám đốc GA {tên GA}"
+
+Chủ dự án yêu cầu: người đứng đầu cây là Giám đốc GA, hiện kèm tên GA; trang Cây đại lý định nghĩa rõ vai trò của người ở các cấp.
+
+- Người đứng đầu cây (`directorCode`) hiện "Giám đốc GA {tên GA}"; tên GA đã bắt đầu bằng "GA" thì không lặp ("Giám đốc GA Thử nghiệm" cho GA "GA Thử nghiệm"). Trên cây có nhãn "Giám đốc GA" cạnh tên; ô Quản lý ghi "Không có (Giám đốc GA … đứng đầu cây đại lý)".
+- Ô chi tiết có dòng "Vai trò" theo cấp bậc Success, lấy đúng nghĩa trong bảng thuật ngữ (`requirement/00-thuat-ngu.md`): SUM và UM quản lý một Phòng kinh doanh (UM là Trưởng nhóm), BM là Trưởng ban quản lý một Ban kinh doanh gồm nhiều phòng, SA là đại lý cao cấp tư vấn như FC, FC là tư vấn tài chính tuyến đầu. Dưới cây có chú thích các cấp; rê chuột vào nhãn cấp bậc cũng hiện nghĩa.
+- Đây là cấp bậc, không phải vai trò trong app (ROLE-6); quyền vẫn theo vai trò của tài khoản.
+
+## 2026-12-15: Dòng tổng và dòng đặc biệt nằm cuối bảng, cố định, có màu
+
+Chủ dự án yêu cầu: hai dòng "Tổng cộng" và "Chưa phân công" của Báo cáo lead chuyển xuống cuối bảng và cố định; tô màu để làm nổi bật; thành quy tắc cho mọi bảng sau này.
+
+- Dòng tổng hợp hoặc khác loại với các dòng còn lại (tổng, lead chưa ai giữ) không nằm lẫn trong bảng: chúng đóng bảng, cố định ở đáy khi cuộn, dòng đặc biệt trước, tổng cuối cùng. Sắp xếp chỉ đổi thứ tự các dòng thường.
+- Màu theo ý nghĩa: dòng tổng nền xanh nhạt (`band-blue`), dòng cần người xử lý (Chưa phân công) nền cam nhạt (`warning-band`). Một đường kẻ đậm ngăn chúng với các dòng thường. Dòng Chưa phân công vẫn bấm được để mở danh sách lead chưa giao.
+- `DataTable` có `pinned` cho các dòng này, vẽ bằng chính các cột của bảng; dòng tổng của trang Báo cáo cũng đổi sang màu tổng.
+- Ghi vào CLAUDE.md (quy tắc 10) và skill `ga-crm-ui`.
+
+## 2026-12-15: Bỏ lý do chốt xịt
+
+Chủ dự án yêu cầu: bỏ qua lý do chốt xịt, bỏ hẳn lý do. Khác đặc tả LEAD-11 (`DROPPED` cần lý do, `400 lost_reason_required`), mục 5.2 (danh sách phụ "lý do chốt xịt") và mục 23 test 22.
+
+- Đặt Chốt xịt (trên form cập nhật, trang lead hay kéo thẻ sang cột Chốt xịt) không hỏi lý do nữa. API bỏ mã lỗi `lost_reason_required` và không nhận trường `lostReason` (gửi lên thì `invalid_input`). Đã chốt vẫn cần số hồ sơ / hợp đồng.
+- Danh mục không còn danh sách "Lý do chốt xịt"; API từ chối tạo giá trị loại `lost_reason`. Các giá trị GA đã tạo vẫn nằm trong cơ sở dữ liệu, không đọc nữa.
+- Trang lead và AI không còn nhận lý do. Cột `leads.lost_reason` và lý do đã lưu được giữ nguyên, không xóa dữ liệu; lịch sử thay đổi cũ vẫn hiện "Lý do chốt xịt". File nhập lead bỏ cột "LÝ DO CHỐT XỊT/ DỪNG TÌM HIỂU" (file có cột này vẫn nhập được, cột bị bỏ qua).
+- Dữ liệu cũ được giữ (chủ dự án chốt ngày 16/12/2026): không xóa cột `leads.lost_reason` và các giá trị danh sách lý do đã tạo.
+
+## 2026-12-16: Ghi chú của lead là "Tiến độ tư vấn" và được tính là hoạt động
+
+Chủ dự án yêu cầu: đổi tên phần "Ghi chú cá nhân" thành "Tiến độ tư vấn"; khi FC ghi chú, việc đó được ghi nhận trong phần hoạt động. Cột "Tiến độ tư vấn TVV" (`progressNote`) trên màn hình đổi thành "Tư vấn" (file nhập / xuất giữ tên cột gốc).
+
+- Trước đây ghi chú chỉ được lưu (bảng `interactions`, loại NOTE, có audit) nhưng báo cáo Hoạt động đại lý (R2) không đếm; chỉ báo cáo chăm sóc khách (R5) đếm ghi chú trên khách hàng.
+- R2 có cột **Tiến độ tư vấn**: số ghi chú mỗi đại lý tự viết trên lead và khách hàng trong kỳ, như cột Góp ý: không cộng vào Tổng (Tổng là hoạt động với khách), bấm vào số mở danh sách, có trong biểu đồ (màu thứ ba `--color-chart-3`) và heatmap.
+- Chỉ đếm ghi chú người viết là chính đại lý đó, viết trên ứng dụng: không đếm ghi chú do file hay form công khai đưa vào, hay ghi chú ban đầu Admin viết hộ khi tạo lead. Ghi chú trên lead đã xóa bị bỏ.
+- Nội dung ghi chú trong danh sách theo quy tắc cũ: ghi chú của lead chỉ người viết, Giám đốc GA và Admin đọc (29/11/2026); quản lý tuyến thấy có ghi chú nhưng không thấy nội dung. Ghi chú trên khách hàng chỉ người có sổ khách hàng đọc (CUS-16).
+
+## 2026-12-16: Khung giao diện phương án B (sidebar xanh đậm, header có số việc gấp)
+
+Chủ dự án muốn CRM có màu linh động hơn để người dùng nhận ra ngay dữ liệu quan trọng, và chọn phương án B cho header và sidebar. Điểm này thay một phần quyết định 29/11/2026 (header và sider trắng) và nới quy tắc "chỉ màu xanh dùng cho thao tác" ở thanh bên.
+
+- **Sidebar** là dải xanh navy ở mọi giao diện (token `--color-rail-*`; giao diện tối và midnight đậm hơn để vẫn tách khỏi nội dung). Mỗi nhóm menu có một màu cho biểu tượng (`--color-group-*`): mục chính xanh dương, Công việc xanh ngọc, Kinh doanh xanh lá, Trao đổi tím, Đội ngũ vàng, Dữ liệu xanh trời, Giám sát cam đỏ, Thiết lập xám, Nền tảng hồng. Mục đang mở sáng hơn, có vạch màu của nhóm bên trái.
+- **Số đếm cạnh mục**: Việc cần làm (việc quá hạn, đỏ), Danh sách lead (lead quá hạn liên hệ, vàng), Trò chuyện và Thông báo (chưa đọc, xanh). Thu gọn sidebar thì số đếm ẩn, như trước. *(Màu số đếm được thay sau đó: mỗi số đếm mang màu nhóm menu của dòng, xem mục "Chọn kiểu thanh bên A hoặc B".)*
+- **Header**: đường dẫn trang nằm ngay sau tên GA từ 1024 px (màn hình hẹp hơn vẫn để một dòng riêng). Có ba ô số: việc quá hạn (đỏ), lead quá hạn liên hệ (vàng), việc đến hạn hôm nay (xanh); bấm vào mở danh sách tương ứng. Số 0 hiện xám. Nhãn vai trò (Giám đốc GA tím, Admin xanh, BM/UM xanh lá, FC xám) và tên tài khoản chỉ hiện trên màn hình rộng từ 1536 px để header không chật.
+- Các số lấy từ bảng "Hôm nay" (TASK-5), vốn đã đếm theo phạm vi của từng người: FC thấy việc và lead của mình, quản lý tuyến thấy tuyến của mình, Giám đốc thấy cả GA. Không thêm API mới.
+- Màu nhóm và màu số đếm chỉ dùng ở sidebar, không dùng cho nút hay ô nhập; test giao diện kiểm tra độ tương phản của chúng ở cả 5 giao diện.
+
+## 2026-12-16: Bảng phương án B: tô nền cả ô trạng thái (giữ icon)
+
+Chủ dự án chọn phương án B cho bảng, có giữ icon: trạng thái tô nền cả ô như bảng tính Excel của GA, thay cho nhãn nhỏ có viền. Điểm này thay quy tắc "nhãn chỉ dùng 6 tông" trong bảng.
+
+- **Ô trạng thái** tô nền theo màu của giá trị, luôn kèm icon và chữ để người mù màu vẫn đọc được. Bảy tông `--color-cell-*` (xanh dương, xanh ngọc, xanh lá, cam, đỏ, vàng, tím) và màu hạng khách hàng có sẵn; test giao diện kiểm tra độ tương phản ở cả 5 giao diện.
+- **Bảng lead**:
+  - Nhu cầu: Nhân thọ xanh lá, Thẻ rời xanh ngọc, Không quan tâm cam; Chưa nghe máy và Chưa xác định để trắng.
+  - Kết quả chăm sóc: Đang chăm sóc xanh dương, Đã chốt xanh lá chữ đậm, Chốt xịt đỏ chữ đậm, Không quan tâm cam.
+  - Lead chưa phân công: ô Tên FC nền vàng.
+  - Hàng lead quá hạn liên hệ (LEAD-36): cả hàng nền đỏ nhạt, kể cả các cột cố định.
+  - Hẹn liên hệ tiếp: đã qua thì chữ đỏ kèm đồng hồ báo, hôm nay thì chữ xanh "Hôm nay HH:mm".
+- **Bảng khác** cùng kiểu: khách hàng (hạng, nguồn), hợp đồng (hạng), sản phẩm của khách và của hợp đồng, người dùng, chiến dịch, nhập file, nhật ký, GA (nền tảng), duyệt yêu cầu, mã sản phẩm, người thân.
+- **Trạng thái bình thường để trắng**: người dùng đang hoạt động, GA đang hoạt động. Chỉ tô màu những gì khác thường (bị khóa, chờ kích hoạt, tạm ngưng), để bảng không ngập màu.
+- Giá trị GA tự thêm vào danh mục để trắng với dấu chấm, cho đến khi có chức năng chọn màu trong Danh mục.
+- Nhãn ngoài bảng (khung xem nhanh, Kanban, trang chi tiết) và ô chứa nhiều nhãn (cần chú ý, vai trò) vẫn dùng nhãn nhỏ như cũ.
+- **Bổ sung cùng ngày (rà toàn bộ bảng):**
+  - Hợp đồng: "Đang hiệu lực" chữ xanh trên nền trắng (trạng thái bình thường); "Mất hiệu lực", hủy, chấm dứt nền đỏ; đáo hạn tím; giá trị khác nền vàng để xem lại. Cùng quy tắc cho trạng thái sản phẩm trên hợp đồng.
+  - Số HĐ mất hiệu lực lớn hơn 0 và phí chưa đóng lớn hơn 0 nền đỏ; nợ APL lớn hơn 0 nền vàng. DConnect, eKYC: "Có" chữ xanh, "Không" xám.
+  - Khách hàng: hàng có hợp đồng mất hiệu lực nền đỏ nhạt; ngày đến hạn phí quá hạn chữ đỏ, trong 7 ngày tới chữ vàng, hôm nay chữ xanh; khách chưa có người chăm sóc nền vàng; nguồn "Từ Success" để trắng, khách "Nhập tay" nền tím.
+  - Hồ sơ yêu cầu bảo hiểm: đã phát hành xanh lá, từ chối hoặc hủy đỏ, đang xử lý xanh dương.
+  - Thành viên chiến dịch: giai đoạn lead mỗi bước một màu như Kanban.
+  - Báo cáo: cột "Quá hạn" lớn hơn 0 nền đỏ, "Chưa liên hệ" (bàn giao) nền vàng; Báo cáo lead: "Liên hệ trễ" lớn hơn 0 nền đỏ. Số bấm được vẫn gạch chân.
+  - Lỗi nhập file theo mức độ (lỗi đỏ, cảnh báo vàng); sản phẩm chính nền xanh, bổ trợ để trắng; loại hoạt động trong danh sách chi tiết mỗi loại một màu; GA chưa tải file Success lâu nền vàng.
+
+## 2026-12-16: Form và hộp thoại phương án B
+
+Chủ dự án chọn phương án B cho form và hộp thoại, nối màu của bảng sang form.
+
+- **Tiêu đề hộp thoại:** nền nhạt theo màu nhóm menu của trang đang mở, kèm ô icon của trang (cùng màu với sidebar). Màu lấy tự động từ trang, không chỉnh từng hộp; hộp ngoài khung ứng dụng giữ màu trung tính.
+- **Hộp xác nhận:** ô icon đỏ khi việc không hoàn tác được, xanh khi chỉ hỏi lại; có thể đặt tiêu đề là câu hỏi cụ thể.
+- **Form dài chia nhóm có tiêu đề và icon** (Liên hệ / Nguồn và quan tâm / Phân công…). Ô họ tên, điện thoại, email, địa chỉ có icon phía trước.
+- **Trường lựa chọn ít giá trị thành hàng nút màu**, màu và icon giống hệt ô trong bảng: Nhu cầu, Kết quả chăm sóc (hộp cập nhật lead và trang chi tiết lead), Giới tính, Hạng, D-Connect, eKYC, người thụ hưởng (form khách hàng), trạng thái chiến dịch, kết quả giới thiệu, trạng thái đại lý. Bấm lại nút đang chọn để bỏ chọn khi trường được để trống.
+- **Chân hộp:** đếm "Còn N trường cần sửa", bấm vào thì nhảy tới trường lỗi đầu tiên; khi không có lỗi thì ghi "Trường có * là bắt buộc".
+- **Nút Lưu không bị khóa xám nữa:** khi chưa đủ điều kiện, bấm vào sẽ hiện lý do ở dòng lỗi của form (ví dụ "Chưa có thay đổi nào để lưu"). Nút chỉ khóa trong lúc đang gửi.
+
+## 2026-12-16: Cột thao tác của danh sách lead
+
+Theo chủ dự án:
+
+- **Cột thao tác chỉ còn hai nút:** Xem (mở nhanh chi tiết lead) và Sửa. Bấm Sửa sẽ mở menu gồm: Sửa thông tin lead, Cập nhật trạng thái, Phân công, Xóa lead. Xóa lead đứng tách riêng ở cuối, màu đỏ.
+- **Mọi lựa chọn mở hộp ngay trên danh sách**, không rời trang. Lead đang mở được giữ trên địa chỉ trang, nên tải lại vẫn mở lại đúng hộp.
+- **"Cập nhật trạng thái"** giống ô cùng tên ở trang chi tiết lead: Nhu cầu, Kết quả chăm sóc, Giai đoạn, Hẹn liên hệ tiếp.
+- **"Phân công"** chỉ hiện với người được phân công lead. **"Xóa lead"** chỉ hiện với người quản lý lead, và dùng chung form xóa với trang chi tiết (xóa vì tạo nhầm, hoặc xóa theo yêu cầu của khách). API vẫn tự kiểm tra quyền.
+
+## 2026-12-16: Trang chi tiết lead phương án A
+
+Chủ dự án chọn phương án A: giữ 5 tab và hai cột bằng nhau, làm mới phần đầu trang.
+
+- **Đầu trang:**
+  - Tên lead kèm "Quá hạn liên hệ N ngày" (hoặc N giờ): tính từ lúc nhận lead cộng số giờ phải liên hệ của GA, rê chuột thấy hạn chót.
+  - Số điện thoại có nút sao chép. Khi số hiện đầy đủ có thêm nút "Gọi", mở cuộc gọi trên máy đang dùng.
+  - Bỏ các huy hiệu Giai đoạn, Nhu cầu, Kết quả chăm sóc cạnh tên, vì đã có thanh giai đoạn và ô trạng thái bên dưới.
+- **Thanh giai đoạn** từ "Mới" tới "Đã phát hành HĐ": các bước đã qua có dấu tích, bước hiện tại tô theo màu giai đoạn như Kanban, lead thất bại kết thúc bằng ô đỏ. Trên điện thoại thanh cuộn ngang và tự đưa bước hiện tại vào tầm nhìn.
+- **Bốn ô trạng thái** tô màu như trong danh sách lead: Nhu cầu, Kết quả chăm sóc, Hẹn liên hệ tiếp (đỏ khi đã qua, xanh khi là hôm nay), Liên hệ gần nhất.
+  - Người phụ trách lead bấm vào ba ô đầu để mở hộp "Cập nhật trạng thái", dùng chung với danh sách lead.
+  - Ô "Cập nhật trạng thái" luôn mở ở cột phải được bỏ. Cột phải còn Góp ý và Tiến độ tư vấn.
+
+## 2026-12-16: Trang chi tiết khách hàng phương án A
+
+Chủ dự án chọn phương án A: trang khách hàng có bố cục giống trang lead.
+
+- **Đầu trang:**
+  - Tên, dấu tích đủ thông tin và hạng.
+  - Dòng phụ: mã khách hàng, số điện thoại có nút sao chép, tư vấn viên phụ trách.
+  - Nút "Gọi" khi số hiện đầy đủ, "Sửa thông tin", "Thêm hợp đồng" và menu "…" để xóa khách hàng.
+- **Bốn ô tình trạng**, tô màu như trong bảng:
+  - **Hợp đồng:** số đang hiệu lực trên tổng số; ô đỏ khi có hợp đồng mất hiệu lực. Bấm vào thì mở tab Hợp đồng.
+  - **Kỳ phí tới:** ngày đến hạn sớm nhất của hợp đồng đang hiệu lực; đỏ khi quá hạn, xanh khi hôm nay, vàng khi trong 7 ngày. Bấm vào thì mở hợp đồng đó.
+  - **Cơ hội chăm sóc:** đỏ khi có việc cần xử lý (nợ phí, nợ APL, hợp đồng không hiệu lực, mất hiệu lực); xanh khi chỉ có cơ hội chăm sóc. Bấm vào thì mở tab Thông tin chăm sóc.
+  - **Dịch vụ số:** D-Connect và eKYC, mỗi dịch vụ có dấu tích hoặc dấu chéo.
+- **Tab Thông tin khách hàng:**
+  - Cột trái: thông tin chia nhóm có thể thu gọn (Liên hệ, Cá nhân, Hợp đồng và dịch vụ, Thông tin chăm sóc).
+  - Cột phải: Góp ý, rồi Ghi chú và liên hệ. Ghi chú chuyển từ tab Thông tin chăm sóc sang đây.
+  - Bảng sản phẩm và bảng quyền lợi nằm bên dưới, rộng hết trang.
+- Ô tình trạng, nhóm thông tin và khung có tiêu đề dùng chung với trang lead (`StatusTile`, `DetailParts`).
+
+## 2026-12-16: Tiêu đề nhóm trong form (mẫu A) và ô chọn đang chọn
+
+- Chủ dự án chọn mẫu A cho tiêu đề từng nhóm của form dài (Hợp đồng, Thông tin khách hàng, Liên hệ…):
+  - Tiêu đề nằm trên một dải màu nhạt theo màu nhóm menu của màn hình, cùng màu với phần đầu hộp thoại.
+  - Biểu tượng nằm trong ô vuông tô màu nhóm. Chữ lớn hơn chữ nhãn ô nhập.
+  - Màn hình không thuộc nhóm nào thì dùng màu xanh.
+- Ô chọn (Có/Chưa, hạng, giới tính, nhu cầu…):
+  - Ô đang chọn có viền đôi theo màu của giá trị, nền tô màu, chữ đậm và dấu tích thay cho biểu tượng. Ô màu xám khi được chọn thì tô xám đậm, viền sáng.
+  - Khi đã có một ô được chọn, các ô còn lại nhạt đi và có viền nét đứt.
+
+## 2026-12-16: Danh sách khách hàng phương án A
+
+Chủ dự án chọn phương án A: danh sách khách hàng đồng bộ với danh sách lead.
+
+- **Mở trang là danh sách theo khách hàng.** Thay quyết định 03/12/2026 (mở trang theo bố cục file hợp đồng). "Theo hợp đồng" vẫn cách một lần bấm.
+- **Đầu trang:** nút "Data khách hàng của tôi / Tổng data của GA" (hoặc "của tuyến") chỉ hiện với người được xem rộng hơn khách của mình. Nút chọn "Theo khách hàng / Theo hợp đồng" (có biểu tượng) nằm cuối dải lọc.
+- **Tab lọc nhanh dùng cho cả hai kiểu xem:** Đến hạn phí 30 ngày, Nợ phí/APL, Đáo hạn 12 tháng, Sinh nhật tháng này, Có HĐ mất hiệu lực.
+  - Số đếm tô màu khi lớn hơn 0: đỏ cho nợ phí và mất hiệu lực, vàng cho đến hạn phí, tím cho đáo hạn, xanh cho sinh nhật.
+  - Ở "Theo hợp đồng", tab lấy ra bên mua có ít nhất một hợp đồng khớp, kèm mọi hợp đồng của họ. API có thêm `signal` cho `/clients/contracts` (và file tải về), và `/clients/contracts/counts`.
+  - Tìm kiếm và tab cùng áp lên một hợp đồng.
+- **Bảng theo khách hàng:**
+  - Mã khách hàng nằm dưới tên.
+  - "HĐ hiệu lực" ghi số hiệu lực trên tổng số, ô đỏ khi có HĐ mất hiệu lực.
+  - Cột mới "Nợ phí / APL": tổng phí chưa đóng và nợ APL trên các hợp đồng khách là bên mua, ô đỏ khi lớn hơn 0.
+  - Dòng có nợ phí hoặc HĐ mất hiệu lực tô nền đỏ nhạt.
+  - Bỏ cột Giới tính (xem ở trang khách hàng).
+- **Hạng không tô nền ô** ở cả hai bảng: chỉ biểu tượng có màu, chữ thường. Hạng là thông tin về khách, không phải tình trạng cần xử lý.
+- **Bảng theo hợp đồng:**
+  - Mặc định hiện 13 cột chính: STT, bên mua, số HĐ sở hữu, số HĐBH, NĐBH chính, tình trạng, ngày hiệu lực, phí định kỳ, điện thoại, hạng, phí chưa đóng, nợ APL, thao tác.
+  - Nút "Cột hiển thị" bật thêm các cột khác của file; trình duyệt nhớ lựa chọn này.
+- **Thao tác** ở cả hai bảng giống danh sách lead:
+  - Con mắt mở trang khách hàng.
+  - Menu gồm Sửa thông tin khách hàng, Thêm hợp đồng, Ghi chú / liên hệ (mở trang khách hàng ở khối ghi chú), Xóa khách hàng (chỉ giám đốc GA và Admin).
+  - Xóa từ danh sách thì vẫn ở lại danh sách.
+
+## 2026-12-16: Chọn kiểu thanh bên A hoặc B trong Cài đặt › Giao diện
+
+Chủ dự án muốn dùng được cả hai bố cục thanh bên đã đề xuất, chọn trong cài đặt giao diện.
+
+- **B: Xanh navy (mặc định).** Vẫn như quyết định cùng ngày: thanh bên xanh navy ở mọi chủ đề, biểu tượng mang màu nhóm, số đếm là ô màu đặc.
+- **A: Nền sáng.** Thanh bên lấy nền và chữ của chủ đề đang dùng (sáng hoặc tối).
+  - Biểu tượng nằm trên một ô màu nhạt của nhóm.
+  - Mục đang mở có nền nhạt cùng màu nhóm và vạch màu bên trái.
+  - Màu nhóm được pha về phía màu chữ của chủ đề, để đọc được ở cả giao diện sáng lẫn tối.
+  - Số đếm là ô màu đặc như B.
+- **Số đếm ở thanh bên mang màu nhóm menu của dòng đó** (chủ dự án chốt 16/12/2026): Duyệt yêu cầu xanh dương, Việc cần làm xanh ngọc, Danh sách lead xanh lá, Trò chuyện và Thông báo tím.
+  - Nền là màu nhóm pha đậm (55% màu nhóm, 45% đen) để chữ trắng luôn đọc được (độ tương phản từ 5:1), cả ở kiểu navy lẫn nền sáng.
+  - Chữ luôn trắng, kể cả khi di chuột vào dòng hoặc dòng đang mở.
+  - Thay cho cách tô đỏ / cam / xanh theo mức độ ở thanh bên. Ba ô việc ở đầu trang vẫn giữ đỏ, cam, xanh.
+  - "Duyệt yêu cầu" đếm các yêu cầu đang chờ mà người xem có quyền duyệt (chuyển lead, khách hàng cho Giám đốc GA; người hỗ trợ cho Giám đốc GA và Admin), như trang Duyệt yêu cầu.
+- **Phần đầu trang giống nhau ở cả hai kiểu:** nhãn vai trò và các ô việc cần xử lý.
+- **Lựa chọn đi theo tài khoản trên mọi thiết bị**, như chủ đề và màu nhấn.
+  - Lưu trong `appearance.sidebar` (`navy` | `light`).
+  - Trình duyệt cũ không gửi trường này thì giữ navy; API từ chối giá trị khác.
+
+- **Khi thanh bên thu gọn, số đếm vẫn hiện** (chủ dự án chốt 16/12/2026). Số nằm ở góc trên bên phải của biểu tượng: nhỏ hơn, cùng màu nhóm, có viền theo màu nền thanh bên để tách khỏi ô biểu tượng. Trước đây shadcn ẩn số đếm khi thu gọn. Khi thu gọn, các nhóm menu luôn mở và không cắt phần tràn, nên số ở góc hiện trọn vẹn.
+  - Rê chuột vào số đếm thì mở popup tổng quan bên phải, cùng kiểu với popup ở đầu trang (`WorkHoverCard` trong `components/WorkCard.tsx`):
+    - Việc cần làm: các việc quá hạn.
+    - Danh sách lead: các lead chờ gọi quá hạn.
+    - Duyệt yêu cầu: các yêu cầu chờ duyệt, cũ nhất trước, với loại yêu cầu, người gửi và thời gian chờ. Bấm một dòng mở lead hoặc khách hàng của yêu cầu, giống trang Duyệt yêu cầu.
+    - Trò chuyện: các cuộc trò chuyện có tin chưa đọc (bỏ qua cuộc đã tắt thông báo), mới nhất trước, với tin cuối và số tin mới. Bấm một dòng mở đúng cuộc trò chuyện.
+    - Thông báo: 5 thông báo chưa đọc mới nhất. Bấm một dòng mở nội dung của thông báo.
+  - Khi thanh bên mở rộng, rê chuột vào số đếm ở cuối dòng cũng mở popup này, bên phải số (chủ dự án chốt 16/12/2026). Rê chuột vào phần còn lại của dòng không mở popup. Popup ở thanh bên mở ngoài mép thanh bên, cách mép khoảng 8 px, cả khi thu gọn lẫn mở rộng.
+  - Trên đầu trang, rê chuột vào số đếm trên biểu tượng trò chuyện và chuông thông báo cũng mở popup (chủ dự án chốt 16/12/2026). Bấm vào biểu tượng vẫn như cũ: trò chuyện mở trang Trò chuyện, chuông mở bảng thông báo bên phải. Popup nằm giữa theo số đếm, như popup của các ô việc, và mở ở cùng độ cao với chúng (cách số đếm 24 px, để không che biểu tượng); chỉ dịch vào trong khi chạm mép màn hình.
+  - Viền popup cùng màu với phần đầu của nó: đỏ cho việc quá hạn, vàng cho lead chờ gọi và yêu cầu chờ duyệt, xanh cho các popup còn lại; xám khi không còn mục nào (chủ dự án chốt 16/12/2026).
+
+## 2026-12-16: Đầu trang theo phương án A
+
+Chủ dự án yêu cầu cập nhật đầu trang theo phương án A đã đề xuất.
+
+- **Nhãn vai trò nằm trong "Tài khoản của bạn"**, ở dòng "Vai trò", không nằm trên đầu trang (chủ dự án chốt sau khi xem thử).
+  - Mỗi vai trò là một nhãn có biểu tượng, mỗi cấp một màu: Giám đốc GA tím (vương miện), Admin xanh dương, BM xanh ngọc, UM xanh lá, FC xám, Quản trị nền tảng cam.
+  - Người có nhiều vai trò thấy đủ các nhãn.
+- **Đầu trang đi theo kiểu thanh bên chọn trong Cài đặt:**
+  - Kiểu A (nền sáng): các ô việc có nền nhạt, không viền. Từ 1536 px các ô có thêm chữ ("việc quá hạn", "lead chờ gọi", "hẹn hôm nay"). Đường dẫn trang nằm trên tiêu đề trang thay vì trên đầu trang. Tên GA giữ chỗ trước, ô tìm kiếm co lại khi thiếu chỗ.
+  - Kiểu B (navy): giữ như cũ, đường dẫn trang trên đầu trang, các ô việc có viền.
+- **3 ô việc cần xử lý**, bấm vào mở danh sách đã lọc sẵn:
+  - Quá hạn (đỏ): trang Việc cần làm lọc "Quá hạn", tức việc đang mở có hạn trước hôm nay.
+  - Lead chờ gọi quá hạn (cam): tab "Quá hạn liên hệ" của danh sách lead (LEAD-36).
+  - Việc, lịch hẹn hôm nay (xanh): trang Việc cần làm lọc "Hôm nay".
+- **Rê chuột (hoặc dùng phím Tab) vào một ô việc thì mở popup tổng quan** (chủ dự án chốt 16/12/2026, làm lại cùng ngày):
+  - Popup nằm giữa, ngay dưới ô.
+  - Đầu popup là dải màu của ô, gồm tên nhóm ("Việc quá hạn", "Lead chờ gọi quá hạn", "Việc và lịch hẹn hôm nay"), số lớn ở bên phải, và một dòng nói trường hợp gấp nhất: "Trễ lâu nhất 3 ngày", "Chờ lâu nhất 27 ngày", "Việc đầu tiên lúc 16:00".
+  - Dưới đó là tối đa 5 dòng, việc trễ lâu nhất hoặc lead chờ lâu nhất đứng đầu. Mỗi dòng có:
+    - biểu tượng loại (lead, khách hàng, việc cá nhân);
+    - tên, tối đa 2 dòng;
+    - dòng phụ: khách liên quan và hạn, hoặc tư vấn viên giữ lead và ngày giao;
+    - bên phải, cùng màu của ô: "Trễ 3 ngày", "Chờ 27 ngày" hoặc giờ hẹn.
+  - Bấm một dòng mở trang chi tiết lead hoặc khách hàng. Việc cá nhân không có trang riêng nên mở danh sách việc.
+  - Chân popup ghi "và N mục khác" nếu còn, cạnh nút "Xem tất cả (N)" mở danh sách đã lọc. Bấm bất cứ đâu trong popup thì popup đóng lại.
+  - Việc lấy từ bảng "Hôm nay" đã tải sẵn. Lead chỉ tải khi popup mở: popup lấy một trang 50 lead quá hạn liên hệ rồi tự xếp lead chờ lâu nhất lên đầu, vì danh sách lead chưa có thứ tự này.
+- **Trang Việc cần làm có thêm bộ lọc "Hạn"** (Mọi hạn / Quá hạn / Hôm nay):
+  - Giá trị lọc nằm trên URL (`due`) và có nút "Xóa bộ lọc".
+  - Ngày tính theo giờ Việt Nam, khớp với cách đầu trang đếm.
+  - API dùng sẵn `dueFrom` / `dueTo`, nên không cần đổi.
+

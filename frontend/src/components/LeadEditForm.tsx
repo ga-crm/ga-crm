@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { ContactRound, Handshake, Mail, Phone, UserRound } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { OptionPicker } from './OptionPicker'
 import { PlaceFields } from './PlaceFields'
 import { ProductPicker } from './ProductPicker'
-import { Alert, Dialog, DialogBody, DialogForm, Field, Input, Select, Spinner, Textarea, WIDE_FORM_GRID } from './ui'
+import { Alert, Dialog, DialogBody, DialogForm, Field, FormSection, Input, Select, Spinner, Textarea } from './ui'
 import { t } from '../i18n'
 import { api, ApiError, errorField, errorMessage } from '../lib/api'
 import { useLeadOptions } from '../lib/leadOptions'
@@ -96,20 +97,23 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
   })
   return (
     <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !errorField(save.error, EDIT_ERRORS) ? errorMessage(save.error) : undefined}>
-      <div className={WIDE_FORM_GRID}>
+      {/* Decided 16/12/2026 (owner, form layout B): the fields in titled groups */}
+      <FormSection title={t('form.section.contact')} icon={ContactRound}>
         <Field label={t('leads.fullName')} htmlFor="edit-name" required error={errors.fullName?.message}>
-          <Input id="edit-name" placeholder={t('placeholder.name')} aria-invalid={!!errors.fullName} {...form.register('fullName')} />
+          <Input id="edit-name" icon={<UserRound aria-hidden />} placeholder={t('placeholder.name')} aria-invalid={!!errors.fullName} {...form.register('fullName')} />
         </Field>
         <Field label={t('leads.phone')} htmlFor="edit-phone" required error={errors.phone?.message} hint={hidden.phone ? t('leads.contactHidden') : undefined}>
-          <Input id="edit-phone" placeholder={t('agents.phonePlaceholder')} readOnly={hidden.phone} aria-invalid={!!errors.phone} {...form.register('phone')} />
+          <Input id="edit-phone" icon={<Phone aria-hidden />} placeholder={t('agents.phonePlaceholder')} readOnly={hidden.phone} aria-invalid={!!errors.phone} {...form.register('phone')} />
         </Field>
         <Field label={t('leads.email')} htmlFor="edit-email" error={errors.email?.message} hint={hidden.email ? t('leads.contactHidden') : undefined}>
-          <Input id="edit-email" type={hidden.email ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={hidden.email} aria-invalid={!!errors.email} {...form.register('email')} />
+          <Input id="edit-email" icon={<Mail aria-hidden />} type={hidden.email ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={hidden.email} aria-invalid={!!errors.email} {...form.register('email')} />
         </Field>
         <Field label={t('leads.dob')} htmlFor="edit-dob" error={errors.dob?.message}>
           <Input id="edit-dob" type="date" min="1900-01-01" aria-invalid={!!errors.dob} {...form.register('dob')} />
         </Field>
         <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="edit" addressHidden={hidden.address} />
+      </FormSection>
+      <FormSection title={t('form.section.interest')} icon={Handshake}>
         <Field label={t('leads.productInterest')} htmlFor="edit-product" error={errors.productCode?.message}>
           <Controller
             control={form.control}
@@ -161,12 +165,10 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
             </Field>
           </>
         )}
-        <div className="sm:col-span-2 md:col-span-3">
-          <Field label={t('leads.file.progress')} htmlFor="edit-progress" error={errors.progressNote?.message}>
-            <Textarea id="edit-progress" rows={4} maxLength={4000} placeholder={t('placeholder.progressNote')} aria-invalid={!!errors.progressNote} {...form.register('progressNote')} />
-          </Field>
-        </div>
-      </div>
+      </FormSection>
+      <Field label={t('leads.file.progress')} htmlFor="edit-progress" error={errors.progressNote?.message}>
+        <Textarea id="edit-progress" rows={4} maxLength={4000} placeholder={t('placeholder.progressNote')} aria-invalid={!!errors.progressNote} {...form.register('progressNote')} />
+      </Field>
     </DialogForm>
   )
 }

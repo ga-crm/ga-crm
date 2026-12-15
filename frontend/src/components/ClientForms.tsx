@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { ContactRound, FileText, Mail, MapPin, Phone, Plus, Trash2, UserPen, UserRound } from 'lucide-react'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 import { z } from 'zod'
@@ -15,7 +14,8 @@ import { CLIENT_TIERS, GENDERS, MARITAL_STATUSES, PREMIUM_FREQUENCIES, PRODUCT_R
 import type { ClientDetail, ClientPolicy, LeadDetail, PolicyRole } from '../lib/types'
 import { optionalBirthDate, optionalDate, optionalEmail, optionalText, requiredText } from '../lib/validation'
 import { ProductPicker } from './ProductPicker'
-import { Button, DialogForm, Field, IconButton, Input, Select, Textarea, WIDE_FORM_GRID } from './ui'
+import { Button, ChoiceChips, DialogForm, Field, FormSection, IconButton, Input, Select, Textarea, WIDE_FORM_GRID } from './ui'
+import { tierStatus } from '../lib/tiers'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 import { ProvinceNamePicker } from './PlacePicker'
 
@@ -219,13 +219,28 @@ function policyBody(values: PolicyValues) {
   }
 }
 
-function YesNoSelect({ id, label, register }: { id: string; label: string; register: ReturnType<UseFormRegister<Record<string, string>>> }) {
+/** Decided 16/12/2026 (owner, form layout B): yes in green, no in grey; pressing the picked one again leaves it unknown. */
+function YesNoChips({ control, name, id, label }: { control: Control<never>; name: string; id: string; label: string }) {
   return (
-    <Select id={id} aria-label={label} {...register}>
-      <option value="">{t('clients.unknown')}</option>
-      <option value="yes">{t('common.yes')}</option>
-      <option value="no">{t('common.no')}</option>
-    </Select>
+    <Controller
+      control={control}
+      name={name as never}
+      render={({ field }) => (
+        <ChoiceChips
+          ref={field.ref}
+          id={id}
+          label={label}
+          clearable
+          value={field.value ?? ''}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          options={[
+            { value: 'yes', status: { tone: 'ok', label: t('common.yes') } },
+            { value: 'no', status: { tone: 'gray', label: t('common.no'), icon: null } },
+          ]}
+        />
+      )}
+    />
   )
 }
 
@@ -247,38 +262,36 @@ function SuccessCodeField({ register, error, id, required }: { register: UseForm
   )
 }
 
-/** A titled group of the client form; a thin rule under the title separates the groups. */
-function FormSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-3 first:mt-0">
-      <h3 className="mb-3 border-b border-band pb-1.5 text-caption font-medium text-ink">{title}</h3>
-      <div className={WIDE_FORM_GRID}>{children}</div>
-    </section>
-  )
-}
-
 function ClientFields({ register, control, errors, prefix = 'client', storedGender, masked = [], codeRequired }: { register: UseFormRegister<ClientValues>; control: Control<ClientValues>; errors: FieldErrors<ClientValues>; prefix?: string; storedGender?: string | null; /** Contact fields shown masked: read only (PDP-3). */ masked?: readonly (typeof CONTACT_FIELDS)[number][]; /** Shows "Mã khách hàng" here (edit); the create form puts it beside the policy. */ codeRequired?: boolean }) {
   const extraGender = oddGender(storedGender)
-  const reg = register as unknown as UseFormRegister<Record<string, string>>
   return (
     <>
-      <FormSection title={t('clients.sectionPerson')}>
+      <FormSection title={t('clients.sectionPerson')} icon={UserRound}>
         {codeRequired !== undefined && <SuccessCodeField register={register} error={errors.successCode?.message} id={`${prefix}-success-code`} required={codeRequired} />}
         <Field label={t('clients.name')} htmlFor={`${prefix}-name`} required error={errors.name?.message}>
-          <Input id={`${prefix}-name`} placeholder={t('placeholder.name')} aria-invalid={!!errors.name} {...register('name')} />
+          <Input id={`${prefix}-name`} icon={<UserRound aria-hidden />} placeholder={t('placeholder.name')} aria-invalid={!!errors.name} {...register('name')} />
         </Field>
         <Field label={t('clients.dob')} htmlFor={`${prefix}-dob`} error={errors.dob?.message}>
           <Input id={`${prefix}-dob`} type="date" aria-invalid={!!errors.dob} {...register('dob')} />
         </Field>
-        <Field label={t('clients.gender')} htmlFor={`${prefix}-gender`}>
-          <Select id={`${prefix}-gender`} {...register('gender')}>
-            <option value="">{t('clients.none')}</option>
-            {GENDERS.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-            {/* Shown as stored, so the select does not pretend it is blank */}
-            {extraGender && <option value={extraGender}>{extraGender}</option>}
-          </Select>
+        <Field label={t('clients.gender')}>
+          <Controller
+            control={control}
+            name="gender"
+            render={({ field }) => (
+              <ChoiceChips
+                ref={field.ref}
+                id={`${prefix}-gender`}
+                label={t('clients.gender')}
+                clearable
+                value={field.value ?? ''}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                // A stored value the form does not offer shows as it is, so the field does not pretend it is blank
+                options={[...GENDERS, ...(extraGender ? [extraGender] : [])].map((value) => ({ value, status: { tone: 'blue', label: value, icon: null } }))}
+              />
+            )}
+          />
         </Field>
         <Field label={t('clients.province')} htmlFor={`${prefix}-province`} error={errors.province?.message}>
           {/* Decided 07/12/2026: the 34 provinces of the geo API, kept by their official name */}
@@ -290,14 +303,18 @@ function ClientFields({ register, control, errors, prefix = 'client', storedGend
             )}
           />
         </Field>
-        <Field label={t('clients.tier')} htmlFor={`${prefix}-tier`}>
-          <Select id={`${prefix}-tier`} {...register('tier')}>
-            <option value="">{t('clients.none')}</option>
-            {CLIENT_TIERS.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </Select>
-        </Field>
+        <div className="sm:col-span-2">
+          <Field label={t('clients.tier')}>
+            {/* Decided 16/12/2026 (owner, form layout B): the tiers in their colours, as in the list */}
+            <Controller
+              control={control}
+              name="tier"
+              render={({ field }) => (
+                <ChoiceChips ref={field.ref} id={`${prefix}-tier`} label={t('clients.tier')} clearable value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} options={CLIENT_TIERS.map((value) => ({ value, status: tierStatus(value) }))} />
+              )}
+            />
+          </Field>
+        </div>
         <Field label={t('clients.marital')} htmlFor={`${prefix}-marital`}>
           <Select id={`${prefix}-marital`} {...register('maritalStatus')}>
             <option value="">{t('clients.none')}</option>
@@ -307,10 +324,10 @@ function ClientFields({ register, control, errors, prefix = 'client', storedGend
           </Select>
         </Field>
         <Field label={t('clients.dconnect')} htmlFor={`${prefix}-dconnect`}>
-          <YesNoSelect id={`${prefix}-dconnect`} label={t('clients.dconnect')} register={reg('usesDconnect')} />
+          <YesNoChips control={control as never} name="usesDconnect" id={`${prefix}-dconnect`} label={t('clients.dconnect')} />
         </Field>
         <Field label={t('clients.ekyc')} htmlFor={`${prefix}-ekyc`}>
-          <YesNoSelect id={`${prefix}-ekyc`} label={t('clients.ekyc')} register={reg('ekycRegistered')} />
+          <YesNoChips control={control as never} name="ekycRegistered" id={`${prefix}-ekyc`} label={t('clients.ekyc')} />
         </Field>
         <Field label={t('clients.ekycAt')} htmlFor={`${prefix}-ekyc-at`}>
           <Input id={`${prefix}-ekyc-at`} type="datetime-local" {...register('ekycRegisteredAt')} />
@@ -323,23 +340,23 @@ function ClientFields({ register, control, errors, prefix = 'client', storedGend
         {/* PDP-1: only whether it was updated */}
         {SHOW_SUCCESS_FLAGS && (
           <Field label={t('clients.idUpdated')} htmlFor={`${prefix}-id`} hint={t('clients.idUpdatedHint')}>
-            <YesNoSelect id={`${prefix}-id`} label={t('clients.idUpdated')} register={reg('idUpdated')} />
+            <YesNoChips control={control as never} name="idUpdated" id={`${prefix}-id`} label={t('clients.idUpdated')} />
           </Field>
         )}
       </FormSection>
-      <FormSection title={t('clients.sectionContact')}>
+      <FormSection title={t('clients.sectionContact')} icon={ContactRound}>
         <Field label={t('clients.phone')} htmlFor={`${prefix}-phone`} error={errors.phone?.message} hint={masked.includes('phone') ? t('clients.contactHidden') : t('clients.phoneKept')}>
-          <Input id={`${prefix}-phone`} placeholder={t('agents.phonePlaceholder')} inputMode="tel" readOnly={masked.includes('phone')} aria-invalid={!!errors.phone} {...register('phone')} />
+          <Input id={`${prefix}-phone`} icon={<Phone aria-hidden />} placeholder={t('agents.phonePlaceholder')} inputMode="tel" readOnly={masked.includes('phone')} aria-invalid={!!errors.phone} {...register('phone')} />
         </Field>
         <Field label={t('clients.email')} htmlFor={`${prefix}-email`} error={errors.email?.message} hint={masked.includes('email') ? t('clients.contactHidden') : undefined}>
-          <Input id={`${prefix}-email`} type={masked.includes('email') ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={masked.includes('email')} aria-invalid={!!errors.email} {...register('email')} />
+          <Input id={`${prefix}-email`} icon={<Mail aria-hidden />} type={masked.includes('email') ? 'text' : 'email'} placeholder={t('placeholder.email')} readOnly={masked.includes('email')} aria-invalid={!!errors.email} {...register('email')} />
         </Field>
         <Field label={t('clients.homePhone')} htmlFor={`${prefix}-home-phone`} error={errors.homePhone?.message} hint={masked.includes('homePhone') ? t('clients.contactHidden') : undefined}>
-          <Input id={`${prefix}-home-phone`} placeholder={t('placeholder.homePhone')} inputMode="tel" readOnly={masked.includes('homePhone')} aria-invalid={!!errors.homePhone} {...register('homePhone')} />
+          <Input id={`${prefix}-home-phone`} icon={<Phone aria-hidden />} placeholder={t('placeholder.homePhone')} inputMode="tel" readOnly={masked.includes('homePhone')} aria-invalid={!!errors.homePhone} {...register('homePhone')} />
         </Field>
         <div className="sm:col-span-2 md:col-span-3">
           <Field label={t('clients.address')} htmlFor={`${prefix}-address`} error={errors.address?.message} hint={masked.includes('address') ? t('clients.contactHidden') : undefined}>
-            <Input id={`${prefix}-address`} placeholder={t('placeholder.address')} readOnly={masked.includes('address')} aria-invalid={!!errors.address} {...register('address')} />
+            <Input id={`${prefix}-address`} icon={<MapPin aria-hidden />} placeholder={t('placeholder.address')} readOnly={masked.includes('address')} aria-invalid={!!errors.address} {...register('address')} />
           </Field>
         </div>
         <div className="sm:col-span-2 md:col-span-3">
@@ -404,7 +421,7 @@ function PolicyFields({ control, register, errors, name, showNumber, editableLin
           <Input id={id('apl')} inputMode="numeric" placeholder={t('placeholder.money')} {...reg('aplDebtVnd')} />
         </Field>
         <Field label={t('clients.beneficiary')} htmlFor={id('beneficiary')}>
-          <YesNoSelect id={id('beneficiary')} label={t('clients.beneficiary')} register={reg('hasBeneficiary')} />
+          <YesNoChips control={control} name={path('hasBeneficiary')} id={id('beneficiary')} label={t('clients.beneficiary')} />
         </Field>
         <Field label={t('clients.graceEnd')} htmlFor={id('grace')} error={err('graceEndDate')}>
           <Input id={id('grace')} type="date" {...reg('graceEndDate')} />
@@ -630,7 +647,7 @@ export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: ()
   return (
     <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t(fromLead ? 'leads.convertSubmit' : 'clients.saveClient')} pending={save.isPending} error={formError}>
       <p className="mb-3 text-caption text-ink-meta">{t(fromLead ? 'leads.convertHint' : 'clients.policyNoHint')}</p>
-      <FormSection title={t('clients.sectionPolicy')}>
+      <FormSection title={t('clients.sectionPolicy')} icon={FileText}>
         <Field label={t('clients.policyNoLabel')} htmlFor="client-policy-no" required error={errors.policyNo?.message}>
           <Input id="client-policy-no" inputMode="numeric" maxLength={9} placeholder={t('placeholder.policyNo')} aria-invalid={!!errors.policyNo} {...form.register('policyNo')} />
         </Field>
@@ -682,12 +699,12 @@ export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: ()
           <Input id="client-policy-apl" inputMode="numeric" placeholder={t('placeholder.money')} aria-invalid={!!errors.policyApl} {...form.register('policyApl')} />
         </Field>
         <Field label={t('contracts.col.beneficiary')} htmlFor="client-policy-beneficiary">
-          <YesNoSelect id="client-policy-beneficiary" label={t('contracts.col.beneficiary')} register={(form.register as unknown as UseFormRegister<Record<string, string>>)('policyBeneficiary')} />
+          <YesNoChips control={form.control as never} name="policyBeneficiary" id="client-policy-beneficiary" label={t('contracts.col.beneficiary')} />
         </Field>
       </FormSection>
       <ClientFields register={form.register as never} control={form.control as never} errors={errors as never} />
       {picksAgent && (
-        <FormSection title={t('clients.sectionAgent')}>
+        <FormSection title={t('clients.sectionAgent')} icon={UserPen}>
           <Field label={t('clients.belongsTo')} htmlFor="client-agent" required={!me?.user.agentCode} error={errors.agentCode?.message}>
             <Select id="client-agent" aria-invalid={!!errors.agentCode} {...form.register('agentCode')}>
               <option value="">{me?.user.agentCode ? t('clients.belongsToMe') : t('clients.chooseAgent')}</option>

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /** What a chart paints with, read from the theme tokens in index.css so every theme and accent applies. */
 export interface ChartColors {
-  series: [string, string]
+  series: [string, string, string]
   ink: string
   body: string
   meta: string
@@ -22,7 +22,7 @@ function readColors(): ChartColors {
   const read = (name: string) => styles.getPropertyValue(name).trim()
   cachedKey = key
   cached = {
-    series: [read('--color-chart-1'), read('--color-chart-2')],
+    series: [read('--color-chart-1'), read('--color-chart-2'), read('--color-chart-3')],
     ink: read('--color-ink'),
     body: read('--color-ink-body'),
     meta: read('--color-ink-meta'),

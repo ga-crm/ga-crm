@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { utils, writeFile } from 'xlsx'
 import { hasPermission } from '../auth/access'
+import { ActivityChart } from '../components/ActivityChart'
+import { ActivityHeatmap } from '../components/ActivityHeatmap'
 import { ActivityDetailsDialog } from '../components/ActivityDetailsDialog'
 import type { ActivityCell } from '../components/ActivityDetailsDialog'
 import { useMe } from '../auth/useMe'
@@ -11,11 +13,12 @@ import { Alert, Button, Card, Container, EmptyState, FilterBand, FilterField, In
 import { DataTable } from '../components/DataTable'
 import { usePhone } from '../lib/usePhone'
 import { Table } from 'antd'
-import { formatDateTime, formatVnd, t, tDynamic } from '../i18n'
+import { formatVnd, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { showDate } from '../lib/leadLabels'
 import { queries } from '../lib/queries'
+import { REPORT_MAX_DAYS, dateRangeProblem, readPeriod, untilToday } from '../lib/dateRange'
 import { PERIOD_PRESETS, presetRange, vietnamToday } from '../lib/reportPeriods'
 import { toast } from '../lib/toast'
 import { FUNNEL_GROUPS, PIPELINE_STAGES, REPORTS } from '../lib/types'
@@ -32,6 +35,8 @@ interface Column {
   link?: (row: ReportRow) => string | null
   /** Money needs more room than a count. */
   wide?: boolean
+  /** Decided 16/12/2026 (owner, table layout B): a count above zero that needs someone fills its cell. */
+  alert?: 'red' | 'amber'
   /** R2 (26/11/2026): where the column's numbers come from, under its name. */
   note?: string
   /** R2 (26/11/2026): the activities a number of this column opens: one type, one source, or all. */
@@ -89,8 +94,10 @@ const href = (path: string, query: Record<string, string>) => `${path}?${new URL
 function columnsOf({ name, data, from, to, groupBy }: Context): Column[] {
   const label = (key: string) => t(`reports.col.${key}` as MessageKey)
   // The lead list of one agent (or of nobody), for the leads of the period
+  // The lead list takes days up to today only (CLAUDE.md rule 11), so a period ending later is cut there
+  const past = untilToday({ from, to }, vietnamToday())
   const leads = (row: ReportRow, extra: Record<string, string> = {}, dated = true) =>
-    row.kind === 'group' || row.kind === 'item' ? null : href('/leads', { assignee: row.agentCode ?? 'NONE', ...(dated ? { from, to } : {}), ...extra })
+    row.kind === 'group' || row.kind === 'item' ? null : href('/leads', { assignee: row.agentCode ?? 'NONE', ...(dated ? past : {}), ...extra })
   if (name === 'conversion') {
     const interests = (data?.interests ?? []).map<Column>((interest) => ({
       key: `interest:${interest.code}`,
@@ -103,7 +110,7 @@ function columnsOf({ name, data, from, to, groupBy }: Context): Column[] {
       { key: 'contacted', label: label('contacted'), value: (values) => n(values, 'contacted') },
       // LEAD-30: only contacts the CRM timed
       { key: 'in24h', label: label('in24h'), hint: t('reports.col.in24hHint'), value: (values) => `${n(values, 'in24h')} (${n(values, 'timed')})` },
-      { key: 'overdue', label: label('overdue'), value: (values) => n(values, 'overdue'), link: (row) => leads(row, { tab: 'overdue' }) },
+      { key: 'overdue', label: label('overdue'), value: (values) => n(values, 'overdue'), link: (row) => leads(row, { tab: 'overdue' }), alert: 'red' },
       ...interests,
       { key: 'opportunity', label: label('opportunity'), value: (values) => n(values, 'opportunity') },
       ...(['caring', 'won', 'dropped'] as const).map<Column>((care) => ({
@@ -123,13 +130,17 @@ function columnsOf({ name, data, from, to, groupBy }: Context): Column[] {
       { key: 'fromCrm', label: label('fromCrm'), value: (values) => n(values, 'fromCrm'), opens: { source: 'CRM' } },
       { key: 'fromSuccess', label: label('fromSuccess'), value: (values) => n(values, 'fromSuccess'), opens: { source: 'SUCCESS' } },
       { key: 'won', label: label('wonInPeriod'), value: (values) => n(values, 'won') },
+      // Decided 15/12/2026 (owner): comments on leads and clients, to weigh how much each agent takes part; not in the total
+      { key: 'COMMENT', label: label('COMMENT'), note: t('reports.source.crm'), value: (values) => n(values, 'COMMENT'), opens: { type: 'COMMENT' } },
+      // Decided 16/12/2026 (owner): the notes ("Tiến độ tư vấn") agents wrote themselves; not in the total either
+      { key: 'NOTE', label: label('NOTE'), note: t('reports.source.crm'), value: (values) => n(values, 'NOTE'), opens: { type: 'NOTE' } },
     ]
   if (name === 'funnel') {
     // The leads of one source or campaign; phone sources have no filter on the lead list
     const funnelLink = (row: ReportRow) => {
       const [kind, id] = row.key.split(':')
       if (id === 'NONE' || kind === 'phoneSource') return null
-      return href('/leads', { [kind === 'campaign' ? 'campaign' : 'source']: id, from, to })
+      return href('/leads', { [kind === 'campaign' ? 'campaign' : 'source']: id, ...past })
     }
     return [
       { key: 'leads', label: label('total'), value: (values) => n(values, 'leads'), link: funnelLink },
@@ -185,7 +196,7 @@ function columnsOf({ name, data, from, to, groupBy }: Context): Column[] {
   return [
     { key: 'received', label: label('received'), value: (values) => n(values, 'received') },
     { key: 'handedOver', label: label('handedOver'), value: (values) => n(values, 'handedOver') },
-    { key: 'noContact', label: label('noContact'), value: (values) => n(values, 'noContact') },
+    { key: 'noContact', label: label('noContact'), value: (values) => n(values, 'noContact'), alert: 'amber' },
     { key: 'avgHold', label: label('avgHold'), value: (values) => average(n(values, 'holdDays'), n(values, 'handedOver')) },
   ]
 }
@@ -208,11 +219,20 @@ export function ReportsPage() {
   const url = useUrlState()
   const name = (url.oneOf('report', REPORTS) || 'conversion') as ReportName
   const month = presetRange('thisMonth', vietnamToday())
-  const from = /^\d{4}-\d{2}-\d{2}$/.test(url.get('from')) ? url.get('from') : month.from
-  const to = /^\d{4}-\d{2}-\d{2}$/.test(url.get('to')) ? url.get('to') : month.to
+  // Decided 15/12/2026 (CLAUDE.md rule 11): a hand-edited period the API would refuse falls back to this month
+  const { from, to } = readPeriod({ from: url.get('from'), to: url.get('to') }, month)
+  const setPeriod = (next: { from: string; to: string }, changed: 'from' | 'to') => {
+    const problem = dateRangeProblem(next, '', changed, REPORT_MAX_DAYS)
+    if (problem) toast.warning(t(`filter.date.${problem}` as MessageKey))
+    else url.set(next)
+  }
   const groupBy = (url.oneOf('groupBy', FUNNEL_GROUPS) || 'source') as FunnelGroup
   // R5 is a snapshot; the others take the period
   const snapshot = name === 'pipeline'
+  // Decided 15/12/2026 (owner): R2 also as a chart of each agent's activity
+  // Decided 15/12/2026 (owner): and as a heatmap of each agent's days
+  const view = name === 'activities' ? url.oneOf('view', ['chart', 'heatmap']) || 'table' : 'table'
+  const chart = view !== 'table'
   const report = useQuery(queries.report(name, { from, to, ...(name === 'funnel' ? { groupBy } : {}) }))
   const data = report.data
   const columns = columnsOf({ name, data, from, to, groupBy })
@@ -330,10 +350,10 @@ export function ReportsPage() {
         ) : (
           <>
         <FilterField label={t('reports.from')} className="sm:w-44 sm:flex-none">
-          <Input type="date" value={from} max={to} onChange={(event) => event.target.value && url.set({ from: event.target.value })} />
+          <Input type="date" value={from} min="1900-01-01" max={to} onChange={(event) => event.target.value && setPeriod({ from: event.target.value, to }, 'from')} />
         </FilterField>
         <FilterField label={t('reports.to')} className="sm:w-44 sm:flex-none">
-          <Input type="date" value={to} min={from} onChange={(event) => event.target.value && url.set({ to: event.target.value })} />
+          <Input type="date" value={to} min={from} onChange={(event) => event.target.value && setPeriod({ from, to: event.target.value }, 'to')} />
         </FilterField>
         <Segmented
           label={t('reports.presetGroup')}
@@ -346,8 +366,20 @@ export function ReportsPage() {
         />
           </>
         )}
+        {name === 'activities' && (
+          <Segmented
+            label={t('reports.view.label')}
+            value={view}
+            onValueChange={(next) => url.set({ view: next === 'table' ? null : next })}
+            options={[
+              { value: 'table', label: t('reports.view.table') },
+              { value: 'chart', label: t('reports.view.chart') },
+              { value: 'heatmap', label: t('reports.view.heatmap') },
+            ]}
+          />
+        )}
         {/* RPT-2: only when there are groups to fold */}
-        <div className={`gap-1 sm:ml-auto ${groups.size > 0 ? 'flex' : 'hidden'}`}>
+        <div className={`gap-1 sm:ml-auto ${groups.size > 0 && !chart ? 'flex' : 'hidden'}`}>
           <Button variant="ghost" onClick={() => setClosed(new Set())}>
             {t('reports.expandAll')}
           </Button>
@@ -357,25 +389,20 @@ export function ReportsPage() {
         </div>
       </FilterBand>
 
-      {/* Decided 30/11/2026: the note sits above the table's frame, as on the other lists */}
-      <Container className="flex-none pb-3">
-        <p className="text-caption text-ink-meta">
-          {t(`reports.help.${name}` as MessageKey)}
-          {/* 26/11/2026: how far the Success data goes, so a low number is not read as idle */}
-          {name === 'activities' && data?.successAsOf && (
-            <span className="block">
-              {data.successAsOf.lastActivityDate
-                ? t('reports.successAsOf', { day: showDate(data.successAsOf.lastActivityDate) ?? '', at: data.successAsOf.lastImportedAt ? formatDateTime(data.successAsOf.lastImportedAt) : '-' })
-                : t('reports.successNone')}
-            </span>
-          )}
-        </p>
-      </Container>
+      {/* Decided 30/11/2026: the note sits above the table's frame, as on the other lists. Decided
+          15/12/2026 (owner): "Hoạt động đại lý" shows none */}
+      {name !== 'activities' && (
+        <Container className="flex-none pb-3">
+          <p className="text-caption text-ink-meta">{t(`reports.help.${name}` as MessageKey)}</p>
+        </Container>
+      )}
       <Card>
         {report.isPending && <Spinner />}
         {report.isError && <Alert className="m-4">{errorMessage(report.error)}</Alert>}
         {data && rows.length === 0 && <EmptyState>{t('reports.empty')}</EmptyState>}
-        {data && rows.length > 0 && (
+        {data && rows.length > 0 && view === 'chart' && <ActivityChart rows={rows} />}
+        {data && rows.length > 0 && view === 'heatmap' && <ActivityHeatmap rows={rows} from={from} to={to} today={vietnamToday()} />}
+        {data && rows.length > 0 && !chart && (
           <DataTable<ReportRow>
             rows={rows.filter((row) => !hidden(row))}
             rowKey="key"
@@ -428,6 +455,7 @@ export function ReportsPage() {
                   </span>
                 ),
                 className: 'tabular-nums',
+                onCell: (row: ReportRow) => ({ className: column.alert && Number(column.value(row.values)) > 0 ? `cell-tone cell-tone-${column.alert} is-strong` : undefined }),
                 render: (_value: unknown, row: ReportRow) => {
                   const value = column.value(row.values)
                   const to = value !== 0 ? linkTo(row, column) : null

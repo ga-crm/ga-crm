@@ -115,11 +115,6 @@ describe('Lead board (e2e)', () => {
         .items.map((item) => item.id),
     ).toEqual([leadId]);
 
-    const lost = await fc
-      .patch(`${API}/leads/${leadId}`)
-      .send({ stage: 'LOST' })
-      .expect(400);
-    expect(lost.body.error).toBe('lost_reason_required');
     const won = await fc
       .patch(`${API}/leads/${leadId}`)
       .send({ stage: 'SUBMITTED' })

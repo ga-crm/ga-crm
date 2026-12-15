@@ -17,6 +17,9 @@ import {
   policyQuery,
 } from '../shared/client.queries.js';
 import type { Reach } from '../shared/client.queries.js';
+import { signalWindows } from '../care/care-signals.rules.js';
+import type { ListSignal } from '../care/care-signals.rules.js';
+import { signalPolicyFilter } from '../list/client-list.queries.js';
 import type { ListContractsQueryDto } from './contract.dto.js';
 
 /**
@@ -52,9 +55,61 @@ function searchWhere(query: ListContractsQueryDto): Sql | null {
   );
 }
 
-/** The policies of the contract list and of its file: the view, narrowed by the search box. */
-function contractsWhere(reach: Reach, query: ListContractsQueryDto): Sql {
-  return and(viewWhere(reach, query), searchWhere(query));
+/**
+ * The policies of the contract list and of its file: the view, narrowed by the search box and by a
+ * tab (`signalWhere`).
+ */
+function contractsWhere(
+  reach: Reach,
+  query: ListContractsQueryDto,
+  signal?: Sql | null,
+): Sql {
+  return and(viewWhere(reach, query), searchWhere(query), signal ?? null);
+}
+
+/**
+ * SIG-1 (decided 16/12/2026, owner): the policies (alias `p`) behind a tab of the contract list, with
+ * the windows of the client list: a premium due or a maturity on a policy in force, money owed, the
+ * owner's birthday this month, a policy out of force (or Success counting one on the owner).
+ */
+export function signalWhere(
+  signal: ListSignal,
+  today: string,
+  inForce: readonly string[],
+): Sql {
+  const window = signalWindows(today);
+  const active = sql`p.status = ANY(${[...inForce]}::text[])`;
+  const holder = (condition: Sql) =>
+    sql`EXISTS (SELECT 1 FROM clients h WHERE h.tenant_id = p.tenant_id
+          AND h.id = p.holder_client_id AND ${condition})`;
+  if (signal === 'birthday')
+    return holder(sql`h.birth_month = ${window.month}`);
+  if (signal === 'lapsed')
+    return or(
+      sql`(p.status IS NOT NULL AND NOT (p.status = ANY(${[...inForce]}::text[])))`,
+      holder(sql`h.lapsed_policies > 0`),
+    );
+  const filter = signalPolicyFilter(signal, today, window);
+  return signal === 'debt' ? filter : and(filter, active);
+}
+
+/** SIG-1: how many policy owners of the view a tab gathers. */
+export async function countHolders(
+  db: EntityManager,
+  scope: Scope,
+  reach: Reach,
+  query: ListContractsQueryDto,
+  signal: Sql | null,
+): Promise<number> {
+  const where = and(
+    sql`p.tenant_id = ${scope.tenantId}`,
+    contractsWhere(reach, query, signal),
+  );
+  const [row] = await db.query<{ total: number }[]>(
+    ...positional(sql`SELECT COUNT(DISTINCT ${HOLDER_KEY})::int AS total
+      FROM policies p WHERE ${where}`),
+  );
+  return row?.total ?? 0;
 }
 
 /**
@@ -75,10 +130,11 @@ export async function holderPage(
   reach: Reach,
   query: ListContractsQueryDto,
   page: { offset: number; limit: number },
+  signal: Sql | null = null,
 ): Promise<{ keys: string[]; total: number }> {
   const where = and(
     sql`p.tenant_id = ${scope.tenantId}`,
-    contractsWhere(reach, query),
+    contractsWhere(reach, query, signal),
   );
   const [rows, counted] = await Promise.all([
     db.query<{ key: string }[]>(
@@ -127,8 +183,10 @@ export async function contractPage(
   reach: Reach,
   query: ListContractsQueryDto,
   page: { offset: number; limit: number },
+  signal: Sql | null = null,
 ): Promise<{ policies: Policy[]; total: number }> {
-  const builder = () => policyQuery(db, scope, contractsWhere(reach, query));
+  const builder = () =>
+    policyQuery(db, scope, contractsWhere(reach, query, signal));
   const policies = await builder()
     .orderBy('p.policyNo', 'ASC')
     .offset(page.offset)

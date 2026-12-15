@@ -54,8 +54,42 @@ describe('themes', () => {
       expect(contrast(theme['on-hero'], theme.hero)).toBeGreaterThanOrEqual(4.5)
     })
 
+    // Decided 16/12/2026 (owner, table layout B): filled status cells, also inside a row tinted as late
+    it('keeps every status cell readable on its fill', () => {
+      for (const tone of ['blue', 'teal', 'green', 'orange', 'red', 'amber', 'violet'])
+        expect(contrast(theme[`cell-${tone}`], theme[`cell-${tone}-band`]), `${tone} cell`).toBeGreaterThanOrEqual(4.5)
+      // `ok` and due times: the tone's text on a white cell
+      for (const tone of ['green', 'red', 'blue', 'amber']) expect(contrast(theme[`cell-${tone}`], theme.canvas), `${tone} text`).toBeGreaterThanOrEqual(4.5)
+    })
+
+    // Decided 16/12/2026 (owner, layout B): the navy sidebar
+    it('keeps the sidebar readable: rows, group names, group hues and counts', () => {
+      for (const surface of ['rail', 'rail-hover', 'rail-active']) {
+        expect(contrast(theme['rail-ink'], theme[surface]), `rail-ink on ${surface}`).toBeGreaterThanOrEqual(4.5)
+        for (const group of ['main', 'work', 'sales', 'comms', 'team', 'data', 'oversight', 'setup', 'platform'])
+          expect(contrast(theme[`group-${group}`], theme[surface]), `${group} on ${surface}`).toBeGreaterThanOrEqual(3)
+      }
+      expect(contrast(theme['rail-meta'], theme.rail), 'rail-meta').toBeGreaterThanOrEqual(4.5)
+      expect(contrast('#ffffff', theme['rail-count-alert'])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast('#ffffff', theme['rail-count-info'])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(theme['rail-count-warning-ink'], theme['rail-count-warning'])).toBeGreaterThanOrEqual(4.5)
+    })
+
+    // Decided 16/12/2026 (owner, form and dialog layout B): a dialog's head tinted with its group's hue
+    it('keeps a dialog head readable on every group tint', () => {
+      const mix = (a: string, b: string, share: number) =>
+        '#' + [1, 3, 5].map((at) => Math.round(parseInt(a.slice(at, at + 2), 16) * share + parseInt(b.slice(at, at + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')
+      for (const group of ['main', 'work', 'sales', 'comms', 'team', 'data', 'oversight', 'setup', 'platform']) {
+        const band = mix(theme[`group-${group}`], theme.canvas, 0.16)
+        expect(contrast(theme.ink, band), `title on ${group}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(theme['ink-meta'], band), `description on ${group}`).toBeGreaterThanOrEqual(4.5)
+        // The tile's icon is the rail colour on the hue
+        expect(contrast(theme.rail, theme[`group-${group}`]), `${group} tile`).toBeGreaterThanOrEqual(3)
+      }
+    })
+
     it('keeps chart series visible on the canvas (3:1 for graphics)', () => {
-      for (const series of ['chart-1', 'chart-2']) {
+      for (const series of ['chart-1', 'chart-2', 'chart-3']) {
         expect(contrast(theme[series], theme.canvas), `${series} on canvas`).toBeGreaterThanOrEqual(3)
       }
     })

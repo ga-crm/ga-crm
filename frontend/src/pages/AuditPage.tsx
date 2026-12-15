@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Badge, Card, ClearFilters, EmptyState, FilterBand, FilterField, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
+import { Alert, Card, ClearFilters, EmptyState, FilterBand, FilterField, PageHeader, Pagination, SearchInput, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import type { BadgeTone } from '../components/ui'
@@ -10,6 +10,7 @@ import type { AuditItem } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 const OTHER_ACTORS = { platform: 'audit.actorPlatform', deleted: 'audit.actorDeleted', system: 'audit.actorSystem' } as const
 
@@ -116,7 +117,7 @@ export function AuditPage() {
                   key: 'action',
                   title: t('audit.action'),
                   width: 240,
-                  render: (_value, event) => <Badge tone={ACTION_TONES[event.action] ?? 'muted'}>{tDynamic(`auditAction.${event.action}`, event.action)}</Badge>,
+                  ...statusCell<AuditItem>((event) => badgeStatus(ACTION_TONES[event.action] ?? 'muted', tDynamic(`auditAction.${event.action}`, event.action))),
                 },
                 {
                   key: 'entity',

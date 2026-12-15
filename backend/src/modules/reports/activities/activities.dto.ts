@@ -21,6 +21,10 @@ export const ACTIVITY_COLUMNS = [
   'CHECKIN',
   'COACHING',
   'OTHER',
+  /** Decided 15/12/2026: comments on leads and clients, apart from the total */
+  'COMMENT',
+  /** Decided 16/12/2026: the agents' own notes ("Tiến độ tư vấn"), apart from the total */
+  'NOTE',
 ] as const;
 export const ACTIVITY_SOURCES = ['CRM', 'SUCCESS'] as const;
 

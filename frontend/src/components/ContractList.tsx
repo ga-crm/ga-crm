@@ -1,5 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Download, Eye, Pencil } from 'lucide-react'
+import { Columns3, Download } from 'lucide-react'
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu'
+import { CLIENT_ACTIONS_WIDTH, ClientRowActions } from './ClientRowActions'
 import { Link } from 'react-router-dom'
 import { hasPermission, overseesLine, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
@@ -12,16 +16,16 @@ import { showDate } from '../lib/leadLabels'
 import { queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { CLIENT_TIERS } from '../lib/types'
-import type { ContractGroup, ContractPolicy } from '../lib/types'
+import type { ContractGroup, ContractPolicy, ListSignal } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { DataTable } from './DataTable'
 import { fitTitles } from '../lib/columnTitles'
 import type { DataColumns } from './DataTable'
-import { TierBadge } from './TierBadge'
-import { Alert, Button, Card, ClearFilters, Dialog, DialogBody, EmptyState, FilterBand, FilterField, IconButton, IconLink, NotSet, Pagination, PhoneLine, SearchInput, Select, Spinner, TruncatedText } from './ui'
-import { EditClientForm } from './ClientForms'
+import { Alert, Button, Card, ClearFilters, EmptyState, FilterBand, FilterField, NotSet, Pagination, PhoneLine, SearchInput, Select, Spinner, TruncatedText } from './ui'
+import { figureCell, policyStatus, statusCell, yesNoStatus } from '../lib/statusCell'
+import { TierText } from './TierBadge'
 
 /** A free text cell on one line; decided 04/12/2026: a cut text shows whole in a tooltip. */
 function TextCell({ value }: { value: string | number | null | undefined }) {
@@ -57,23 +61,70 @@ function fileColumns<T>(columns: DataColumns<T>): DataColumns<T> {
 const money = (value: number | null) => (value === null ? <NotSet /> : formatVnd(value))
 const MONEY = 'tabular-nums whitespace-nowrap'
 
+/** The columns the list starts with; the others are a tick away in "Cột hiển thị". */
+const DEFAULT_COLUMNS = ['no', 'holder', 'count', 'policyNo', 'insured', 'status', 'effective', 'base', 'phone', 'tier', 'unpaid', 'apl', 'actions']
+/** Always shown: who the row is and what can be done with it. */
+const LOCKED_COLUMNS = new Set(['no', 'holder', 'actions'])
+const COLUMNS_KEY = 'ga-crm.contracts.columns'
+
+/** The columns this browser chose to show, remembered for the next visit. */
+function useShownColumns(): [ReadonlySet<string>, (next: ReadonlySet<string> | null) => void] {
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(COLUMNS_KEY) ?? 'null')
+      if (Array.isArray(saved) && saved.every((key) => typeof key === 'string')) return new Set([...saved, ...LOCKED_COLUMNS])
+    } catch {
+      // A broken value falls back to the default
+    }
+    return new Set(DEFAULT_COLUMNS)
+  })
+  const save = (next: ReadonlySet<string> | null) => {
+    const value = next ?? new Set(DEFAULT_COLUMNS)
+    if (next) localStorage.setItem(COLUMNS_KEY, JSON.stringify([...value]))
+    else localStorage.removeItem(COLUMNS_KEY)
+    setShown(value)
+  }
+  return [shown, save]
+}
+
 /**
- * Decided 10/12/2026 (owner): a row's pencil edits the client over the list, the form of the client
- * page, without leaving it. The client is fetched by the id in the URL, so a reload keeps it open.
+ * Decided 16/12/2026 (owner, client list layout A): the client file has 30 columns; the list starts
+ * with the main ones and the rest are ticked on here.
  */
-function EditClientDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const client = useQuery({ ...queries.client(id ?? ''), enabled: !!id })
-  const detail = id ? client.data : undefined
+function ColumnPicker({ columns, shown, onChange }: { columns: { key: string; title: ReactNode }[]; shown: ReadonlySet<string>; onChange: (next: ReadonlySet<string> | null) => void }) {
+  const optional = columns.filter((column) => !LOCKED_COLUMNS.has(column.key))
   return (
-    <Dialog size="xl" title={detail ? t('clients.editTitle', { name: detail.client.name }) : t('contracts.editClient')} open={!!id} onClose={onClose}>
-      {detail?.canEdit ? (
-        <EditClientForm key={detail.client.id} detail={detail} onClose={onClose} />
-      ) : (
-        <DialogBody className="pb-4">
-          {client.isError ? <Alert>{errorMessage(client.error)}</Alert> : detail ? <Alert>{t('errors.forbidden')}</Alert> : <Spinner />}
-        </DialogBody>
-      )}
-    </Dialog>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="secondary">
+          <Columns3 aria-hidden size={16} />
+          {t('contracts.columns', { shown: optional.filter((column) => shown.has(column.key)).length, total: optional.length })}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-96 min-w-60 overflow-y-auto border-hairline bg-canvas text-ink-body">
+        {optional.map((column) => (
+          <DropdownMenuCheckboxItem
+            key={column.key}
+            checked={shown.has(column.key)}
+            // Keep the menu open: several columns are usually ticked in a row
+            onSelect={(event) => event.preventDefault()}
+            onCheckedChange={(on) => {
+              const next = new Set(shown)
+              if (on) next.add(column.key)
+              else next.delete(column.key)
+              onChange(next)
+            }}
+            className="min-h-11 cursor-pointer text-caption md:min-h-9"
+          >
+            {column.title}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator className="bg-band" />
+        <DropdownMenuItem className="min-h-11 cursor-pointer text-caption md:min-h-9" onSelect={() => onChange(null)}>
+          {t('contracts.columnsDefault')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -85,7 +136,18 @@ function EditClientDialog({ id, onClose }: { id: string | null; onClose: () => v
  * cells merged across their policies as the insurer's report does; pages still hold whole owners.
  * Contact data shows only for the clients the viewer looks after (PDP-3).
  */
-export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khách hàng của tôi": only this agent's policies, no picker. */ ownerCode?: string | null }) {
+export function ContractList({
+  ownerCode,
+  signal,
+  viewToggle,
+}: {
+  /** Decided 06/12/2026: "Data khách hàng của tôi": only this agent's policies, no picker. */
+  ownerCode?: string | null
+  /** SIG-1 (decided 16/12/2026, owner): the tab the page has open, shared with the list by client. */
+  signal: ListSignal | ''
+  /** The page's switch between the two ways of listing, at the end of the filters. */
+  viewToggle: ReactNode
+}) {
   const { data: me } = useMe()
   const url = useUrlState()
   const search = useListSearch(url)
@@ -95,7 +157,8 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
   const canPickAgent = (runsGa(me) || overseesLine(me)) && !ownerCode
   const tree = useQuery({ ...queries.agentTree(), enabled: canPickAgent })
   const agent = ownerCode ?? (canPickAgent ? url.get('agent') : '')
-  const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agent: agent || undefined }
+  const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agent: agent || undefined, signal: signal || undefined }
+  const [shown, setShown] = useShownColumns()
   const contracts = useQuery(queries.contracts(params))
   usePrefetchNextPage(queries.contracts, params, contracts.data)
   useLeaveEmptyPage(url, contracts.data?.items.length)
@@ -112,7 +175,7 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
 
   const canExport = hasPermission(me, 'exports.data')
   const exportFile = useMutation({
-    mutationFn: () => api.download('/clients/contracts/export.xlsx', { q: search.committed, tier, agent: agent || undefined }),
+    mutationFn: () => api.download('/clients/contracts/export.xlsx', { q: search.committed, tier, agent: agent || undefined, signal: signal || undefined }),
     onSuccess: () => toast.success(t('toast.contractsExported', { count: total }), t('toast.contractsExportedDetail')),
     onError: (error) => toast.error(t('toast.contractsExportFailed'), errorMessage(error)),
   })
@@ -153,7 +216,8 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
         ),
     },
     { key: 'insured', title: t('contracts.col.insured'), width: 200, render: (_value, { policy }) => <TextCell value={policy.insuredName} /> },
-    { key: 'status', title: t('contracts.col.status'), width: 130, render: (_value, { policy }) => <TextCell value={policy.status} /> },
+    // Decided 16/12/2026 (owner, table layout B): in force in green text, lapsed or ended filled red
+    { key: 'status', title: t('contracts.col.status'), width: 150, ...statusCell<ContractLine>(({ policy }) => policyStatus(policy.status), () => <NotSet />) },
     { key: 'effective', title: t('contracts.col.effective'), width: 116, className: DATE, render: (_value, { policy }) => showDate(policy.effectiveDate) ?? <NotSet /> },
     { key: 'maturity', title: t('contracts.col.maturity'), width: 116, className: DATE, render: (_value, { policy }) => showDate(policy.maturityDate) ?? <NotSet /> },
     { key: 'split', title: t('contracts.col.split'), width: 128, align: 'right', className: 'tabular-nums whitespace-nowrap', render: (_value, { policy }) => (policy.splitPercent === null ? <NotSet /> : `${policy.splitPercent}%`) },
@@ -170,46 +234,38 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
       ) : (
         <NotSet />
       )) },
-    { key: 'tier', title: t('contracts.col.tier'), width: 130, ...owner, render: (_value, { group }) => (group.holder?.tier ? <TierBadge tier={group.holder.tier} /> : <NotSet />) },
+    // Decided 16/12/2026 (owner, client list layout A): the tier colours its icon, the cell stays white
+    { key: 'tier', title: t('contracts.col.tier'), width: 130, ...owner, render: (_value, { group }) => (group.holder?.tier ? <TierText tier={group.holder.tier} /> : <NotSet />) },
     { key: 'active', title: t('contracts.col.active'), width: 150, className: 'tabular-nums', ...owner, render: (_value, { group }) => group.holder?.activePolicies ?? <NotSet /> },
-    { key: 'lapsed', title: t('contracts.col.lapsed'), width: 150, className: 'tabular-nums', ...owner, render: (_value, { group }) => group.holder?.lapsedPolicies ?? <NotSet /> },
+    { key: 'lapsed', title: t('contracts.col.lapsed'), width: 150, ...figureCell<ContractLine>(({ group }) => group.holder?.lapsedPolicies, 'red', { cell: owner.onCell }) },
     { key: 'dob', title: t('contracts.col.dob'), width: 112, className: DATE, ...owner, render: (_value, { group }) => showDate(group.holder?.dob) ?? <NotSet /> },
     { key: 'gender', title: t('contracts.col.gender'), width: 100, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.gender} /> },
     { key: 'marital', title: t('contracts.col.marital'), width: 150, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.maritalStatus} /> },
     { key: 'email', title: t('contracts.col.email'), width: 200, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.email} /> },
     { key: 'address', title: t('contracts.col.address'), width: 240, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.address} /> },
-    { key: 'dconnect', title: t('contracts.col.dconnect'), width: 150, className: 'whitespace-nowrap', ...owner, render: (_value, { group }) => yesNo(group.holder?.usesDconnect ?? null) ?? <NotSet /> },
+    { key: 'dconnect', title: t('contracts.col.dconnect'), width: 150, className: 'whitespace-nowrap', ...statusCell<ContractLine>(({ group }) => yesNoStatus(group.holder?.usesDconnect), () => <NotSet />, owner.onCell) },
     { key: 'dconnectAt', title: t('contracts.col.dconnectAt'), width: 200, className: DATE, ...owner, render: (_value, { group }) => (group.holder?.dconnectLastLoginAt ? formatDateTime(group.holder.dconnectLastLoginAt) : <NotSet />) },
-    { key: 'ekyc', title: t('contracts.col.ekyc'), width: 136, className: 'whitespace-nowrap', ...owner, render: (_value, { group }) => yesNo(group.holder?.ekycRegistered ?? null) ?? <NotSet /> },
+    { key: 'ekyc', title: t('contracts.col.ekyc'), width: 136, className: 'whitespace-nowrap', ...statusCell<ContractLine>(({ group }) => yesNoStatus(group.holder?.ekycRegistered), () => <NotSet />, owner.onCell) },
     { key: 'ekycAt', title: t('contracts.col.ekycAt'), width: 170, className: DATE, ...owner, render: (_value, { group }) => (group.holder?.ekycRegisteredAt ? formatDateTime(group.holder.ekycRegisteredAt) : <NotSet />) },
     { key: 'care', title: t('contracts.col.care'), width: 240, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.careInfo} /> },
     { key: 'province', title: t('contracts.col.province'), width: 170, ...owner, render: (_value, { group }) => <TextCell value={group.holder?.province} /> },
-    { key: 'unpaid', title: t('contracts.col.unpaid'), width: 180, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.unpaidPremiumVnd) },
-    { key: 'apl', title: t('contracts.col.apl'), width: 160, align: 'right', className: MONEY, render: (_value, { policy }) => money(policy.aplDebtVnd) },
+    // Decided 16/12/2026 (owner, table layout B): premium owed fills red, an automatic premium loan amber
+    { key: 'unpaid', title: t('contracts.col.unpaid'), width: 180, align: 'right', className: MONEY, ...figureCell<ContractLine>(({ policy }) => policy.unpaidPremiumVnd, 'red', { money: true }) },
+    { key: 'apl', title: t('contracts.col.apl'), width: 160, align: 'right', className: MONEY, ...figureCell<ContractLine>(({ policy }) => policy.aplDebtVnd, 'amber', { money: true }) },
   ])
   // Decided 10/12/2026 (owner): the owner's page and, for whoever may change the client (CUS-6), its
-  // edit form, once per owner beside their merged cells; kept in view on the right on desktop
+  // edit form, once per owner beside their merged cells; kept in view on the right on desktop.
+  // Decided 16/12/2026 (owner, client list layout A): the eye and the menu of the list by client
   columns.push({
     key: 'actions',
     title: t('common.actions'),
-    width: 112,
+    width: CLIENT_ACTIONS_WIDTH,
     align: 'center',
     fixed: wide ? 'right' : undefined,
     ...owner,
-    render: (_value, { group }) =>
-      group.holderClientId && (
-        <span className="inline-flex items-center gap-1">
-          <IconLink to={`/clients/${group.holderClientId}`} label={t('contracts.openClient')}>
-            <Eye className="size-4" aria-hidden />
-          </IconLink>
-          {group.canEdit && (
-            <IconButton label={t('contracts.editClient')} onClick={() => url.set({ editClient: group.holderClientId }, { push: true })}>
-              <Pencil className="size-4" aria-hidden />
-            </IconButton>
-          )}
-        </span>
-      ),
+    render: (_value, { group }) => group.holderClientId && <ClientRowActions clientId={group.holderClientId} name={group.holderName ?? ''} canEdit={group.canEdit} />,
   })
+  const visible = columns.filter((column) => shown.has(String(column.key)))
 
   return (
     <>
@@ -240,14 +296,16 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
           </Select>
         </FilterField>
         <ClearFilters active={filtered} onClear={() => url.set({ q: null, tier: null, agent: null, page: null })} />
-        {canExport && (
-          <span className="sm:ml-auto">
+        <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <ColumnPicker columns={columns.map((column) => ({ key: String(column.key), title: column.title as ReactNode }))} shown={shown} onChange={setShown} />
+          {canExport && (
             <Button variant="secondary" disabled={exportFile.isPending || total === 0} onClick={() => exportFile.mutate()}>
               <Download aria-hidden size={16} />
               {t('contracts.export')}
             </Button>
-          </span>
-        )}
+          )}
+          {viewToggle}
+        </span>
       </FilterBand>
 
       <Card>
@@ -260,14 +318,13 @@ export function ContractList({ ownerCode }: { /** Decided 06/12/2026: "Data khá
               rows={lines}
               rowKey="key"
               loading={contracts.isPlaceholderData}
-              minWidth={columns.reduce((sum, column) => sum + Number(column.width ?? 0), 0)}
-              columns={columns}
+              minWidth={visible.reduce((sum, column) => sum + Number(column.width ?? 0), 0)}
+              columns={visible}
             />
             <Pagination page={contracts.data.page} pageSize={contracts.data.pageSize} total={contracts.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />
           </>
         )}
       </Card>
-      <EditClientDialog id={url.get('editClient') || null} onClose={() => url.set({ editClient: null })} />
     </>
   )
 }

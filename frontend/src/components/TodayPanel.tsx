@@ -13,6 +13,8 @@ import { TaskForm, TaskList } from './Tasks'
 import type { TodayData } from '../lib/types'
 import { DataTable } from './DataTable'
 import { Alert, Badge, Button, Container, Dialog, Panel, Spinner, LinkButton } from './ui'
+import { fitColumn } from '../lib/columnWidth'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 /** Section 16.2: one agent's last Success upload. */
 type UploadRow = NonNullable<TodayData['uploads']>[number]
@@ -145,9 +147,10 @@ export function TodayPanel() {
               minWidth={480}
               fill={false}
               columns={[
-                { key: 'agent', title: t('reports.agent'), width: 190, ellipsis: true, render: (_value, item) => `${item.name} (${item.agentCode})` },
+                // Decided 15/12/2026 (owner): an agent's name whole, on one line
+                { key: 'agent', title: t('reports.agent'), width: fitColumn(data.uploads.map((item) => `${item.name} (${item.agentCode})`), { min: 150 }), className: 'whitespace-nowrap', render: (_value, item) => `${item.name} (${item.agentCode})` },
                 { key: 'lastUpload', title: t('today.lastUpload'), width: 200, className: 'text-ink-meta', render: (_value, item) => (item.lastUploadAt ? formatDateTime(item.lastUploadAt) : t('today.neverUploaded')) },
-                { key: 'stale', title: '', width: 90, render: (_value, item) => item.stale && <Badge tone="warning">{t('today.stale')}</Badge> },
+                { key: 'stale', title: '', width: 110, ...statusCell<UploadRow>((item) => (item.stale ? badgeStatus('warning', t('today.stale')) : null), () => null) },
               ]}
             />
           </Section>

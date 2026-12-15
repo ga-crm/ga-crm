@@ -24,7 +24,7 @@ Nguồn: `requirement/13-bao-cao.md:5`
 
 Nguồn: `requirement/13-bao-cao.md:6`
 
-Đã trích dẫn trong: `backend/src/modules/reports/activities/activities.controller.ts`, `backend/src/modules/reports/activities/activity-details.service.ts`, `backend/src/modules/reports/care/care.controller.ts`, `backend/src/modules/reports/conversion/conversion.controller.ts`, `backend/src/modules/reports/dashboard/dashboard.controller.ts`, `backend/src/modules/reports/dashboard/dashboard.queries.ts`, `backend/src/modules/reports/dashboard/dashboard.service.ts`, `backend/src/modules/reports/funnel/funnel.controller.ts`, `backend/src/modules/reports/pipeline/pipeline.controller.ts`, `backend/src/modules/reports/shared/report-scope.access.ts`, `backend/src/modules/reports/shared/report-tree.rules.ts`, `backend/src/modules/reports/test/e2e/activities.e2e-spec.ts`, `backend/src/modules/reports/test/e2e/conversion.e2e-spec.ts`, `backend/src/modules/reports/test/e2e/dashboard.e2e-spec.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/HomePage.tsx`
+Đã trích dẫn trong: `backend/src/modules/reports/activities/activities.controller.ts`, `backend/src/modules/reports/activities/activity-details.service.ts`, `backend/src/modules/reports/care/care.controller.ts`, `backend/src/modules/reports/conversion/conversion.controller.ts`, `backend/src/modules/reports/dashboard/dashboard.controller.ts`, `backend/src/modules/reports/dashboard/dashboard.queries.ts`, `backend/src/modules/reports/dashboard/dashboard.service.ts`, `backend/src/modules/reports/funnel/funnel.controller.ts`, `backend/src/modules/reports/pipeline/pipeline.controller.ts`, `backend/src/modules/reports/shared/report-scope.access.ts`, `backend/src/modules/reports/shared/report-tree.rules.ts`, `backend/src/modules/reports/test/e2e/activities.e2e-spec.ts`, `backend/src/modules/reports/test/e2e/conversion.e2e-spec.ts`, `backend/src/modules/reports/test/e2e/dashboard.e2e-spec.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/components/ActivityChart.tsx`, `frontend/src/components/ActivityHeatmap.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/lib/types.ts`, `frontend/src/pages/HomePage.tsx`
 
 - **RPT-3** Ai thấy gì: FC → dòng của mình; quản lý → tuyến của mình; Chủ GA và người có quyền báo cáo → tất cả, kèm "Chưa phân công" cho lead chưa giao trong báo cáo lead.
 
@@ -32,7 +32,7 @@ Nguồn: `requirement/13-bao-cao.md:6`
 
 Nguồn: `requirement/13-bao-cao.md:7`
 
-Đã trích dẫn trong: `backend/src/modules/reports/shared/report-period.rules.ts`, `backend/src/modules/reports/shared/report-scope.access.ts`, `backend/src/modules/reports/shared/report.constants.ts`, `backend/src/modules/reports/shared/report.dto.ts`, `backend/src/modules/reports/test/e2e/conversion.e2e-spec.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/lib/reportPeriods.ts`
+Đã trích dẫn trong: `backend/src/modules/reports/shared/report-period.rules.ts`, `backend/src/modules/reports/shared/report-scope.access.ts`, `backend/src/modules/reports/shared/report.constants.ts`, `backend/src/modules/reports/shared/report.dto.ts`, `backend/src/modules/reports/test/e2e/conversion.e2e-spec.ts`, `backend/src/modules/reports/test/unit/report-rules.spec.ts`, `frontend/src/lib/dateRange.ts`, `frontend/src/lib/heatmap.ts`, `frontend/src/lib/reportPeriods.ts`
 
 - **RPT-4** Bộ lọc thời gian (từ / đến, ngày Việt Nam; mặc định tháng này), chọn nhanh (tuần này, tháng này, tháng trước, quý này).
 

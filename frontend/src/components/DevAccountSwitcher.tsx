@@ -65,7 +65,7 @@ export function DevAccountSwitcher({ me, variant = 'header' }: { me?: Me | null;
           className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-caption text-ink-nav hover:bg-band hover:text-ink"
         >
           <UsersRound aria-hidden size={18} className="flex-none" />
-          <span className="hidden md:inline">{t('devSwitch.button')}</span>
+          <span className="hidden xl:inline">{t('devSwitch.button')}</span>
         </button>
       )}
 

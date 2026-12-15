@@ -2,16 +2,34 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { t } from '../i18n'
-import { api, errorMessage } from '../lib/api'
+import { api, ApiError, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { LeadDetail, LeadRow } from '../lib/types'
-import { Button, Checkbox, DialogBody, DialogFooter, DialogForm, Field, FormError, Input, PickList, Radio, RadioGroup, Textarea } from './ui'
+import { Alert, Button, Checkbox, Dialog, DialogBody, DialogFooter, DialogForm, Field, FormError, Input, PickList, Radio, RadioGroup, Spinner, Textarea } from './ui'
 
 type Lead = LeadDetail['lead']
 
+/**
+ * Decided 16/12/2026 (owner): "Xóa lead" from the list's row menu, the detail page's form over the list.
+ * The lead in the URL reopens it after a reload; only who manages leads gets the form (the API checks
+ * it again).
+ */
+export function LeadDeleteDialog({ leadId, onClose }: { leadId: string | null; onClose: () => void }) {
+  const detail = useQuery({ ...queries.lead(leadId ?? ''), enabled: !!leadId })
+  const gone = detail.isError && detail.error instanceof ApiError && detail.error.status === 404
+  const allowed = !!detail.data?.canManage
+  return (
+    <Dialog title={detail.data ? t('leads.deleteTitle', { name: detail.data.lead.fullName }) : t('leads.delete')} open={!!leadId && !gone && (allowed || !detail.data)} onClose={onClose}>
+      {detail.isPending && <Spinner />}
+      {detail.isError && !gone && <Alert className="m-4">{errorMessage(detail.error)}</Alert>}
+      {detail.data && allowed && <DeleteLeadForm lead={detail.data.lead} onClose={onClose} onDone={onClose} />}
+    </Dialog>
+  )
+}
+
 /** LEAD-40 + PDP-6: to the bin (30 days) or, on the customer's request, erased for good. */
-export function DeleteLeadForm({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+export function DeleteLeadForm({ lead, onClose, onDone }: { lead: Lead; onClose: () => void; /** After the delete; back to the list by default. */ onDone?: () => void }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [mode, setMode] = useState<'SOFT' | 'PDP'>('SOFT')
@@ -24,7 +42,8 @@ export function DeleteLeadForm({ lead, onClose }: { lead: Lead; onClose: () => v
       await queryClient.invalidateQueries({ queryKey: keys.leads })
       if (mode === 'SOFT') toast.info(t('toast.leadDeleted', { name: lead.fullName }), t('toast.leadDeletedDetail'))
       else toast.info(t('toast.leadErased', { name: lead.fullName }))
-      navigate('/leads', { replace: true })
+      if (onDone) onDone()
+      else navigate('/leads', { replace: true })
     },
   })
   const ready = reason.trim().length > 0 && (mode === 'SOFT' || understood)

@@ -2,12 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, FileUp, ListTree, Maximize2, Network, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
+import { RANK_ORDER, directorTitle, rankRole } from '../lib/agentRoles'
 import { AgentChart } from '../components/AgentChart'
-import { CONTAINER, Alert, Badge, Button, ConfirmDialog, Container, Dialog, DialogBody, DialogFooter, EmptyState, Field, FormError, Input, PageHeader, PickList, SearchInput, Segmented, Select, Spinner, WIDE_FORM_GRID, DialogForm, LinkButton } from '../components/ui'
+import { CONTAINER, Alert, Badge, Button, ConfirmDialog, Container, Dialog, DialogBody, DialogFooter, EmptyState, Field, FormError, Input, PageHeader, PickList, SearchInput, Segmented, Select, Spinner, WIDE_FORM_GRID, DialogForm, LinkButton, ChoiceChips } from '../components/ui'
 import { t } from '../i18n'
 import { indexTree, managerCandidates, searchTree, visibleRows } from '../lib/agentTree'
 import { api, errorField, errorMessage } from '../lib/api'
@@ -139,14 +140,24 @@ function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; it
             ))}
           </Select>
         </Field>
-        <Field label={t('agents.status')} htmlFor="agent-status" required error={errors.status?.message}>
-          <Select id="agent-status" {...form.register('status')}>
-            {AGENT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </Select>
+        <Field label={t('agents.status')} required error={errors.status?.message}>
+          {/* Decided 16/12/2026 (owner, form layout B): active in green, stopped in red */}
+          <Controller
+            control={form.control}
+            name="status"
+            render={({ field, fieldState }) => (
+              <ChoiceChips
+                ref={field.ref}
+                id="agent-status"
+                label={t('agents.status')}
+                value={field.value}
+                invalid={fieldState.invalid}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                options={AGENT_STATUSES.map((status) => ({ value: status, status: status === 'Đang hoạt động' ? { tone: 'ok', label: status } : { tone: 'red', label: status } }))}
+              />
+            )}
+          />
         </Field>
         <Field label={t('agents.startDate')} htmlFor="agent-start" required error={errors.startDate?.message}>
           <Input id="agent-start" type="date" aria-invalid={!!errors.startDate} {...form.register('startDate')} />
@@ -232,6 +243,7 @@ function AgentPanel({
   code,
   canEdit,
   isDirector,
+  gaName,
   teamSize,
   onEdit,
   onMove,
@@ -241,6 +253,8 @@ function AgentPanel({
   canEdit: boolean
   /** Decided 09/12/2026: the GA director heads the tree, so they are neither moved nor removed. */
   isDirector: boolean
+  /** The GA's name, for the director's title (decided 15/12/2026). */
+  gaName: string | null
   teamSize: number
   onEdit: () => void
   onMove: () => void
@@ -257,11 +271,17 @@ function AgentPanel({
         {data.rank} · {data.agentCode}
       </p>
       <dl>
+        {/* Decided 15/12/2026 (owner): what the person does at their level; the head of the tree is the GA director */}
+        <Fact label={t('agents.role')} value={isDirector ? directorTitle(gaName) : rankRole(data.rank)} />
         <Fact label={t('agents.status')} value={data.status} />
-        <Fact label={t('agents.manager')} value={data.managerCode ? `${data.managerName ?? t('agents.managerNotLoaded')} (${data.managerCode})` : t('agents.noManager')} />
+        <Fact
+          label={t('agents.manager')}
+          value={data.managerCode ? `${data.managerName ?? t('agents.managerNotLoaded')} (${data.managerCode})` : isDirector ? t('agents.noManagerDirector', { title: directorTitle(gaName) }) : t('agents.noManager')}
+        />
         <Fact label={t('agents.team')} value={String(teamSize)} />
         <Fact label={t('agents.startDate')} value={showDate(data.startDate)} />
-        <Fact label={t('agents.endDate')} value={showDate(data.endDate)} />
+        {/* Decided 15/12/2026 (owner): only for an agent who stopped working */}
+        {data.endDate && <Fact label={t('agents.endDate')} value={showDate(data.endDate)} />}
         <Fact label={t('agents.gender')} value={data.gender} />
         <Fact label={t('agents.officeCode')} value={data.officeCode} />
         {data.phone !== undefined && (
@@ -273,16 +293,17 @@ function AgentPanel({
       </dl>
       {data.managerFixed && <p className="mt-2 text-caption text-ink-meta">{t('agents.managerFixed')}</p>}
       {canEdit && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={onEdit}>
+        // Decided 15/12/2026 (owner): on a desktop the actions line up in one row of equal buttons
+        <div className={`mt-4 flex flex-wrap gap-2 ${isDirector ? '' : 'lg:grid lg:grid-cols-3'}`}>
+          <Button variant="secondary" className="lg:px-2!" onClick={onEdit}>
             {t('agents.edit')}
           </Button>
           {!isDirector && (
             <>
-              <Button variant="secondary" onClick={onMove}>
+              <Button variant="secondary" className="lg:px-2!" onClick={onMove}>
                 {t('agents.changeManager')}
               </Button>
-              <Button variant="danger" onClick={onRemove}>
+              <Button variant="danger" className="lg:px-2!" onClick={onRemove}>
                 <Trash2 aria-hidden size={16} />
                 {t('agents.remove')}
               </Button>
@@ -413,6 +434,7 @@ export function AgentsPage() {
       code={selected}
       canEdit={canEdit}
       isDirector={selected === directorCode}
+      gaName={me?.tenant?.name ?? null}
       teamSize={index.teamSize.get(selected) ?? 0}
       onEdit={() => url.set({ edit: 1 }, { push: true })}
       onMove={() => url.set({ move: 1 }, { push: true })}
@@ -520,8 +542,12 @@ export function AgentsPage() {
                       <ChevronRight aria-hidden size={16} className={`transition-transform duration-150 motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`} />
                     </button>
                     <button type="button" onClick={() => url.set({ agent: agent.agentCode })} className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 pr-2 text-left text-caption">
-                      <Badge tone="muted">{agent.rank}</Badge>
+                      <Badge tone="muted" title={agent.agentCode === directorCode ? directorTitle(me?.tenant?.name) : rankRole(agent.rank)}>
+                        {agent.rank}
+                      </Badge>
                       <span className={`min-w-0 truncate ${isSelected ? 'font-medium text-primary-deep' : 'text-ink'}`}>{agent.name}</span>
+                      {/* Decided 15/12/2026 (owner): the head of the tree says they are the GA director */}
+                      {agent.agentCode === directorCode && <Badge tone="info">{t('agents.director')}</Badge>}
                       <span className="flex-none text-ink-meta tabular-nums">{agent.agentCode}</span>
                       {agent.status === INACTIVE && <Badge tone="warning">{t('agents.inactive')}</Badge>}
                       {hasTeam && <span className="ml-auto flex-none text-ink-meta tabular-nums">{t('agents.teamSize', { count: index.teamSize.get(agent.agentCode) ?? 0 })}</span>}
@@ -531,9 +557,24 @@ export function AgentsPage() {
               })}
             </ul>
           )}
+          {/* Decided 15/12/2026 (owner): what each level does, under the tree */}
+          {rows.length > 0 && !chart && (
+            <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-band px-2 pt-3 text-caption text-ink-meta">
+              <div className="flex gap-1">
+                <dt className="font-medium text-ink">{t('agents.director')}:</dt>
+                <dd>{t('agents.directorRole')}</dd>
+              </div>
+              {RANK_ORDER.map((rank) => (
+                <div key={rank} className="flex gap-1">
+                  <dt className="font-medium text-ink">{rank}:</dt>
+                  <dd>{rankRole(rank)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
 
-        <aside className="flex-none overflow-auto rounded-lg border border-band bg-canvas p-5 lg:h-full lg:w-96">
+        <aside className="flex-none overflow-auto rounded-lg border border-band bg-canvas p-5 lg:h-full lg:w-[28rem]">
           {details}
         </aside>
       </Container>
@@ -569,7 +610,7 @@ export function AgentsPage() {
             )}
           </div>
           {/* A phone shows the details only once an agent is picked, leaving the chart the room */}
-          <aside className={`max-h-[35%] flex-none overflow-auto border-t border-band p-5 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l ${selected ? '' : 'max-lg:hidden'}`}>{details}</aside>
+          <aside className={`max-h-[35%] flex-none overflow-auto border-t border-band p-5 lg:max-h-none lg:w-[28rem] lg:border-t-0 lg:border-l ${selected ? '' : 'max-lg:hidden'}`}>{details}</aside>
         </div>
       </Dialog>
       <Dialog size="xl" title={t('agents.addTitle')} open={creating && canEdit} onClose={closeDialogs}>

@@ -181,6 +181,8 @@ describe('Lead overview by agent (e2e)', () => {
     type Sheet = {
       columns: Record<string, { code: string; label: string }[]>;
       total: Row & {
+        newToday: number;
+        newThisWeek: number;
         lateContact: number;
         caringPotential: number;
         interests: Record<string, number>;
@@ -226,6 +228,12 @@ describe('Lead overview by agent (e2e)', () => {
     const now = fcOf(after);
     expect(now.total).toBe(was.total + 1);
     expect(now.newThisMonth).toBe(was.newThisMonth + 1);
+    // Decided 15/12/2026: received today, so new today and this week too
+    expect(now.newToday).toBe(was.newToday + 1);
+    expect(now.newThisWeek).toBe(was.newThisWeek + 1);
+    expect(after.total.newToday).toBe(
+      after.items.reduce((sum, item) => sum + item.newToday, 0),
+    );
     expect(now.interests.LIFE).toBe((was.interests.LIFE ?? 0) + 1);
     expect(now.careStatuses.CARING).toBe((was.careStatuses.CARING ?? 0) + 1);
     // LIFE is an opportunity value, so the lead is cared for with high potential
@@ -256,5 +264,45 @@ describe('Lead overview by agent (e2e)', () => {
     expect(
       (await sheet(head2)).items.some((item) => item.agentCode === FC),
     ).toBe(false);
+  });
+
+  it('decided 15/12/2026: the sheet counts the leads received from one day to another, and refuses a wrong range', async () => {
+    type Sheet = {
+      total: Row & { newToday: number; newThisWeek: number };
+      items: Sheet['total'][];
+    };
+    const day = (shift: number) => {
+      const date = new Date(Date.now() + 7 * 3_600_000);
+      date.setUTCDate(date.getUTCDate() + shift);
+      return date.toISOString().slice(0, 10);
+    };
+    const sheet = async (query: Record<string, string>) =>
+      (await head.get(`${API}/leads/tracking`).query(query).expect(200))
+        .body as Sheet;
+    await head
+      .post(`${API}/leads`)
+      .send({ fullName: 'Lead Theo ngày', phone: '0937100012', assignedAgentCode: FC, source: 'Facebook', consent: true })
+      .expect(201);
+    const all = await sheet({});
+    const today = await sheet({ from: day(0), to: day(0) });
+    const before = await sheet({ to: day(-1) });
+    // The leads of today and those before add up to every lead
+    expect(today.total.total).toBeGreaterThan(0);
+    expect(today.total.total + before.total.total).toBe(all.total.total);
+    expect(today.total.newToday).toBe(today.total.total);
+    // "New today" counts back from the range's last day, so yesterday has none of today's
+    expect(before.total.newToday).toBe(0);
+    expect((await sheet({ from: day(0) })).total.total).toBe(today.total.total);
+    // DATA-2 and the filter rules: a real day, not later than today, the end not before the start
+    for (const query of [
+      { from: '2026-02-30' },
+      { to: '15/12/2026' },
+      { to: day(1) },
+      { from: day(-1), to: day(-2) },
+    ])
+      expect(
+        (await head.get(`${API}/leads/tracking`).query(query).expect(400)).body
+          .error,
+      ).toBe('invalid_input');
   });
 });

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Card, Container, PageHeader, Spinner, Checkbox } from '../components/ui'
 import { t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
-import { NOTIFICATION_TYPES } from '../lib/notificationLabels'
+import { ALWAYS_ON, NOTIFICATION_TYPES } from '../lib/notificationLabels'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { NotificationPref } from '../lib/types'
@@ -35,8 +35,9 @@ export function NotificationSettingsPage() {
                 <li key={type}>
                   <label className="flex cursor-pointer items-start gap-3 py-3">
                     <Checkbox className="mt-1"
-                      checked={on.get(type) ?? true}
-                      disabled={save.isPending}
+                      // Decided 15/12/2026: some events cannot be turned off
+                      checked={ALWAYS_ON.includes(type) || (on.get(type) ?? true)}
+                      disabled={save.isPending || ALWAYS_ON.includes(type)}
                       onChange={(checked) => save.mutate({ type, inApp: checked })}
                     />
                     <span className="min-w-0">

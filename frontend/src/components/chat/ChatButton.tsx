@@ -3,9 +3,12 @@ import { MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { t } from '../../i18n'
 import { queries } from '../../lib/queries'
+import { HEADER_COUNT } from '../../lib/workKinds'
+import type { WorkSignals } from '../../lib/workSignals'
+import { WorkHoverCard } from '../WorkCard'
 
 /** C2: the chat icon in the global bar, with unread messages of conversations that are not muted. */
-export function ChatButton() {
+export function ChatButton({ signals }: { /** Decided 16/12/2026 (owner): hovering the count opens its work card. */ signals: WorkSignals }) {
   const unread = useQuery(queries.chatUnread())
   const count = unread.data?.unread ?? 0
   return (
@@ -16,9 +19,17 @@ export function ChatButton() {
     >
       <MessageCircle aria-hidden size={20} />
       {count > 0 && (
-        <span aria-hidden className="absolute top-1.5 right-1 min-w-4.5 rounded-sm bg-primary px-1 text-center text-[11px] leading-4.5 font-medium text-on-primary tabular-nums">
-          {count > 99 ? '99+' : count}
-        </span>
+        <WorkHoverCard
+              kind="chat"
+              signals={signals}
+              // The count sits high on the icon: the card opens below the header, level with the tiles' cards
+              sideOffset={24}
+              trigger={(show) => (
+                <span aria-hidden onClick={() => show(false)} className={HEADER_COUNT}>
+                  {count > 99 ? '99+' : count}
+                </span>
+              )}
+            />
       )}
     </Link>
   )

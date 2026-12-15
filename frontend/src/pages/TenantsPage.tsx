@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -14,6 +15,7 @@ import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { toast } from '../lib/toast'
 import type { Tenant, User } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
+import { badgeStatus, statusCell } from '../lib/statusCell'
 
 
 // Spec section 20 codes that belong to one field of the form
@@ -267,7 +269,8 @@ export function TenantsPage() {
                   key: 'status',
                   title: t('tenants.status'),
                   width: 140,
-                  render: (_value, tenant) => <Badge tone={tenant.status === 'suspended' ? 'danger' : 'info'}>{tDynamic(`status.${tenant.status}`, tenant.status)}</Badge>,
+                  // Decided 16/12/2026 (owner, table layout B): the usual state stays white; only what differs is filled
+                  ...statusCell<Tenant>((tenant) => (tenant.status === 'suspended' ? badgeStatus('danger', tDynamic(`status.${tenant.status}`, tenant.status)) : { tone: 'ok', label: tDynamic(`status.${tenant.status}`, tenant.status), icon: CircleCheck })),
                 },
                 {
                   key: 'users',

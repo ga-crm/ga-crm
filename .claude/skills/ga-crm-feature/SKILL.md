@@ -111,7 +111,7 @@ Lock a row you read and then change with `FOR UPDATE`, so two requests cannot bo
 @Controller('things')
 ```
 
-Paths and payloads follow `requirement/17-api.md`. New permissions go in `common/rbac.ts` with their defaults (PERM-2) and in `vi.json`, and existing tenants need a migration for them. Every DTO property needs `@ApiProperty` so Swagger stays usable, and class-validator decorators, because `forbidNonWhitelisted` rejects anything undeclared. Register the module in `app.module.ts`.
+Paths and payloads follow `requirement/17-api.md`. New permissions go in `common/rbac.ts` with their defaults (PERM-2) and in `vi.json`, and existing tenants need a migration for them. Every DTO property needs `@ApiProperty` so Swagger stays usable, and class-validator decorators, because `forbidNonWhitelisted` rejects anything undeclared. Filters are validated strictly (decided 15/12/2026): a date is `IsCalendarDate`, a date filter over what already happened is `IsNotFutureDate`, the end of a range is `IsOnOrAfter('from')` (all in `common/validators.ts`), a choice is `IsIn`, a code `Matches`, free text has a `MaxLength`; a wrong value answers `invalid_input` and an e2e case proves it. Register the module in `app.module.ts`.
 
 **Comments.** Cite the rule next to the check, in English: `// LEAD-14: interest locked once final`. This is also what feeds the rule index.
 

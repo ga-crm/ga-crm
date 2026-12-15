@@ -41,6 +41,44 @@
   /* Data colours for charts only (validated palette: CVD-safe pair, >= 3:1 on the canvas); never for controls */
   --color-chart-1: #2a78d6;
   --color-chart-2: #eb6834;
+  --color-chart-3: #00a080;
+  /* Decided 16/12/2026 (owner, layout B): the sidebar is a dark navy band in every theme; each menu group
+     has a hue for its icons and the bar of its current row, and counts sit on solid badges. Never for controls */
+  --color-rail: #0f2a4a;
+  --color-rail-ink: #dbe7f5;
+  --color-rail-meta: #9fb6d1;
+  --color-rail-hover: #183a62;
+  --color-rail-active: #214d80;
+  --color-rail-line: #0f2a4a;
+  --color-rail-count-alert: #d13438;
+  --color-rail-count-info: #2f6fd6;
+  --color-rail-count-warning: #b45309;
+  --color-rail-count-warning-ink: #ffffff;
+  --color-group-main: #7fb6ff;
+  --color-group-work: #5fd6c4;
+  --color-group-sales: #7cd992;
+  --color-group-comms: #c3a6ff;
+  --color-group-team: #f2c069;
+  --color-group-data: #8fd0f0;
+  --color-group-oversight: #ff9e80;
+  --color-group-setup: #b8c4d2;
+  --color-group-platform: #f59ac0;
+  /* Decided 16/12/2026 (owner, table layout B): a status cell is filled with its tone, text on its band, like the
+     GA's spreadsheet; always with an icon and a label. Never for controls */
+  --color-cell-blue: #1a56b8;
+  --color-cell-blue-band: #e3eefc;
+  --color-cell-teal: #0b6b60;
+  --color-cell-teal-band: #d9f2ed;
+  --color-cell-green: #1b6e3c;
+  --color-cell-green-band: #e1f2e5;
+  --color-cell-orange: #a3400c;
+  --color-cell-orange-band: #fde6d8;
+  --color-cell-red: #b42318;
+  --color-cell-red-band: #fce4e1;
+  --color-cell-amber: #7d4e00;
+  --color-cell-amber-band: #fbedcc;
+  --color-cell-violet: #5b3fb5;
+  --color-cell-violet-band: #ece7fb;
   /* Lead stages (Kanban): a hue per stage for the column accent; tints are mixed from it, never used for controls */
   --color-stage-new: #64788e;
   --color-stage-contacted: #2a78d6;
@@ -115,13 +153,14 @@
   --color-input: var(--color-hairline);
   --color-ring: var(--color-primary);
   /* shadcn/ui Sidebar: the chrome band, the app's row hover and active colours */
-  --color-sidebar: var(--color-canvas);
-  --color-sidebar-foreground: var(--color-ink-nav);
-  --color-sidebar-primary: var(--color-primary);
-  --color-sidebar-primary-foreground: var(--color-on-primary);
-  --color-sidebar-accent: var(--color-band);
-  --color-sidebar-accent-foreground: var(--color-ink);
-  --color-sidebar-border: var(--color-band);
+  /* Decided 16/12/2026 (owner, layout B): the dark navy band, `--color-rail-*` */
+  --color-sidebar: var(--color-rail);
+  --color-sidebar-foreground: var(--color-rail-ink);
+  --color-sidebar-primary: var(--color-rail-active);
+  --color-sidebar-primary-foreground: var(--color-rail-ink);
+  --color-sidebar-accent: var(--color-rail-hover);
+  --color-sidebar-accent-foreground: var(--color-rail-ink);
+  --color-sidebar-border: var(--color-rail-line);
   --color-sidebar-ring: var(--color-primary);
   --radius: var(--radius-md);
 }
@@ -158,6 +197,40 @@
   --color-notable-band: #f0edfb;
   --color-chart-1: #2a78d6;
   --color-chart-2: #eb6834;
+  --color-chart-3: #00a080;
+  --color-rail: #0f2a4a;
+  --color-rail-ink: #dbe7f5;
+  --color-rail-meta: #9fb6d1;
+  --color-rail-hover: #183a62;
+  --color-rail-active: #214d80;
+  --color-rail-line: #0f2a4a;
+  --color-rail-count-alert: #d13438;
+  --color-rail-count-info: #2f6fd6;
+  --color-rail-count-warning: #b45309;
+  --color-rail-count-warning-ink: #ffffff;
+  --color-group-main: #7fb6ff;
+  --color-group-work: #5fd6c4;
+  --color-group-sales: #7cd992;
+  --color-group-comms: #c3a6ff;
+  --color-group-team: #f2c069;
+  --color-group-data: #8fd0f0;
+  --color-group-oversight: #ff9e80;
+  --color-group-setup: #b8c4d2;
+  --color-group-platform: #f59ac0;
+  --color-cell-blue: #1a56b8;
+  --color-cell-blue-band: #e3eefc;
+  --color-cell-teal: #0b6b60;
+  --color-cell-teal-band: #d9f2ed;
+  --color-cell-green: #1b6e3c;
+  --color-cell-green-band: #e1f2e5;
+  --color-cell-orange: #a3400c;
+  --color-cell-orange-band: #fde6d8;
+  --color-cell-red: #b42318;
+  --color-cell-red-band: #fce4e1;
+  --color-cell-amber: #7d4e00;
+  --color-cell-amber-band: #fbedcc;
+  --color-cell-violet: #5b3fb5;
+  --color-cell-violet-band: #ece7fb;
   --color-stage-new: #64788e;
   --color-stage-contacted: #2a78d6;
   --color-stage-appointment: #6250d6;
@@ -204,6 +277,40 @@
   --color-notable-band: #2c2747;
   --color-chart-1: #3987e5;
   --color-chart-2: #d95926;
+  --color-chart-3: #00a888;
+  --color-rail: #0f1d30;
+  --color-rail-ink: #d3e0ef;
+  --color-rail-meta: #93a9c4;
+  --color-rail-hover: #172a44;
+  --color-rail-active: #1e3a5f;
+  --color-rail-line: #22344d;
+  --color-rail-count-alert: #d13438;
+  --color-rail-count-info: #2f6fd6;
+  --color-rail-count-warning: #b45309;
+  --color-rail-count-warning-ink: #ffffff;
+  --color-group-main: #7fb6ff;
+  --color-group-work: #5fd6c4;
+  --color-group-sales: #7cd992;
+  --color-group-comms: #c3a6ff;
+  --color-group-team: #f2c069;
+  --color-group-data: #8fd0f0;
+  --color-group-oversight: #ff9e80;
+  --color-group-setup: #b8c4d2;
+  --color-group-platform: #f59ac0;
+  --color-cell-blue: #9cc3ff;
+  --color-cell-blue-band: #1b2b42;
+  --color-cell-teal: #7fdcce;
+  --color-cell-teal-band: #143834;
+  --color-cell-green: #7fd6a0;
+  --color-cell-green-band: #1c3327;
+  --color-cell-orange: #ffb38a;
+  --color-cell-orange-band: #3d2518;
+  --color-cell-red: #ff9a90;
+  --color-cell-red-band: #3d1f1f;
+  --color-cell-amber: #f2c069;
+  --color-cell-amber-band: #3a2e18;
+  --color-cell-violet: #c3b1ff;
+  --color-cell-violet-band: #2c2747;
   --color-stage-new: #8a9bb0;
   --color-stage-contacted: #3987e5;
   --color-stage-appointment: #9085e9;
@@ -250,6 +357,40 @@
   --color-notable-band: #2a2a5c;
   --color-chart-1: #3987e5;
   --color-chart-2: #d95926;
+  --color-chart-3: #00a888;
+  --color-rail: #061024;
+  --color-rail-ink: #d6e2f2;
+  --color-rail-meta: #93a9c4;
+  --color-rail-hover: #10203c;
+  --color-rail-active: #1a3358;
+  --color-rail-line: #1a2c4a;
+  --color-rail-count-alert: #d13438;
+  --color-rail-count-info: #2f6fd6;
+  --color-rail-count-warning: #b45309;
+  --color-rail-count-warning-ink: #ffffff;
+  --color-group-main: #7fb6ff;
+  --color-group-work: #5fd6c4;
+  --color-group-sales: #7cd992;
+  --color-group-comms: #c3a6ff;
+  --color-group-team: #f2c069;
+  --color-group-data: #8fd0f0;
+  --color-group-oversight: #ff9e80;
+  --color-group-setup: #b8c4d2;
+  --color-group-platform: #f59ac0;
+  --color-cell-blue: #9cc3ff;
+  --color-cell-blue-band: #1b2b42;
+  --color-cell-teal: #7fdcce;
+  --color-cell-teal-band: #143834;
+  --color-cell-green: #7fd6a0;
+  --color-cell-green-band: #1c3327;
+  --color-cell-orange: #ffb38a;
+  --color-cell-orange-band: #3d2518;
+  --color-cell-red: #ff9a90;
+  --color-cell-red-band: #3d1f1f;
+  --color-cell-amber: #f2c069;
+  --color-cell-amber-band: #3a2e18;
+  --color-cell-violet: #c3b1ff;
+  --color-cell-violet-band: #2c2747;
   --color-stage-new: #8a9bb0;
   --color-stage-contacted: #3987e5;
   --color-stage-appointment: #9085e9;
@@ -296,6 +437,40 @@
   --color-notable-band: #e9e3ee;
   --color-chart-1: #2a78d6;
   --color-chart-2: #d95926;
+  --color-chart-3: #00a080;
+  --color-rail: #0f2a4a;
+  --color-rail-ink: #dbe7f5;
+  --color-rail-meta: #9fb6d1;
+  --color-rail-hover: #183a62;
+  --color-rail-active: #214d80;
+  --color-rail-line: #0f2a4a;
+  --color-rail-count-alert: #d13438;
+  --color-rail-count-info: #2f6fd6;
+  --color-rail-count-warning: #b45309;
+  --color-rail-count-warning-ink: #ffffff;
+  --color-group-main: #7fb6ff;
+  --color-group-work: #5fd6c4;
+  --color-group-sales: #7cd992;
+  --color-group-comms: #c3a6ff;
+  --color-group-team: #f2c069;
+  --color-group-data: #8fd0f0;
+  --color-group-oversight: #ff9e80;
+  --color-group-setup: #b8c4d2;
+  --color-group-platform: #f59ac0;
+  --color-cell-blue: #1a56b8;
+  --color-cell-blue-band: #e3eefc;
+  --color-cell-teal: #0b6b60;
+  --color-cell-teal-band: #d9f2ed;
+  --color-cell-green: #1b6e3c;
+  --color-cell-green-band: #e1f2e5;
+  --color-cell-orange: #a3400c;
+  --color-cell-orange-band: #fde6d8;
+  --color-cell-red: #b42318;
+  --color-cell-red-band: #fce4e1;
+  --color-cell-amber: #7d4e00;
+  --color-cell-amber-band: #fbedcc;
+  --color-cell-violet: #5b3fb5;
+  --color-cell-violet-band: #ece7fb;
   --color-stage-new: #64788e;
   --color-stage-contacted: #2a78d6;
   --color-stage-appointment: #6250d6;
@@ -342,6 +517,40 @@
   --color-notable-band: #eee9ff;
   --color-chart-1: #2a78d6;
   --color-chart-2: #eb6834;
+  --color-chart-3: #00a080;
+  --color-rail: #001530;
+  --color-rail-ink: #ffffff;
+  --color-rail-meta: #d0dcea;
+  --color-rail-hover: #0c2a52;
+  --color-rail-active: #143a6e;
+  --color-rail-line: #001530;
+  --color-rail-count-alert: #d13438;
+  --color-rail-count-info: #2f6fd6;
+  --color-rail-count-warning: #b45309;
+  --color-rail-count-warning-ink: #ffffff;
+  --color-group-main: #7fb6ff;
+  --color-group-work: #5fd6c4;
+  --color-group-sales: #7cd992;
+  --color-group-comms: #c3a6ff;
+  --color-group-team: #f2c069;
+  --color-group-data: #8fd0f0;
+  --color-group-oversight: #ff9e80;
+  --color-group-setup: #b8c4d2;
+  --color-group-platform: #f59ac0;
+  --color-cell-blue: #1a56b8;
+  --color-cell-blue-band: #e3eefc;
+  --color-cell-teal: #0b6b60;
+  --color-cell-teal-band: #d9f2ed;
+  --color-cell-green: #1b6e3c;
+  --color-cell-green-band: #e1f2e5;
+  --color-cell-orange: #a3400c;
+  --color-cell-orange-band: #fde6d8;
+  --color-cell-red: #b42318;
+  --color-cell-red-band: #fce4e1;
+  --color-cell-amber: #7d4e00;
+  --color-cell-amber-band: #fbedcc;
+  --color-cell-violet: #5b3fb5;
+  --color-cell-violet-band: #ece7fb;
   --color-stage-new: #64788e;
   --color-stage-contacted: #2a78d6;
   --color-stage-appointment: #6250d6;
@@ -382,6 +591,42 @@ body {
 :focus-visible:not([data-own-focus]) {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* On the navy sidebar the accent may not show, so focus takes the sidebar's own text colour */
+[data-sidebar='sidebar'] :focus-visible:not([data-own-focus]) {
+  outline-color: var(--color-rail-ink);
+}
+
+/*
+  Decided 16/12/2026 (owner): layout A of the sidebar, picked in Settings (`data-rail` on <html>, lib/theme.ts).
+  The sidebar takes the theme's own surface and text; each row's icon sits on a pale tile of its group's hue,
+  and the current row is a pale band of that hue with its bar on the left. The hue is mixed toward the
+  theme's ink so it reads on light and dark themes alike. Counts keep their solid badges.
+*/
+[data-rail='light'] :is([data-slot='sidebar-container'], [data-sidebar='sidebar']) {
+  --color-rail: var(--color-canvas);
+  --color-rail-ink: var(--color-ink-body);
+  --color-rail-meta: var(--color-ink-meta);
+  --color-rail-hover: var(--color-chrome);
+  --color-rail-line: var(--color-band);
+}
+[data-rail='light'] [data-slot='sidebar-menu-button'][style*='--hue'] {
+  --hue-ink: color-mix(in srgb, var(--hue) 60%, var(--color-ink));
+}
+[data-rail='light'] [data-slot='sidebar-menu-button'][style*='--hue'] > svg {
+  /* The tile is drawn around the icon, so rows keep their size open and collapsed */
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hue) 24%, var(--color-canvas));
+  outline: 4px solid color-mix(in srgb, var(--hue) 24%, var(--color-canvas));
+  color: var(--hue-ink);
+}
+[data-rail='light'] [data-slot='sidebar-menu-button'][style*='--hue']::before {
+  background: var(--hue-ink);
+}
+[data-rail='light'] [data-slot='sidebar-menu-button'][style*='--hue'][data-active='true'] {
+  background: color-mix(in srgb, var(--hue) 14%, var(--color-canvas));
+  color: var(--color-ink);
 }
 
 /* Radix moves focus into a panel it opens; the panel needs no ring, the controls inside keep theirs */
@@ -526,6 +771,12 @@ body {
   /* antd puts a column's className on its title too; titles keep the heading colour */
   color: var(--color-ink);
   font-weight: 500;
+  /* Decided 15/12/2026 (owner): a title longer than its cells folds onto a second line instead of
+     widening the column, even when the column's className keeps its cells on one line. The two
+     lines are balanced ("Đã / liên hệ", not "Đã liên / hệ"), as lib/columnWidth.ts twoLineWidth
+     sizes the column */
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* No shadows (design rules): a fixed column is set off by its rule alone, not antd's scroll shadow */
@@ -544,17 +795,211 @@ body {
   background: color-mix(in srgb, var(--color-primary) 11%, var(--color-canvas));
 }
 
+/*
+  Decided 16/12/2026 (owner, form and dialog layout B): a dialog's head is tinted with the hue of its
+  screen's menu group, its icon on a tile of that hue; choices of a few values are chips coloured as
+  the same value in a table.
+*/
+.dialog-band {
+  background: color-mix(in srgb, var(--hue) 16%, var(--color-canvas));
+  border-bottom-color: color-mix(in srgb, var(--hue) 55%, var(--color-canvas));
+}
+.dialog-tile {
+  background: var(--hue);
+  color: var(--color-rail);
+}
+.choice-chip {
+  height: auto;
+  min-height: 2.75rem;
+  cursor: pointer;
+  gap: 0.375rem;
+  border-radius: var(--radius-md);
+  border-color: var(--color-hairline);
+  background: var(--color-canvas);
+  padding-inline: 0.75rem;
+  font-size: var(--text-caption);
+  font-weight: 400;
+  color: var(--color-ink-body);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+@media (min-width: 48rem) {
+  .choice-chip { min-height: 2.25rem; }
+}
+.choice-chip svg { width: 1rem; height: 1rem; color: var(--tone-ink); }
+.choice-chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tone-band, var(--color-chrome)) 55%, var(--color-canvas));
+  color: var(--color-ink);
+}
+/*
+  Decided 16/12/2026 (owner): the picked chip stands out: its tone's border doubled by an inner ring,
+  its band, bold text and a tick; a grey one fills with the ink. Once one is picked the others fade,
+  with a dashed edge.
+*/
+.choice-chip[data-state='on'] {
+  border-color: var(--tone-ink);
+  background: var(--tone-band, var(--color-chrome));
+  box-shadow: inset 0 0 0 1px var(--tone-ink);
+  font-weight: 500;
+  color: var(--tone-ink);
+}
+.choice-chip.cell-tone-gray[data-state='on'] {
+  border-color: var(--color-ink-body);
+  background: color-mix(in srgb, var(--color-ink) 14%, var(--color-canvas));
+  box-shadow: inset 0 0 0 1px var(--color-ink-body);
+  color: var(--color-ink);
+}
+.choice-chip.cell-tone-gray[data-state='on'] svg { color: var(--color-ink); }
+.choice-chips:has([data-state='on']) .choice-chip[data-state='off'] {
+  border-style: dashed;
+  color: var(--color-ink-meta);
+}
+.choice-chips:has([data-state='on']) .choice-chip[data-state='off'] svg { opacity: 0.55; }
+.choice-chips:has([data-state='on']) .choice-chip[data-state='off']:hover:not(:disabled) { border-style: solid; color: var(--color-ink); }
+.choice-chips:has([data-state='on']) .choice-chip[data-state='off']:hover:not(:disabled) svg { opacity: 1; }
+
+/* Decided 16/12/2026 (owner, form section A): a form part's head, in the dialog's hue (blue without one) */
+.form-band {
+  border-color: color-mix(in srgb, var(--hue, var(--color-primary)) 55%, var(--color-canvas));
+  background: color-mix(in srgb, var(--hue, var(--color-primary)) 16%, var(--color-canvas));
+}
+.form-band-tile {
+  background: var(--hue, var(--color-primary));
+  color: var(--hue-ink, var(--color-on-primary));
+}
+.choice-chip:disabled { cursor: not-allowed; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .choice-chip { transition: none; }
+}
+[aria-invalid='true'] > .choice-chip { border-color: var(--color-alert); }
+
+/*
+  Decided 16/12/2026 (owner, lead page layout A): the lead's steps, its own step in the stage's colour,
+  and its state in tiles coloured as the same values in the lead list.
+*/
+.stage-step {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 6.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border: 1px solid var(--color-band);
+  background: var(--color-canvas);
+  padding: 0.375rem 0.5rem;
+  font-size: var(--text-caption);
+  color: var(--color-ink-meta);
+}
+.stage-step:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.stage-step:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.stage-step.is-done { background: var(--color-chrome); color: var(--color-ink-body); }
+.stage-step.is-current {
+  border-color: var(--tone-ink);
+  background: var(--tone-band);
+  font-weight: 500;
+  color: var(--tone-ink);
+}
+.status-tile {
+  display: block;
+  min-width: 0;
+  border: 1px solid var(--color-band);
+  border-radius: var(--radius-md);
+  background: var(--tone-band, var(--color-canvas));
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.status-tile-value {
+  margin-top: 0.125rem;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 500;
+  color: var(--tone-ink, var(--color-ink));
+}
+.status-tile.cell-tone-gray .status-tile-value { color: var(--color-ink-meta); font-weight: 400; }
+/* A tile with a value: its pale band edged in the same tone, as the lead's tiles (owner, 16/12/2026) */
+.status-tile:not(.cell-tone-gray) { border-color: color-mix(in srgb, var(--tone-ink) 40%, var(--tone-band, var(--color-canvas))); }
+button.status-tile {
+  cursor: pointer;
+  transition: border-color 150ms ease-out;
+}
+button.status-tile:hover { border-color: var(--tone-ink, var(--color-hairline)); }
+@media (prefers-reduced-motion: reduce) {
+  button.status-tile { transition: none; }
+}
+
 /* A row the page marks as switched off (rowClassName 'is-muted'): its text greys */
+/*
+  Decided 16/12/2026 (owner, table layout B): a status fills its cell, text in the tone on its band; the
+  fill stays on hover and on a chosen row so the status still reads. A gray status keeps the row's own
+  ground. A row that needs someone now (`rowTone` alert) is tinted as a whole, fixed columns included.
+*/
+.cell-tone-blue { --tone-ink: var(--color-cell-blue); --tone-band: var(--color-cell-blue-band); }
+.cell-tone-teal { --tone-ink: var(--color-cell-teal); --tone-band: var(--color-cell-teal-band); }
+.cell-tone-green { --tone-ink: var(--color-cell-green); --tone-band: var(--color-cell-green-band); }
+.cell-tone-orange { --tone-ink: var(--color-cell-orange); --tone-band: var(--color-cell-orange-band); }
+.cell-tone-red { --tone-ink: var(--color-cell-red); --tone-band: var(--color-cell-red-band); }
+.cell-tone-amber { --tone-ink: var(--color-cell-amber); --tone-band: var(--color-cell-amber-band); }
+.cell-tone-violet { --tone-ink: var(--color-cell-violet); --tone-band: var(--color-cell-violet-band); }
+.cell-tone-gray { --tone-ink: var(--color-ink-meta); }
+.cell-tone-ok { --tone-ink: var(--color-cell-green); }
+.cell-tone-tier-member { --tone-ink: var(--color-tier-member); --tone-band: var(--color-tier-member-band); }
+.cell-tone-tier-silver { --tone-ink: var(--color-tier-silver); --tone-band: var(--color-tier-silver-band); }
+.cell-tone-tier-gold { --tone-ink: var(--color-tier-gold); --tone-band: var(--color-tier-gold-band); }
+.cell-tone-tier-diamond { --tone-ink: var(--color-tier-diamond); --tone-band: var(--color-tier-diamond-band); }
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td.cell-tone {
+  color: var(--tone-ink);
+}
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td.cell-tone:not(.cell-tone-gray):not(.cell-tone-ok) {
+  background: var(--tone-band);
+}
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td.cell-tone.is-strong {
+  font-weight: 500;
+}
+/* A number that opens its list keeps the cell's tone, underlined so it still reads as a link */
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td.cell-tone :is(a, button) {
+  color: inherit;
+  text-decoration: underline;
+}
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.is-alert > td {
+  background: color-mix(in srgb, var(--color-cell-red-band) 55%, var(--color-canvas));
+}
+.data-grid .ant-table-wrapper .ant-table-tbody > tr.is-alert:hover > td {
+  background: var(--color-cell-red-band);
+}
+
 .data-grid .ant-table-wrapper .ant-table-tbody > tr.is-muted > td {
   color: var(--color-ink-meta);
 }
 
-/* A totals row closes the table in the header's grey and stays at the bottom (antd's fixed summary) */
+/*
+ * Decided 15/12/2026 (owner): rows that sum up or stand apart close the table, fixed at the bottom
+ * (antd's fixed summary), each in the colour of what it is: a total in the blue band, what needs
+ * someone to act (the leads nobody holds) in the warning band. A rule above sets them off the rows.
+ */
 .data-grid .ant-table-wrapper .ant-table-summary > table > tfoot > tr > td,
 .data-grid .ant-table-wrapper .ant-table-summary > tr > td {
-  background: color-mix(in srgb, var(--color-ink) 3%, var(--color-canvas));
+  background: var(--color-band-blue);
   color: var(--color-ink);
   font-weight: 500;
+}
+
+.data-grid .ant-table-wrapper .ant-table-summary > table > tfoot > tr:first-child > td,
+.data-grid .ant-table-wrapper .ant-table-summary > tr:first-child > td {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.data-grid .ant-table-wrapper .ant-table-summary tr.is-attention > td {
+  background: var(--color-warning-band);
+}
+
+.data-grid .ant-table-wrapper .ant-table-summary tr.cursor-pointer:hover > td {
+  background: color-mix(in srgb, var(--color-ink) 6%, var(--color-band-blue));
+}
+
+.data-grid .ant-table-wrapper .ant-table-summary tr.is-attention.cursor-pointer:hover > td,
+.data-grid .ant-table-wrapper .ant-table-summary tr.is-attention.is-selected > td {
+  background: color-mix(in srgb, var(--color-warning) 16%, var(--color-warning-band));
 }
 
 .data-grid .ant-table-body,

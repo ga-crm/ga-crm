@@ -96,14 +96,23 @@ export const UI_THEMES = [
 ] as const;
 export type UiTheme = (typeof UI_THEMES)[number];
 
+/**
+ * Decided 16/12/2026 (owner): the sidebar's look, a choice in Settings. `navy` is layout B (the
+ * navy band), `light` is layout A (the theme's own surface, each group's hue on a pale tile).
+ */
+export const UI_SIDEBARS = ['navy', 'light'] as const;
+export type UiSidebar = (typeof UI_SIDEBARS)[number];
+
 export interface Appearance {
   theme: UiTheme;
   accent: string;
+  sidebar: UiSidebar;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: 'light',
   accent: '#0057d2',
+  sidebar: 'navy',
 };
 
 /** The authenticated user, reloaded from the database on every request (section 2.5, step 2). */

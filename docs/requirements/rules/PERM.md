@@ -32,6 +32,6 @@ Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:47`
 
 Nguồn: `requirement/04-vai-tro-va-phan-quyen.md:48`
 
-Đã trích dẫn trong: `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/auth/shared/auth.guard.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/platform/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/users/test/e2e/passwords.e2e-spec.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `frontend/src/auth/guards.tsx`, `frontend/src/components/ClientAssignDialog.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/router.tsx`
+Đã trích dẫn trong: `backend/src/modules/ai/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/auth/shared/auth.guard.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/platform/test/e2e/settings.e2e-spec.ts`, `backend/src/modules/users/test/e2e/passwords.e2e-spec.ts`, `backend/src/modules/users/test/e2e/profile.e2e-spec.ts`, `frontend/src/auth/guards.tsx`, `frontend/src/components/ClientAssignDialog.tsx`, `frontend/src/components/ClientRowActions.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/pages/ClientsPage.tsx`, `frontend/src/router.tsx`
 
 - **PERM-4** Menu ẩn những gì người dùng không dùng được, nhưng API kiểm tra mọi quyền độc lập.

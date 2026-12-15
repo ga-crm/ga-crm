@@ -120,15 +120,6 @@ export const LEADS_SHEET: SheetTemplate = {
       note: 'Không bắt buộc.',
     },
     {
-      header: 'LÝ DO CHỐT XỊT/ DỪNG TÌM HIỂU',
-      field: 'lostReason',
-      uploadOnly: true,
-      type: 'text',
-      requiredColumn: false,
-      aliases: ['LÝ DO DỪNG TƯ VẤN'],
-      note: 'Không bắt buộc.',
-    },
-    {
       header: 'XỬ LÝ SAU 10 NGÀY',
       field: 'followUp10d',
       uploadOnly: true,

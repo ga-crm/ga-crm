@@ -114,7 +114,11 @@ export function classifyActivities<
   return [...crm, ...success];
 }
 
-/** R2: the counted activities per agent: one column per type, the total and each source. */
+/**
+ * R2: the counted activities per agent: one column per type, the total and each source. Decided
+ * 15/12/2026 (owner): also per Vietnam day (`day:YYYY-MM-DD`), for the activity heatmap; the days
+ * add up to the total.
+ */
 export function countActivities(input: {
   crm: readonly CrmActivity[];
   success: readonly SuccessActivity[];
@@ -127,6 +131,7 @@ export function countActivities(input: {
     row[entry.type] = (row[entry.type] ?? 0) + 1;
     row.total = (row.total ?? 0) + 1;
     row[source] = (row[source] ?? 0) + 1;
+    row[`day:${entry.day}`] = (row[`day:${entry.day}`] ?? 0) + 1;
     result.set(entry.item.agentCode, row);
   }
   return result;

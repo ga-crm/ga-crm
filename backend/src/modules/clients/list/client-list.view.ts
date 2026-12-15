@@ -16,6 +16,8 @@ export function clientListRow(
     policies: readonly Policy[];
     agentNames: ReadonlyMap<string, string>;
     today: string;
+    /** CUS-6: owners, the director and Admin may change the client, as on its page. */
+    canEdit: boolean;
   },
 ) {
   const { policies, agentNames, today } = input;
@@ -48,6 +50,19 @@ export function clientListRow(
     })),
     gender: client.gender,
     activePolicies: active.length,
+    // Decided 16/12/2026 (owner, client list layout A): "1/2" hiệu lực, and the money owed on the
+    // policies the client pays for (premium not paid and the automatic premium loan)
+    totalPolicies: mine.length,
+    debtVnd: mine
+      .filter((policy) => policy.holderClientId === client.id)
+      .reduce(
+        (sum, policy) =>
+          sum +
+          Number(policy.unpaidPremiumVnd ?? 0) +
+          Number(policy.aplDebtVnd ?? 0),
+        0,
+      ),
+    canEdit: input.canEdit,
     nextDue,
     // ASG-5: the agents who look after the client
     agents: client.ownerAgentCodes.map((code) => ({

@@ -55,7 +55,6 @@ describe('Home dashboard (e2e)', () => {
     await seedDemoData(app, PASSWORD);
     [head, fc, um, head2] = await Promise.all([as('head'), as('fc'), as('um'), as('head', 2)]);
     // Decided 10/12/2026: a lost reason comes from the GA's list, which the director keeps
-    await head.post(`${API}/lead-options/bulk`).send({ kind: 'lost_reason', labels: ['Không còn nhu cầu'] }).expect(201);
   });
 
   afterAll(async () => {
@@ -104,7 +103,7 @@ describe('Home dashboard (e2e)', () => {
     expect(today.valueVnd).toBe(before.totals.pipelineValueVnd);
     expect(before.previous).toEqual(expect.objectContaining({ openLeads: expect.any(Number), newLeads: expect.any(Number) }));
 
-    await head.patch(`${API}/leads/${id}`).send({ stage: 'LOST', lostReason: 'Không còn nhu cầu' }).expect(200);
+    await head.patch(`${API}/leads/${id}`).send({ stage: 'LOST' }).expect(200);
     const after = await dashboard(head, 7);
     // Leaving the pipeline today lowers today only; earlier days keep what they were
     expect(after.daily.at(-1)!.open).toBe(today.open - 1);
