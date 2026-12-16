@@ -166,6 +166,45 @@ describe('Leads go back to the pool (e2e)', () => {
     ).toBeNull();
   });
 
+  it('decided 17/12/2026: the assignee updating the care result restarts the days; others do not', async () => {
+    const cared = await given('Khách Vừa Cập Nhật');
+    const byDirector = await given('Khách Giám Đốc Sửa');
+    const noteOnly = await given('Khách Chỉ Ghi Tiến Độ');
+    const reassigned = await given('Khách Vừa Giao Lại');
+    const now = new Date();
+    const old = new Date(now.getTime() - 40 * DAY);
+    await ownerDb().query(
+      'UPDATE leads SET assigned_at = $2, last_contact_at = NULL WHERE id = ANY($1)',
+      [[cared, byDirector, noteOnly], old],
+    );
+    // Contacted long ago by someone, then given to the FC two days ago
+    await ownerDb().query(
+      'UPDATE leads SET assigned_at = $2, last_contact_at = $3 WHERE id = $1',
+      [reassigned, new Date(now.getTime() - 2 * DAY), old],
+    );
+    await fc
+      .patch(`${API}/leads/${cared}`)
+      .send({ careStatus: 'CARING' })
+      .expect(200);
+    await director
+      .patch(`${API}/leads/${byDirector}`)
+      .send({ interest: 'LIFE' })
+      .expect(200);
+    await fc
+      .patch(`${API}/leads/${noteOnly}`)
+      .send({ progressNote: 'Chưa gọi được' })
+      .expect(200);
+
+    const released = await app
+      .get(LeadReleaseService)
+      .releaseIdle({ tenantId }, now);
+    expect(released).not.toContain(cared);
+    expect(released).not.toContain(reassigned);
+    expect(released).toContain(byDirector);
+    expect(released).toContain(noteOnly);
+    await fc.get(`${API}/leads/${cared}`).expect(200);
+  });
+
   it('the director gives a pooled lead to someone else, who then sees its phone', async () => {
     const id = await given('Khách Giao Lại');
     await fc

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Trash2 } from 'lucide-react'
 import { hasRole, runsGa } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Button, Card, ConfirmDialog, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, PageHeader, PickField, Select, Spinner } from '../components/ui'
+import { Alert, Badge, Button, Card, ConfirmDialog, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, PageHeader, PickField, Select, Spinner } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
@@ -151,7 +152,21 @@ export function AssignmentRequestsPage() {
                       {shown.map((record, index) => (
                         <span key={record.id}>
                           {index > 0 && ', '}
-                          {director || (request.kind === 'SUPPORT' && supportDecider) ? <Link to={request.kind === 'CLIENT' ? `/clients/${record.id}` : request.kind === 'LEAD' ? `/leads/${record.id}` : `/leads/${record.id}?tab=support`}>{record.name ?? '-'}</Link> : (record.name ?? '-')}
+                          {record.deleted ? (
+                            // Decided 16/12/2026: a lead deleted since has no page to open
+                            <span className="inline-flex max-w-full items-center gap-1 align-middle text-ink-meta" title={t('assignments.recordDeletedHint')}>
+                              <span className="flex flex-none">
+                                <Badge tone="muted" icon={Trash2} title={t('assignments.recordDeletedHint')}>
+                                  {t('assignments.recordDeleted')}
+                                </Badge>
+                              </span>
+                              <span className="min-w-0 truncate line-through">{record.name ?? '-'}</span>
+                            </span>
+                          ) : director || (request.kind === 'SUPPORT' && supportDecider) ? (
+                            <Link to={request.kind === 'CLIENT' ? `/clients/${record.id}` : request.kind === 'LEAD' ? `/leads/${record.id}` : `/leads/${record.id}?tab=support`}>{record.name ?? '-'}</Link>
+                          ) : (
+                            (record.name ?? '-')
+                          )}
                         </span>
                       ))}
                       {more > 0 && <span className="text-ink-meta">{t('assignments.more', { count: more })}</span>}
@@ -195,6 +210,10 @@ export function AssignmentRequestsPage() {
                   <>
                     <StatusText status={badgeStatus(tone(request.status), tDynamic(`assignments.status.${request.status}`, request.status))} />
                     {request.note && <span className="mt-1 block truncate text-ink-meta" title={request.note}>{request.note}</span>}
+                    {/* Decided 16/12/2026: cancelled because every lead it named was deleted */}
+                    {!request.note && request.status === 'CANCELLED' && request.records.every((record) => record.deleted) && (
+                      <span className="mt-1 block truncate text-ink-meta">{t('assignments.cancelledLeadDeleted')}</span>
+                    )}
                   </>
                 ),
               },

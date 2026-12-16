@@ -143,3 +143,8 @@ export function signalClients(ids: readonly string[], lapsed: boolean): Sql {
   const byId = sql`c.id = ANY(${[...ids]}::uuid[])`;
   return lapsed ? or(byId, sql`c.lapsed_policies > 0`) : byId;
 }
+
+/** Decided 16/12/2026 (owner): the clients a notice names; none when it names none. */
+export function clientIdIn(ids: readonly string[]): Sql {
+  return sql`c.id = ANY(${[...ids]}::uuid[])`;
+}

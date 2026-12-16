@@ -6,6 +6,7 @@ import { and } from '../../../core/persistence/fragment.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { runsGa } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
+import { noticeRecords } from '../../notifications/notifications.api.js';
 import { signalWindows } from '../care/care-signals.rules.js';
 import type { ListSignal } from '../care/care-signals.rules.js';
 import { ClientAccess } from '../shared/client.access.js';
@@ -16,6 +17,7 @@ import { todayInVietnam } from '../shared/client.rules.js';
 import type { ListClientsQueryDto } from './client-list.dto.js';
 import {
   bornInMonth,
+  clientIdIn,
   clientSearch,
   countListed,
   listPage,
@@ -111,8 +113,14 @@ export class ClientListService {
       const reach = await this.access.reach(actor, db);
       const today = todayInVietnam();
       const search = clientSearch(reach, query.q);
+      // Decided 16/12/2026 (owner): a notice opens the list of its clients; someone else's lists none
+      const noticeIds = query.notice
+        ? ((await noticeRecords(db, scope.tenantId, actor.id, query.notice)) ??
+          [])
+        : null;
       const where = and(
         listScope(actor, reach, query.agents),
+        noticeIds && clientIdIn(noticeIds),
         query.signal &&
           (await this.signalClause(scope, reach, query.signal, today, db)),
         query.tier && tierIs(query.tier),

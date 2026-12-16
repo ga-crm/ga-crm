@@ -115,15 +115,42 @@ export function leadsNearDeadline(
   );
 }
 
-/** Names and assignees of the leads requests name (AssignmentAppliersService). */
+/** Decided 16/12/2026: names of the leads team notices list, leaving out those deleted. */
+export function liveLeadNames(
+  db: EntityManager,
+  scope: Scope,
+  ids: string[],
+): Promise<{ id: string; name: string }[]> {
+  return rowsOf<{ id: string; name: string }>(
+    db,
+    `SELECT id, full_name AS name FROM leads
+      WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+        AND deleted_at IS NULL AND erased_at IS NULL`,
+    [scope.tenantId, ids],
+  );
+}
+
+/**
+ * Names and assignees of the leads requests name (AssignmentAppliersService). Decided 16/12/2026:
+ * `deleted` marks a lead in the bin, merged or erased, which the page shows without a link.
+ */
 export function requestLeadNames(
   db: EntityManager,
   scope: Scope,
   ids: string[],
-): Promise<{ id: string; name: string; agentCode: string | null }[]> {
-  return rowsOf<{ id: string; name: string; agentCode: string | null }>(
+): Promise<
+  { id: string; name: string; agentCode: string | null; deleted: boolean }[]
+> {
+  return rowsOf<{
+    id: string;
+    name: string;
+    agentCode: string | null;
+    deleted: boolean;
+  }>(
     db,
-    `SELECT id, full_name AS name, assigned_agent_code AS "agentCode" FROM leads
+    `SELECT id, full_name AS name, assigned_agent_code AS "agentCode",
+            (deleted_at IS NOT NULL OR erased_at IS NOT NULL) AS deleted
+       FROM leads
       WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
     [scope.tenantId, ids],
   );

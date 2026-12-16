@@ -106,7 +106,10 @@ describe('Lead overview by agent (e2e)', () => {
         Object.values(item.stages).reduce((sum, count) => sum + count, 0),
       ).toBe(item.total);
     const counts = (await head.get(`${API}/leads/counts`).expect(200)).body;
-    expect(items.reduce((sum, item) => sum + item.total, 0)).toBe(counts.all);
+    // Decided 17/12/2026: "Lead hoạt động" counts the held leads, the pool the rest
+    expect(items.reduce((sum, item) => sum + item.total, 0)).toBe(
+      counts.all + counts.unassigned,
+    );
     // A working agent with no lead still has a row
     expect(items.some((item) => item.agentCode === UM)).toBe(true);
   });
@@ -304,5 +307,94 @@ describe('Lead overview by agent (e2e)', () => {
         (await head.get(`${API}/leads/tracking`).query(query).expect(400)).body
           .error,
       ).toBe('invalid_input');
+  });
+
+  it('decided 17/12/2026: every count of the sheet opens as many leads in the list, in a date range too', async () => {
+    type Counted = Record<string, number> & {
+      agentCode: string | null;
+      interests: Record<string, number>;
+      careStatuses: Record<string, number>;
+      sources: Record<string, number>;
+    };
+    type Sheet = {
+      columns: Record<string, { code: string }[]>;
+      total: Counted;
+      items: Counted[];
+    };
+    const metrics = [
+      'newToday',
+      'newThisWeek',
+      'newThisMonth',
+      'contacted',
+      'lateContact',
+      'caringPotential',
+      'otherSource',
+    ];
+    const groups = [
+      ['interests', 'interest'],
+      ['careStatuses', 'care'],
+      ['sources', 'source'],
+    ] as const;
+    for (const range of [{}, { from: '2026-01-01', to: '2026-12-10' }]) {
+      const data = (
+        await head.get(`${API}/leads/tracking`).query(range).expect(200)
+      ).body as Sheet;
+      const rows: [string | null, Counted][] = [
+        ...data.items.map((item): [string, Counted] => [
+          item.agentCode ?? 'NONE',
+          item,
+        ]),
+        [null, data.total],
+      ];
+      for (const [assignee, row] of rows) {
+        const cells: [Record<string, string>, number][] = [
+          [{}, row.total],
+          ...metrics.map((metric): [Record<string, string>, number] => [
+            { metric },
+            row[metric],
+          ]),
+          ...groups.flatMap(([group, filter]) =>
+            data.columns[group].map(
+              ({ code }): [Record<string, string>, number] => [
+                { [filter]: code },
+                row[group][code] ?? 0,
+              ],
+            ),
+          ),
+        ];
+        for (const [filter, expected] of cells) {
+          const listed = (
+            await head
+              .get(`${API}/leads`)
+              .query({
+                pageSize: 1,
+                ...range,
+                ...(assignee ? { assignee } : {}),
+                ...filter,
+              })
+              .expect(200)
+          ).body.total as number;
+          expect({ assignee, filter, listed }).toEqual({
+            assignee,
+            filter,
+            listed: expected,
+          });
+        }
+      }
+    }
+    const bad = await head
+      .get(`${API}/leads`)
+      .query({ metric: 'overdue' })
+      .expect(400);
+    expect(bad.body.error).toBe('invalid_input');
+    // TEN-7: another GA finds none of these leads
+    expect(
+      (
+        await head2
+          .get(`${API}/leads`)
+          .query({ assignee: FC, metric: 'contacted' })
+          .expect(200)
+      ).body.total,
+    ).toBe(0);
   });
 });

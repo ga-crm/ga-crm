@@ -3,6 +3,7 @@ import { ApiException, ErrorCode } from '../../../common/errors.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { dropRemovedLeads } from '../../assignments/assignments.api.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import { insertHistory, updateLead } from '../shared/lead.queries.js';
 import { LeadReassignService } from '../shared/lead-reassign.service.js';
@@ -84,9 +85,17 @@ export class LeadMergeService {
         keep.id,
       );
       await this.hooks.reassigned(scope, [keep.id, gone.id], now, db);
+      // Decided 16/12/2026: pending assignment requests let the merged lead go, or are cancelled
+      const requests = await dropRemovedLeads(
+        db,
+        scope.tenantId,
+        [gone.id],
+        actor.id,
+        now,
+      );
       for (const [lead, action, meta] of [
         [keep, AuditAction.Update, { mergedFrom: gone.id }],
-        [gone, AuditAction.Delete, { mergedInto: keep.id }],
+        [gone, AuditAction.Delete, { mergedInto: keep.id, requests }],
       ] as const)
         await this.audit.record(
           {

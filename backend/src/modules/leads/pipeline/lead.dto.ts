@@ -233,6 +233,14 @@ export class UpdateLeadDto {
   @MaxLength(4000)
   progressNote?: string | null;
 
+  /** Decided 17/12/2026 (owner): the customer's description on the lead page; null clears it. */
+  @ApiPropertyOptional({ nullable: true, maxLength: 2000 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  description?: string | null;
+
   @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' })
   @IsOptional()
   @Type(() => Date)

@@ -35,6 +35,7 @@ export const pages = {
   campaigns: () => import('../pages/CampaignsPage').then((module) => module.CampaignsPage),
   campaignDetail: () => import('../pages/CampaignDetailPage').then((module) => module.CampaignDetailPage),
   aiAdmin: () => import('../pages/AiAdminPage').then((module) => module.AiAdminPage),
+  leadPool: () => import('../pages/LeadsPage').then((module) => module.LeadPoolPage),
   deletedLeads: () => import('../pages/DeletedLeadsPage').then((module) => module.DeletedLeadsPage),
   publicForm: () => import('../pages/PublicFormPage').then((module) => module.PublicFormPage),
   notifications: () => import('../pages/NotificationsPage').then((module) => module.NotificationsPage),

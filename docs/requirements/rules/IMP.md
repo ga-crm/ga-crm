@@ -77,7 +77,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:16`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:17`
 
-Đã trích dẫn trong: `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/success-import/activity-plan.rules.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/imports/planning/cross-row.rules.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/agents/import/agent-import-plan.rules.ts`, `backend/src/modules/agents/import/agent-import-ranks.rules.ts`, `backend/src/modules/agents/test/unit/agent-import-plan.spec.ts`, `backend/src/modules/clients/success-import/activity-plan.rules.ts`, `backend/src/modules/clients/success-import/policy-plan.rules.ts`, `backend/src/modules/clients/success-import/success-plan.types.ts`, `backend/src/modules/imports/planning/cross-row.rules.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`
 
 - **IMP-9** Khóa trùng trong một sheet (03_Policies: cùng hợp đồng và đại lý): dòng đầu thắng; các dòng khác bị từ chối `duplicate_key`.
 

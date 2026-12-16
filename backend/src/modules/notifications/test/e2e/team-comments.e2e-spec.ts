@@ -71,14 +71,14 @@ describe('Comments told to the director, Admin and the manager (e2e)', () => {
     await stopApp(app);
   });
 
-  it("a FC's comment on a lead reaches the director, Admin and the team leader, naming the author and the lead", async () => {
+  it("a FC's comment on a lead reaches the director, Admin and every manager above (decided 16/12/2026), naming the author and the lead", async () => {
     // The director turns the event off: it stays on, since nobody may turn it off
     await people.head
       .put(`${API}/notifications/prefs`)
       .send({ items: [{ type: 'TEAM_COMMENT', inApp: false }] })
       .expect((response) => expect([200, 204]).toContain(response.status));
     await people.fc.post(`${API}/leads/${leadId}/comments`).send({ body: 'Khách hẹn gọi lại tuần sau' }).expect(201);
-    for (const key of ['head', 'admin', 'um'])
+    for (const key of ['head', 'admin', 'um', 'bm'])
       expect(await comments(people[key])).toMatchObject([
         {
           data: { leadId, authorId: await userId('fc') },
@@ -87,13 +87,13 @@ describe('Comments told to the director, Admin and the manager (e2e)', () => {
           link: `/leads/${leadId}?tab=comments`,
         },
       ]);
-    // Only the direct manager on the tree, never the author; TEN-7: never another GA
-    for (const agent of [people.bm, people.fc, otherHead]) expect(await comments(agent)).toHaveLength(0);
+    // Never the author; TEN-7: never another GA
+    for (const agent of [people.fc, otherHead]) expect(await comments(agent)).toHaveLength(0);
   });
 
   it('a comment on a client tells the same people, one notice per comment', async () => {
     await people.fc.post(`${API}/clients/${clientId}/comments`).send({ body: 'Đã gửi bảng minh họa' }).expect(201);
-    for (const key of ['head', 'admin', 'um']) {
+    for (const key of ['head', 'admin', 'um', 'bm']) {
       const items = await comments(people[key]);
       expect(items).toHaveLength(2);
       expect(items[0]).toMatchObject({ data: { clientId }, subject: 'Khách Góp Ý', link: `/clients/${clientId}?tab=comments` });

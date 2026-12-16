@@ -19,10 +19,15 @@ const PIPELINE: LeadStage[] = ['NEW', 'CONTACTED', 'APPOINTMENT', 'MET', 'PROPOS
 /**
  * Decided 16/12/2026 (owner, lead page layout A): where the lead stands on its way, as on the Kanban:
  * the steps behind it ticked, its own step in the stage's colour, a lost lead ending in red.
+ * Decided 17/12/2026 (owner): the steps behind it are filled too, paler, in the colour of the lead's
+ * own step, so the way it has come reads as one bar up to where it is.
  */
 export function LeadStageSteps({ stage }: { stage: LeadStage }) {
   const lost = stage === 'LOST'
   const at = PIPELINE.indexOf(stage)
+  const reached = lost ? null : stageStatus(stage).tone
+  // "Mới" has no colour of its own (a lead nobody has touched): its step and those behind it go blue
+  const tone = reached === 'gray' ? 'blue' : reached
   // On a phone the steps scroll sideways: bring the lead's own step into view, without moving the page
   const list = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
@@ -35,9 +40,8 @@ export function LeadStageSteps({ stage }: { stage: LeadStage }) {
       {PIPELINE.map((step, index) => {
         const current = index === at
         const done = !lost && index < at
-        const tone = stageStatus(step).tone
         return (
-          <li key={step} title={tDynamic(`stage.${step}`, step)} aria-current={current ? 'step' : undefined} className={cn('stage-step', current && `is-current cell-tone-${tone === 'gray' ? 'blue' : tone}`, done && 'is-done')}>
+          <li key={step} title={tDynamic(`stage.${step}`, step)} aria-current={current ? 'step' : undefined} className={cn('stage-step', (current || done) && `cell-tone-${tone}`, current && 'is-current', done && 'is-done')}>
             {done && <Check aria-hidden className="size-3.5 flex-none" />}
             <span className="truncate">{tDynamic(`stage.${step}`, step)}</span>
           </li>

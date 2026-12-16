@@ -5,6 +5,7 @@
 export { AssignmentAppliersService } from './requests/assignment-appliers.service.js';
 export {
   approveSupportRequests,
+  dropRemovedLeads,
   waitingLeaveRequest,
   waitingSupportRequest,
 } from './requests/assignment-requests.queries.js';

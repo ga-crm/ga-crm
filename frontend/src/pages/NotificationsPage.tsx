@@ -5,8 +5,11 @@ import { Alert, Button, Card, Container, EmptyState, PageHeader, Pagination, Spi
 import { t } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { errorMessage } from '../lib/api'
-import { notificationAge, notificationText } from '../lib/notificationLabels'
 import { queries } from '../lib/queries'
+import { NOTICE_GROUPS } from '../lib/types'
+import type { NoticeGroup } from '../lib/types'
+import { NoticeQuickView } from '../components/NoticeQuickView'
+import { NoticeGroupFilter, NotificationList } from '../components/NotificationList'
 import { useNotificationActions } from '../lib/useNotificationOpen'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useUrlState } from '../lib/useUrlState'
@@ -17,7 +20,9 @@ const VIEWS = ['all', 'unread'] as const
 export function NotificationsPage() {
   const url = useUrlState()
   const view = url.oneOf('view', VIEWS) || 'all'
-  const params = { page: url.page, pageSize: url.pageSize, ...(view === 'unread' && { unreadOnly: 'true' }) }
+  // Decided 16/12/2026 (owner): one group of notices, kept in the URL like the other filters
+  const group = url.oneOf('group', NOTICE_GROUPS) as NoticeGroup | ''
+  const params = { page: url.page, pageSize: url.pageSize, ...(view === 'unread' && { unreadOnly: 'true' }), ...(group && { group }) }
   const list = useQuery(queries.notifications(params))
   usePrefetchNextPage(queries.notifications, params, list.data)
   const actions = useNotificationActions()
@@ -48,29 +53,20 @@ export function NotificationsPage() {
             {t('notification.settingsLink')}
           </Link>
         </div>
+        <div className="pb-3">
+          <NoticeGroupFilter wide value={group} onChange={(next) => url.set({ group: next || null, page: null })} unread={list.data?.unreadByGroup} />
+        </div>
       </Container>
       <Card>
         <div className="min-h-0 flex-1 overflow-y-auto px-4">
           {list.isPending && <Spinner />}
           {list.isError && <Alert className="m-4">{errorMessage(list.error)}</Alert>}
-          {list.data && list.data.items.length === 0 && <EmptyState>{view === 'unread' ? t('notification.emptyUnread') : t('notification.emptyAll')}</EmptyState>}
-          <ul className="divide-y divide-band">
-            {list.data?.items.map((item) => (
-              <li key={item.id}>
-                <button type="button" onClick={() => actions.open(item)} className="relative flex w-full cursor-pointer items-start gap-3 py-3 text-left hover:bg-chrome">
-                  <span aria-hidden className={`mt-1.5 size-2 flex-none rounded-sm ${item.read ? 'bg-transparent' : 'bg-primary'}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-list ${item.read ? 'text-ink-meta' : 'font-medium text-ink'}`}>{notificationText(item)}</span>
-                    <span className="block text-caption text-ink-meta">{notificationAge(item.createdAt, now)}</span>
-                  </span>
-                  {!item.read && <span className="sr-only">{t('notification.unreadLabel')}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {list.data && list.data.items.length === 0 && <EmptyState>{group ? t('notification.emptyGroup') : view === 'unread' ? t('notification.emptyUnread') : t('notification.emptyAll')}</EmptyState>}
+          {list.data && <NotificationList items={list.data.items} now={now} onOpen={actions.open} />}
         </div>
         {list.data && list.data.total > 0 && <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />}
       </Card>
+      <NoticeQuickView item={actions.viewing} onClose={actions.closeView} />
     </>
   )
 }

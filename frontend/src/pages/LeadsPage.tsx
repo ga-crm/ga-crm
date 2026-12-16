@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, Columns3, ContactRound, ListChecks, UserX, Eye, Pencil, Download, FileUp, Table2, Handshake, Mail, MessageSquareText, Phone, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { AlarmClock, CircleOff, CircleX, RotateCcw, Sparkles, Columns3, ContactRound, ListChecks, UserX, Eye, Pencil, Download, FileUp, Table2, Handshake, Mail, MessageSquareText, Phone, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { hasPermission, overseesLine, runsGa } from '../auth/access'
 import { canAssignLeads } from '../lib/nav'
@@ -28,26 +29,29 @@ import { api, errorField, errorMessage } from '../lib/api'
 import { careStatus, interestStatus, showDate } from '../lib/leadLabels'
 import { DueDate } from '../components/DueDate'
 import { statusCell } from '../lib/statusCell'
+import type { CellStatus } from '../lib/statusCell'
 import { fitColumn } from '../lib/columnWidth'
 import { keys, queries } from '../lib/queries'
 import { dateRangeProblem, readDateRange } from '../lib/dateRange'
+import { readNotice } from '../lib/noticeFilter'
+import { NoticeListFilter } from '../components/NoticeListFilter'
 import { vietnamToday } from '../lib/reportPeriods'
 import { toast } from '../lib/toast'
 import { useLeadOptions } from '../lib/leadOptions'
 import { DepartedWorkNotice } from '../components/DepartedWorkNotice'
 import { UploaderHandbackNotice } from '../components/UploaderHandbackNotice'
-import { LEAD_STAGES } from '../lib/types'
-import type { LeadCounts, LeadRow } from '../lib/types'
+import { LEAD_POOLS, LEAD_STAGES } from '../lib/types'
+import type { LeadCounts, LeadPool, LeadRow } from '../lib/types'
 import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { optionalBirthDate, optionalEmail, optionalText, phoneField, requiredText } from '../lib/validation'
 import { OptionLabel } from '../components/OptionIcon'
 
-type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'all' | 'unassigned' | 'released'
+type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'all'
 
 /** LEAD-36 */
-const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: keyof LeadCounts; managerOnly?: boolean; lineToo?: boolean; query: Record<string, string> }[] = [
+const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: Exclude<keyof LeadCounts, 'pool'>; managerOnly?: boolean; lineToo?: boolean; query: Record<string, string> }[] = [
   // Decided 15/12/2026 (owner): a line manager sees every lead of their line here
   { key: 'all', label: 'leads.tabAll', count: 'all', managerOnly: true, lineToo: true, query: {} },
   { key: 'mine', label: 'leads.tabMine', count: 'mine', query: { mine: '1' } },
@@ -56,9 +60,7 @@ const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: keyof LeadCou
   { key: 'isNew', label: 'leads.tabNew', count: 'isNew', query: { isNew: '1' } },
   { key: 'newComment', label: 'leads.tabComment', count: 'newComment', query: { newComment: '1' } },
   { key: 'overdue', label: 'leads.tabOverdue', count: 'overdue', query: { overdue: '1' } },
-  { key: 'unassigned', label: 'leads.tabUnassigned', count: 'unassigned', managerOnly: true, query: { assignee: 'NONE' } },
-  // Decided 27/11/2026: leads their agent dropped or left without care, waiting for someone else
-  { key: 'released', label: 'leads.tabReleased', count: 'released', managerOnly: true, query: { released: '1' } },
+  // Decided 17/12/2026 (owner): the unassigned leads and the pool moved to "Lead chưa phân công" (/leads/pool)
   // Decided 15/12/2026 (owner): the per-agent sheet moved to its own screen, "Báo cáo lead" (/leads/report)
 ]
 
@@ -218,6 +220,20 @@ function TextCell({ value }: { value: string | null }) {
   return value ? <TruncatedText text={value} /> : <NotSet tag />
 }
 
+/** Decided 17/12/2026 (owner): the latest note or contact, its day first, its text cut to the cell. */
+function LatestNoteCell({ note }: { note: LeadRow['latestNote'] }) {
+  if (!note) return <NotSet tag />
+  const text = [note.type === 'NOTE' ? null : tDynamic(`interaction.${note.type}`, note.type), note.outcome, note.note].filter(Boolean).join(' · ')
+  return (
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span className="flex-none text-ink-meta tabular-nums">{formatDate(note.occurredAt)}</span>
+      <span className="min-w-0 flex-1">
+        <TruncatedText text={text} />
+      </span>
+    </span>
+  )
+}
+
 /** What needs attention on a lead, in its own column. */
 function SignalsCell({ lead }: { lead: LeadRow }) {
   if (!(lead.isNew || lead.newComment || lead.origin === 'FC_OWN' || lead.overdue || lead.supporting)) return <NotSet tag>{t('common.noSignals')}</NotSet>
@@ -233,8 +249,50 @@ function SignalsCell({ lead }: { lead: LeadRow }) {
   )
 }
 
-/** Section 16.3 */
-export function LeadsPage() {
+/**
+ * Decided 17/12/2026 (owner): "Lead chưa phân công", the lead list in its pool form: the leads nobody
+ * works, by why (`LEAD_POOLS`): all of them, the leads of people who have left included, then new,
+ * dropped ("Chốt xịt"), left without care, not interested, the customer who filled the form again,
+ * and those still held by people who have left. For who gives leads out.
+ */
+export function LeadPoolPage() {
+  return <LeadsPage pool />
+}
+
+/**
+ * Decided 17/12/2026 (owner): why a lead of the pool has nobody working it: still held by someone who
+ * has left, a customer who filled the form again, why their agent let them go, or new.
+ */
+function poolStatus(lead: LeadRow, group: string): CellStatus {
+  if (lead.assignedAgentCode) {
+    const label = t('leads.poolHeldBy', { name: lead.agentName ?? lead.assignedAgentCode })
+    return { tone: 'gray', label, title: label, icon: UserX }
+  }
+  const reason = (key: LeadPool, tone: CellStatus['tone'], icon: LucideIcon): CellStatus => {
+    const label = t(`leads.pool.${key}`)
+    const from = lead.releasedAt ? t('leads.poolFrom', { name: lead.releasedFromName ?? lead.releasedFrom ?? '-', date: formatDate(lead.releasedAt) }) : ''
+    return {
+      tone,
+      icon,
+      // The longer line, which also sizes the column
+      title: from.length > label.length ? from : label,
+      label: (
+        <>
+          <span className="block truncate">{label}</span>
+          {from && <span className="block truncate text-caption opacity-80">{from}</span>}
+        </>
+      ),
+    }
+  }
+  if (group === 'REREGISTERED') return reason('REREGISTERED', 'violet', RotateCcw)
+  if (lead.releaseReason === 'DROPPED') return reason('DROPPED', 'red', CircleX)
+  if (lead.releaseReason === 'IDLE') return reason('IDLE', 'amber', AlarmClock)
+  if (lead.releaseReason === 'NOT_INTERESTED') return reason('NOT_INTERESTED', 'gray', CircleOff)
+  return reason('NEW', 'blue', Sparkles)
+}
+
+/** Section 16.3. Decided 17/12/2026 (owner): "Lead hoạt động" lists only the leads someone holds. */
+export function LeadsPage({ pool = false }: { pool?: boolean }) {
   const { data: me } = useMe()
   const navigate = useNavigate()
   const url = useUrlState()
@@ -243,7 +301,33 @@ export function LeadsPage() {
   const assigns = !!me && canAssignLeads(me)
   const canImport = hasPermission(me, 'leads.import')
   const line = overseesLine(me)
-  const tabs = TABS.filter((tab) => manages || !tab.managerOnly || (line && tab.lineToo))
+  const counts = useQuery(queries.leadCounts())
+  const deadlineHours = useContactDeadlineHours()
+  const tabs: { key: string; label: string; count?: number; query: Record<string, string> }[] = pool
+    ? LEAD_POOLS.map((group) => ({
+        key: group,
+        label: t(`leads.pool.${group}`),
+        count: counts.data?.pool?.[group],
+        query: { pool: group },
+      }))
+    : TABS.filter((tab) => manages || !tab.managerOnly || (line && tab.lineToo)).map((tab) => ({
+        key: tab.key,
+        label: t(tab.label, { hours: deadlineHours }),
+        count: tab.count ? counts.data?.[tab.count] : undefined,
+        query: { ...tab.query, held: '1' },
+      }))
+  // Links from before 17/12/2026 to the list's "Chưa phân công" and "Khách bị bỏ" tabs, or to the
+  // leads of nobody, open "Lead chưa phân công" with the rest of their filters
+  const { search: rawSearch } = useLocation()
+  useEffect(() => {
+    const old = new URLSearchParams(rawSearch)
+    const tabName = old.get('tab')
+    if (pool || (tabName !== 'unassigned' && tabName !== 'released' && old.get('assignee') !== 'NONE')) return
+    old.delete('assignee')
+    if (tabName === 'unassigned' || tabName === 'released') old.delete('tab')
+    const rest = old.toString()
+    navigate(`/leads/pool${rest ? `?${rest}` : ''}`, { replace: true })
+  }, [pool, rawSearch, navigate])
   const tabKey = url.oneOf(
     'tab',
     tabs.map((tab) => tab.key),
@@ -275,8 +359,10 @@ export function LeadsPage() {
     else url.set({ from: next.from || null, to: next.to || null, page: null })
   }
   const order = url.oneOf('order', ['asc', 'desc']) as 'asc' | 'desc' | ''
-  // Section 16: table or kanban
-  const board = url.oneOf('view', ['board']) === 'board'
+  // Section 16: table or kanban; the pool is a table
+  const board = !pool && url.oneOf('view', ['board']) === 'board'
+  // Decided 16/12/2026 (owner): opened from a notice, the list shows the leads it is about
+  const notice = readNotice(url.get('notice'))
 
   const params = {
     page: url.page,
@@ -294,17 +380,17 @@ export function LeadsPage() {
     from,
     to,
     order,
-    assignee,
+    // The pool has no agent filter; "Lead hoạt động" has no "nobody"
+    assignee: pool || assignee === 'NONE' ? '' : assignee,
+    notice: notice || undefined,
     ...tab.query,
   }
   const leads = useQuery({ ...queries.leads(params), enabled: !board })
   usePrefetchNextPage(queries.leads, params, leads.data)
   useLeaveEmptyPage(url, leads.data?.items.length)
-  const counts = useQuery(queries.leadCounts())
   const facets = useQuery(queries.leadFacets())
 
   const queryClient = useQueryClient()
-  const deadlineHours = useContactDeadlineHours()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [assigning, setAssigning] = useState(false)
   const creating = url.get('create') === '1'
@@ -349,7 +435,8 @@ export function LeadsPage() {
 
   const filtered = !!(search.input || interest || care || stage || source || campaignId || product || province || assignee || from || to)
   // Decided 29/11/2026: what sits behind "Bộ lọc"; the search and the care status stay in view
-  const moreFilters = [interest, stage, source, campaignId, product, province, ward, tab.key !== 'unassigned' && tab.key !== 'mine' ? assignee : '', from, to].filter(Boolean).length
+  const assigneeFilter = !pool && tab.key !== 'mine'
+  const moreFilters = [interest, stage, source, campaignId, product, province, ward, assigneeFilter ? assignee : '', from, to].filter(Boolean).length
   const clearMoreFilters = () => url.set({ interest: null, stage: null, source: null, campaign: null, product: null, province: null, ward: null, assignee: null, from: null, to: null, page: null })
   const clearFilters = () => {
     search.onChange('')
@@ -362,6 +449,11 @@ export function LeadsPage() {
   const drop = (patch: Record<string, null>) => () => url.set({ ...patch, page: null })
   // Decided 15/12/2026 (owner): the agent column fits every agent's name on one line, the GA's agents rather than the page's so it keeps its width
   const agentColumnWidth = fitColumn([t('leads.unassigned'), ...(facets.data?.agents ?? []).map((agent) => agent.name)], { min: 120 })
+  // Decided 17/12/2026 (owner): who let a lead go shows whole, as an agent's name does (CLAUDE.md rule 10)
+  const poolColumnWidth = fitColumn(
+    [t('leads.pool.NOT_INTERESTED'), ...items.map((lead) => poolStatus(lead, tab.key).title)],
+    { min: 180, extra: 24 },
+  )
   const agentName = (code: string) => (code === 'NONE' ? t('leads.unassigned') : code === 'DEPARTED' ? t('departed.filter') : (facets.data?.agents.find((agent) => agent.code === code)?.name ?? code))
   const tags = [
     search.committed && { key: 'q', label: t('leads.searchTag'), value: search.committed, onRemove: () => search.onChange('') },
@@ -374,7 +466,7 @@ export function LeadsPage() {
     product && { key: 'product', label: t('leads.productInterest'), value: products.data?.items.find((item) => item.productCode === product)?.productName ?? product, onRemove: drop({ product: null }) },
     province && { key: 'province', label: t('leads.province'), value: provinces.data?.items.find((place) => place.code === province)?.name ?? '…', onRemove: drop({ province: null, ward: null }) },
     ward && { key: 'ward', label: t('leads.ward'), value: wards.data?.items.find((place) => place.code === ward)?.name ?? '…', onRemove: drop({ ward: null }) },
-    assignee && tab.key !== 'unassigned' && tab.key !== 'mine' && { key: 'assignee', label: t('leads.assignee'), value: agentName(assignee), onRemove: drop({ assignee: null }) },
+    assignee && assigneeFilter && { key: 'assignee', label: t('leads.assignee'), value: agentName(assignee), onRemove: drop({ assignee: null }) },
     from && { key: 'from', label: t('leads.from'), value: showDate(from) ?? from, onRemove: drop({ from: null }) },
     to && { key: 'to', label: t('leads.to'), value: showDate(to) ?? to, onRemove: drop({ to: null }) },
   ].filter((item) => !!item)
@@ -382,10 +474,10 @@ export function LeadsPage() {
   return (
     <>
       <PageHeader
-        title={t('leads.title')}
+        title={t(pool ? 'leads.poolTitle' : 'leads.title')}
         action={
           <span className="flex flex-wrap gap-2">
-            {manages && (
+            {manages && !pool && (
               <LinkButton to="/leads/deleted" variant="dashed">
                 <Trash2 aria-hidden size={16} />
                 {t('leads.deletedLink')}
@@ -413,7 +505,7 @@ export function LeadsPage() {
 
       <Container className="flex-none">
         <TabBar
-          label={t('leads.title')}
+          label={t(pool ? 'leads.poolTitle' : 'leads.title')}
           value={tab.key}
           onValueChange={(key) => {
             setSelected(new Set())
@@ -423,22 +515,27 @@ export function LeadsPage() {
             value: item.key,
             label: (
               <>
-                {t(item.label, { hours: deadlineHours })}
-                {item.count && <span className="tabular-nums"> ({counts.data?.[item.count] ?? 0})</span>}
+                {item.label}
+                {item.count !== undefined && <span className="tabular-nums"> ({item.count})</span>}
               </>
             ),
           }))}
         />
       </Container>
       {/* The notice may render nothing; the frame then hides, so it adds no gap */}
-      {manages && assignee !== 'DEPARTED' && (
+      {manages && assignee !== 'DEPARTED' && tab.key !== 'DEPARTED' && (
         <Container className="flex-none space-y-2 pb-3 empty:hidden">
-          <DepartedWorkNotice variant="leads" onShowLeads={() => url.set({ assignee: 'DEPARTED', page: null }, { push: true })} />
+          <DepartedWorkNotice variant="leads" onShowLeads={() => navigate('/leads/pool?tab=DEPARTED')} />
           {/* Decided 10/12/2026: the leads agents imported before their uploads went to them */}
-          {tab.key === 'unassigned' && runsGa(me) && <UploaderHandbackNotice />}
+          {pool && (tab.key === 'ALL' || tab.key === 'NEW') && runsGa(me) && <UploaderHandbackNotice />}
         </Container>
       )}
 
+      {notice && (
+        <Container className="flex-none pb-3">
+          <NoticeListFilter kind="leads" count={leads.data?.total} onClear={() => url.set({ notice: null, page: null })} />
+        </Container>
+      )}
       <FilterBand className="flex flex-col gap-2.5">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterField label={t('common.search')} className="sm:max-w-sm sm:min-w-56 sm:flex-1">
@@ -516,11 +613,10 @@ export function LeadsPage() {
           <FilterField label={t('leads.ward')} showLabel>
             <WardPicker label={t('leads.ward')} provinceCode={province} placeholder={t('leads.allWards')} emptyLabel={t('leads.allWards')} value={ward} onChange={(code) => url.set({ ward: code, page: null })} />
           </FilterField>
-          {tab.key !== 'unassigned' && tab.key !== 'mine' && (
+          {assigneeFilter && (
             <FilterField label={t('leads.assignee')} showLabel>
               <Select value={assignee} onChange={(event) => url.set({ assignee: event.target.value, page: null })}>
                 <option value="">{t('leads.allAssignees')}</option>
-                {manages && <option value="NONE">{t('leads.unassigned')}</option>}
                 {manages && <option value="DEPARTED">{t('departed.filter')}</option>}
                 {facets.data?.agents.map((agent) => (
                   <option key={agent.code} value={agent.code}>
@@ -537,6 +633,7 @@ export function LeadsPage() {
             <Input type="date" title={t('leads.to')} value={to} min={from || '1900-01-01'} max={today} onChange={(event) => setDates({ from, to: event.target.value }, 'to')} />
           </FilterField>
         </MoreFilters>
+        {!pool && (
         <span className="flex items-center gap-1 sm:ml-auto">
           <Segmented
             label={t('leads.view')}
@@ -564,6 +661,7 @@ export function LeadsPage() {
             ]}
           />
         </span>
+        )}
         </div>
         <FilterTags items={tags} onClearAll={clearFilters} />
       </FilterBand>
@@ -606,23 +704,28 @@ export function LeadsPage() {
               // keeps the file's own order
               columns={[
                 { key: 'customer', title: t('leads.file.customer'), width: 190, fixed: wide ? 'left' : undefined, render: (_value, lead) => <CustomerCell lead={lead} /> },
-                {
-                  key: 'agent',
-                  title: t('leads.file.agent'),
-                  width: agentColumnWidth,
-                  className: 'whitespace-nowrap',
-                  // Decided 16/12/2026 (owner, table layout B): a lead nobody holds fills its cell in amber
-                  ...statusCell<LeadRow>(
-                    (lead) => (lead.assignedAgentCode ? null : { tone: 'amber', label: t('leads.unassigned'), icon: UserX }),
-                    (lead) => lead.agentName ?? lead.assignedAgentCode,
-                  ),
-                },
+                // Decided 17/12/2026 (owner): in "Lead chưa phân công" the agent column gives way to why nobody works the lead
+                pool
+                  ? { key: 'pool', title: t('leads.poolReason'), width: poolColumnWidth, ...statusCell<LeadRow>((lead) => poolStatus(lead, tab.key)) }
+                  : {
+                      key: 'agent',
+                      title: t('leads.file.agent'),
+                      width: agentColumnWidth,
+                      className: 'whitespace-nowrap',
+                      // Decided 16/12/2026 (owner, table layout B): a lead nobody holds fills its cell in amber
+                      ...statusCell<LeadRow>(
+                        (lead) => (lead.assignedAgentCode ? null : { tone: 'amber', label: t('leads.unassigned'), icon: UserX }),
+                        (lead) => lead.agentName ?? lead.assignedAgentCode,
+                      ),
+                    },
                 // Decided 15/12/2026 (owner): each column fits its content (a date, a number, the "not set" tag); a longer title takes two lines
                 { key: 'updated', title: t('leads.file.updated'), width: 112, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
                 { key: 'phone', title: t('leads.file.phone'), width: 160, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
                 // Decided 13/12/2026 (owner): the agent's progress right after the phone
-                // Decided 16/12/2026 (owner): the agent's progress note is called "Tư vấn" on every screen
+                // Decided 17/12/2026 (owner): the agent's progress note keeps its name "Tư vấn" (16/12/2026), and
+                // "Tiến độ" next to it is the latest entry of the lead's notes, as on its page
                 { key: 'progress', title: t('leads.file.progress'), width: 260, render: (_value, lead) => <TextCell value={lead.progressNote} /> },
+                { key: 'latestNote', title: t('leads.latestNote'), width: 280, render: (_value, lead) => <LatestNoteCell note={lead.latestNote} /> },
                 { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 160, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
                 { key: 'region', title: t('leads.file.region'), width: 160, render: (_value, lead) => <TextCell value={lead.province} /> },
                 {

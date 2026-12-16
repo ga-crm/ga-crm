@@ -17,7 +17,8 @@ describe('sidebar groups (decided 25/11/2026: one group per kind of work)', () =
     expect(sidebar(head)).toEqual([
       [null, ['/', '/leads/report', '/reports', '/assignment-requests']],
       ['nav.groupWork', ['/tasks', '/calendar']],
-      ['nav.groupSales', ['/leads', '/clients', '/campaigns', '/products']],
+      // Decided 17/12/2026 (owner): "Lead chưa phân công" right under "Lead hoạt động", for who gives leads out
+      ['nav.groupSales', ['/leads', '/leads/pool', '/clients', '/campaigns', '/products']],
       ['nav.groupComms', ['/chat', '/notifications']],
       ['nav.groupTeam', ['/agents', '/users', '/users/activity', '/permissions']],
       ['nav.groupData', ['/leads/import', '/clients/import-all', '/clients/import', '/products/import', '/agents/import', '/activities/import', '/imports']],

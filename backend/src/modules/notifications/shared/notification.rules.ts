@@ -43,6 +43,51 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
+/**
+ * Decided 16/12/2026 (owner): each notice belongs to a group, named after the menu group whose hue
+ * it shows, and the list filters by group. `review` is what waits for a decision.
+ */
+export const NOTICE_GROUPS = [
+  'sales',
+  'work',
+  'team',
+  'review',
+  'comms',
+] as const;
+export type NoticeGroup = (typeof NOTICE_GROUPS)[number];
+const GROUP_OF: Record<NotificationType, NoticeGroup> = {
+  LEAD_ASSIGNED: 'sales',
+  LEAD_SUPPORT: 'sales',
+  LEAD_COMMENT: 'sales',
+  CLIENT_ASSIGNED: 'sales',
+  CLIENT_COMMENT: 'sales',
+  MENTION: 'sales',
+  LEAD_DEADLINE_SOON: 'sales',
+  CLIENT_SIGNALS: 'sales',
+  FORM_REREGISTERED: 'sales',
+  AI_AUTOMATION: 'sales',
+  TASK_DUE: 'work',
+  TASKS_OVERDUE: 'work',
+  APPOINTMENT_SOON: 'work',
+  TEAM_OVERDUE: 'team',
+  TEAM_CONTACT: 'team',
+  TEAM_LEAD: 'team',
+  TEAM_CLIENT: 'team',
+  TEAM_COMMENT: 'team',
+  DEPARTED_WORK: 'team',
+  INVITE_ACCEPTED: 'team',
+  ASSIGN_REQUESTED: 'review',
+  ASSIGN_DECIDED: 'review',
+  IMPORT_REVIEW: 'review',
+  PRODUCT_CODES_PENDING: 'review',
+  CHAT_UNREAD: 'comms',
+  CHAT_MENTION: 'comms',
+};
+export const groupOf = (type: string): NoticeGroup =>
+  GROUP_OF[type as NotificationType] ?? 'sales';
+export const typesOf = (group: NoticeGroup): NotificationType[] =>
+  NOTIFICATION_TYPES.filter((type) => GROUP_OF[type] === group);
+
 /** NTF-1: only the in-app channel exists so far; push and email digest come later. */
 export const NOTIFICATION_CHANNELS = ['inApp'] as const;
 
@@ -61,6 +106,17 @@ export const wantsInApp = (
   prefs: NotificationPrefs | undefined,
   type: NotificationType,
 ): boolean => ALWAYS_ON.includes(type) || prefs?.[type]?.inApp !== false;
+
+/**
+ * What a notice carries: counts and ids (NTF-4). Decided 16/12/2026 (owner): `ids` holds the leads
+ * or clients a team notice is about, newest first, so opening it lists them.
+ */
+export type NoticeData = Record<string, string | number | string[]>;
+/** Decided 16/12/2026: the most leads or clients one notice keeps. */
+export const NOTICE_RECORDS_MAX = 100;
+/** Decided 16/12/2026: what the `ids` of a notice are, by its type. */
+export const recordTable = (type: string): 'leads' | 'clients' =>
+  type === 'TEAM_CLIENT' ? 'clients' : 'leads';
 
 /** Section 18.7: notifications are kept 180 days, then the nightly clean-up deletes them. */
 export const RETENTION_DAYS = 180;

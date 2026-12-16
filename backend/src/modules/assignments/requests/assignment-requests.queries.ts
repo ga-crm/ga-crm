@@ -197,3 +197,39 @@ export async function retargetPendingToAgent(
   );
   return moved.length;
 }
+
+/**
+ * Decided 16/12/2026 (owner): a lead deleted, erased or merged into another can no longer be given
+ * to anyone, so the pending requests that name it let it go. A request about other leads too keeps
+ * asking for those; a request left with none is cancelled, by whoever removed the lead. Requests
+ * about clients name client ids and are left alone.
+ */
+export async function dropRemovedLeads(
+  db: EntityManager,
+  tenantId: string,
+  leadIds: readonly string[],
+  by: string,
+  at: Date,
+): Promise<{ dropped: number; cancelled: number }> {
+  if (leadIds.length === 0) return { dropped: 0, cancelled: 0 };
+  const rows = await rowsOf<{ status: AssignmentStatus }>(
+    db,
+    `WITH hit AS (
+       SELECT id, array(SELECT r FROM unnest(record_ids) r WHERE r <> ALL ($2::uuid[])) AS rest
+         FROM assignment_requests
+        WHERE tenant_id = $1 AND status = 'PENDING' AND kind <> 'CLIENT' AND record_ids && $2::uuid[]
+        FOR UPDATE
+     )
+     UPDATE assignment_requests AS a SET
+       record_ids = CASE WHEN cardinality(hit.rest) = 0 THEN a.record_ids ELSE hit.rest END,
+       status     = CASE WHEN cardinality(hit.rest) = 0 THEN 'CANCELLED' ELSE a.status END,
+       decided_by = CASE WHEN cardinality(hit.rest) = 0 THEN $3::uuid ELSE a.decided_by END,
+       decided_at = CASE WHEN cardinality(hit.rest) = 0 THEN $4::timestamptz ELSE a.decided_at END
+      FROM hit
+     WHERE a.tenant_id = $1 AND a.id = hit.id
+     RETURNING a.status`,
+    [tenantId, [...leadIds], by, at],
+  );
+  const cancelled = rows.filter((row) => row.status === 'CANCELLED').length;
+  return { dropped: rows.length - cancelled, cancelled };
+}

@@ -11,7 +11,10 @@ import { RealtimeEvent, RealtimeService } from '../../realtime/realtime.api.js';
 import { TenantSettingsService } from '../../tenants/tenants.api.js';
 import { NotificationUsersService } from '../shared/notification-users.service.js';
 import { wantsInApp } from '../shared/notification.rules.js';
-import type { NotificationType } from '../shared/notification.rules.js';
+import type {
+  NoticeData,
+  NotificationType,
+} from '../shared/notification.rules.js';
 import {
   NOTIFICATION_REQUESTED,
   outboxNoticeKey,
@@ -20,8 +23,8 @@ import { addToUnread, claimKeys, insertNotifications } from './delivery.queries.
 
 export interface NotificationInput {
   type: NotificationType;
-  /** Counts and ids only (NTF-4). */
-  data?: Record<string, string | number>;
+  /** Counts and ids only (NTF-4); `ids` lists the records a team notice is about. */
+  data?: NoticeData;
   link: string;
   /** `data.count` is added to the person's unread notice with the same other data, if any. */
   adds?: boolean;

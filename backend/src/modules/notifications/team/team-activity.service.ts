@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { Role } from '../../../common/rbac.js';
-import type { Actor } from '../../../common/rbac.js';
+import { isId } from '../../../common/pagination.js';
+import type { Actor, Scope } from '../../../common/rbac.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { NotificationsService } from '../delivery/notifications.service.js';
 import { NotificationUsersService } from '../shared/notification-users.service.js';
@@ -9,17 +10,48 @@ import { commentNotice, teamNotice } from './team-activity.rules.js';
 import type { TeamActivity } from './team-activity.rules.js';
 
 /**
- * Decided 09/12/2026 (owner): who hears of an activity in the GA. The agent's direct manager on the
- * agent tree (an FC's team leader, a team leader's head of department), and the GA director and
- * Admin, who hear of everyone's. Worked out on the server (SCOPE-2).
+ * Decided 16/12/2026 (owner): names the leads or clients team notices list, leaving out those gone.
+ * The leads and clients modules depend on this one, so they register at start-up instead of being
+ * imported (docs/kien-truc-backend.md, section 6.2).
+ */
+export type NoticeRecordNamer = (
+  db: EntityManager,
+  scope: Scope,
+  ids: string[],
+) => Promise<{ id: string; name: string }[]>;
+
+/**
+ * Who hears of an activity in the GA, worked out on the server (SCOPE-2): every manager above the
+ * agent on the agent tree (decided 16/12/2026, owner, in place of only the direct manager decided
+ * 09/12/2026), and the GA director and Admin, who hear of everyone's.
  */
 @Injectable()
 export class TeamActivityService {
+  private readonly namers = new Map<'leads' | 'clients', NoticeRecordNamer>();
+
   constructor(
     private readonly agents: AgentsService,
     private readonly notifications: NotificationsService,
     private readonly users: NotificationUsersService,
   ) {}
+
+  onRecordNames(kind: 'leads' | 'clients', namer: NoticeRecordNamer): void {
+    this.namers.set(kind, namer);
+  }
+
+  /** The names of these leads or clients, keyed `record:<id>`; those gone are left out. */
+  async recordNames(
+    kind: 'leads' | 'clients',
+    scope: Scope,
+    ids: string[],
+    db: EntityManager,
+  ): Promise<Map<string, string>> {
+    const namer = this.namers.get(kind);
+    const wanted = [...new Set(ids.filter(isId))];
+    if (!namer || wanted.length === 0) return new Map();
+    const rows = await namer(db, scope, wanted);
+    return new Map(rows.map((row) => [`record:${row.id}`, row.name]));
+  }
 
   /**
    * Asks for the notice in the caller's transaction, so a change that rolls back tells nobody. Each
@@ -29,6 +61,7 @@ export class TeamActivityService {
   async tell(
     actor: Actor,
     activity: TeamActivity,
+    recordId: string,
     db: EntityManager,
   ): Promise<void> {
     if (!actor.tenantId) return;
@@ -36,14 +69,14 @@ export class TeamActivityService {
     await this.notifications.notifyLater(
       scope,
       await this.audience(actor, db),
-      teamNotice(activity, actor.id, new Date()),
+      teamNotice(activity, actor.id, recordId, new Date()),
       db,
     );
   }
 
   /**
    * Decided 15/12/2026 (owner): an agent's comment on a lead or a client reaches the GA director,
-   * Admin and the agent's direct manager, one notice per comment that opens it, and nobody can turn
+   * Admin and the managers above the agent (all of them since 16/12/2026), one notice per comment that opens it, and nobody can turn
    * it off (`ALWAYS_ON`). `except` are the people the comment already reached (its assignee or
    * owners, those mentioned), who hear it once. A comment by the director or Admin, who watch the
    * agents, tells nobody more.
@@ -71,17 +104,13 @@ export class TeamActivityService {
     );
   }
 
-  /** The agent's direct manager, the GA director and Admin, each once, never the actor. */
+  /** Every manager above the agent, the GA director and Admin, each once, never the actor. */
   private async audience(actor: Actor, db: EntityManager): Promise<string[]> {
     const scope = { tenantId: actor.tenantId! };
-    const manager = actor.agentCode
-      ? await this.agents.directManager(scope, actor.agentCode, db)
-      : null;
-    const managers = await this.notifications.usersByAgent(
-      scope,
-      manager ? [manager] : [],
-      db,
-    );
+    const above = actor.agentCode
+      ? await this.agents.managersAbove(scope, actor.agentCode, db)
+      : [];
+    const managers = await this.notifications.usersByAgent(scope, above, db);
     const running = await this.users
       .get()
       .withRoles(db, scope.tenantId, actor.id, [Role.GAD, Role.Admin]);

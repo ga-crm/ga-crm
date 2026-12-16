@@ -1,3 +1,4 @@
+import type { Actor } from '../../../common/rbac.js';
 import type {
   Lead,
   LeadHistory,
@@ -107,6 +108,26 @@ export function stageAfter(
     : drivesStage
       ? stageFor(lead.careStatus, lead.interest, lead.stage)
       : lead.stage;
+}
+
+/** The changes that show someone is caring for a lead (decided 17/12/2026). */
+const CARE_FIELDS = new Set(['careStatus', 'interest', 'stage', 'nextAction']);
+
+/**
+ * Decided 17/12/2026 (owner): the assignee updating the care result, interest, stage or next
+ * appointment is caring for the lead, so the daily round counts its days from then (`caredAt`).
+ * Someone else's edit, and a contact logged as an activity, do not count here.
+ */
+export function caresFor(
+  actor: Pick<Actor, 'agentCode'>,
+  lead: Pick<Lead, 'assignedAgentCode'>,
+  rows: Partial<LeadHistory>[],
+): boolean {
+  return (
+    !!actor.agentCode &&
+    actor.agentCode === lead.assignedAgentCode &&
+    rows.some((row) => CARE_FIELDS.has(row.field ?? ''))
+  );
 }
 
 /** Decided 27/11/2026: a lead marked "Chốt xịt" or "Không quan tâm" goes back to the pool. */
