@@ -4,11 +4,14 @@ import { afterCommit } from '../../../core/persistence/after-commit.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { RealtimeEvent, RealtimeService } from '../../realtime/realtime.api.js';
 import { notificationScope } from '../shared/notification.access.js';
+import { recordTable } from '../shared/notification.rules.js';
+import { TeamActivityService } from '../team/team-activity.service.js';
 import type { ListNotificationsQueryDto, MarkReadDto } from './inbox.dto.js';
 import {
   markRead,
   notificationPage,
   subjectNames,
+  unreadByGroup,
   unreadCount,
 } from './inbox.queries.js';
 import { toInboxItem } from './notification.view.js';
@@ -19,6 +22,7 @@ export class NotificationInboxService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly realtime: RealtimeService,
+    private readonly team: TeamActivityService,
   ) {}
 
   /** Section 17.12 GET /notifications: one's own, newest first, with the names they mention. */
@@ -33,12 +37,23 @@ export class NotificationInboxService {
       );
       const unread = await unreadCount(db, scope.tenantId, actor.id);
       const names = await subjectNames(db, scope.tenantId, items);
+      // Decided 16/12/2026 (owner): the leads or clients team notices list
+      for (const table of ['leads', 'clients'] as const) {
+        const ids = items.flatMap((item) =>
+          Array.isArray(item.data.ids) && recordTable(item.type) === table
+            ? item.data.ids
+            : [],
+        );
+        const found = await this.team.recordNames(table, scope, ids, db);
+        for (const [key, name] of found) names.set(key, name);
+      }
       return {
         items: items.map((item) => toInboxItem(item, names)),
         page: query.page,
         pageSize: query.pageSize,
         total,
         unread,
+        unreadByGroup: await unreadByGroup(db, scope.tenantId, actor.id),
       };
     });
   }

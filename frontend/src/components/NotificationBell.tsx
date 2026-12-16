@@ -3,11 +3,13 @@ import { Bell } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { t } from '../i18n'
-import { notificationAge, notificationText } from '../lib/notificationLabels'
 import { queries } from '../lib/queries'
+import type { NoticeGroup } from '../lib/types'
 import { useNotificationActions } from '../lib/useNotificationOpen'
 import { HEADER_COUNT } from '../lib/workKinds'
 import type { WorkSignals } from '../lib/workSignals'
+import { NoticeQuickView } from './NoticeQuickView'
+import { NoticeGroupFilter, NotificationList } from './NotificationList'
 import { SidePanel } from './SidePanel'
 import { WorkHoverCard } from './WorkCard'
 import { Button, Spinner } from './ui'
@@ -20,15 +22,21 @@ export function NotificationBell({ signals }: { /** Decided 16/12/2026 (owner): 
   const [open, setOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const unread = useQuery(queries.notificationsUnread())
-  const latest = useQuery({ ...queries.notifications({ pageSize: LATEST }), enabled: open })
+  // Decided 16/12/2026 (owner): the panel filters by group; it starts on all of them each time
+  const [group, setGroup] = useState<NoticeGroup | ''>('')
+  const latest = useQuery({ ...queries.notifications({ pageSize: LATEST, group: group || undefined }), enabled: open })
   const actions = useNotificationActions()
   const count = unread.data?.unread ?? 0
 
   return (
+    <>
     <SidePanel
       open={open}
       onOpenChange={(next) => {
-        if (next) setNow(Date.now())
+        if (next) {
+          setNow(Date.now())
+          setGroup('')
+        }
         setOpen(next)
       }}
       title={t('notification.title')}
@@ -66,30 +74,25 @@ export function NotificationBell({ signals }: { /** Decided 16/12/2026 (owner): 
         </Link>
       }
     >
+      <div className="px-4 pt-3">
+        <NoticeGroupFilter value={group} onChange={setGroup} unread={latest.data?.unreadByGroup} />
+      </div>
       {latest.isPending && <Spinner />}
-      {latest.data && latest.data.items.length === 0 && <p className="px-5 py-8 text-center text-caption text-ink-meta">{t('notification.empty')}</p>}
+      {latest.data && latest.data.items.length === 0 && <p className="px-5 py-8 text-center text-caption text-ink-meta">{group ? t('notification.emptyGroup') : t('notification.empty')}</p>}
       {/* Rows inset from the edge, each its own rounded hover target, like the macOS Notification Centre */}
-      <ul className="flex flex-col gap-0.5 p-2">
-        {latest.data?.items.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                actions.open(item)
-              }}
-              className={`relative flex w-full cursor-pointer items-start gap-3 rounded-md px-3 py-3 text-left hover:bg-band ${item.read ? '' : 'bg-chrome'}`}
-            >
-              <span aria-hidden className={`mt-1.5 size-2 flex-none rounded-sm ${item.read ? 'bg-transparent' : 'bg-primary'}`} />
-              <span className="min-w-0 flex-1">
-                <span className={`block text-caption ${item.read ? 'text-ink-meta' : 'font-medium text-ink'}`}>{notificationText(item)}</span>
-                <span className="block text-caption text-ink-meta">{notificationAge(item.createdAt, now)}</span>
-              </span>
-              {!item.read && <span className="sr-only">{t('notification.unreadLabel')}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {latest.data && (
+        <NotificationList
+          dense
+          items={latest.data.items}
+          now={now}
+          onOpen={(item) => {
+            setOpen(false)
+            actions.open(item)
+          }}
+        />
+      )}
     </SidePanel>
+    <NoticeQuickView item={actions.viewing} onClose={actions.closeView} />
+    </>
   )
 }

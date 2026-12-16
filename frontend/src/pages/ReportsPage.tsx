@@ -97,7 +97,12 @@ function columnsOf({ name, data, from, to, groupBy }: Context): Column[] {
   // The lead list takes days up to today only (CLAUDE.md rule 11), so a period ending later is cut there
   const past = untilToday({ from, to }, vietnamToday())
   const leads = (row: ReportRow, extra: Record<string, string> = {}, dated = true) =>
-    row.kind === 'group' || row.kind === 'item' ? null : href('/leads', { assignee: row.agentCode ?? 'NONE', ...(dated ? past : {}), ...extra })
+    row.kind === 'group' || row.kind === 'item'
+      ? null
+      : // Decided 17/12/2026 (owner): the leads of nobody live in "Lead chưa phân công"
+        row.agentCode
+        ? href('/leads', { assignee: row.agentCode, ...(dated ? past : {}), ...extra })
+        : href('/leads/pool', { ...(dated ? past : {}), ...extra })
   if (name === 'conversion') {
     const interests = (data?.interests ?? []).map<Column>((interest) => ({
       key: `interest:${interest.code}`,

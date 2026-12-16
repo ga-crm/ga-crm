@@ -773,6 +773,10 @@ export function ClearFilters({ active, onClear }: { active: boolean; onClear: ()
 export interface TabItem {
   value: string
   label: ReactNode
+  /** Decided 17/12/2026 (owner): an icon before the label, in the tab's own colour. */
+  icon?: LucideIcon
+  /** Decided 17/12/2026 (owner): how many things the tab holds, shown only when there are some. */
+  count?: number
 }
 
 /**
@@ -835,11 +839,18 @@ export function TabBar({
             value={item.value}
             className={cn(
               // One look for every tab bar
-              'h-auto flex-none cursor-pointer rounded-none rounded-t-md border-0 px-3 pt-2 pb-2.5 text-caption font-normal whitespace-nowrap text-ink-nav transition-colors duration-200 ease-out hover:text-primary group-data-[variant=line]/tabs-list:hover:bg-chrome data-[state=active]:font-medium group-data-[variant=line]/tabs-list:data-[state=active]:bg-band-blue data-[state=active]:text-primary motion-reduce:transition-none',
+              'group/tab h-auto flex-none cursor-pointer rounded-none rounded-t-md border-0 px-3 pt-2 pb-2.5 text-caption font-normal whitespace-nowrap text-ink-nav transition-colors duration-200 ease-out hover:text-primary group-data-[variant=line]/tabs-list:hover:bg-chrome data-[state=active]:font-medium group-data-[variant=line]/tabs-list:data-[state=active]:bg-band-blue data-[state=active]:text-primary motion-reduce:transition-none',
               'after:bg-primary after:duration-200 after:ease-out group-data-[orientation=horizontal]/tabs:after:bottom-0 motion-reduce:after:transition-none',
             )}
           >
+            {item.icon && <item.icon aria-hidden size={16} />}
             {item.label}
+            {/* A count as a small tile, not "(0)": nothing when the tab holds nothing */}
+            {!!item.count && (
+              <span className="min-w-5 rounded-sm bg-band px-1 text-center text-[11px] leading-[18px] font-medium tabular-nums text-ink-body group-data-[state=active]/tab:bg-primary group-data-[state=active]/tab:text-on-primary">
+                {item.count}
+              </span>
+            )}
           </TabsTrigger>
         ))}
       </TabsList>
@@ -1320,12 +1331,15 @@ export function ChoiceChips({
   disabled,
   invalid,
   clearable,
+  className,
   ref,
 }: {
   id?: string
   label: string
   value: string
   options: ChoiceOption[]
+  /** Lays the chips out otherwise, such as an even grid (`grid grid-cols-3`). */
+  className?: string
   onChange: (value: string) => void
   onBlur?: () => void
   disabled?: boolean
@@ -1345,7 +1359,7 @@ export function ChoiceChips({
       aria-invalid={invalid || undefined}
       onBlur={onBlur}
       onValueChange={(next) => (next ? onChange(next) : clearable && onChange(''))}
-      className="choice-chips flex-wrap justify-start"
+      className={cn('choice-chips flex-wrap justify-start', className)}
     >
       {options.map(({ value: option, status }) => {
         // `ok` has no band of its own; picked it fills green

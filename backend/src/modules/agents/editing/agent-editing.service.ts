@@ -17,8 +17,10 @@ import {
   agentWithCode,
   insertAgent,
   lockedAgent,
+  reportRanks,
   updateAgent,
 } from './agent-editing.queries.js';
+import { DIRECTOR_RANK, outranks } from '../shared/agent-rank.rules.js';
 import { mayHeadTree, OPTIONAL_FIELDS } from './agent-editing.rules.js';
 
 /**
@@ -51,23 +53,28 @@ export class AgentEditingService {
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.AgentRemoved);
       if (await agentExists(db, scope.tenantId, dto.agentCode))
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.AgentExists);
+      const directorCode = await this.directorCode(scope, db);
+      // Decided 16/12/2026 (owner): the GA director is the SUM of the GA
+      if (dto.agentCode === directorCode && dto.rank !== DIRECTOR_RANK)
+        throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.DirectorRankSum,
+        );
       // Decided 09/12/2026 (owner): nobody but the GA director heads the tree
       if (
         !dto.managerCode &&
-        !(await this.mayHeadTree(scope, dto.agentCode, db))
+        !mayHeadTree(
+          dto.agentCode,
+          directorCode,
+          !(await anyAgentOnTree(db, scope.tenantId)),
+        )
       )
         throw new ApiException(
           HttpStatus.BAD_REQUEST,
           ErrorCode.ManagerRequired,
         );
-      if (
-        dto.managerCode &&
-        !(await agentWithCode(db, scope.tenantId, dto.managerCode))
-      )
-        throw new ApiException(
-          HttpStatus.BAD_REQUEST,
-          ErrorCode.ManagerNotFound,
-        );
+      if (dto.managerCode)
+        await this.assertManages(scope, dto.managerCode, dto.rank, db);
       await insertAgent(db, {
         tenantId: scope.tenantId,
         agentCode: dto.agentCode,
@@ -111,6 +118,8 @@ export class AgentEditingService {
           dto.startDate ?? agent.startDate,
           dto.endDate === undefined ? agent.endDate : dto.endDate || null,
         );
+      if (dto.rank && dto.rank !== agent.rank)
+        await this.assertRankFits(scope, agent, dto.rank, db);
       const patch: Partial<Agent> = {};
       for (const field of ['name', 'rank', 'status', 'startDate'] as const) {
         const value = dto[field];
@@ -152,9 +161,7 @@ export class AgentEditingService {
     return this.tenantDb.run(scope, async (db) => {
       const agent = await this.requireAgent(scope, code, db);
       // Decided 09/12/2026 (owner): the GA director heads the tree and everyone else has a manager
-      const directorCode = await this.accounts
-        .get()
-        .directorCode(db, scope.tenantId);
+      const directorCode = await this.directorCode(scope, db);
       if (code === directorCode && managerCode)
         throw new ApiException(
           HttpStatus.CONFLICT,
@@ -176,6 +183,12 @@ export class AgentEditingService {
           );
         if (manager.ancestors.includes(code))
           throw new ApiException(HttpStatus.CONFLICT, ErrorCode.ManagerCycle);
+        // Decided 16/12/2026 (owner): the new manager ranks above the agent
+        if (!outranks(manager.rank, agent.rank))
+          throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            ErrorCode.ManagerRankTooLow,
+          );
       }
       await updateAgent(db, agent.id, { managerCode, managerFixed: true });
       await this.agentTree.rebuildTree(scope, db);
@@ -197,20 +210,55 @@ export class AgentEditingService {
     });
   }
 
-  /** Whether this new agent may sit at the top of the tree, without a manager. */
-  private async mayHeadTree(
+  private directorCode(scope: Scope, db: EntityManager) {
+    return this.accounts.get().directorCode(db, scope.tenantId);
+  }
+
+  /** The manager an agent of this rank is put under: on the tree and above them (16/12/2026). */
+  private async assertManages(
     scope: Scope,
-    code: string,
+    managerCode: string,
+    rank: Agent['rank'],
     db: EntityManager,
-  ): Promise<boolean> {
-    const directorCode = await this.accounts
-      .get()
-      .directorCode(db, scope.tenantId);
-    return mayHeadTree(
-      code,
-      directorCode,
-      !(await anyAgentOnTree(db, scope.tenantId)),
-    );
+  ): Promise<Agent> {
+    const manager = await agentWithCode(db, scope.tenantId, managerCode);
+    if (!manager)
+      throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.ManagerNotFound);
+    if (!outranks(manager.rank, rank))
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.ManagerRankTooLow,
+      );
+    return manager;
+  }
+
+  /**
+   * Decided 16/12/2026 (owner): a new rank keeps the tree in order: the director stays SUM, the
+   * agent stays below their manager and above everyone they manage.
+   */
+  private async assertRankFits(
+    scope: Scope,
+    agent: Agent,
+    rank: Agent['rank'],
+    db: EntityManager,
+  ): Promise<void> {
+    if (
+      agent.agentCode === (await this.directorCode(scope, db)) &&
+      rank !== DIRECTOR_RANK
+    )
+      throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.DirectorRankSum);
+    // A manager not on the tree (not loaded yet, AGT-3) has no rank to compare with
+    const manager = agent.managerCode
+      ? await agentWithCode(db, scope.tenantId, agent.managerCode)
+      : null;
+    if (manager && !outranks(manager.rank, rank))
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.ManagerRankTooLow,
+      );
+    const reports = await reportRanks(db, scope.tenantId, agent.agentCode);
+    if (reports.some((report) => !outranks(rank, report)))
+      throw new ApiException(HttpStatus.CONFLICT, ErrorCode.RankBelowReports);
   }
 
   private async requireAgent(

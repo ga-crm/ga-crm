@@ -58,6 +58,14 @@ grep -qE '^QUEUE_REDIS_URL=.+' .env ||
 env_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
 API_PORT="$(env_value API_PORT)"
 API_PORT="${API_PORT:-4200}"
+METRICS_PORT="$(env_value METRICS_PORT)"
+METRICS_PORT="${METRICS_PORT:-8428}"
+# Decided 17/12/2026: the processes push to the monitoring of the Platform Admin. A .env from before
+# has no METRICS_URL and gets it once; METRICS_URL= (empty) written by hand keeps it off.
+if ! grep -qE '^METRICS_URL=' .env; then
+  printf '\n# Monitoring (Quản trị nền tảng > Giám sát hệ thống), added by remote-deploy.sh\nMETRICS_URL=http://127.0.0.1:%s\n' "$METRICS_PORT" >>.env
+  log "Added METRICS_URL to .env"
+fi
 REALTIME_PORT="$(env_value REALTIME_PORT)"
 REALTIME_PORT="${REALTIME_PORT:-4201}"
 
@@ -91,6 +99,12 @@ log "Installing API packages"
 
 log "Starting PostgreSQL, Valkey (cache and queue) and MinIO"
 docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/.env" up -d --wait postgres valkey valkey-queue minio
+
+# Decided 17/12/2026: monitoring never stops a deploy; the page says when it does not answer
+log "Starting monitoring (VictoriaMetrics, node, PostgreSQL and Valkey exporters)"
+docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/.env" --profile monitoring \
+  up -d victoriametrics node-exporter postgres-exporter valkey-exporter ||
+  log "WARNING: monitoring did not start; the app is deployed without it"
 
 # Before the switch: a failed migration leaves the running release untouched.
 # Migrations only add; a rollback below does not undo them.

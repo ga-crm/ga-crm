@@ -80,6 +80,19 @@ export function hasAgentOfRank(
     .getExists();
 }
 
+/** Decided 16/12/2026: the ranks of the agents this agent manages directly, on the tree. */
+export async function reportRanks(
+  db: EntityManager,
+  tenantId: string,
+  managerCode: string,
+): Promise<AgentRank[]> {
+  const reports = await db.getRepository(Agent).find({
+    select: { rank: true },
+    where: { tenantId, managerCode, removedAt: IsNull() },
+  });
+  return reports.map((agent) => agent.rank);
+}
+
 /** Whether any agent of the GA is on the tree (removed ones are not). */
 export function anyAgentOnTree(
   db: EntityManager,

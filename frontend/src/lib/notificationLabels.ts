@@ -36,6 +36,20 @@ export const NOTIFICATION_TYPES = [
 
 const time = (at: string | number) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))
 
+/**
+ * Decided 16/12/2026 (owner): the second line of a team notice, naming the leads or clients it is
+ * about: "chị Lan, anh Hùng và 3 lead khác". Null for a notice that names none.
+ */
+export function notificationDetail(item: NotificationItem): string | null {
+  if (!item.records) return null
+  const clients = item.type === 'TEAM_CLIENT'
+  const { names, total } = item.records
+  if (total === 0) return t(clients ? 'notification.clientsGone' : 'notification.leadsGone')
+  const more = total - names.length
+  const listed = names.join(t('notification.and'))
+  return more > 0 ? t(clients ? 'notification.moreClients' : 'notification.moreLeads', { names: listed, count: more }) : listed
+}
+
 /** The sentence a notification shows. Names come from the API at read time (NTF-4). */
 export function notificationText(item: NotificationItem): string {
   const count = Number(item.data.count ?? 0)

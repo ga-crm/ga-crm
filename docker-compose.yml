@@ -83,7 +83,81 @@ services:
       timeout: 3s
       retries: 30
 
+  # Monitoring (decided 17/12/2026, deploy/README.md "Giám sát"): the numbers the Platform Admin
+  # reads on Quản trị nền tảng > Giám sát hệ thống. Off unless the `monitoring` profile is named;
+  # the VPS deploy names it. VictoriaMetrics keeps 30 days; the API, realtime and workers push their
+  # own numbers to it (METRICS_URL), and it scrapes the machine, PostgreSQL and both Valkeys.
+  victoriametrics:
+    profiles: [monitoring]
+    image: victoriametrics/victoria-metrics:v1.158.0
+    container_name: ga-crm-victoriametrics
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=30d
+      - -promscrape.config=/etc/victoriametrics/scrape.yml
+      - -selfScrapeInterval=30s
+      - -memory.allowedBytes=192MiB
+    mem_limit: 384m
+    ports:
+      # Local machine only: the API reads it and the processes push to it
+      - '127.0.0.1:${METRICS_PORT:-8428}:8428'
+    volumes:
+      - victoriametrics_data:/storage
+      - ./infra/monitoring:/etc/victoriametrics:ro
+    networks: [default, metrics]
+
+  # The machine's CPU, memory, disk and network. It needs the host's network to count the host's
+  # traffic, so it listens on the gateway of the `metrics` network below, which only this machine
+  # and the containers on that network reach.
+  node-exporter:
+    profiles: [monitoring]
+    image: prom/node-exporter:v1.13.1
+    container_name: ga-crm-node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=172.31.250.1:9101
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/containerd/.+)($$|/)
+    mem_limit: 64m
+    volumes:
+      # Read-only. No `rslave`: Docker Desktop refuses it, and the disks of this stack are mounted at boot
+      - /:/host:ro
+    # Starts after the `metrics` network exists, so its gateway address does
+    depends_on: [victoriametrics]
+
+  postgres-exporter:
+    profiles: [monitoring]
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: ga-crm-postgres-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${PG_DB:-ga_crm}?sslmode=disable
+      DATA_SOURCE_USER: ${PG_OWNER_USER}
+      DATA_SOURCE_PASS: ${PG_OWNER_PASSWORD}
+    mem_limit: 64m
+    depends_on: [postgres]
+
+  # One exporter for both Valkeys: VictoriaMetrics names the target (infra/monitoring/scrape.yml)
+  valkey-exporter:
+    profiles: [monitoring]
+    image: oliver006/redis_exporter:v1.100.0
+    container_name: ga-crm-valkey-exporter
+    restart: unless-stopped
+    mem_limit: 64m
+
+networks:
+  # Fixed so node-exporter, on the host's network, can listen on its gateway (172.31.250.1)
+  metrics:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/29
+          gateway: 172.31.250.1
+
 volumes:
   postgres_data:
   minio_data:
   valkey_queue_data:
+  victoriametrics_data:

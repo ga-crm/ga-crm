@@ -19,6 +19,7 @@ export function keptLeadValues(keep: Lead, gone: Lead, now: Date) {
         'age',
         'province',
         'extraInfo',
+        'description',
         'productInterest',
         'productSecondary',
       ] as const

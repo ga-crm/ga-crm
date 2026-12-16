@@ -15,10 +15,6 @@ import {
   NotificationsService,
 } from '../../notifications/notifications.api.js';
 import { activeUsers } from '../../users/users.api.js';
-import { vietnamDay } from '../shared/work.rules.js';
-
-/** The report opens over this many days, so it holds every lead still waiting for a first call. */
-const OVERDUE_REPORT_MS = 90 * 86_400_000;
 
 /** TASK-7 and NTF-2: the reminders about leads, as steps of the reminder round (RemindersJob). */
 @Injectable()
@@ -111,11 +107,9 @@ export class LeadRemindersService {
       await this.notifications.notify(scope, [person.id], {
         type: 'TEAM_OVERDUE',
         data: { count },
-        link:
-          actor.reach === 'DOWNLINE' &&
-          !actor.permissions.includes(Permission.LeadsManage)
-            ? `/reports?from=${vietnamDay(new Date(now.getTime() - OVERDUE_REPORT_MS))}&to=${vietnamDay(now)}`
-            : '/leads?tab=overdue',
+        // Decided 16/12/2026 (owner): the overdue leads themselves, which a line manager now opens
+        // (decided 15/12/2026) instead of a report of figures
+        link: '/leads?tab=overdue',
       });
     }
   }

@@ -10,7 +10,8 @@ export type Role = (typeof TENANT_ROLES)[number] | 'PLATFORM_ADMIN'
 export type UserStatus = 'INVITED' | 'ACTIVE' | 'DISABLED' | 'ARCHIVED'
 export type Grants = Record<(typeof CONFIGURABLE_ROLES)[number], string[]>
 
-export const AGENT_RANKS = ['SUM', 'BM', 'UM', 'SA', 'FC'] as const
+/** Decided 17/12/2026 (owner): AD is the Admin's own level, between the director (SUM) and BM. */
+export const AGENT_RANKS = ['SUM', 'AD', 'BM', 'UM', 'SA', 'FC'] as const
 export const AGENT_STATUSES = ['Đang hoạt động', 'Ngưng hoạt động'] as const
 export type AgentRank = (typeof AGENT_RANKS)[number]
 export type AgentStatus = (typeof AGENT_STATUSES)[number]
@@ -75,17 +76,26 @@ export const LEAD_WORK_STAGES: readonly LeadStage[] = ['CONTACTED', 'APPOINTMENT
 
 /** Decided 27/11/2026: why a lead went back to the GA's pool. */
 export type LeadReleaseReason = 'IDLE' | 'DROPPED' | 'NOT_INTERESTED'
+/** Decided 17/12/2026 (owner): the groups of "Lead chưa phân công"; ALL is every group, the leads of people who have left included. */
+export const LEAD_POOLS = ['ALL', 'NEW', 'DROPPED', 'IDLE', 'NOT_INTERESTED', 'REREGISTERED', 'DEPARTED'] as const
+export type LeadPool = (typeof LEAD_POOLS)[number]
 
 export interface LeadRow {
   id: string
   fullName: string
   phone: string
   releaseReason: LeadReleaseReason | null
+  /** Decided 17/12/2026: when the lead went back to the pool, and from whom. */
+  releasedAt: string | null
+  releasedFrom: string | null
+  releasedFromName: string | null
   source: string
   phoneSource: string | null
   /** Decided 03/12/2026: the lead file's "KHU VỰC KHÁCH HÀNG" (the province) and "TIẾN ĐỘ TƯ VẤN TVV". */
   province: string | null
   progressNote: string | null
+  /** Decided 17/12/2026 (owner): the latest note or contact; null when none, or the viewer does not read its notes. */
+  latestNote: { type: string; outcome: string | null; note: string; occurredAt: string } | null
   /** The lead file's "NGÀY CẬP NHẬT LEAD": when the lead last changed. */
   updatedAt: string
   leadDate: string
@@ -107,23 +117,6 @@ export interface LeadRow {
   overdue: boolean
   /** Decided 26/11/2026: the viewer sees this lead only because they support it; its phone is masked. */
   supporting: boolean
-}
-
-/** Decided 09/12/2026 (owner): one row of the lead overview by agent; `agentCode` null for unassigned leads. */
-export interface AgentLeadOverview {
-  agentCode: string | null
-  name: string | null
-  rank: string | null
-  working: boolean
-  total: number
-  stages: Record<LeadStage, number>
-  overdue: number
-  unseen: number
-  /** Decided 10/12/2026 (owner): see LeadAgentOverviewService. */
-  newThisMonth: number
-  potential: number
-  contacted: number
-  reported: number
 }
 
 /** Decided 13/12/2026 (owner): a row of the lead tracking sheet; see LeadTrackingService. */
@@ -163,6 +156,8 @@ export interface LeadCounts {
   newComment: number
   /** Decided 27/11/2026: leads back in the pool (director and Admin). */
   released: number
+  /** Decided 17/12/2026 (owner): each group of "Lead chưa phân công" (director and Admin). */
+  pool: Partial<Record<LeadPool, number>>
 }
 
 export interface LeadTask {
@@ -193,7 +188,9 @@ export interface LeadSupporter {
 
 export interface LeadDetail {
   // The API sends `assignedAt` here too: the page counts how long a lead has waited past its deadline
-  lead: Omit<LeadRow, 'agentName' | 'campaignName'> & {
+  lead: Omit<LeadRow, 'agentName' | 'campaignName' | 'latestNote'> & {
+    /** Decided 17/12/2026 (owner): the customer's description. */
+    description: string | null
     releasedAt: string | null
     releasedFrom: string | null
     email: string | null
@@ -1147,13 +1144,20 @@ export interface CalendarData {
 }
 
 /** Chapter 15: one in-app notification. `subject` is the lead, client, task or user it names. */
+/** Decided 16/12/2026 (owner): the groups of notices, named after the menu group whose hue they show. */
+export const NOTICE_GROUPS = ['sales', 'work', 'team', 'review', 'comms'] as const
+export type NoticeGroup = (typeof NOTICE_GROUPS)[number]
+
 export interface NotificationItem {
   id: string
   type: string
+  group: NoticeGroup
   data: Record<string, string | number>
   subject: string | null
   /** Decided 15/12/2026: who wrote the comment a TEAM_COMMENT is about */
   author?: string | null
+  /** Decided 16/12/2026 (owner): a team notice's leads or clients, the first few by name; the link lists them all */
+  records?: { names: string[]; total: number }
   link: string
   read: boolean
   createdAt: string
@@ -1161,6 +1165,8 @@ export interface NotificationItem {
 
 export interface NotificationPage extends Page<NotificationItem> {
   unread: number
+  /** Decided 16/12/2026 (owner): the unread notices of each group, for the filter. */
+  unreadByGroup: Record<NoticeGroup, number>
 }
 
 /** NTF-3 */
@@ -1428,7 +1434,8 @@ export interface AssignmentRequest {
   requestedBy: string | null
   decidedBy: string | null
   to: { code: string; name: string | null } | null
-  records: { id: string; name: string | null; from: { code: string; name: string | null } | null }[]
+  /** Decided 16/12/2026: `deleted`, a lead deleted, merged or erased since; it no longer opens. */
+  records: { id: string; name: string | null; from: { code: string; name: string | null } | null; deleted: boolean }[]
 }
 
 /** Section 17.13 GET /ai/agents */

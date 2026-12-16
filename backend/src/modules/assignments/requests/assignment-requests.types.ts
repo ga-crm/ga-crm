@@ -27,4 +27,6 @@ export interface NamedRecord {
   id: string;
   name: string;
   agentCode: string | null;
+  /** Decided 16/12/2026: a lead deleted, merged or erased; clients leave it out. */
+  deleted?: boolean;
 }

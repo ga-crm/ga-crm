@@ -136,6 +136,36 @@ Chạy lại khi `main` không có gì mới vẫn được: bước đồng b�
 - Sửa nginx sau khi certbot đã thêm HTTPS: sửa thẳng `/etc/nginx/sites-available/ga-crm` (chạy lại `setup-server.sh` không ghi đè file đã có chứng chỉ), rồi `sudo nginx -t && sudo systemctl reload nginx`.
 - Chứng chỉ tự gia hạn (`certbot.timer`); kiểm tra: `sudo certbot renew --dry-run`.
 
+## Giám sát
+
+Chủ dự án quyết định ngày 17/12/2026. Platform Admin xem tình trạng máy chủ ở **Quản trị nền tảng > Giám sát hệ thống**.
+
+Trang có ba phần:
+- **Tình trạng từng dịch vụ:** API, realtime, worker, worker nhập file, PostgreSQL, hai Valkey và máy chủ.
+- **Ô số:** CPU, RAM, ổ đĩa, tải máy, dung lượng cơ sở dữ liệu, số việc nền hỏng, thời gian máy chạy liên tục.
+- **Biểu đồ:** chọn xem 1 giờ, 24 giờ hoặc 7 ngày.
+
+Trang tự cập nhật mỗi 30 giây và không chứa dữ liệu của GA hay khách hàng nào.
+
+| Thành phần | Việc | RAM tối đa |
+|---|---|---|
+| `victoriametrics` (VictoriaMetrics, Apache-2.0) | Lưu số liệu 30 ngày; đọc số của các exporter mỗi 30 giây; nhận số API, realtime, worker đẩy lên mỗi 15 giây | 384 MB (thường khoảng 80 MB) |
+| `node-exporter` | CPU, RAM, ổ đĩa, mạng của máy | 64 MB |
+| `postgres-exporter` | Kết nối, dung lượng PostgreSQL | 64 MB |
+| `valkey-exporter` | Bộ nhớ của cả hai Valkey | 64 MB |
+
+Cách chạy:
+- **Docker:** cả bốn dịch vụ nằm trong `docker-compose.yml`, profile `monitoring`. `remote-deploy.sh` bật chúng ở mỗi lần deploy. Nếu bật không được, deploy vẫn tiếp tục và trang báo "không đọc được số liệu".
+- **Cấu hình đọc số:** cấu hình đọc số của các exporter nằm ở `infra/monitoring/scrape.yml`.
+- **Không có cổng nào mở ra internet:**
+  - VictoriaMetrics chỉ nghe `127.0.0.1:8428`.
+  - `node-exporter` dùng mạng của máy để đếm đúng lưu lượng, và chỉ nghe ở `172.31.250.1:9101`. Đó là cổng (gateway) của mạng Docker `metrics`, có dải địa chỉ cố định `172.31.250.0/29`.
+  - Các tiến trình của app **đẩy** số lên, không mở route `/metrics`.
+- **`METRICS_URL` trong `.env`:** các tiến trình đẩy số tới địa chỉ này, và API đọc số từ đây. Lần deploy đầu tiên tự thêm `METRICS_URL=http://127.0.0.1:8428` nếu `.env` chưa có. Muốn tắt: ghi `METRICS_URL=` (để trống) rồi khởi động lại API, realtime và hai worker.
+- **Máy dev:** chạy `docker compose --profile monitoring up -d`, rồi đặt `METRICS_URL=http://127.0.0.1:8428` trong `.env`. Trên Docker Desktop, ổ đĩa hiện là ổ của máy ảo Docker.
+- **Khi VPS sập** thì trang này cũng không mở được. Nên có thêm một dịch vụ kiểm tra từ bên ngoài (ví dụ một dịch vụ ping miễn phí), gọi `https://<tên miền>/api/v1/health` vài phút một lần và báo email khi không trả lời.
+- **Xem nhanh trên VPS:** `docker compose --project-directory /opt/ga-crm --profile monitoring ps`, `curl -s 'http://127.0.0.1:8428/api/v1/query?query=up'`.
+
 ## Giới hạn đã biết
 
 - Workflow deploy không tự chạy test; nó dựa vào CI của `main`. Ô bỏ qua khẩn cấp cho phép deploy commit chưa qua test, nên chỉ dùng khi thật cần.

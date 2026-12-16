@@ -10,6 +10,10 @@ import { STOPPED_AGENT_STATUS } from '../../agents/agents.api.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { SUPPORTED_BY_VIEWER } from '../shared/lead.queries.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
+import { heldLeads, poolLeads } from './lead-pool.queries.js';
+import { trackingLeads } from './lead-tracking.queries.js';
+import { trackingPeriods } from './lead-tracking.rules.js';
+import { todayInVietnam } from '../../../common/validators.js';
 
 const FAR_FUTURE = '2999-01-01T00:00:00Z';
 
@@ -20,7 +24,12 @@ export function filterLeads(
   query: ListLeadsQueryDto,
   now: Date,
   deadline: number,
-  options: { allStages?: boolean; line?: readonly string[] } = {},
+  options: {
+    allStages?: boolean;
+    line?: readonly string[];
+    /** Decided 16/12/2026: the leads a notice names (`notice`), none when it names none. */
+    noticeIds?: readonly string[];
+  } = {},
 ): SelectQueryBuilder<Lead> {
   if (query.q) {
     const name = `%${escapeLike(normalizeName(query.q))}%`;
@@ -96,15 +105,37 @@ export function filterLeads(
   if (query.from)
     builder.andWhere('lead.leadDate >= :from', { from: query.from });
   if (query.to) builder.andWhere('lead.leadDate <= :to', { to: query.to });
+  viewLeads(builder, actor, query, now, deadline);
+  if (options.noticeIds) noticeLeads(builder, options.noticeIds);
+  return builder;
+}
+
+/** The list's tabs and views: the pool, the leads someone holds, a count of "Báo cáo lead". */
+function viewLeads(
+  builder: SelectQueryBuilder<Lead>,
+  actor: Actor,
+  query: ListLeadsQueryDto,
+  now: Date,
+  deadline: number,
+): void {
   // Decided 27/11/2026: the pool of leads their agent dropped or left without care
   if (query.released) releasedLeads(builder);
+  if (query.pool) poolLeads(builder, query.pool);
+  if (query.held) heldLeads(builder);
+  // Decided 17/12/2026 (owner): a count of "Báo cáo lead", counted back from the range's last day
+  if (query.metric)
+    trackingLeads(
+      builder,
+      query.metric,
+      now,
+      trackingPeriods(query.to ?? todayInVietnam()),
+    );
   if (query.overdue) overdueLeads(builder, now, deadline);
   if (query.isNew) newlyAssignedLeads(builder, actor);
   if (query.newComment) newCommentLeads(builder, actor);
   if (query.mine) assignedTo(builder, actor);
   // Decided 29/11/2026: the leads the viewer supports, in a tab of their own
   if (query.supporting) supportedLeads(builder, actor);
-  return builder;
 }
 
 /** LEAD-38: the order of the list, unless the person sorts by lead date. */
@@ -337,3 +368,15 @@ export async function tallyByAgent(
     reported: Number(row.reported),
   }));
 }
+
+/** Decided 16/12/2026 (owner): the leads a notice names (`notice`); none when it names none. */
+function noticeLeads(
+  builder: SelectQueryBuilder<Lead>,
+  ids: readonly string[],
+): void {
+  builder.andWhere(ids.length > 0 ? 'lead.id IN (:...noticeIds)' : '1 = 0', {
+    noticeIds: ids,
+  });
+}
+
+/** A lead's latest entry of its notes and contacts, for the list (decided 17/12/2026). */

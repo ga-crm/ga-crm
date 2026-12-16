@@ -4,6 +4,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
 } from 'class-validator';
@@ -44,6 +45,15 @@ export class ListClientsQueryDto extends PageQueryDto {
   )
   @Matches(/^(ALL|MINE|\d{1,20}(,\d{1,20}){0,199})$/)
   agents?: string;
+
+  /** Decided 16/12/2026 (owner): the clients one of the reader's own notices is about. */
+  @ApiPropertyOptional({
+    description:
+      'Mã một thông báo của chính người xem: chỉ các khách thông báo đó nói tới (vẫn trong phạm vi được xem)',
+  })
+  @IsOptional()
+  @IsUUID()
+  notice?: string;
 
   /** SIG-1 */
   @ApiPropertyOptional({ enum: LIST_SIGNALS })

@@ -31,6 +31,7 @@ import {
 } from './client-profile.queries.js';
 import { ClientPlacementService } from './client-placement.service.js';
 import { CLIENT_PRIVATE_FIELDS } from '../shared/client.constants.js';
+import { requestClientNames } from '../shared/client-lookups.queries.js';
 
 /**
  * Decided 07/12/2026: a Success client code names one client of the GA (`clients_success_code_key`).
@@ -91,6 +92,11 @@ export class ClientProfileService {
     private readonly geo: GeoService,
     private readonly team: TeamActivityService,
   ) {}
+
+  /** Decided 16/12/2026: team notices name the clients they list (section 6.2). */
+  onModuleInit(): void {
+    this.team.onRecordNames('clients', requestClientNames);
+  }
 
   /** MAN-2 + MAN-6 + CUS-3: the stored values for the fields a person sent; null clears one. */
   private clientValues(
@@ -286,7 +292,7 @@ export class ClientProfileService {
           db,
         );
         // Decided 09/12/2026: managers hear of the client, not also of the policy it starts
-        await this.team.tell(actor, { kind: 'CLIENT_NEW' }, db);
+        await this.team.tell(actor, { kind: 'CLIENT_NEW' }, id, db);
       }, outer);
     } catch (error) {
       // Two people starting the same new number at once: the second one is told it exists

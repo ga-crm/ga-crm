@@ -891,7 +891,11 @@ body {
 }
 .stage-step:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .stage-step:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
-.stage-step.is-done { background: var(--color-chrome); color: var(--color-ink-body); }
+.stage-step.is-done {
+  border-color: color-mix(in srgb, var(--tone-ink) 30%, var(--color-band));
+  background: color-mix(in srgb, var(--tone-band) 55%, var(--color-canvas));
+  color: var(--tone-ink);
+}
 .stage-step.is-current {
   border-color: var(--tone-ink);
   background: var(--tone-band);
@@ -1493,4 +1497,10 @@ dialog::backdrop {
 [data-slot='sheet-overlay'],
 [data-slot='drawer-overlay'] {
   backdrop-filter: blur(3px);
+}
+
+/* Decided 17/12/2026 (owner): the count of "Báo cáo lead" whose leads the dialog shows */
+.data-grid td.is-chosen-cell {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }

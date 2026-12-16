@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { formatDateTime, t } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { systemText } from '../lib/chat'
-import { notificationAge, notificationText } from '../lib/notificationLabels'
+import { notificationAge, notificationDetail, notificationText } from '../lib/notificationLabels'
 import { queries } from '../lib/queries'
 import type { AssignmentRequest, ChatConversationItem } from '../lib/types'
 import type { WorkSignals } from '../lib/workSignals'
@@ -168,7 +168,7 @@ function RequestCard({ items, now }: { items: AssignmentRequest[]; now: number }
     return {
       id: request.id,
       // As on the "Duyệt yêu cầu" page: a client, a lead, or the lead's support tab
-      to: !record ? WORK_KINDS.requests.to : request.kind === 'CLIENT' ? `/clients/${record.id}` : request.kind === 'LEAD' ? `/leads/${record.id}` : `/leads/${record.id}?tab=support`,
+      to: !record || record.deleted ? WORK_KINDS.requests.to : request.kind === 'CLIENT' ? `/clients/${record.id}` : request.kind === 'LEAD' ? `/leads/${record.id}` : `/leads/${record.id}?tab=support`,
       icon: request.kind === 'CLIENT' ? IdCard : request.kind === 'SUPPORT' || request.kind === 'LEAVE_SUPPORT' ? LifeBuoy : UserRound,
       title: `${record?.name ?? '-'}${others > 0 ? ` ${t('header.andOthers', { n: others })}` : ''}`,
       meta: [kindLabel, request.requestedBy].filter(Boolean).join(' · '),
@@ -216,7 +216,8 @@ function NotificationCard({ n, now }: { n: number; now: number }) {
     to: item.link,
     icon: Bell,
     title: notificationText(item),
-    meta: notificationAge(item.createdAt, now),
+    // Decided 16/12/2026 (owner): who a team notice is about, before its age
+    meta: [notificationDetail(item), notificationAge(item.createdAt, now)].filter(Boolean).join(' · '),
     age: '',
   }))
   return <CardBody kind="notifications" total={n} summary={null} rows={rows} more={n - rows.length} empty={t('header.noNotifications')} loading={n > 0 && list.isPending} />

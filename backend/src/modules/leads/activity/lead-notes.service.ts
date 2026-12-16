@@ -214,7 +214,7 @@ export class LeadNotesService {
         db,
       );
       // Decided 09/12/2026: the direct manager, the GA director and Admin hear of it
-      await this.team.tell(actor, { kind: 'CONTACT' }, db);
+      await this.team.tell(actor, { kind: 'CONTACT' }, lead.id, db);
       return { id: activity.id };
     });
   }

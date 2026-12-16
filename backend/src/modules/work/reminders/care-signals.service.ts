@@ -84,7 +84,8 @@ export class CareSignalsService {
       await this.notifications.notifyAgent(scope, agentCode, {
         type: 'CLIENT_SIGNALS',
         data,
-        link: '/',
+        // Decided 16/12/2026 (owner): the client list on the tab of what it tells, premiums first
+        link: `/clients?signal=${data.premiumDue > 0 ? 'due' : 'birthday'}`,
       });
   }
 }

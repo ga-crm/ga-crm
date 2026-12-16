@@ -1,5 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
-import type { NotificationType } from './notification.rules.js';
+import type { NoticeData, NotificationType } from './notification.rules.js';
 
 /**
  * Section 18.7. `data` holds counts and ids, never a name or a phone (NTF-4): the text comes from
@@ -20,7 +20,7 @@ export class Notification {
   type: NotificationType;
 
   @Column({ type: 'jsonb', default: () => `'{}'` })
-  data: Record<string, string | number>;
+  data: NoticeData;
 
   /** Where the app goes when the notification is opened. */
   @Column({ type: 'text' })

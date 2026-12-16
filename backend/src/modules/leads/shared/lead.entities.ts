@@ -53,6 +53,8 @@ export class Lead {
   @text() lostReason: string | null;
   /** PDP-2: kept as written and never sent to AI. */
   @text() progressNote: string | null;
+  /** Decided 17/12/2026 (owner): the customer described in a few lines, on the lead page. */
+  @text() description: string | null;
   @text() messageStatus: string | null;
   /** A GA's file: what was done 10, 15 and 20 days later, and how it was handled (25/11/2026). */
   @Column({ type: 'text', nullable: true, name: 'follow_up_10d' })
@@ -78,6 +80,8 @@ export class Lead {
   @ref() lastCommentBy: string | null;
   @time() firstContactAt: Date | null;
   @time() lastContactAt: Date | null;
+  /** Decided 17/12/2026: the assignee's last update of care result, interest, stage or next appointment. */
+  @time() caredAt: Date | null;
   @time() nextActionAt: Date | null;
   @Column({ type: 'boolean' }) consentMarketing: boolean;
   @time() consentAt: Date | null;

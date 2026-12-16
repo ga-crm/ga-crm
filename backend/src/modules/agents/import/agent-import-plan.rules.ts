@@ -1,4 +1,10 @@
 import type { AgentRank, AgentStatus } from '../shared/agent.constants.js';
+import {
+  collectRanks,
+  keptRank,
+  rankProblem,
+  type RankBook,
+} from './agent-import-ranks.rules.js';
 import { buildTree } from '../tree/agent-tree.rules.js';
 
 /**
@@ -113,6 +119,10 @@ interface PlanState {
   accepted: Set<string>;
   rowOf: Map<string, number>;
   finalManager: Map<string, string | undefined>;
+  /** Decided 16/12/2026: the ranks the file leaves, to keep the tree in order. */
+  ranks: RankBook;
+  /** Agents whose first row was refused for its rank, so a later row of theirs is a duplicate. */
+  refused: Set<string>;
   counts: AgentPlan['counts'];
 }
 
@@ -132,6 +142,8 @@ export function planAgents(
     accepted: new Set<string>(),
     rowOf: new Map<string, number>(),
     finalManager: new Map<string, string | undefined>(),
+    ranks: { rankOf: new Map(), reportsOf: new Map(), namedManager: new Map() },
+    refused: new Set<string>(),
     counts: {
       inserted: 0,
       updated: 0,
@@ -142,7 +154,9 @@ export function planAgents(
     },
   };
 
-  for (const { rowNo, data } of [...rows].sort((a, b) => a.rowNo - b.rowNo))
+  const sorted = [...rows].sort((a, b) => a.rowNo - b.rowNo);
+  collectRanks(state.ranks, sorted, existing, scope);
+  for (const { rowNo, data } of sorted)
     planRow(state, rowNo, data, existing, scope);
 
   // AGT-4: a manager that only appears in the Manager column is created from that reference
@@ -181,14 +195,14 @@ function warn(
 function planRow(
   state: PlanState,
   rowNo: number,
-  data: ParsedAgentRow,
+  row: ParsedAgentRow,
   existing: ReadonlyMap<string, ExistingAgent>,
   scope: UploaderScope,
 ): void {
   const { accepted, seen, rowOf, finalManager, counts, writes } = state;
-  const code = data.agentCode;
+  const code = row.agentCode;
   // IMP-9
-  if (accepted.has(code)) {
+  if (accepted.has(code) || state.refused.has(code)) {
     reject(state, rowNo, code, 'duplicate_key');
     return;
   }
@@ -208,10 +222,11 @@ function planRow(
       return;
     }
   }
-  accepted.add(code);
-  seen.add(code);
-  rowOf.set(code, rowNo);
-
+  const issuesBefore = state.issues.length;
+  // Decided 16-17/12/2026 (owner): the director stays SUM and an Admin AD whatever a file says
+  const kept = keptRank(row, scope, current);
+  const data = kept ? { ...row, rank: kept.rank } : row;
+  if (kept) warn(state, rowNo, code, kept.warning, 'Tư vấn tài chính');
   // Decided 09/12/2026 (owner): the tree is multi-level under the GA director, who alone heads it,
   // so an agent on the tree keeps their manager when the row leaves it empty. A new agent without
   // one still starts at the top until the owner decides (open question M)
@@ -234,6 +249,19 @@ function planRow(
       managerCode = current.managerCode;
     }
   }
+  // Decided 16/12/2026 (owner): a row that would put someone under their own level is refused
+  const outOfOrder = rankProblem(state.ranks, code, data.rank, managerCode);
+  if (outOfOrder) {
+    // The row's warnings no longer apply once it is refused
+    const dropped = state.issues.splice(issuesBefore);
+    counts.warnings -= dropped.filter((i) => i.severity === 'warning').length;
+    state.refused.add(code);
+    reject(state, rowNo, code, outOfOrder.code, outOfOrder.column);
+    return;
+  }
+  accepted.add(code);
+  seen.add(code);
+  rowOf.set(code, rowNo);
   finalManager.set(code, managerCode);
 
   const values: Partial<ExistingAgent> = {};

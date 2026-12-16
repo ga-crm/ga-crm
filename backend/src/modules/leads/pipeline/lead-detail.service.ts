@@ -256,6 +256,7 @@ export class LeadDetailService {
       interest: lead.interest,
       careStatus: lead.careStatus,
       progressNote: lead.progressNote,
+      description: lead.description,
       origin: lead.origin,
       assignedAgentCode: lead.assignedAgentCode,
       assignedAt: lead.assignedAt,

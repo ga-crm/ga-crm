@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, FileUp, ListTree, Maximize2, Network, Plus, Trash2 } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { RANK_ORDER, directorTitle, rankRole } from '../lib/agentRoles'
 import { AgentChart } from '../components/AgentChart'
+import { AgentRankIssues } from '../components/AgentRankIssues'
 import { CONTAINER, Alert, Badge, Button, ConfirmDialog, Container, Dialog, DialogBody, DialogFooter, EmptyState, Field, FormError, Input, PageHeader, PickList, SearchInput, Segmented, Select, Spinner, WIDE_FORM_GRID, DialogForm, LinkButton, ChoiceChips } from '../components/ui'
 import { t } from '../i18n'
 import { indexTree, managerCandidates, searchTree, visibleRows } from '../lib/agentTree'
@@ -40,7 +41,15 @@ const agentSchema = z
   .refine((values) => !values.endDate || !values.startDate || values.endDate >= values.startDate, { path: ['endDate'], message: t('validation.endBeforeStart') })
 type AgentValues = z.infer<typeof agentSchema>
 
-const FIELD_ERRORS = { agent_exists: 'agentCode', manager_not_found: 'managerCode', end_before_start: 'endDate' } as const
+const FIELD_ERRORS = {
+  agent_exists: 'agentCode',
+  manager_not_found: 'managerCode',
+  end_before_start: 'endDate',
+  // Decided 16/12/2026: the rank order of the tree
+  manager_rank_too_low: 'rank',
+  rank_below_reports: 'rank',
+  director_rank_sum: 'rank',
+} as const
 
 /** AGT-5: search by name or code, so a GA with thousands of agents does not mean a huge dropdown. */
 function ManagerPicker({ items, value, onChange, id }: { items: AgentNode[]; value: string; onChange: (code: string) => void; id: string }) {
@@ -92,9 +101,15 @@ function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; it
     },
   })
   const managerCode = useWatch({ control: form.control, name: 'managerCode' })
-  const candidates = useMemo(() => managerCandidates(items), [items])
+  const rank = useWatch({ control: form.control, name: 'rank' })
+  // Decided 16/12/2026 (owner): only someone above the new agent's rank may manage them
+  const candidates = useMemo(() => managerCandidates(items, undefined, rank), [items, rank])
   // Decided 09/12/2026 (owner): a new agent always has a manager, unless the tree is still empty
-  const managerRequired = !editing && candidates.length > 0
+  const managerRequired = !editing && items.length > 0
+  // A rank change can leave a manager who is no longer above the agent
+  useEffect(() => {
+    if (managerCode && !candidates.some((item) => item.agentCode === managerCode)) form.setValue('managerCode', '')
+  }, [managerCode, candidates, form])
 
   const save = useMutation({
     mutationFn: ({ agentCode, managerCode: manager, gender, dob, phone, endDate, officeCode, ...required }: AgentValues) => {
@@ -197,7 +212,7 @@ function AgentForm({ agent, items, onClose, onSaved }: { agent?: AgentDetail; it
 function ManagerForm({ agent, items, onClose }: { agent: AgentDetail; items: AgentNode[]; onClose: () => void }) {
   const queryClient = useQueryClient()
   const [managerCode, setManagerCode] = useState(agent.managerCode ?? '')
-  const candidates = useMemo(() => managerCandidates(items, agent.agentCode), [items, agent.agentCode])
+  const candidates = useMemo(() => managerCandidates(items, agent.agentCode, agent.rank), [items, agent.agentCode, agent.rank])
   const save = useMutation({
     mutationFn: () => api.patch(`/agents/${agent.agentCode}/manager`, { managerCode: managerCode || null }),
     onSuccess: async () => {
@@ -513,6 +528,12 @@ export function AgentsPage() {
             )}
           </span>
         </div>
+        {/* Decided 17/12/2026 (owner): old links out of rank order, for the director or Admin to move */}
+        {canEdit && (
+          <div className="mt-2">
+            <AgentRankIssues items={items} onMove={(code) => url.set({ agent: code, move: 1 }, { push: true })} />
+          </div>
+        )}
       </div>
 
       <Container className="flex min-h-0 flex-1 flex-col gap-4 pb-4 lg:flex-row md:pb-6">

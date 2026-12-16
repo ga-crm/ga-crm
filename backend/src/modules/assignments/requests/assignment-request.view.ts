@@ -57,10 +57,15 @@ export function requestView(row: RequestRow, names: RequestNames) {
     requestedBy: names.users.get(row.requestedBy) ?? null,
     decidedBy: row.decidedBy ? (names.users.get(row.decidedBy) ?? null) : null,
     to: agent(row.toAgentCode),
-    records: row.recordIds.map((id) => ({
-      id,
-      name: names.records.get(id)?.name ?? null,
-      from: agent(names.records.get(id)?.agentCode ?? null),
-    })),
+    records: row.recordIds.map((id) => {
+      const record = names.records.get(id);
+      return {
+        id,
+        name: record?.name ?? null,
+        from: agent(record?.agentCode ?? null),
+        // Decided 16/12/2026: deleted, merged, erased, or gone for good (no row any more)
+        deleted: !record || record.deleted === true,
+      };
+    }),
   };
 }

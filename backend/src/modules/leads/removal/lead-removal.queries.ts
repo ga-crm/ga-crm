@@ -14,6 +14,7 @@ const PERSONAL_COLUMNS = [
   'age',
   'extra_info',
   'progress_note',
+  'description',
   // Free text from a GA's file, as personal as a note (25/11/2026)
   'follow_up_10d',
   'follow_up_15d',
@@ -36,6 +37,7 @@ const PERSONAL_HISTORY = [
   'age',
   'extraInfo',
   'progressNote',
+  'description',
   'refLink',
   'addressLine',
   'ward',

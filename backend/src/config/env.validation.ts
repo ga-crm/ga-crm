@@ -173,6 +173,15 @@ export class Env {
   QUEUE_REDIS_URL?: string;
 
   /**
+   * Decided 17/12/2026: VictoriaMetrics, which keeps the numbers of the Platform Admin's monitoring
+   * page (docker-compose.yml, profile `monitoring`). The processes push to it and the API reads it.
+   * Empty: nothing is pushed and the page says monitoring is off.
+   */
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true })
+  METRICS_URL?: string;
+
+  /**
    * Object storage (S3 API) for chat files. A local S3-compatible server sets S3_ENDPOINT (path-style
    * addressing); real S3 leaves it empty. Without S3_BUCKET, uploads are refused. Required in production.
    */
@@ -210,7 +219,8 @@ export function validateEnv(config: Record<string, unknown>): Env {
             key.startsWith('REDIS_') ||
             key.startsWith('QUEUE_') ||
             key.startsWith('REALTIME_') ||
-            key.startsWith('S3_')) &&
+            key.startsWith('S3_') ||
+            key.startsWith('METRICS_')) &&
           value === ''
         ),
     ),

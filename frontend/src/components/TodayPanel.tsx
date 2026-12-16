@@ -89,7 +89,7 @@ export function TodayPanel() {
                 <Counter label={t('today.newLeads')} value={leads.isNew} to="/leads?tab=isNew" />
                 <Counter label={t('today.newComments')} value={leads.newComment} to="/leads?tab=newComment" />
                 <Counter label={data.isManager || data.manages ? t('today.teamOverdue') : t('today.overdueLeads')} value={leads.overdue} to="/leads?tab=overdue" alert />
-                {data.manages && <Counter label={t('today.unassigned')} value={leads.unassigned} to="/leads?tab=unassigned" />}
+                {data.manages && <Counter label={t('today.unassigned')} value={leads.unassigned} to="/leads/pool" />}
                 {data.newLeadsToday !== null && <Counter label={t('today.newToday')} value={data.newLeadsToday} to={`/leads?from=${data.today}&to=${data.today}`} />}
               </div>
               {(data.isManager || data.manages) && canSeeReports(me) && (
