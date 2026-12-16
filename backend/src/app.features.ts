@@ -14,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CampaignsModule } from './modules/campaigns/campaigns.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
 import { ClientsModule } from './modules/clients/clients.module.js';
+import { FeedbackModule } from './modules/feedback/feedback.module.js';
 import { GeoModule } from './modules/geo/geo.module.js';
 import { ImportsModule } from './modules/imports/imports.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
@@ -72,4 +73,5 @@ export const FEATURE_MODULES = [
   ReportsModule,
   AiModule,
   ChatModule,
+  FeedbackModule,
 ];

@@ -1529,3 +1529,16 @@ export interface ProductCodeRequest {
   decidedAt: string | null
   decidedByName: string | null
 }
+
+/** Decided 17/12/2026 (owner): feedback on the platform, sent by anyone in a GA, read by its director. */
+export type FeedbackKind = 'BUG' | 'IDEA' | 'HARD_TO_USE' | 'OTHER'
+export interface FeedbackItem {
+  id: string
+  kind: FeedbackKind
+  body: string
+  /** The screen the sender had open. */
+  page: string | null
+  createdAt: string
+  author: { id: string; name: string; agentCode: string | null }
+  images: { id: string; width: number; height: number }[]
+}

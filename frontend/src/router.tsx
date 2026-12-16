@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import { hasPermission, hasRole, runsGa } from './auth/access'
+import { hasPermission, hasRole, isGaDirector, runsGa } from './auth/access'
 import { Allow, RequireAuth } from './auth/guards'
 import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
@@ -91,6 +91,7 @@ export const router = createBrowserRouter([
                   { path: 'users', lazy: screen(pages.users, (me) => hasPermission(me, 'users.manage')) },
                   { path: 'chat', lazy: screen(pages.chat, (me) => !!me.tenant) },
                   { path: 'chat/review', lazy: screen(pages.chatReview, runsGa) },
+                  { path: 'feedback', lazy: screen(pages.feedback, isGaDirector) },
                   // Decided 27/11/2026: the director decides; whoever may ask follows their requests
                   { path: 'assignment-requests', lazy: screen(pages.assignmentRequests, canSeeAssignments) },
                   { path: 'users/activity', lazy: screen(pages.userActivity, (me) => !!me.tenant && hasPermission(me, 'users.manage')) },

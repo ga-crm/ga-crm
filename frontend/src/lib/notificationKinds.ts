@@ -1,4 +1,4 @@
-import { AlarmClock, AtSign, Bell, CalendarClock, ClipboardCheck, FileText, FileUp, Gift, Handshake, ListChecks, MessageCircle, MessageSquareText, Package, PhoneCall, Sparkles, TrendingUp, UserCheck, UserPlus, UserX } from 'lucide-react'
+import { AlarmClock, AtSign, Bell, CalendarClock, ClipboardCheck, FileText, FileUp, Gift, Handshake, ListChecks, MessageCircle, MessageSquareHeart, MessageSquareText, Package, PhoneCall, Sparkles, TrendingUp, UserCheck, UserPlus, UserX } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { CellTone } from './cellTones'
 import { vietnamToday } from './reportPeriods'
@@ -51,6 +51,7 @@ const ICONS: Record<string, LucideIcon> = {
   FORM_REREGISTERED: FileText,
   DEPARTED_WORK: UserX,
   AI_AUTOMATION: Sparkles,
+  FEEDBACK_NEW: MessageSquareHeart,
 }
 
 /** The icon of a notice: what happened, a new lead, a move, a drop. */

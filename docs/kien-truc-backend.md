@@ -188,7 +188,7 @@ Module chỉ được import `api.ts` của module **cùng tầng hoặc tầng 
 | Tầng | Module | Vai trò |
 |---|---|---|
 | 3. Tổng hợp | `imports`, `reports`, `ai`, `platform` | Điều phối nhiều vùng nghiệp vụ |
-| 2. Nghiệp vụ | `leads`, `clients`, `campaigns`, `work`, `assignments`, `chat` | Việc kinh doanh hằng ngày. Thứ tự trong tầng: `leads` trước `clients`, `campaigns`, `work`, `assignments` |
+| 2. Nghiệp vụ | `leads`, `clients`, `campaigns`, `work`, `assignments`, `chat`, `feedback` | Việc kinh doanh hằng ngày. Thứ tự trong tầng: `leads` trước `clients`, `campaigns`, `work`, `assignments` |
 | 1. Nền | `audit`, `tenants`, `users`, `auth`, `access`, `agents`, `products`, `geo`, `notifications`, `realtime`, `presence` | Danh tính, phân quyền, cây đại lý, danh mục, thông báo |
 | 0. Hạ tầng | `core/`, `common/`, `config/` | Không có nghiệp vụ |
 
@@ -1664,6 +1664,26 @@ modules/geo/
 
 - Hai migration (`1764604800000-geo-units.ts`, `1764864000000-drop-lead-region.ts`) chỉ đổi đường dẫn import tới `units/`.
 
+### 9.22 `feedback` (mới, 17/12/2026)
+
+```text
+modules/feedback/
+  feedback.module.ts                 GÓP Ý CẢI THIỆN NỀN TẢNG, CHO CHỦ GA
+  feedback.api.ts                    FeedbackModule
+  inbox/
+    feedback.controller.ts           POST /feedback (multipart), GET /feedback, GET /feedback/:id/images/:imageId
+    feedback.service.ts              gửi (ảnh, giới hạn, kiểm toán, thông báo), danh sách, ảnh
+    feedback.queries.ts              bảng feedback
+    feedback.rules.ts                loại, giới hạn, đường dẫn màn hình
+    feedback.dto.ts                  trường của form gửi, lọc danh sách
+    feedback-upload.util.ts          đọc multipart (multer)
+  test/
+    unit/  feedback.rules
+    e2e/   inbox
+```
+
+- Mã hóa lại ảnh dùng chung với ảnh ghi chú lead qua `leads.api.ts` (`processImage`, `reserveUpload`, `sniffImage`), nên `feedback` ở tầng 2, sau `leads`.
+
 ## 10. Giữ cho nhất quán bằng công cụ
 
 Quy tắc không được máy kiểm thì sẽ trôi (chính repo này là ví dụ: ba tài liệu cũ nói ba kiểu). Vì vậy các quy tắc ở mục 3-7 được kiểm tự động bởi ba bộ test trong `backend/test/architecture/`. Chúng chạy cùng unit test (`npm --prefix backend test`), nên có trong `npm run check`, hook trước khi push và CI. Chúng chỉ đọc mã nguồn, không cần database, chạy dưới một giây. Từ G6, **vi phạm nào cũng làm test hỏng**: không còn danh sách nợ (xem dưới).
@@ -1727,6 +1747,7 @@ Ngoài công cụ:
 | `notifications` | `notifications`, `notice_keys` |
 | `imports` | `imports`, `import_rows`, `import_errors`, `import_checkpoints` |
 | `chat` | `conversations`, `conversation_members`, `messages`, `chat_files` |
+| `feedback` | `feedback` |
 | `ai` | `ai_settings`, `ai_provider_keys`, `ai_conversations`, `ai_messages`, `ai_usage`, `ai_preferences`, `ai_memories`, `ai_automations` |
 | `presence` | `activity_days` |
 | `products` | `products` |

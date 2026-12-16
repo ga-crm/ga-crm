@@ -40,6 +40,8 @@ export const NOTIFICATION_TYPES = [
   'DEPARTED_WORK',
   /** Slice 7f (decided 30/11/2026): the assistant finished a piece of work the person switched on */
   'AI_AUTOMATION',
+  /** Decided 17/12/2026: someone in the GA sent feedback on the platform, for the GA director */
+  'FEEDBACK_NEW',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -82,6 +84,7 @@ const GROUP_OF: Record<NotificationType, NoticeGroup> = {
   PRODUCT_CODES_PENDING: 'review',
   CHAT_UNREAD: 'comms',
   CHAT_MENTION: 'comms',
+  FEEDBACK_NEW: 'team',
 };
 export const groupOf = (type: string): NoticeGroup =>
   GROUP_OF[type as NotificationType] ?? 'sales';

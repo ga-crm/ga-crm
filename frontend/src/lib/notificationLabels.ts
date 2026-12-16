@@ -1,5 +1,6 @@
 import { t, tDynamic } from '../i18n'
-import type { NotificationItem } from './types'
+import { FEEDBACK_KINDS, feedbackKindStatus } from './feedback'
+import type { FeedbackKind, NotificationItem } from './types'
 
 /** Decided 15/12/2026 (owner): events nobody can turn off; the settings page shows them ticked and locked. */
 export const ALWAYS_ON: readonly string[] = ['TEAM_COMMENT']
@@ -32,6 +33,7 @@ export const NOTIFICATION_TYPES = [
   'CHAT_UNREAD',
   'DEPARTED_WORK',
   'AI_AUTOMATION',
+  'FEEDBACK_NEW',
 ] as const
 
 const time = (at: string | number) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))
@@ -102,6 +104,9 @@ export function notificationText(item: NotificationItem): string {
     // Decided 09/12/2026: codes a client file named that wait for the GA director or Admin
     case 'PRODUCT_CODES_PENDING':
       return t('notification.productCodesPending', { count })
+    // Decided 17/12/2026: someone in the GA sent feedback on the platform, for the GA director
+    case 'FEEDBACK_NEW':
+      return t('notification.feedbackNew', { author: item.author ?? t('notification.unknown'), kind: FEEDBACK_KINDS.includes(item.data.kind as FeedbackKind) ? feedbackKindStatus(item.data.kind as FeedbackKind).label as string : String(item.data.kind ?? '') })
     // Decided 11/12/2026: a file sent for review, and what the GA director or Admin decided
     case 'IMPORT_REVIEW':
       switch (item.data.kind) {
