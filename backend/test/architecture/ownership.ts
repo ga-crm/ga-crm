@@ -62,6 +62,8 @@ export const TABLE_OWNERS: Record<string, string | readonly string[]> = {
   messages: 'chat',
   chat_files: 'chat',
 
+  feedback: 'feedback',
+
   ai_settings: 'ai',
   ai_provider_keys: 'ai',
   ai_conversations: 'ai',

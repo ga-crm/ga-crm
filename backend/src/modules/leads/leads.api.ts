@@ -94,3 +94,6 @@ export {
 } from './shared/lead-lookups.queries.js';
 export { insertHistory, updateLead } from './shared/lead.queries.js';
 export { LeadsModule } from './leads.module.js';
+// Decided 17/12/2026: platform feedback re-encodes its screenshots the same way, under the same gates
+export { processImage, reserveUpload } from './note-images/image-processing.util.js';
+export { sniffImage } from './note-images/lead-note-images.rules.js';

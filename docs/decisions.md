@@ -2682,3 +2682,18 @@ Chủ dự án chọn ngày 17/12/2026, sau khi so sánh Beszel, Netdata, Promet
 | Tắt | Không có `METRICS_URL` thì không đẩy gì và trang báo "chưa bật giám sát". VictoriaMetrics không trả lời thì trang báo lỗi, app vẫn chạy bình thường |
 | Deploy | `remote-deploy.sh` bật bốn dịch vụ giám sát mỗi lần deploy (lỗi thì chỉ cảnh báo, không dừng deploy) và thêm `METRICS_URL` vào `.env` một lần. Chi tiết ở `deploy/README.md`, mục "Giám sát" |
 | Chưa làm | Cảnh báo tự động (vmalert gửi email hoặc Telegram khi ổ đĩa, RAM hay lỗi API vượt ngưỡng). Kiểm tra từ bên ngoài khi cả VPS sập: cần một dịch vụ ping bên ngoài, chủ dự án tự đăng ký |
+
+## 2026-12-17: Góp ý cải thiện nền tảng gửi Chủ GA
+
+Chủ dự án yêu cầu ngày 17/12/2026: thêm phần góp ý để nâng cao trải nghiệm nền tảng; mọi vai trò trong GA đều góp ý được, Chủ GA đọc. Chủ dự án chốt: luôn ghi tên người gửi (không ẩn danh), chỉ Chủ GA đọc (Admin và Quản trị nền tảng không đọc), mỗi góp ý gồm loại, nội dung và ảnh; Chủ GA chỉ đọc, không có trạng thái xử lý hay trả lời.
+
+| Phần | Cách làm |
+|---|---|
+| Gửi | Bảng "Tài khoản của bạn" (bấm ảnh đại diện) có mục "Góp ý cải thiện", mở hộp thoại: loại (Lỗi, Đề xuất cải thiện, Khó dùng, Khác), nội dung 1-2000 ký tự, tối đa 3 ảnh chụp màn hình (chọn ảnh hoặc dán vào ô nội dung). Tự ghi màn hình đang mở (đường dẫn trong app, ví dụ `/leads`). Quản trị nền tảng không thuộc GA nên không thấy mục này, API trả 403 |
+| Ảnh | Trình duyệt thu về 2048 px; máy chủ kiểm loại theo byte (JPEG, PNG, WebP), mã hóa lại sang WebP không giữ metadata (vị trí GPS), lưu thêm bản nhỏ 320 px, cùng cổng giữ chỗ và giới hạn `sharp` với ảnh ghi chú lead (`leads.api.ts` công bố `processImage`, `reserveUpload`, `sniffImage`). Ổ đĩa sắp đầy thì từ chối (`storage_disk_full`) |
+| Giới hạn | 10 góp ý mỗi người trong 24 giờ (`feedback_rate_limited`, kèm Retry-After); ảnh tối đa 5 MB mỗi ảnh |
+| Đọc | Màn hình "Góp ý cải thiện" (`/feedback`, nhóm Giám sát), chỉ Chủ GA: mới nhất trước, lọc theo loại, cột thời điểm, người gửi (tên, mã đại lý), loại, nội dung (kèm màn hình gửi), ảnh; "Xem" mở toàn bộ nội dung và ảnh. Người khác mở đường dẫn thì báo không có quyền; API trả 403, góp ý của GA khác trả 404 |
+| Thông báo | Mỗi góp ý tạo thông báo `FEEDBACK_NEW` cho Chủ GA (nhóm Đội ngũ), ghi tên người gửi và loại; Chủ GA tự gửi thì không tự báo mình |
+| Kiểm toán | Mỗi góp ý ghi `CREATE` thực thể `feedback`, `meta` chỉ có loại và số ảnh (không có nội dung) |
+| Code | Bảng `feedback` (migration `Feedback1768363200000`), module `backend/src/modules/feedback/inbox/`, `frontend/src/components/FeedbackDialog.tsx`, `frontend/src/pages/FeedbackPage.tsx`, `frontend/src/lib/feedback.ts` |
+| Chưa làm | Đánh dấu đã đọc, trạng thái xử lý, trả lời người gửi; xóa góp ý cũ |
