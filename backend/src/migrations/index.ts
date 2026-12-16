@@ -59,6 +59,7 @@ import { LeadCaredAt1768060800000 } from './1768060800000-lead-cared-at.js';
 import { LeadDescription1768147200000 } from './1768147200000-lead-description.js';
 import { AdminRankAd1768190400000 } from './1768190400000-admin-rank-ad.js';
 import { LeadNoteImages1768276800000 } from './1768276800000-lead-note-images.js';
+import { Feedback1768363200000 } from './1768363200000-feedback.js';
 import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { AdminRunsGa1767024000000 } from './1767024000000-admin-runs-ga.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
@@ -129,4 +130,5 @@ export const MIGRATIONS = [
   LeadDescription1768147200000,
   AdminRankAd1768190400000,
   LeadNoteImages1768276800000,
+  Feedback1768363200000,
 ];

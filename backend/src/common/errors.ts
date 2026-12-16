@@ -187,6 +187,8 @@ export const ErrorCode = {
   UploadBusy: 'upload_busy',
   LeadImageLimit: 'lead_image_limit',
   StorageDiskFull: 'storage_disk_full',
+  /** Platform feedback (decided 17/12/2026): one person's feedback in a day */
+  FeedbackRateLimited: 'feedback_rate_limited',
   /** Section 8.2: a scheduler's round is not run again by hand; its next round makes up for it. */
   JobScheduledRound: 'job_scheduled_round',
   /** Section 8.2: Redis keeps a failed job 7 days (1,000 per queue); this one is past that. */

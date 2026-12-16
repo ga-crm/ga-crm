@@ -9,6 +9,8 @@ export const hasRole = (me: Me | null | undefined, role: Role) => !!me?.roles.in
  * the director. The API decides; this only shapes the screens.
  */
 export const runsGa = (me: Me | null | undefined) => hasRole(me, 'GAD') || hasRole(me, 'ADMIN')
+/** Decided 17/12/2026 (owner): what only the GA director reads, such as feedback on the platform. */
+export const isGaDirector = (me: Me | null | undefined) => !!me?.tenant && hasRole(me, 'GAD')
 
 /**
  * Decided 15/12/2026 (owner): a line manager (UM, BM) sees the leads and clients of their whole

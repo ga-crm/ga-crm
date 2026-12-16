@@ -1,13 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, LogOut, Settings } from 'lucide-react'
+import { ChevronDown, ChevronRight, LogOut, MessageSquareHeart, Settings } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { t, tDynamic } from '../i18n'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { setSessionUser } from '../lib/queryClient'
 import { toast } from '../lib/toast'
 import type { Me } from '../lib/types'
+import { FeedbackDialog } from './FeedbackDialog'
 import { RoleTag } from './RoleTag'
 import { SidePanel } from './SidePanel'
 import { initials } from '../lib/initials'
@@ -19,7 +20,10 @@ import { initials } from '../lib/initials'
  */
 export function AccountMenu({ me }: { me: Me }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [open, setOpen] = useState(false)
+  // Decided 17/12/2026 (owner): feedback on the platform, from anyone in a GA to its director
+  const [feedback, setFeedback] = useState<string | null>(null)
 
   const signedOut = () => {
     setSessionUser(null)
@@ -66,6 +70,7 @@ export function AccountMenu({ me }: { me: Me }) {
   ]
 
   return (
+    <>
     <SidePanel
       open={open}
       onOpenChange={setOpen}
@@ -119,6 +124,25 @@ export function AccountMenu({ me }: { me: Me }) {
         <span className="flex-1">{t('nav.settings')}</span>
         <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-meta" />
       </Link>
+      {me.tenant && (
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false)
+            setFeedback(location.pathname)
+          }}
+          className="mx-2 mb-2 flex min-h-11 w-[calc(100%-1rem)] cursor-pointer items-center gap-3 rounded-md px-3 text-left text-nav text-ink-nav hover:bg-chrome hover:text-ink"
+        >
+          <MessageSquareHeart aria-hidden size={18} className="shrink-0" />
+          <span className="flex-1">
+            {t('feedback.open')}
+            <span className="block text-caption text-ink-meta">{t('feedback.openHint')}</span>
+          </span>
+          <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-meta" />
+        </button>
+      )}
     </SidePanel>
+    {me.tenant && <FeedbackDialog open={feedback !== null} page={feedback ?? ''} onClose={() => setFeedback(null)} />}
+    </>
   )
 }

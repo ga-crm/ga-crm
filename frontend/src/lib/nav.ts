@@ -1,6 +1,6 @@
-import { Activity, BarChart3, Inbox, ChartNoAxesColumn, PackageSearch, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
+import { Activity, BarChart3, Inbox, ChartNoAxesColumn, PackageSearch, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessageSquareHeart, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { hasPermission, hasRole, overseesLine, runsGa } from '../auth/access'
+import { hasPermission, hasRole, isGaDirector, overseesLine, runsGa } from '../auth/access'
 import type { MessageKey } from '../i18n'
 import { pages } from './pages'
 import { queries } from './queries'
@@ -30,6 +30,7 @@ const FIRST_PAGE_WITH_FILTERS = {
   users: { page: 1, pageSize: 25, q: '', status: '', role: '', order: '' },
   tenants: { page: 1, pageSize: 25, q: '', status: '' },
   imports: { page: 1, pageSize: 25 },
+  feedback: { page: 1, pageSize: 25 },
 }
 
 /** AGT-6: every account inside a GA has a branch to look at, even if it is only their own row. */
@@ -118,6 +119,8 @@ export const NAV_ITEMS: NavItem[] = [
   // Looking back at what was done
   { to: '/audit', label: 'nav.audit', icon: ScrollText, group: 'nav.groupOversight', visible: (me) => hasPermission(me, 'audit.view'), chunk: pages.audit },
   { to: '/chat/review', label: 'nav.chatReview', icon: MessagesSquare, group: 'nav.groupOversight', visible: runsGa, chunk: pages.chatReview },
+  // Decided 17/12/2026 (owner): feedback on the platform is read by the GA director only
+  { to: '/feedback', label: 'nav.feedback', icon: MessageSquareHeart, group: 'nav.groupOversight', visible: isGaDirector, chunk: pages.feedback, prefetch: () => queries.feedback(FIRST_PAGE_WITH_FILTERS.feedback) },
   // How the GA is set up
   { to: '/lead-sources', label: 'nav.leadSources', icon: Signpost, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.leadSources, prefetch: () => queries.leadOptions() },
   { to: '/catalog', label: 'nav.catalog', icon: ListChecks, group: 'nav.groupSetup', visible: canSeeCatalog, chunk: pages.catalog, prefetch: () => queries.leadOptions() },

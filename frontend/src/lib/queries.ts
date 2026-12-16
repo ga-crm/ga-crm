@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
 import type { Monitoring, MonitoringRange } from './monitoring'
-import type { ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformDisk, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
+import type { ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, FeedbackItem, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformDisk, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -25,6 +25,7 @@ export const keys = {
   clients: ['clients'] as const,
   products: ['products'] as const,
   productCodes: ['productCodes'] as const,
+  feedback: ['feedback'] as const,
   campaigns: ['campaigns'] as const,
   reports: ['reports'] as const,
   tasks: ['tasks'] as const,
@@ -541,6 +542,14 @@ export const queries = {
       queryKey: ['geo', 'wards', provinceCode],
       queryFn: ({ signal }) => api.get<{ items: Place[] }>(`/geo/provinces/${provinceCode}/wards`, undefined, { signal }),
       staleTime: Infinity,
+    }),
+
+  /** Decided 17/12/2026: feedback on the platform, for the GA director, newest first. */
+  feedback: (params: PageParams & { kind?: string }) =>
+    queryOptions({
+      ...pageQuery,
+      queryKey: [...keys.feedback, params],
+      queryFn: ({ signal }) => api.get<Page<FeedbackItem>>('/feedback', params, { signal }),
     }),
 
   /** Decided 09/12/2026: "Mã sản phẩm chờ duyệt" of the GA. */
