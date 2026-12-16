@@ -1,7 +1,7 @@
 import type { AgentRank, AgentStatus } from '../shared/agent.constants.js';
 import {
   collectRanks,
-  directorRank,
+  keptRank,
   rankProblem,
   type RankBook,
 } from './agent-import-ranks.rules.js';
@@ -223,10 +223,10 @@ function planRow(
     }
   }
   const issuesBefore = state.issues.length;
-  // Decided 16/12/2026 (owner): the GA director stays the SUM of the GA whatever a file says
-  const data = directorRank(row, scope);
-  if (data !== row)
-    warn(state, rowNo, code, 'director_rank_kept', 'Tư vấn tài chính');
+  // Decided 16-17/12/2026 (owner): the director stays SUM and an Admin AD whatever a file says
+  const kept = keptRank(row, scope, current);
+  const data = kept ? { ...row, rank: kept.rank } : row;
+  if (kept) warn(state, rowNo, code, kept.warning, 'Tư vấn tài chính');
   // Decided 09/12/2026 (owner): the tree is multi-level under the GA director, who alone heads it,
   // so an agent on the tree keeps their manager when the row leaves it empty. A new agent without
   // one still starts at the top until the owner decides (open question M)

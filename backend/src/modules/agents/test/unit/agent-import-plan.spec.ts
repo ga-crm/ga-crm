@@ -436,6 +436,23 @@ describe('planAgents keeps the tree in rank order (decided 16/12/2026)', () => {
     expect(plan.writes[0].values).toEqual({ name: 'Tên mới' });
   });
 
+  it('decided 17/12/2026: an Admin stays AD, and a BM may sit under them', () => {
+    const withAdmin = tree(
+      agent('1', undefined, { rank: 'SUM' }),
+      agent('2', '1', { rank: 'AD' }),
+      agent('4', '2'),
+    );
+    const plan = planAgents(
+      [row(2, '2', '1', { rank: 'FC', name: 'Thư Ký' }), row(3, '4', '2')],
+      withAdmin,
+      WITH_DIRECTOR,
+    );
+    expect(issueCodes(plan)).toEqual(['admin_rank_kept']);
+    expect(plan.writes.map((write) => [write.code, write.values])).toEqual([
+      ['2', { name: 'Thư Ký' }],
+    ]);
+  });
+
   it('drops the warnings of a row it refuses', () => {
     const plan = planAgents(
       [row(2, '6', null, { rank: 'BM' })],

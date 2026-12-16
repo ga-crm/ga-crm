@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canDropOn, indexTree, managerCandidates, normalizeName, pickerLabel, pickerRows, searchTree, visibleRows } from '../src/lib/agentTree'
+import { canDropOn, indexTree, managerCandidates, normalizeName, outranks, pickerLabel, pickerRows, rankIssues, searchTree, visibleRows } from '../src/lib/agentTree'
 import type { AgentNode, AgentRank } from '../src/lib/types'
 
 // Decided 16/12/2026: each level of the fixture tree ranks below the one above it
@@ -125,3 +125,29 @@ describe('canDropOn', () => {
     expect(managerCandidates(items, undefined, 'SUM')).toEqual([])
   })
 })
+
+describe('the AD level and links out of rank order (decided 17/12/2026)', () => {
+  it('AD sits between the director and BM', () => {
+    expect(outranks('SUM', 'AD')).toBe(true)
+    expect(outranks('AD', 'BM')).toBe(true)
+    expect(outranks('BM', 'AD')).toBe(false)
+    expect(outranks('AD', 'AD')).toBe(false)
+  })
+
+  it('lists, in tree order, each agent whose manager does not rank above them', () => {
+    const tree = [
+      node('1', 'Giám Đốc'),
+      { ...node('2', 'Quản Trị', ['1']), rank: 'AD' as const },
+      { ...node('3', 'Trưởng Ban', ['1', '2']), rank: 'BM' as const },
+      { ...node('5', 'Tư Vấn A', ['1', '2', '3']), rank: 'FC' as const },
+      { ...node('6', 'Tư Vấn B', ['1', '2', '3', '5']), rank: 'FC' as const },
+      { ...node('7', 'Tư Vấn C', ['1', '2', '3', '5']), rank: 'SA' as const },
+    ]
+    expect(rankIssues(tree).map(({ agent, manager }) => [agent.agentCode, manager.agentCode])).toEqual([
+      ['6', '5'],
+      ['7', '5'],
+    ])
+    expect(rankIssues(tree.slice(0, 4))).toEqual([])
+  })
+})
+

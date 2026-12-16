@@ -8,6 +8,7 @@ import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { RANK_ORDER, directorTitle, rankRole } from '../lib/agentRoles'
 import { AgentChart } from '../components/AgentChart'
+import { AgentRankIssues } from '../components/AgentRankIssues'
 import { CONTAINER, Alert, Badge, Button, ConfirmDialog, Container, Dialog, DialogBody, DialogFooter, EmptyState, Field, FormError, Input, PageHeader, PickList, SearchInput, Segmented, Select, Spinner, WIDE_FORM_GRID, DialogForm, LinkButton, ChoiceChips } from '../components/ui'
 import { t } from '../i18n'
 import { indexTree, managerCandidates, searchTree, visibleRows } from '../lib/agentTree'
@@ -527,6 +528,12 @@ export function AgentsPage() {
             )}
           </span>
         </div>
+        {/* Decided 17/12/2026 (owner): old links out of rank order, for the director or Admin to move */}
+        {canEdit && (
+          <div className="mt-2">
+            <AgentRankIssues items={items} onMove={(code) => url.set({ agent: code, move: 1 }, { push: true })} />
+          </div>
+        )}
       </div>
 
       <Container className="flex min-h-0 flex-1 flex-col gap-4 pb-4 lg:flex-row md:pb-6">

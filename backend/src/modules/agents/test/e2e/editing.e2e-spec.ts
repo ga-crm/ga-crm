@@ -111,8 +111,8 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
       (await tree(head)).find((agent) => agent.agentCode === '00100096'),
     ).toMatchObject({ name: 'Đại Lý Có Sẵn', rank: 'FC', managerCode: UM });
 
-    // Decided 29/11/2026: Admin sells too, so their code joins the tree under the director; as a
-    // BM since 16/12/2026
+    // Decided 29/11/2026: Admin sells too, so their code joins the tree under the director; at
+    // their own level, AD, since 17/12/2026
     const staff = await invite(head, {
       email: 'nhan.vien@test.local',
       name: 'Nhân Viên Văn Phòng',
@@ -122,7 +122,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(staff.body.addedToTree).toBe(true);
     expect(
       (await tree(head)).find((agent) => agent.agentCode === '00100093'),
-    ).toMatchObject({ rank: 'BM', managerCode: '00100001' });
+    ).toMatchObject({ rank: 'AD', managerCode: '00100001' });
   });
 
   it('the API refuses an end date before the start date, as the agent form does', async () => {
@@ -175,7 +175,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
         email: 'sau.nay@test.local',
         name: 'Trưởng Nhóm Sau Này',
         roles: ['ADMIN'],
-        // Every account carries a code since 29/11/2026; an Admin joins under the director as BM (16/12/2026)
+        // Every account carries a code since 29/11/2026; an Admin joins under the director as AD (17/12/2026)
         agentCode: '00100089',
       }).expect(201)
     ).body.user.id as string;
@@ -194,7 +194,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(agents.some((agent) => agent.agentCode === '00100089')).toBe(false);
     expect(
       agents.find((agent) => agent.agentCode === '00100094'),
-    ).toMatchObject({ rank: 'BM', managerCode: DIRECTOR });
+    ).toMatchObject({ rank: 'AD', managerCode: DIRECTOR });
 
     // Saving again changes nothing on the tree
     const again = await head
@@ -283,7 +283,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     ).toMatchObject({ ancestors: ['00900001'], depth: 1 });
   });
 
-  it('decided 29/11/2026: an Admin with an agent code sits under the director (a BM since 16/12/2026) and sells', async () => {
+  it('decided 29/11/2026: an Admin with an agent code sits under the director (at AD since 17/12/2026) and sells', async () => {
     const DIRECTOR = '00100001';
     const ADMIN_CODE = '00100095';
     const [account] = (
@@ -302,7 +302,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(
       (await tree(head)).find((agent) => agent.agentCode === ADMIN_CODE),
     ).toMatchObject({
-      rank: 'BM',
+      rank: 'AD',
       managerCode: DIRECTOR,
       ancestors: [DIRECTOR],
       depth: 1,
@@ -430,6 +430,13 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
       expect((await add(code, rank, manager).expect(400)).body.error).toBe(
         'manager_rank_too_low',
       );
+    // Decided 17/12/2026: AD sits between the director and BM, so a BM may go under the Admin
+    // and an AD never under a BM
+    expect((await add('00100077', 'AD', BM).expect(400)).body.error).toBe(
+      'manager_rank_too_low',
+    );
+    // The Admin's code since the tests above (decided 13/12/2026)
+    await add('00100078', 'BM', '00100095').expect(201);
     // A level may be skipped: a UM right under the director
     await add('00100075', 'UM', DIRECTOR).expect(201);
     await add('00100076', 'FC', '00100075').expect(201);

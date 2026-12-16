@@ -127,7 +127,7 @@ export class UserAgentService {
           HttpStatus.BAD_REQUEST,
           ErrorCode.ManagerNotFound,
         );
-      // Decided 16/12/2026 (owner): a direct manager ranks above the account (SUM > BM > UM > FC, SA)
+      // Decided 16/12/2026 (owner): a direct manager ranks above the account (SUM > AD > BM > UM > FC, SA)
       if (!outranks(manager.rank, rank))
         throw new ApiException(
           HttpStatus.BAD_REQUEST,

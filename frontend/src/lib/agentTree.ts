@@ -2,9 +2,10 @@ import type { AgentNode, AgentRank } from './types'
 
 /**
  * Decided 16/12/2026 (owner): the levels of the agent tree, as the API checks them. SUM is the GA
- * director, then BM (the Admin too), then UM, then FC and SA, which the tree treats alike.
+ * director, then (decided 17/12/2026) AD, the Admin's own level, then BM, then UM, then FC and SA,
+ * which the tree treats alike.
  */
-const LEVEL: Record<AgentRank, number> = { SUM: 4, BM: 3, UM: 2, SA: 1, FC: 1 }
+const LEVEL: Record<AgentRank, number> = { SUM: 5, AD: 4, BM: 3, UM: 2, SA: 1, FC: 1 }
 
 /** Decided 16/12/2026 (owner): a direct manager ranks above the agent; a level may be skipped. */
 export const outranks = (manager: AgentRank, agent: AgentRank): boolean => LEVEL[manager] > LEVEL[agent]
@@ -107,4 +108,22 @@ export const pickerLabel = ({ agent, level }: VisibleRow): string => `${'  '.r
  */
 export function canDropOn(moving: AgentNode, target: AgentNode): boolean {
   return target.agentCode !== moving.agentCode && !target.ancestors.includes(moving.agentCode) && moving.ancestors.at(-1) !== target.agentCode && outranks(target.rank, moving.rank)
+}
+
+/** An agent placed under a manager who does not rank above them. */
+export interface RankIssue {
+  agent: AgentNode
+  manager: AgentNode
+}
+
+/**
+ * Decided 17/12/2026 (owner): links made before the rank order was enforced stay as they are, and
+ * the tree lists them so the director or Admin moves each agent by hand. In tree order.
+ */
+export function rankIssues(items: readonly AgentNode[]): RankIssue[] {
+  const byCode = new Map(items.map((item) => [item.agentCode, item]))
+  return pickerRows(items).flatMap(({ agent }) => {
+    const manager = agent.managerCode ? byCode.get(agent.managerCode) : undefined
+    return manager && !outranks(manager.rank, agent.rank) ? [{ agent, manager }] : []
+  })
 }

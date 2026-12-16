@@ -10,7 +10,8 @@ export type Role = (typeof TENANT_ROLES)[number] | 'PLATFORM_ADMIN'
 export type UserStatus = 'INVITED' | 'ACTIVE' | 'DISABLED' | 'ARCHIVED'
 export type Grants = Record<(typeof CONFIGURABLE_ROLES)[number], string[]>
 
-export const AGENT_RANKS = ['SUM', 'BM', 'UM', 'SA', 'FC'] as const
+/** Decided 17/12/2026 (owner): AD is the Admin's own level, between the director (SUM) and BM. */
+export const AGENT_RANKS = ['SUM', 'AD', 'BM', 'UM', 'SA', 'FC'] as const
 export const AGENT_STATUSES = ['Đang hoạt động', 'Ngưng hoạt động'] as const
 export type AgentRank = (typeof AGENT_RANKS)[number]
 export type AgentStatus = (typeof AGENT_STATUSES)[number]

@@ -1,5 +1,9 @@
 import type { AgentRank } from '../shared/agent.constants.js';
-import { DIRECTOR_RANK, outranks } from '../shared/agent-rank.rules.js';
+import {
+  ADMIN_RANK,
+  DIRECTOR_RANK,
+  outranks,
+} from '../shared/agent-rank.rules.js';
 import type {
   ExistingAgent,
   ParsedAgentRow,
@@ -8,7 +12,7 @@ import type {
 
 /**
  * Decided 16/12/2026 (owner): what an agent file's plan knows of ranks, to keep the tree in order
- * (a direct manager ranks above the agent, SUM > BM > UM > FC, SA).
+ * (a direct manager ranks above the agent, SUM > AD > BM > UM > FC, SA).
  */
 export interface RankBook {
   /** Each agent's rank once the file is written. */
@@ -59,7 +63,7 @@ export function collectRanks(
     book.namedManager.set(code, data.managerCode);
     book.rankOf.set(
       code,
-      code === scope.directorCode ? DIRECTOR_RANK : data.rank,
+      keptRank(data, scope, existing.get(code))?.rank ?? data.rank,
     );
   }
   // AGT-4: a manager created from the Manager column takes the rank written there
@@ -73,18 +77,27 @@ export function collectRanks(
         book.rankOf.set(data.managerCode, data.managerRank);
 }
 
-/** Decided 16/12/2026 (owner): the GA director stays the SUM of the GA whatever a file says. */
-export function directorRank(
+/**
+ * The levels the app gives, which a Success file does not know: the GA director stays the SUM of
+ * the GA (decided 16/12/2026) and an Admin stays AD (decided 17/12/2026) whatever a file says.
+ * Returns the rank kept and the warning to give, or nothing when the file's rank stands.
+ */
+export function keptRank(
   data: ParsedAgentRow,
   scope: UploaderScope,
-): ParsedAgentRow {
-  if (data.agentCode !== scope.directorCode || data.rank === DIRECTOR_RANK)
-    return data;
-  return { ...data, rank: DIRECTOR_RANK };
+  current: ExistingAgent | undefined,
+): { rank: AgentRank; warning: string } | undefined {
+  if (data.agentCode === scope.directorCode)
+    return data.rank === DIRECTOR_RANK
+      ? undefined
+      : { rank: DIRECTOR_RANK, warning: 'director_rank_kept' };
+  if (current?.rank === ADMIN_RANK && data.rank !== ADMIN_RANK)
+    return { rank: ADMIN_RANK, warning: 'admin_rank_kept' };
+  return undefined;
 }
 
 /**
- * Decided 16/12/2026 (owner): a manager ranks above the agents under them (SUM > BM > UM > FC, SA).
+ * Decided 16/12/2026 (owner): a manager ranks above the agents under them (SUM > AD > BM > UM > FC, SA).
  * A row is out of order when its manager does not rank above it, or when its new rank does not
  * rank above someone it keeps managing (one whose own row names another manager leaves it).
  */

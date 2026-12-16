@@ -78,11 +78,12 @@ function useRoleOptions(held: readonly string[] = []) {
 /**
  * The tree rank an account added by hand takes, from its highest agent role (as the API does).
  * Decided 29/11/2026: an Admin with an agent code sits right under the GA director. Decided
- * 16/12/2026 (owner): the roles rank GAD > Admin (AD) > BM > UM > FC, and the Admin is a BM.
+ * 17/12/2026 (owner): the roles rank GAD > Admin (AD) > BM > UM > FC, and the Admin has their own
+ * level on the tree, AD.
  */
 const RANK_OF_ROLE: [string, AgentRank][] = [
   ['GAD', 'SUM'],
-  ['ADMIN', 'BM'],
+  ['ADMIN', 'AD'],
   ['BM', 'BM'],
   ['UM', 'UM'],
   ['FC', 'FC'],

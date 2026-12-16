@@ -2635,3 +2635,17 @@ Chủ dự án yêu cầu ngày 17/12/2026: bấm "Tổng lead" của một ngư
 ## 2026-12-17: Thanh tab trên trang lead
 
 Chủ dự án chọn ngày 17/12/2026, trong các đề xuất chỉnh trang lead. Tab đầu đổi từ "Thông tin" thành **"Tổng quan"**, vì tab này chứa cả ghi chú và góp ý. Mỗi tab có biểu tượng (Tổng quan, Việc cần làm, Người hỗ trợ, Lịch sử, Khách hàng liên kết). Số trong tab không còn viết "(0)": số việc đang mở, số người hỗ trợ và liên kết khách hàng hiện thành ô số nhỏ cạnh tên, chỉ khi khác 0; ô số của tab đang chọn tô xanh. Trên máy tính, thanh tab vốn đã đứng yên khi nội dung cuộn. Code: `TabItem` (`icon`, `count`) trong `components/ui.tsx`, dùng được cho mọi thanh tab; `TABS` và `tabCount` trong `pages/LeadDetailPage.tsx`. Các đề xuất còn lại (Ghi chú lên trên Góp ý, bỏ nhóm "Lần liên hệ", gom ô trống, bỏ tiêu đề "Thông tin" lặp) chờ chủ dự án chốt.
+
+## 2026-12-17: Quản trị viên là một cấp riêng (AD) trên cây đại lý; danh sách liên kết sai cấp
+
+Chủ dự án yêu cầu 17/12/2026 cập nhật lại quy tắc cây đại lý, trả lời câu hỏi làm rõ cùng ngày: Quản trị viên là **cấp riêng giữa Giám đốc GA và BM**; vẫn được nhảy cấp; liên kết sai cấp đã có thì giữ nguyên và báo để sửa tay. Thay dòng "Quản trị viên ... cấp BM" của quyết định 16/12/2026.
+
+| Điểm | Quyết định |
+|---|---|
+| Thứ bậc trên cây | **SUM (Giám đốc GA) > AD (Quản trị viên) > BM > UM > FC = SA**. Quản lý trực tiếp luôn cao cấp hơn, được nhảy cấp; BM, UM, FC được nằm dưới Quản trị viên |
+| Cấp AD | Cấp bậc mới trên cây (`AGENT_RANKS`), không có trong file Success. Tài khoản Quản trị viên vào cây ở cấp AD ngay dưới Giám đốc. Form đại lý chọn được AD |
+| File 01_Agents | Đại lý đang ở cấp AD giữ AD dù file ghi cấp khác (cảnh báo `admin_rank_kept`, phần còn lại của dòng vẫn ghi), như Giám đốc giữ SUM |
+| Dữ liệu cũ | Migration `AdminRankAd1768190400000` thêm AD vào ràng buộc `agents_rank_check` và chuyển đại lý của tài khoản chỉ có vai trò Quản trị viên (đang ngay dưới Giám đốc hoặc đứng đầu) sang AD. Đã chạy trên DB dev: Quản trị viên duy nhất ở GA Thử nghiệm đang nằm dưới một SA nên vẫn là FC và hiện trong danh sách sai cấp |
+| Liên kết sai cấp | Không tự sửa. Trang Cây đại lý có dải cảnh báo "N đại lý đang nằm dưới quản lý không cao cấp hơn họ" cho người sửa được cây (Giám đốc, Quản trị viên), mở ra danh sách theo thứ tự cây, mỗi dòng có nút "Đổi quản lý" mở thẳng hộp thoại đổi quản lý (`rankIssues` ở `lib/agentTree.ts`, `AgentRankIssues.tsx`) |
+| Chưa đổi | Báo cáo nhóm theo cấp (RPT-1): AD chưa có nhãn nhóm riêng, nhóm của Quản trị viên hiện là "Nhóm" như FC. Cần chủ dự án quyết nếu muốn khác |
+

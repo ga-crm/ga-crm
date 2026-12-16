@@ -28,7 +28,9 @@ export class AgentAccountsService {
 
   get(): AgentAccounts {
     if (!this.accounts)
-      throw new Error('Nothing has registered the agent accounts (users module)');
+      throw new Error(
+        'Nothing has registered the agent accounts (users module)',
+      );
     return this.accounts;
   }
 }
