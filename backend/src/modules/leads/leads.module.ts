@@ -30,6 +30,9 @@ import { LeadUpdateService } from './pipeline/lead-update.service.js';
 import { LeadsController } from './pipeline/leads.controller.js';
 import { LeadMergeService } from './removal/lead-merge.service.js';
 import { LeadPurgeJob } from './removal/lead-purge.job.js';
+import { LeadNoteImagesController } from './note-images/lead-note-images.controller.js';
+import { LeadNoteImagesJob } from './note-images/lead-note-images.job.js';
+import { LeadNoteImagesService } from './note-images/lead-note-images.service.js';
 import { LeadRemovalController } from './removal/lead-removal.controller.js';
 import { LeadRemovalService } from './removal/lead-removal.service.js';
 import { LeadAccess } from './shared/lead.access.js';
@@ -76,24 +79,16 @@ const EXPORTED = [
     LeadAssignmentController,
     LeadsController,
     LeadActivityController,
+    LeadNoteImagesController,
     LeadSupportersController,
     LeadOptionsController,
   ],
   providers: [
     ...EXPORTED,
-    LeadExportService,
-    LeadAssignmentService,
-    DepartedLeadsService,
-    RemovedAgentLeadsService,
-    LeadNotesService,
-    LeadCommentsService,
-    LeadTasksService,
-    LeadSupportersService,
-    SupportRequestsService,
-    LeadMergeService,
-    LeadPurgeJob,
-    LeadOptionsEditorService,
-    LeadAgentOverviewService,
+    LeadExportService, LeadAssignmentService, DepartedLeadsService, RemovedAgentLeadsService,
+    LeadNotesService, LeadCommentsService, LeadTasksService, LeadNoteImagesService, LeadNoteImagesJob,
+    LeadSupportersService, SupportRequestsService, LeadMergeService, LeadPurgeJob,
+    LeadOptionsEditorService, LeadAgentOverviewService,
   ],
   exports: EXPORTED,
 })

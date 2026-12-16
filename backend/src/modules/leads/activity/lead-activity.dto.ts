@@ -132,3 +132,26 @@ export class UpdateTaskDto {
   @IsBoolean()
   done?: boolean;
 }
+
+/** Decided 17/12/2026: up to 5 uploaded images go on a lead's note or contact (`POST /leads/:id/images`). */
+const imageIds = () => {
+  const decorators = [
+    ApiPropertyOptional({ type: [String], description: 'Ảnh đã tải lên, tối đa 5' }),
+    IsOptional(),
+    IsArray(),
+    ArrayMaxSize(5),
+    IsUUID('all', { each: true }),
+  ];
+  return (target: object, key: string) => decorators.forEach((decorator) => decorator(target, key));
+};
+
+/** A lead's note, which may carry images; a client's note does not. */
+export class AddLeadNoteDto extends AddNoteDto {
+  @imageIds()
+  imageIds?: string[];
+}
+
+export class AddLeadActivityDto extends AddActivityDto {
+  @imageIds()
+  imageIds?: string[];
+}

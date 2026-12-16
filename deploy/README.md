@@ -123,6 +123,8 @@ Chạy lại khi `main` không có gì mới vẫn được: bước đồng b�
 
 **VPS dựng trước khi có tiến trình realtime (G7 bước 4, 03/12/2026)** cũng chạy lại `setup-server.sh` một lần như trên: script cài `ga-crm-realtime.service`, thêm quyền sudo khởi động lại / dừng / đọc log của nó, cài `/etc/nginx/conf.d/ga-crm-upstreams.conf`, và trong site đã có chứng chỉ chỉ sửa đúng một dòng: `proxy_pass` của `location /socket.io/` thành `http://ga_crm_realtime` (bản cũ của site giữ ở `/etc/nginx/sites-available/ga-crm.before-realtime`). Thiếu bước này, `remote-deploy.sh` dừng ngay từ đầu. Nếu script báo không sửa được dòng đó, sửa tay như mục "Sửa nginx" bên dưới.
 
+**VPS dựng trước khi có ảnh ghi chú (17/12/2026)** nên chạy lại `setup-server.sh` một lần như trên trước hoặc ngay sau lần deploy có ảnh ghi chú: script cài `/etc/nginx/snippets/ga-crm-note-images.conf` (đường tải ảnh chỉ nhận 6 MB, 2 yêu cầu/giây mỗi IP), thêm vùng `ga_crm_note_images` vào `ga-crm-upstreams.conf`, chèn một dòng `include` ngay trước mỗi `location /api/` của site đã có chứng chỉ (bản cũ giữ ở `ga-crm.before-note-images`), và cài lại `ga-crm-api.service` có `MemoryHigh` / `MemoryMax`. Không chạy thì deploy vẫn chạy, chỉ thiếu hai lớp chặn đó; API vẫn tự giới hạn. Muốn đổi mức chịu tải của API thì đặt `NOTE_IMAGE_UPLOADS_AT_ONCE`, `NOTE_IMAGE_WORK_AT_ONCE`, `STORAGE_MIN_FREE_PERCENT` trong `.env` rồi khởi động lại API.
+
 ## Vận hành
 
 - Log API (bằng root hoặc người dùng có sudo): `sudo journalctl -u ga-crm-api -f`; log realtime: `sudo journalctl -u ga-crm-realtime -f`; log worker: `sudo journalctl -u ga-crm-worker -f`; log worker-heavy: `sudo journalctl -u ga-crm-worker-heavy -f`

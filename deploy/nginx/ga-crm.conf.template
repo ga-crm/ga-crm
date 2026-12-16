@@ -24,6 +24,9 @@ server {
     gzip_min_length 1024;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
+    # Uploads of note images: smaller bodies and a rate per address (decided 17/12/2026)
+    include /etc/nginx/snippets/ga-crm-note-images.conf;
+
     # The API sets its own security headers (helmet). TRUST_PROXY_HOPS=1 in .env makes it read the
     # client IP that nginx passes on; $remote_addr replaces whatever the client sent.
     location /api/ {

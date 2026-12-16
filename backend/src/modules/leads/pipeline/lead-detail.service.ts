@@ -11,7 +11,6 @@ import { LeadAccess } from '../shared/lead.access.js';
 import {
   type Comment,
   CONTACT_TYPES,
-  type Interaction,
   type Lead,
   type LeadHistory,
 } from '../shared/lead.entities.js';
@@ -32,12 +31,12 @@ import {
   leadHistory,
   leadInteractions,
   markSeen,
+  type NoteWithImages,
 } from './lead-pipeline.queries.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
 import { CampaignStoreService } from '../shared/campaign-store.service.js';
 
-/** Lead history rows that hold a note's text (NOTE-8). */
-const NOTE_HISTORY = ['noteEdited', 'noteDeleted'];
+const NOTE_HISTORY = ['noteEdited', 'noteDeleted']; // NOTE-8: history rows holding a note's text
 
 /** bigint columns come back as strings; the API sends numbers. */
 const numberOf = (value: string | null): number | null =>
@@ -46,7 +45,7 @@ const numberOf = (value: string | null): number | null =>
 /** What the lead page shows of a lead's activity (NOTE-8: the notes only to who reads them). */
 interface LeadActivity {
   seesNotes: boolean;
-  interactions: Interaction[];
+  interactions: NoteWithImages[];
   comments: Comment[];
   tasks: LeadTask[];
   history: LeadHistory[];
@@ -296,6 +295,7 @@ export class LeadDetailService {
         initial: item.initial,
         createdBy: item.createdBy,
         editedAt: item.editedAt,
+        images: item.images,
       })),
       comments: comments.map((item) => ({
         id: item.id,

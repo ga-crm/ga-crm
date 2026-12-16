@@ -21,6 +21,12 @@ KillSignal=SIGTERM
 TimeoutStopSec=20
 # One socket per signed-in tab, plus the database and Redis pools
 LimitNOFILE=65536
+# Decided 17/12/2026: a memory ceiling for the API alone. Note images are decoded outside the JS
+# heap, so the ceiling is on the whole process: past MemoryHigh the kernel reclaims from the API
+# first, and past MemoryMax only the API is stopped and restarted (Restart=always), never
+# PostgreSQL. NOTE_IMAGE_WORK_AT_ONCE in .env keeps image work well under it on a small server.
+MemoryHigh=35%
+MemoryMax=45%
 
 # Sandbox: the API writes nothing to disk (chat files go to MinIO / S3, uploads stay in memory)
 NoNewPrivileges=true
