@@ -8,6 +8,7 @@ import { AppModule } from './app.module.js';
 import { SESSION_COOKIE } from './common/auth.decorators.js';
 import type { Env } from './config/env.validation.js';
 import { configureApp } from './configure-app.js';
+import { startMetricsPush } from './core/metrics/metrics.js';
 import { useApiSockets } from './configure-realtime.js';
 
 async function bootstrap() {
@@ -41,6 +42,8 @@ async function bootstrap() {
   }
 
   await app.listen(port);
+  // Decided 17/12/2026: the numbers of the monitoring page, pushed to VictoriaMetrics
+  startMetricsPush(config.get('METRICS_URL', { infer: true }), 'api');
 
   // Slow-client protection: a connection cannot hold a socket by sending a request very slowly
   const server = app.getHttpServer() as Server;

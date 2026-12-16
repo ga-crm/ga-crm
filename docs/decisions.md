@@ -2649,3 +2649,15 @@ Chủ dự án yêu cầu 17/12/2026 cập nhật lại quy tắc cây đại l�
 | Liên kết sai cấp | Không tự sửa. Trang Cây đại lý có dải cảnh báo "N đại lý đang nằm dưới quản lý không cao cấp hơn họ" cho người sửa được cây (Giám đốc, Quản trị viên), mở ra danh sách theo thứ tự cây, mỗi dòng có nút "Đổi quản lý" mở thẳng hộp thoại đổi quản lý (`rankIssues` ở `lib/agentTree.ts`, `AgentRankIssues.tsx`) |
 | Chưa đổi | Báo cáo nhóm theo cấp (RPT-1): AD chưa có nhãn nhóm riêng, nhóm của Quản trị viên hiện là "Nhóm" như FC. Cần chủ dự án quyết nếu muốn khác |
 
+## 2026-12-17: Trang Giám sát hệ thống cho Platform Admin
+
+Chủ dự án chọn ngày 17/12/2026, sau khi so sánh Beszel, Netdata, Prometheus + Grafana và VictoriaMetrics: xem số liệu ngay trong app, ở **Quản trị nền tảng > Giám sát hệ thống**, không dựng trang giám sát riêng. Mọi thành phần dùng giấy phép Apache-2.0 hoặc MIT, không mất phí bản quyền.
+
+| Điểm | Quyết định |
+|---|---|
+| Lưu số liệu | VictoriaMetrics bản một máy, giữ 30 ngày, nhẹ hơn Prometheus (VPS staging 2 vCPU, 4 GB RAM). Cùng ba exporter: máy chủ, PostgreSQL, Valkey. Tất cả nằm trong `docker-compose.yml` (profile `monitoring`); thêm tối đa khoảng 576 MB RAM, đo trên máy dev khoảng 110 MB |
+| Số của app | API, realtime, worker, worker-heavy tự **đẩy** số (`prom-client`) lên VictoriaMetrics mỗi 15 giây (`core/metrics/metrics.ts`), không mở route `/metrics`. Gồm RAM, CPU, độ trễ vòng sự kiện của từng tiến trình; thời gian trả lời từng route API (chỉ mẫu route như `/api/v1/leads/:id`, không có id); số việc trong từng hàng đợi |
+| Trang | Chỉ Platform Admin (`GET /platform/monitoring?range=1h|24h|7d`). Gồm tình trạng 8 dịch vụ, 7 ô số, 10 biểu đồ. Câu truy vấn viết sẵn trong `monitoring.rules.ts`, không nhận câu truy vấn từ trình duyệt. Không có dữ liệu GA hay khách hàng nên không ghi kiểm toán |
+| Tắt | Không có `METRICS_URL` thì không đẩy gì và trang báo "chưa bật giám sát". VictoriaMetrics không trả lời thì trang báo lỗi, app vẫn chạy bình thường |
+| Deploy | `remote-deploy.sh` bật bốn dịch vụ giám sát mỗi lần deploy (lỗi thì chỉ cảnh báo, không dừng deploy) và thêm `METRICS_URL` vào `.env` một lần. Chi tiết ở `deploy/README.md`, mục "Giám sát" |
+| Chưa làm | Cảnh báo tự động (vmalert gửi email hoặc Telegram khi ổ đĩa, RAM hay lỗi API vượt ngưỡng). Kiểm tra từ bên ngoài khi cả VPS sập: cần một dịch vụ ping bên ngoài, chủ dự án tự đăng ký |

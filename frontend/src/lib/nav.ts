@@ -129,6 +129,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/platform/products', label: 'nav.platformProducts', icon: Package, group: 'nav.groupPlatform', visible: canManageProducts, chunk: pages.platformProducts, prefetch: queries.platformProducts },
   // Section 8.2: background jobs that failed for good. No prefetch: every read of it is audited
   { to: '/platform/job-failures', label: 'nav.jobFailures', icon: ServerCrash, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.jobFailures },
+  { to: '/platform/monitoring', label: 'nav.monitoring', icon: Activity, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.monitoring },
   { to: '/platform/settings', label: 'nav.platformSettings', icon: Settings2, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.platformSettings, prefetch: () => queries.platformSettings() },
   { to: '/settings', label: 'nav.settings', icon: Settings, bottom: true, visible: () => true, chunk: pages.settings },
 ]

@@ -3,8 +3,10 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { Env } from './config/env.validation.js';
+import { startMetricsPush } from './core/metrics/metrics.js';
+import { watchQueues } from './core/queue/queue-metrics.js';
 import { QueueService } from './core/queue/queue.service.js';
-import { servedQueues } from './core/queue/queues.js';
+import { QUEUES, servedQueues } from './core/queue/queues.js';
 import {
   RealtimeService,
   RedisPublisher,
@@ -36,11 +38,22 @@ async function bootstrap(): Promise<void> {
   const queues = app.get(QueueService);
   await queues.start(served);
 
+  // Decided 17/12/2026: the numbers of the monitoring page. worker-heavy serves only its own
+  // queues; the worker that serves the others also reports how many jobs wait in every queue.
+  const heavy = served.every((name) => QUEUES[name].process === 'worker-heavy');
+  const metricsUrl = config.get('METRICS_URL', { infer: true });
+  if (metricsUrl && !heavy) watchQueues(queues);
+  const stopMetrics = startMetricsPush(
+    metricsUrl,
+    heavy ? 'worker-heavy' : 'worker',
+  );
+
   // Section 8.2: on SIGTERM the running jobs finish first, then the connections close
   let stopping: Promise<void> | undefined;
   const stop = (signal: string) =>
     (stopping ??= (async () => {
       log.log(`${signal} received: waiting for running jobs`);
+      stopMetrics();
       await queues.close();
       await app.close();
       await publisher?.close();

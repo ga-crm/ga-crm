@@ -206,3 +206,63 @@ export function Sparkline({ days, data, label, format }: { days: string[]; data:
     </Chart>
   )
 }
+
+/** Vietnam time, and room on the left for axis labels written with their unit ("244,1 KB/s"). */
+function timeOptions(colors: ChartColors): ChartOptions {
+  const base = baseOptions(colors)
+  return { ...base, chart: { ...base.chart, spacing: [8, 8, 4, 8] }, time: { timezone: 'Asia/Ho_Chi_Minh' } }
+}
+
+/**
+ * Decided 17/12/2026: values over time for the monitoring page (Quản trị nền tảng > Giám sát hệ
+ * thống), in Vietnam time. At most three lines, one per series colour; a gap where a value is
+ * missing (a process that was down). `format` writes a value on the axis and in the tooltip.
+ */
+export function TimeLines({
+  series,
+  format,
+  description,
+  min = 0,
+  max,
+}: {
+  series: { name: string; points: [number, number | null][] }[]
+  format: (value: number) => string
+  description: string
+  min?: number
+  max?: number
+}) {
+  const colors = useChartColors()
+  const style = themed(colors)
+  return (
+    <Chart options={timeOptions(colors)} height={220} containerProps={{ className: 'w-full' }}>
+      <Accessibility description={description} />
+      {/* DATA-2: dd/mm and 24-hour time */}
+      <XAxis {...style.x} type="datetime" dateTimeLabelFormats={{ second: '%H:%M:%S', minute: '%H:%M', hour: '%H:%M', day: '%d/%m', week: '%d/%m', month: '%m/%Y' }} />
+      <YAxis
+        {...style.y}
+        min={min}
+        max={max}
+        labels={{
+          ...style.y.labels,
+          formatter: function () {
+            return format(Number(this.value))
+          },
+        }}
+      />
+      <Legend {...style.legend} enabled={series.length > 1} />
+      <Tooltip
+        {...style.tooltip}
+        shared
+        xDateFormat="%d/%m %H:%M"
+        pointFormatter={function () {
+          return `<span style="color:${String(this.color)}">\u25CF</span> ${this.series.name}: <b>${format(Number(this.y ?? 0))}</b><br/>`
+        }}
+      />
+      <PlotOptions line={{ lineWidth: 2, marker: { enabled: false, states: { hover: { enabled: true, radius: 4 } } } }} />
+      {series.slice(0, 3).map((item) => (
+        <LineSeries key={item.name} name={item.name} data={item.points.map(([time, value]) => [time * 1000, value])} />
+      ))}
+    </Chart>
+  )
+}
+

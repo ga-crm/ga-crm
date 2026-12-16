@@ -12,6 +12,7 @@ import { validationException } from './common/errors.js';
 import type { Env } from './config/env.validation.js';
 import { readSessionTokenFromHeader } from './modules/auth/shared/session-cookie.util.js';
 import { requestContextMiddleware } from './common/request-context.js';
+import { httpMetricsMiddleware } from './core/metrics/metrics.js';
 
 /** Shared by main.ts and the e2e tests. */
 export function configureApp(app: INestApplication): void {
@@ -22,6 +23,8 @@ export function configureApp(app: INestApplication): void {
     .set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
 
   app.use(helmet());
+  // Decided 17/12/2026: times each request for the monitoring page (route pattern only)
+  app.use(httpMetricsMiddleware);
   // Responses hold personal data, so shared caches and the browser's back-forward cache must not keep them
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store');

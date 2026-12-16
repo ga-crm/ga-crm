@@ -31,6 +31,8 @@ export default defineConfig({
       QUEUE_REDIS_URL: '',
       // Its own bucket on the local MinIO, created on start and emptied by the suites that use it
       S3_BUCKET: 'ga-crm-test',
+      // No monitoring store whatever the local .env says: the page answers `off` (its suite)
+      METRICS_URL: '',
       // Cheap scrypt for the accounts every suite seeds; production cost stays (common/crypto.ts)
       PASSWORD_HASH_FAST: 'true',
     },

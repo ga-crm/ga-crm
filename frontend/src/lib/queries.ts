@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
+import type { Monitoring, MonitoringRange } from './monitoring'
 import type { ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
@@ -14,6 +15,7 @@ export const keys = {
   tenants: ['tenants'] as const,
   platformSettings: ['platformSettings'] as const,
   jobFailures: ['jobFailures'] as const,
+  monitoring: ['monitoring'] as const,
   agents: ['agents'] as const,
   imports: ['imports'] as const,
   leads: ['leads'] as const,
@@ -113,6 +115,13 @@ export const queries = {
       ...pageQuery,
       queryKey: [...keys.jobFailures, 'list', params],
       queryFn: ({ signal }) => api.get<Page<JobFailure>>('/platform/job-failures', params, { signal }),
+    }),
+
+  /** Decided 17/12/2026: PLATFORM_ADMIN only; the servers' numbers, no data of any GA. */
+  monitoring: (range: MonitoringRange) =>
+    queryOptions({
+      queryKey: [...keys.monitoring, range],
+      queryFn: ({ signal }) => api.get<Monitoring>('/platform/monitoring', { range }, { signal }),
     }),
 
   agentTree: () =>

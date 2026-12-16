@@ -23,6 +23,7 @@ export const pages = {
   platformSettings: () => import('../pages/PlatformSettingsPage').then((module) => module.PlatformSettingsPage),
   platformProducts: () => import('../pages/PlatformProductsPage').then((module) => module.PlatformProductsPage),
   jobFailures: () => import('../pages/JobFailuresPage').then((module) => module.JobFailuresPage),
+  monitoring: () => import('../pages/MonitoringPage').then((module) => module.MonitoringPage),
   products: () => import('../pages/ProductsPage').then((module) => module.ProductsPage),
   productDetail: () => import('../pages/ProductDetailPage').then((module) => module.ProductDetailPage),
   settings: () => import('../pages/SettingsPage').then((module) => module.SettingsPage),

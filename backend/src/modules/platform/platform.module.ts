@@ -8,6 +8,8 @@ import { PlatformController } from './ga-management/ga-management.controller.js'
 import { GaManagementService } from './ga-management/ga-management.service.js';
 import { JobFailuresController } from './job-failures/job-failures.controller.js';
 import { JobFailuresConsoleService } from './job-failures/job-failures.service.js';
+import { MonitoringController } from './monitoring/monitoring.controller.js';
+import { MonitoringService } from './monitoring/monitoring.service.js';
 import { PlatformSettingsController } from './settings/platform-settings.controller.js';
 import { PlatformSettingsService } from './settings/platform-settings.service.js';
 
@@ -17,11 +19,13 @@ import { PlatformSettingsService } from './settings/platform-settings.service.js
     PlatformController,
     PlatformSettingsController,
     JobFailuresController,
+    MonitoringController,
   ],
   providers: [
     GaManagementService,
     PlatformSettingsService,
     JobFailuresConsoleService,
+    MonitoringService,
     PlatformAdminBootstrap,
   ],
 })
