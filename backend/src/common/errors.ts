@@ -77,6 +77,10 @@ export const ErrorCode = {
   ManagerNotFound: 'manager_not_found',
   ManagerCycle: 'manager_cycle',
   ManagerRankTooLow: 'manager_rank_too_low',
+  /** Decided 16/12/2026: an agent's new rank may not reach the rank of someone they manage. */
+  RankBelowReports: 'rank_below_reports',
+  /** Decided 16/12/2026: the GA director is the SUM of the GA. */
+  DirectorRankSum: 'director_rank_sum',
   /** Decided 27/11/2026: the assignment request was already approved, refused or withdrawn. */
   RequestDecided: 'request_decided',
   /** Decided 27/11/2026: the GA director is created by the platform, never granted inside a GA. */

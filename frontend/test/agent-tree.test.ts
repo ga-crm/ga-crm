@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { canDropOn, indexTree, managerCandidates, normalizeName, pickerLabel, pickerRows, searchTree, visibleRows } from '../src/lib/agentTree'
-import type { AgentNode } from '../src/lib/types'
+import type { AgentNode, AgentRank } from '../src/lib/types'
 
+// Decided 16/12/2026: each level of the fixture tree ranks below the one above it
+const RANK_AT: AgentRank[] = ['SUM', 'BM', 'UM', 'FC']
 const node = (agentCode: string, name: string, ancestors: string[] = []): AgentNode => ({
   agentCode,
   name,
-  rank: 'FC',
+  rank: RANK_AT[ancestors.length] ?? 'FC',
   managerCode: ancestors.at(-1) ?? null,
   ancestors,
   depth: ancestors.length,
@@ -108,5 +110,18 @@ describe('canDropOn', () => {
     expect(canDropOn(root, leaf)).toBe(false)
     expect(canDropOn(middle, leaf)).toBe(false)
     expect(canDropOn(leaf, middle)).toBe(false)
+  })
+
+  it('decided 16/12/2026: never on someone of the same level or lower; SA counts as FC', () => {
+    expect(canDropOn(middle, side)).toBe(false)
+    expect(canDropOn(side, leaf)).toBe(false)
+    expect(canDropOn({ ...leaf, rank: 'SA' }, { ...side, rank: 'FC', ancestors: ['9'] })).toBe(false)
+    expect(canDropOn({ ...leaf, rank: 'SA' }, side)).toBe(true)
+  })
+
+  it('decided 16/12/2026: the managers offered for a rank are only those above it', () => {
+    expect(managerCandidates(items, undefined, 'UM').map((item) => item.agentCode)).toEqual(['1', '2', '4', '9'])
+    expect(managerCandidates(items, '2', 'BM').map((item) => item.agentCode)).toEqual(['1', '9'])
+    expect(managerCandidates(items, undefined, 'SUM')).toEqual([])
   })
 })

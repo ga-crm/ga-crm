@@ -12,14 +12,16 @@ export const OPTIONAL_FIELDS = [
 
 /**
  * The tree rank of an account added by hand, from its highest agent role (ROLE-2). Decided
- * 29/11/2026: Admin sells too; with an agent code they sit right under the GA director as FC.
+ * 29/11/2026: Admin sells too; with an agent code they sit right under the GA director. Decided
+ * 16/12/2026 (owner): the roles rank GAD > Admin (AD) > BM > UM > FC, and at the size of a GA the
+ * Admin is a BM on the tree (it was FC).
  */
 const RANK_OF_ROLE: readonly (readonly [Role, AgentRank])[] = [
   [Role.GAD, 'SUM'],
+  [Role.Admin, 'BM'],
   [Role.BM, 'BM'],
   [Role.UM, 'UM'],
   [Role.FC, 'FC'],
-  [Role.Admin, 'FC'],
 ];
 
 /** ROLE-2: the rank of the highest agent role, or nothing for an account with none. */

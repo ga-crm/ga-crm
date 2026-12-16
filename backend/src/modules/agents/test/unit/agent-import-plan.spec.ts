@@ -1,3 +1,4 @@
+import type { AgentRank } from '../../shared/agent.constants.js';
 import {
   type ExistingAgent,
   type ParsedAgentRow,
@@ -6,6 +7,14 @@ import {
 } from '../../import/agent-import-plan.rules.js';
 
 const STATUS = 'Đang hoạt động';
+/** Decided 16/12/2026: the fixtures keep each manager above their agents (SUM > BM > UM > FC). */
+const RANKS: Record<string, AgentRank> = {
+  '4': 'BM',
+  '5': 'UM',
+  '8': 'BM',
+  '9': 'BM',
+};
+const rankFor = (code: string): AgentRank => RANKS[code] ?? 'FC';
 const row = (
   rowNo: number,
   agentCode: string,
@@ -16,7 +25,7 @@ const row = (
   data: {
     agentCode,
     name: `Đại lý ${agentCode}`,
-    rank: 'FC',
+    rank: rankFor(agentCode),
     managerCode,
     ...(managerCode && {
       managerName: `Quản lý ${managerCode}`,
@@ -34,7 +43,7 @@ const agent = (
 ): ExistingAgent => ({
   agentCode,
   name: `Đại lý ${agentCode}`,
-  rank: 'FC',
+  rank: rankFor(agentCode),
   status: STATUS,
   startDate: '2024-01-01',
   managerCode,
@@ -163,28 +172,27 @@ describe('planAgents with imports.agent_tree', () => {
     ]);
   });
 
-  it('AGT-3: warns about a cycle the file would create, on the rows that cause it', () => {
+  it('AGT-3 + decided 16/12/2026: two agents managing each other are refused by rank', () => {
     const plan = planAgents(
       [row(2, '1', '2'), row(3, '2', '1')],
       tree(),
       ADMIN,
     );
-    expect(plan.counts.rejected).toBe(0);
+    expect(plan.counts.rejected).toBe(2);
+    expect(plan.writes).toEqual([]);
     expect(plan.issues.map((issue) => [issue.row, issue.code])).toEqual([
-      [2, 'manager_cycle_split'],
-      [3, 'manager_cycle_split'],
+      [2, 'manager_rank_too_low'],
+      [3, 'manager_rank_too_low'],
     ]);
   });
 
-  it('AGT-3: warns on the row that closes a cycle, without naming agents outside the file', () => {
-    const plan = planAgents([row(2, '1', '2')], tree(agent('2', '1')), ADMIN);
-    expect(plan.issues).toEqual([
-      expect.objectContaining({
-        row: 2,
-        key: '1',
-        code: 'manager_cycle_split',
-      }),
-    ]);
+  it('AGT-3 + decided 16/12/2026: an agent cannot become the manager of their own manager', () => {
+    const plan = planAgents(
+      [row(2, '1', '2', { rank: 'UM' })],
+      tree(agent('2', '1', { rank: 'BM' })),
+      ADMIN,
+    );
+    expect(issueCodes(plan)).toEqual(['rank_below_reports']);
   });
 
   it('AGT-3: an old cycle elsewhere on the tree is not reported on an unrelated upload', () => {
@@ -293,7 +301,11 @@ describe('planAgents and agents removed from the tree (decided 09/12/2026)', () 
   it('a removed manager is not created again and nobody goes back under them', () => {
     const plan = planAgents(
       [row(2, '7', '5'), row(3, '8', '5')],
-      tree(agent('1'), removed('5', '1'), agent('7', '1')),
+      tree(
+        agent('1', undefined, { rank: 'SUM' }),
+        removed('5', '1'),
+        agent('7', '1'),
+      ),
       ADMIN,
     );
     expect(plan.counts.managersCreated).toBe(0);
@@ -310,7 +322,7 @@ describe('planAgents and the GA director at the head of the tree (decided 09/12/
   it('an agent on the tree keeps their manager when the row leaves it empty', () => {
     const plan = planAgents(
       [row(2, '5', null, { name: 'Tên mới' })],
-      tree(agent('1'), agent('5', '1')),
+      tree(agent('1', undefined, { rank: 'SUM' }), agent('5', '1')),
       WITH_DIRECTOR,
     );
     expect(plan.writes).toHaveLength(1);
@@ -335,5 +347,102 @@ describe('planAgents and the GA director at the head of the tree (decided 09/12/
     );
     expect(plan.writes[0].cleared).toEqual(['managerCode']);
     expect(plan.issues).toEqual([]);
+  });
+});
+
+describe('planAgents keeps the tree in rank order (decided 16/12/2026)', () => {
+  const WITH_DIRECTOR: UploaderScope = { ...ADMIN, directorCode: '1' };
+  const ga = () =>
+    tree(
+      agent('1', undefined, { rank: 'SUM' }),
+      agent('4', '1'),
+      agent('5', '4'),
+      agent('6', '5'),
+    );
+
+  it('refuses an agent put under a manager of their own level or lower', () => {
+    const plan = planAgents(
+      [row(2, '6', '5'), row(3, '7', '6'), row(4, '8', '6', { rank: 'SA' })],
+      ga(),
+      WITH_DIRECTOR,
+    );
+    expect(issueCodes(plan)).toEqual([
+      'manager_rank_too_low',
+      'manager_rank_too_low',
+    ]);
+    expect(plan.issues.map((issue) => issue.column)).toEqual([
+      'Quản lý',
+      'Quản lý',
+    ]);
+    expect(plan.writes.map((write) => write.code)).toEqual([]);
+  });
+
+  it('lets a level be skipped: an FC right under the SUM, a UM right under the SUM', () => {
+    const plan = planAgents(
+      [row(2, '7', '1'), row(3, '8', '1', { rank: 'UM' })],
+      ga(),
+      WITH_DIRECTOR,
+    );
+    expect(plan.issues).toEqual([]);
+    expect(plan.counts.inserted).toBe(2);
+  });
+
+  it('checks against the rank the file gives the manager, wherever their row is', () => {
+    const plan = planAgents(
+      [row(2, '7', '6', { rank: 'FC' }), row(3, '6', '5', { rank: 'UM' })],
+      tree(
+        agent('1', undefined, { rank: 'SUM' }),
+        agent('4', '1'),
+        agent('5', '4', { rank: 'BM' }),
+        agent('6', '5'),
+      ),
+      WITH_DIRECTOR,
+    );
+    expect(plan.issues).toEqual([]);
+  });
+
+  it('refuses a rank that would not stay above the agents someone manages', () => {
+    const plan = planAgents(
+      [row(2, '5', '4', { rank: 'FC' })],
+      ga(),
+      WITH_DIRECTOR,
+    );
+    expect(plan.issues).toEqual([
+      expect.objectContaining({
+        row: 2,
+        code: 'rank_below_reports',
+        column: 'Tư vấn tài chính',
+      }),
+    ]);
+    expect(plan.writes).toEqual([]);
+  });
+
+  it('allows the new rank when the file moves those agents to someone else', () => {
+    const plan = planAgents(
+      [row(2, '5', '4', { rank: 'FC' }), row(3, '6', '4')],
+      ga(),
+      WITH_DIRECTOR,
+    );
+    expect(plan.issues).toEqual([]);
+  });
+
+  it('keeps the GA director at SUM, writing the rest of the row', () => {
+    const plan = planAgents(
+      [row(2, '1', null, { rank: 'BM', name: 'Tên mới' })],
+      ga(),
+      WITH_DIRECTOR,
+    );
+    expect(issueCodes(plan)).toEqual(['director_rank_kept']);
+    expect(plan.writes[0].values).toEqual({ name: 'Tên mới' });
+  });
+
+  it('drops the warnings of a row it refuses', () => {
+    const plan = planAgents(
+      [row(2, '6', null, { rank: 'BM' })],
+      ga(),
+      WITH_DIRECTOR,
+    );
+    expect(issueCodes(plan)).toEqual(['manager_rank_too_low']);
+    expect(plan.counts).toMatchObject({ warnings: 0, rejected: 1 });
   });
 });

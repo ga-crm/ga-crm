@@ -5,7 +5,8 @@ import { normalizeName } from '../../../common/normalize.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { Permission, Role } from '../../../common/rbac.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
-import { AGENT_RANKS, AGENT_STATUSES } from '../shared/agent.constants.js';
+import { AGENT_STATUSES } from '../shared/agent.constants.js';
+import { outranks, ranksAbove } from '../shared/agent-rank.rules.js';
 import { AgentAccountsService } from '../shared/agent-accounts.service.js';
 import { AgentTreeService } from '../tree/agent-tree.service.js';
 import {
@@ -112,12 +113,8 @@ export class UserAgentService {
     if (
       !admin &&
       !managerCode &&
-      AGENT_RANKS.indexOf(rank) > 0 &&
-      (await hasAgentOfRank(
-        db,
-        scope.tenantId,
-        AGENT_RANKS.slice(0, AGENT_RANKS.indexOf(rank)),
-      ))
+      ranksAbove(rank).length > 0 &&
+      (await hasAgentOfRank(db, scope.tenantId, ranksAbove(rank)))
     )
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.ManagerRequired);
     if (managerCode) {
@@ -130,8 +127,8 @@ export class UserAgentService {
           HttpStatus.BAD_REQUEST,
           ErrorCode.ManagerNotFound,
         );
-      // Decided 26/11/2026: a direct manager ranks above the account (SUM > BM > UM > SA > FC)
-      if (AGENT_RANKS.indexOf(manager.rank) >= AGENT_RANKS.indexOf(rank))
+      // Decided 16/12/2026 (owner): a direct manager ranks above the account (SUM > BM > UM > FC, SA)
+      if (!outranks(manager.rank, rank))
         throw new ApiException(
           HttpStatus.BAD_REQUEST,
           ErrorCode.ManagerRankTooLow,

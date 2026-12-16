@@ -91,6 +91,12 @@ const MESSAGES: Record<string, string> = {
     'Ô quản lý để trống nên đại lý vẫn giữ quản lý hiện tại trên cây.',
   manager_removed:
     'Quản lý trong file đã bị xóa khỏi cây đại lý. Hệ thống giữ nguyên quản lý hiện tại.',
+  manager_rank_too_low:
+    'Quản lý trong file không có cấp cao hơn đại lý này (SUM > BM > UM > FC; SA ngang FC). Dòng không được ghi.',
+  rank_below_reports:
+    'Cấp mới của đại lý này không cao hơn người họ đang quản lý trên cây. Hãy chuyển những người đó sang quản lý khác trước. Dòng không được ghi.',
+  director_rank_kept:
+    'Đây là Giám đốc GA, luôn ở cấp SUM. Hệ thống giữ cấp SUM, các thông tin khác của dòng vẫn được ghi.',
   manager_cycle_split:
     'Đại lý này nằm trong một vòng lặp quản lý nên tạm được coi là cấp cao nhất. Hãy kiểm tra lại cột Quản lý.',
 };

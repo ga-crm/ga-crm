@@ -2509,3 +2509,25 @@ Chủ dự án yêu cầu cập nhật đầu trang theo phương án A đã đ�
   - Ngày tính theo giờ Việt Nam, khớp với cách đầu trang đếm.
   - API dùng sẵn `dueFrom` / `dueTo`, nên không cần đổi.
 
+## 2026-12-16: Định nghĩa lại vai trò; cây đại lý theo đúng thứ bậc
+
+Chủ dự án chốt ngày 16/12/2026 (trả lời câu hỏi làm rõ cùng ngày): app chỉ còn các vai trò dưới đây; quản trị viên viết tắt **AD**; ở quy mô một GA, Quản trị viên ở cấp **BM** trên cây; quản lý trực tiếp phải có cấp cao hơn; SA giữ nguyên, ngang FC.
+
+| Vai trò | Viết tắt | Mã trong app | Trên cây đại lý | Ghi chú |
+|---|---|---|---|---|
+| Quản trị nền tảng (DLVN) | | `PLATFORM_ADMIN` | Không | Ngoài mọi GA, tạo GA và Giám đốc GA |
+| Giám đốc GA | GAD | `GAD` | **SUM**, đứng đầu cây | Một người, mọi quyền |
+| Quản trị viên (thư ký GA) | **AD** | `ADMIN` | **BM**, ngay dưới Giám đốc | Trước đây ở cấp FC (quyết định 29/11/2026) |
+| Trưởng ban | BM | `BM` | BM | |
+| Trưởng nhóm | UM | `UM` | UM | |
+| Tư vấn tài chính | FC | `FC` | FC hoặc SA | SA là cấp của Success, ngang FC |
+
+| Điểm | Quyết định |
+|---|---|
+| Thứ bậc trên cây | SUM > BM > UM > FC = SA (thay thứ tự SUM > BM > UM > SA > FC của 26/11/2026; bảng thuật ngữ của đặc tả ghi SUM ngang UM, không còn đúng) |
+| Quản lý trực tiếp | Luôn có cấp **cao hơn** đại lý; được nhảy cấp (UM hoặc FC ngay dưới SUM); không ai nằm dưới người cùng cấp hay thấp hơn. Áp dụng khi thêm đại lý, đổi cấp, đổi quản lý (form, kéo thả trên sơ đồ), thêm tài khoản và nhập file 01_Agents |
+| Lỗi | `manager_rank_too_low` (quản lý không cao hơn), `rank_below_reports` (cấp mới không cao hơn người đang quản lý), `director_rank_sum` (Giám đốc GA luôn là SUM) |
+| Nhập file 01_Agents | Dòng sai thứ bậc bị **từ chối** (cột Quản lý hoặc Tư vấn tài chính), các dòng khác vẫn ghi. Dòng của Giám đốc ghi cấp khác SUM: giữ SUM, cảnh báo `director_rank_kept`, phần còn lại vẫn ghi. Cấp dùng để so là cấp sau khi ghi file (dòng đầu tiên của một mã), nên quản lý được đổi cấp ở dòng sau vẫn tính đúng; đại lý được file chuyển sang quản lý khác không chặn việc hạ cấp người cũ |
+| Giao diện | Ô chọn quản lý chỉ hiện người cấp cao hơn (thêm đại lý, đổi quản lý, thêm tài khoản); sơ đồ không cho thả vào người cùng cấp hay thấp hơn |
+| Dữ liệu cũ | Migration `AdminRankBm1767974400000` đổi đại lý của tài khoản chỉ có vai trò Quản trị viên từ FC/SA sang BM (khi nằm ngay dưới Giám đốc hoặc đứng đầu). Liên kết sai thứ bậc **đã có** không tự sửa: vẫn hiện như cũ, chỉ chặn khi thay đổi. DB dev có 2 liên kết như vậy ở GA Thử nghiệm (một FC dưới FC, một FC dưới SA); web thật chưa kiểm tra |
+| Không đổi | Quyền theo vai trò như cũ (ROLE-6): cấp trên cây chỉ là vị trí; Quản trị viên vẫn có quyền vận hành GA (04/12/2026). Mã vai trò trong code giữ nguyên (`GAD`, `ADMIN`) |

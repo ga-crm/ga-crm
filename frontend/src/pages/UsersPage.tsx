@@ -17,12 +17,12 @@ import { presenceText, usePresenceInfo, useNow } from '../lib/presence'
 import { keys, queries } from '../lib/queries'
 import { useListSearch } from '../lib/useListSearch'
 import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
-import { AGENT_RANKS, AGENT_ROLES, TENANT_ROLES } from '../lib/types'
+import { AGENT_ROLES, TENANT_ROLES } from '../lib/types'
 import type { AgentRank } from '../lib/types'
 import { toast } from '../lib/toast'
 import type { CodeChangeCounts, CodeChangeImpact, User, UserStatus } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
-import { pickerLabel, pickerRows } from '../lib/agentTree'
+import { outranks, pickerLabel, pickerRows } from '../lib/agentTree'
 import { badgeStatus, statusCell } from '../lib/statusCell'
 
 // Spec section 20 codes that belong to one field of the user forms
@@ -77,14 +77,15 @@ function useRoleOptions(held: readonly string[] = []) {
 
 /**
  * The tree rank an account added by hand takes, from its highest agent role (as the API does).
- * Decided 29/11/2026: an Admin with an agent code sits right under the GA director as FC.
+ * Decided 29/11/2026: an Admin with an agent code sits right under the GA director. Decided
+ * 16/12/2026 (owner): the roles rank GAD > Admin (AD) > BM > UM > FC, and the Admin is a BM.
  */
 const RANK_OF_ROLE: [string, AgentRank][] = [
   ['GAD', 'SUM'],
+  ['ADMIN', 'BM'],
   ['BM', 'BM'],
   ['UM', 'UM'],
   ['FC', 'FC'],
-  ['ADMIN', 'FC'],
 ]
 /** Admin without an agent role: the API places them under the director, so nothing is picked. */
 const adminOnly = (roles: readonly string[]) => roles.includes('ADMIN') && !RANK_OF_ROLE.some(([role]) => role !== 'ADMIN' && roles.includes(role))
@@ -113,7 +114,7 @@ function ManagerField({ form, savedCode }: { form: ReturnType<typeof useForm<Inv
   const underDirector = adminOnly(roles)
   // In tree order, so each choice still shows where it sits; then only those above the new rank
   const choices = useMemo(
-    () => (underDirector ? [] : pickerRows(agents).filter((row) => row.agent.agentCode !== code && (placed || (!!rank && AGENT_RANKS.indexOf(row.agent.rank) < AGENT_RANKS.indexOf(rank))))),
+    () => (underDirector ? [] : pickerRows(agents).filter((row) => row.agent.agentCode !== code && (placed || (!!rank && outranks(row.agent.rank, rank))))),
     [underDirector, agents, code, placed, rank],
   )
   const picked = form.watch('managerCode')

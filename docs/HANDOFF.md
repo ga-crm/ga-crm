@@ -6,6 +6,7 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 
 ## Trạng thái hiện tại
 
+- **Định nghĩa lại vai trò, cây đại lý theo thứ bậc (16/12/2026, cùng thư mục với nhánh `fix/requests-of-deleted-leads`, chưa commit):** xem `decisions.md` mục cuối và CLAUDE.md quy tắc 12. Quy tắc ở `agents/shared/agent-rank.rules.ts` (`outranks`, `ranksAbove`, `DIRECTOR_RANK`), dùng ở `agent-editing.service.ts` (`assertManages`, `assertRankFits`), `user-agent.service.ts`, `agent-import-plan.rules.ts` (`collectRanks`, `rankProblem`, `directorKeepsRank`); giao diện ở `lib/agentTree.ts` (`outranks`, `managerCandidates(items, code, rank)`, `canDropOn`). Quản trị viên lên cây cấp BM (`RANK_OF_ROLE`, dữ liệu test `demo-data.ts`); migration `1767974400000-admin-rank-bm` **chưa chạy** trên DB dev.
 - **Giao diện phương án A / B (16/12/2026, nhánh `feature/ui-layout-a-b`):** xem `decisions.md` các mục 2026-12-16.
   - Thanh bên: người dùng chọn kiểu A (nền sáng) hoặc B (navy) ở Cài đặt › Giao diện; lưu ở `appearance.sidebar` (`rbac.ts` `UI_SIDEBARS`), `applyAppearance` đặt `data-rail` trên `<html>`; CSS kiểu A ở `index.css` (`[data-rail='light']`).
   - Số đếm: `lib/workSignals.ts` (việc quá hạn, việc hôm nay, lead quá hạn, yêu cầu chờ duyệt, tin nhắn, thông báo); thanh bên tô số theo màu nhóm (`countFill`), hiện cả khi thu gọn.
