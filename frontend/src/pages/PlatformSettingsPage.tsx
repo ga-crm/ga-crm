@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
+import { fileSize } from '../lib/chat'
 import type { PlatformSettings } from '../lib/types'
 
 /** USER-16: what the Platform Admin decides for every GA at once (docs/decisions.md, 20/11/2026). */
@@ -61,6 +62,7 @@ export function PlatformSettingsPage() {
               {/* While the question is open, the error shows there */}
               <FormError message={save.isError && !confirming ? errorMessage(save.error) : undefined} />
             </section>
+            <DiskSection />
           </Card>
         )}
       </Container>
@@ -76,5 +78,28 @@ export function PlatformSettingsPage() {
         }}
       />
     </>
+  )
+}
+
+/**
+ * Decided 17/12/2026: the room left on the disk the object storage shares with PostgreSQL. Below the
+ * floor, uploads of note images stop until room is made.
+ */
+function DiskSection() {
+  const disk = useQuery(queries.platformDisk())
+  const status = disk.data
+  return (
+    <section className="border-t border-band px-4 py-5 md:px-6">
+      <h2 className="mb-1 text-subhead text-ink">{t('settingsPlatform.diskTitle')}</h2>
+      <p className="mb-3 text-caption text-ink-meta">{t('settingsPlatform.diskHelp', { min: status?.minFreePercent ?? 15 })}</p>
+      {disk.isError && <Alert>{errorMessage(disk.error)}</Alert>}
+      {status && !status.checked && <p className="text-link text-ink-body">{t('settingsPlatform.diskNotChecked')}</p>}
+      {status?.checked && status.low && <Alert>{t('settingsPlatform.diskLow', { percent: status.freePercent ?? 0, min: status.minFreePercent })}</Alert>}
+      {status?.checked && !status.low && (
+        <p className="text-link text-ink-body">
+          {t('settingsPlatform.diskFree', { free: fileSize(status.freeBytes ?? 0), total: fileSize(status.totalBytes ?? 0), percent: status.freePercent ?? 0 })}
+        </p>
+      )}
+    </section>
   )
 }

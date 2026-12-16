@@ -23,6 +23,11 @@ import {
   softDeleteLead,
 } from './lead-removal.queries.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
+import { LeadNoteImagesService } from '../note-images/lead-note-images.service.js';
+import {
+  removeLeadImages,
+  removePurgedLeadImages,
+} from '../note-images/lead-note-images.queries.js';
 
 const DAY_MS = 86_400_000;
 /** LEAD-40: how long a deleted lead can come back. */
@@ -37,19 +42,21 @@ export class LeadRemovalService {
     private readonly hooks: LeadReassignService,
     private readonly audit: AuditService,
     private readonly taskStore: TaskStoreService,
+    private readonly images: LeadNoteImagesService,
   ) {}
 
   /** LEAD-40 + PDP-6 */
   async remove(actor: Actor, id: string, dto: DeleteLeadDto): Promise<void> {
     const scope = this.leadAccess.managerScopeOf(actor);
     const now = new Date();
-    await this.tenantDb.run(scope, async (db) => {
+    const keys = await this.tenantDb.run(scope, async (db) => {
       const lead = await this.leadAccess.requireVisible(actor, id, db);
       // The lead's open tasks stop with it; a restore reopens them
       await this.taskStore.get().suspendLeadTasks(db, scope.tenantId, lead.id);
+      let keys: string[] = [];
       if (dto.mode === 'SOFT')
         await softDeleteLead(db, lead, actor.id, dto.reason, now);
-      else await this.erase(lead, now, db);
+      else keys = await this.erase(lead, now, db);
       await this.hooks.reassigned(scope, [lead.id], now, db);
       // Decided 16/12/2026: pending assignment requests let the lead go, or are cancelled
       const requests = await dropRemovedLeads(
@@ -70,19 +77,27 @@ export class LeadRemovalService {
         },
         db,
       );
+      return keys;
     });
+    await this.images.forget(keys);
   }
 
   /**
    * PDP-6: personal fields, note and comment texts are erased for good; stage, dates, source,
    * campaign and agent stay so the statistics still add up. The lead leaves every list.
    */
-  private async erase(lead: Lead, now: Date, db: EntityManager): Promise<void> {
+  private async erase(
+    lead: Lead,
+    now: Date,
+    db: EntityManager,
+  ): Promise<string[]> {
     await eraseLead(db, lead, now);
     // Task titles are written by people ("Gọi chị Lan"); the tasks were cancelled above
     await this.taskStore.get().eraseTaskTitles(db, [lead.tenantId, lead.id]);
     // A lead merged into another left its number and name on that lead's merge row
     if (lead.mergedInto) await eraseMergeRow(db, lead);
+    // Decided 17/12/2026: the images of its notes go for good too
+    return removeLeadImages(db, lead.tenantId, [lead.id]);
   }
 
   /** LEAD-40: within 30 days, unless it was merged into another lead. */
@@ -186,12 +201,12 @@ export class LeadRemovalService {
    * history, tasks and memberships follow through ON DELETE CASCADE.
    */
   async purge(scope: Scope, now = new Date()): Promise<number> {
-    return this.tenantDb.run(scope, async (db) => {
-      const removed = await purgeLeads(
-        db,
-        scope,
-        new Date(now.getTime() - RESTORE_DAYS * DAY_MS),
-      );
+    const before = new Date(now.getTime() - RESTORE_DAYS * DAY_MS);
+    let keys: string[] = [];
+    const purged = await this.tenantDb.run(scope, async (db) => {
+      // Decided 17/12/2026: the images of their notes, whose rows the cascade would drop
+      keys = await removePurgedLeadImages(db, scope.tenantId, before);
+      const removed = await purgeLeads(db, scope, before);
       if (removed.length > 0)
         await this.audit.record(
           {
@@ -205,5 +220,7 @@ export class LeadRemovalService {
         );
       return removed.length;
     });
+    await this.images.forget(keys);
+    return purged;
   }
 }

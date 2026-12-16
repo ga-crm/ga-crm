@@ -10,6 +10,10 @@ import {
   Lead,
   LeadHistory,
 } from '../shared/lead.entities.js';
+import {
+  imagesOfLead,
+  type NoteImage,
+} from '../note-images/lead-note-images.queries.js';
 
 /** LEAD-1: the unique index on the phone refused a second lead with it. */
 export function isDuplicatePhone(error: unknown): boolean {
@@ -64,15 +68,22 @@ export async function markSeen(
 }
 
 /** The lead page: notes and contacts, oldest first. */
-export function leadInteractions(
+export async function leadInteractions(
   db: EntityManager,
   owned: { tenantId: string; leadId: string },
-): Promise<Interaction[]> {
-  return db.getRepository(Interaction).find({
+): Promise<NoteWithImages[]> {
+  const notes = await db.getRepository(Interaction).find({
     where: owned,
     order: { occurredAt: 'ASC', id: 'ASC' },
   });
+  // Decided 17/12/2026: each note with its images
+  const images = await imagesOfLead(db, owned);
+  return notes.map((note) =>
+    Object.assign(note, { images: images.get(note.id) ?? [] }),
+  );
 }
+
+export type NoteWithImages = Interaction & { images: NoteImage[] };
 
 /** The lead page: comments, oldest first. */
 export function leadComments(

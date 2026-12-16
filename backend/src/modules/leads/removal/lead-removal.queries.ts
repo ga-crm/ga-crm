@@ -177,12 +177,17 @@ export function binPage(
     .getManyAndCount();
 }
 
-/** LEAD-41: `move` is [tenant, merged lead, kept lead]; its notes, comments and history move. */
+/** LEAD-41: `move` is [tenant, merged lead, kept lead]; its notes (with their images), comments and history move. */
 export async function moveLeadRecords(
   db: EntityManager,
   move: string[],
 ): Promise<void> {
-  for (const table of ['interactions', 'comments', 'lead_history'])
+  for (const table of [
+    'interactions',
+    'lead_note_images',
+    'comments',
+    'lead_history',
+  ])
     await db.query(
       `UPDATE ${table} SET lead_id = $3 WHERE tenant_id = $1 AND lead_id = $2`,
       move,

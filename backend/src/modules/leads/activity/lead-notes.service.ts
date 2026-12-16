@@ -8,7 +8,9 @@ import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { insertHistory, updateLead } from '../shared/lead.queries.js';
-import type { AddActivityDto, EditNoteDto } from './lead-activity.dto.js';
+import type { AddLeadActivityDto, EditNoteDto } from './lead-activity.dto.js';
+import { LeadNoteImagesService } from '../note-images/lead-note-images.service.js';
+import { removeNoteImages } from '../note-images/lead-note-images.queries.js';
 import {
   deleteInteraction,
   findInteraction,
@@ -29,6 +31,7 @@ export class LeadNotesService {
     private readonly audit: AuditService,
     private readonly taskStore: TaskStoreService,
     private readonly team: TeamActivityService,
+    private readonly images: LeadNoteImagesService,
   ) {}
 
   /**
@@ -100,7 +103,7 @@ export class LeadNotesService {
 
   /** NOTE-8: only a plain note is deleted; a recorded contact counts in reports (NOTE-4). */
   async deleteNote(actor: Actor, id: string, noteId: string): Promise<void> {
-    await this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
+    const keys = await this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
       const { lead, note } = await this.ownRecentNote(actor, id, noteId, db);
       if (note.type !== 'NOTE')
         throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.NoteNotEditable);
@@ -112,6 +115,8 @@ export class LeadNotesService {
         changedBy: actor.id,
         changedAt: new Date(),
       });
+      // Decided 17/12/2026: its images go with it
+      const keys = await removeNoteImages(db, lead.tenantId, note.id);
       await deleteInteraction(db, { id: note.id, tenantId: lead.tenantId });
       await this.audit.record(
         {
@@ -120,14 +125,16 @@ export class LeadNotesService {
           action: AuditAction.Delete,
           entity: 'lead_note',
           entityId: note.id,
-          meta: { leadId: lead.id },
+          meta: { leadId: lead.id, images: keys.length / 2 },
         },
         db,
       );
+      return keys;
     });
+    await this.images.forget(keys);
   }
 
-  async addNote(actor: Actor, id: string, body: string) {
+  async addNote(actor: Actor, id: string, body: string, imageIds?: string[]) {
     return this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
       const lead = await this.leadAccess.requireAssignee(actor, id, db);
       const now = new Date();
@@ -141,6 +148,8 @@ export class LeadNotesService {
         createdBy: actor.id,
         createdAt: now,
       });
+      const owned = { tenantId: lead.tenantId, leadId: lead.id, uploaderId: actor.id };
+      const images = await this.images.attach(db, owned, note.id, imageIds);
       await updateLead(
         db,
         { id: lead.id, tenantId: lead.tenantId },
@@ -153,6 +162,7 @@ export class LeadNotesService {
           action: AuditAction.Create,
           entity: 'lead_note',
           entityId: lead.id,
+          ...(images > 0 && { meta: { images } }),
         },
         db,
       );
@@ -161,7 +171,7 @@ export class LeadNotesService {
   }
 
   /** NOTE-4 */
-  async addActivity(actor: Actor, id: string, dto: AddActivityDto) {
+  async addActivity(actor: Actor, id: string, dto: AddLeadActivityDto) {
     const now = new Date();
     const occurredAt = dto.occurredAt ?? now;
     // NOTE-2: may be in the past, never in the future
@@ -181,6 +191,8 @@ export class LeadNotesService {
         createdBy: actor.id,
         createdAt: now,
       });
+      const owned = { tenantId, leadId: lead.id, uploaderId: actor.id };
+      const images = await this.images.attach(db, owned, activity.id, dto.imageIds);
       const patch: Partial<Lead> = { updatedAt: now };
       if (!lead.firstContactAt) patch.firstContactAt = occurredAt;
       if (!lead.lastContactAt || occurredAt > lead.lastContactAt)
@@ -209,7 +221,7 @@ export class LeadNotesService {
           action: AuditAction.Create,
           entity: 'lead_contact',
           entityId: lead.id,
-          meta: { type: dto.type },
+          meta: { type: dto.type, ...(images > 0 && { images }) },
         },
         db,
       );
