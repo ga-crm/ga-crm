@@ -23,7 +23,8 @@ import {
   type LeadInterest,
   type LeadStage,
 } from '../shared/lead.rules.js';
-
+import { LEAD_POOLS, TRACKING_METRICS } from './lead-pool.constants.js';
+import type { LeadPool, TrackingMetric } from './lead-pool.constants.js';
 
 export class ListLeadsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
@@ -118,6 +119,41 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(['1'])
   overdue?: '1';
+
+  /** Decided 16/12/2026 (owner): the leads one of the reader's own notices is about. */
+  @ApiPropertyOptional({
+    description:
+      'Mã một thông báo của chính người xem: chỉ các lead thông báo đó nói tới (vẫn trong phạm vi được xem)',
+  })
+  @IsOptional()
+  @IsUUID()
+  notice?: string;
+
+  /** Decided 17/12/2026 (owner): one group of "Lead chưa phân công"; lead managers only. */
+  @ApiPropertyOptional({
+    enum: LEAD_POOLS,
+    description:
+      'Một nhóm lead chưa phân công: ALL tất cả (gồm lead của người đã nghỉ), NEW mới, REREGISTERED khách đăng ký lại, IDLE quá hạn chăm sóc, DROPPED chốt xịt, NOT_INTERESTED không quan tâm, DEPARTED của người đã nghỉ',
+  })
+  @IsOptional()
+  @IsIn(LEAD_POOLS)
+  pool?: LeadPool;
+
+  /** Decided 17/12/2026 (owner): the leads behind one count of "Báo cáo lead". */
+  @ApiPropertyOptional({
+    enum: TRACKING_METRICS,
+    description:
+      'Các lead của một cột trong Báo cáo lead: mới trong ngày / tuần / tháng (tính lùi từ `to`, mặc định hôm nay), đã liên hệ, chưa liên hệ sau 12 giờ, đang chăm sóc - tiềm năng cao, nguồn khác',
+  })
+  @IsOptional()
+  @IsIn(TRACKING_METRICS)
+  metric?: TrackingMetric;
+
+  /** Decided 17/12/2026 (owner): only the leads someone holds ("Lead hoạt động"). */
+  @ApiPropertyOptional({ enum: ['1'] })
+  @IsOptional()
+  @IsIn(['1'])
+  held?: '1';
 
   /** Decided 27/11/2026: leads back in the pool because their agent dropped them or left them. */
   @ApiPropertyOptional({ enum: ['1'] })

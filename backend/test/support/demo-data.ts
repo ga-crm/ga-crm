@@ -55,7 +55,8 @@ export const DEMO_SOURCES = [
 
 const AGENT_RANK_BY_KEY: Record<string, AgentRank> = {
   head: 'SUM',
-  admin: 'FC',
+  // Decided 17/12/2026 (owner): the Admin has their own level, AD, right under the director
+  admin: 'AD',
   bm: 'BM',
   um: 'UM',
   fc: 'FC',

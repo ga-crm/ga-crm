@@ -2509,3 +2509,155 @@ Chủ dự án yêu cầu cập nhật đầu trang theo phương án A đã đ�
   - Ngày tính theo giờ Việt Nam, khớp với cách đầu trang đếm.
   - API dùng sẵn `dueFrom` / `dueTo`, nên không cần đổi.
 
+## 2026-12-16: Yêu cầu phân công của lead đã bị xóa
+
+Lỗi trên web thật: một lead bị xóa (vào thùng rác) sau khi đã có yêu cầu phân công chờ duyệt. Yêu cầu vẫn chờ, trang Duyệt yêu cầu vẫn hiện tên lead và đường dẫn tới trang lead đã không mở được, bấm "Duyệt" thì báo không tìm thấy.
+
+- Khi một lead bị xóa (vào thùng rác), xóa vĩnh viễn thông tin cá nhân (PDP-6) hoặc bị gộp vào lead khác (LEAD-41), các yêu cầu phân công, hỗ trợ, rời hỗ trợ đang chờ có lead đó sẽ bỏ lead đó ra, trong cùng giao dịch với việc xóa. Yêu cầu còn lead khác thì vẫn chờ duyệt cho các lead còn lại; yêu cầu không còn lead nào thì chuyển sang "Đã hủy", người hủy là người đã xóa lead. Yêu cầu phân công khách hàng không bị ảnh hưởng. Nhật ký kiểm toán của việc xóa ghi số yêu cầu đã bỏ lead và đã hủy (`meta.requests`). (Claude chọn cách "bỏ lead ra, hủy khi hết lead" vì chủ dự án chưa trả lời; đổi được nếu muốn hủy cả yêu cầu.)
+- Khôi phục lead từ thùng rác không mở lại yêu cầu đã hủy: người gửi gửi lại nếu vẫn cần.
+- Trang Duyệt yêu cầu: lead đã bị xóa, gộp hoặc xóa vĩnh viễn hiện nhãn "Đã xóa" trước tên (gạch ngang), không có đường dẫn; rê chuột thấy hướng dẫn xem ở "Lead đã xóa". Yêu cầu đã hủy vì mọi lead đều bị xóa có dòng "Tự hủy vì lead đã bị xóa" dưới trạng thái.
+- Migration `1767801600000-requests-of-removed-leads` xử lý một lần các yêu cầu đang chờ có lead đã bị xóa từ trước (như yêu cầu của lead "chị Lan" trên web thật): cùng cách trên, nhưng người hủy để trống vì không ai bấm, thời điểm hủy là lúc lead bị xóa.
+- Mã: `dropRemovedLeads` ở `assignments/requests/assignment-requests.queries.ts` (xuất qua `assignments.api.ts`), gọi từ `LeadRemovalService.remove` và `LeadMergeService.merge`; cờ `deleted` của từng khách trong yêu cầu đến từ `requestLeadNames`. Test `assignments/test/e2e/removed-leads.e2e-spec.ts`.
+
+## 2026-12-16: Thông báo hoạt động của nhân viên rõ ràng hơn (đợt 1)
+
+Chủ dự án phản ánh thông báo chung chung: bấm "Nhân viên thêm lead mới" lại mở trang Báo cáo, không biết là lead nào.
+
+- **Ai nhận:** mọi cấp trên của nhân viên trên cây đại lý đều nhận thông báo hoạt động của họ (thêm lead, liên hệ, đổi giai đoạn, chốt xịt / không quan tâm, thêm khách, thêm hợp đồng, góp ý), không chỉ quản lý trực tiếp như quyết định 09/12/2026. Ví dụ tư vấn viên thêm lead thì Trưởng nhóm, Trưởng ban, Giám đốc GA và Quản trị viên đều nhận. Mỗi người nhận một lần, không ai nhận thông báo về việc của chính mình.
+- **Nội dung:** thông báo có dòng thứ hai ghi tên các lead hoặc khách (tối đa 3 tên, "và N lead khác"). Tên chỉ hiện trong ứng dụng; số điện thoại không bao giờ có trong thông báo (NTF-4). Thay quyết định 09/12/2026 "không ghi tên khách", vì từ 15/12/2026 quản lý tuyến đã xem và làm việc được với lead của tuyến dưới.
+- **Bấm vào:** mở Danh sách lead (tab Tất cả) hoặc Danh sách khách hàng (Tổng data) chỉ gồm đúng các lead / khách của thông báo đó (`?notice=<mã thông báo>`), có dải "Đang xem N lead trong một thông báo · Xem tất cả lead". Danh sách vẫn chỉ hiện những gì người xem được phép xem; thông báo của người khác mở ra danh sách rỗng. Lead đã bị xóa không còn trong danh sách và tên.
+- Thông báo vẫn gộp theo nhân viên, loại và ngày khi chưa đọc; mỗi lần gộp thêm lead / khách vào danh sách của thông báo (tối đa 100). Nhiều lần liên hệ cùng một lead chỉ tính lead đó một lần trong danh sách.
+- **Các thông báo khác không còn mở trang chung:** "Tuyến của bạn có N lead quá hạn" mở tab Quá hạn của Danh sách lead (trước đây quản lý tuyến được mở Báo cáo); "Bạn có N việc quá hạn" mở Việc cần làm lọc Quá hạn; "Cơ hội chăm sóc mới" mở Danh sách khách hàng ở tab Đến hạn phí (hoặc Sinh nhật nếu không có khách đến hạn phí) thay cho Trang chủ.
+- Migration `1767888000000-team-notice-records` gắn danh sách cho các thông báo đã gửi trước đây, dựa vào việc nhân viên đã làm trong ngày đó (lead, khách do họ tạo, lần liên hệ, đổi giai đoạn, chốt xịt, hợp đồng), và đổi đường dẫn của các thông báo trên.
+- Mã: `data.ids` của thông báo (`NoticeData`, gộp trong `addToUnread`), `teamNotice` / `teamLink` ở `notifications/team/team-activity.rules.ts`, người nhận ở `TeamActivityService.audience` (`AgentsService.managersAbove`), tên qua móc `TeamActivityService.onRecordNames` mà leads và clients đăng ký, bộ lọc `notice` ở `ListLeadsQueryDto` và `ListClientsQueryDto` (`noticeRecords`). Giao diện: `notificationDetail`, `components/NoticeListFilter.tsx`.
+- Đợt 2: xem mục ngay dưới.
+
+## 2026-12-16: Thông báo đợt 2: xem nhanh, biểu tượng, màu nhóm, chia theo ngày
+
+Chủ dự án yêu cầu triển khai đợt 2 trên cùng nhánh.
+
+- Bấm một thông báo hoạt động có ghi tên lead / khách (`records`) mở khung xem nhanh: liệt kê đến 50 lead hoặc khách của thông báo, mỗi dòng mở trang chi tiết, kèm người phụ trách, giai đoạn hoặc số hợp đồng. Nút "Xem trong Danh sách lead / khách hàng" mở danh sách lọc `?notice=` như đợt 1. Khung đọc qua chính API danh sách, nên ai không được xem lead nào thì không thấy lead đó (che dữ liệu liên hệ như danh sách). Thông báo khác vẫn chuyển trang như trước.
+- Mỗi thông báo thuộc một nhóm (`group` trong API, `NOTICE_GROUPS` ở `notification.rules.ts`): Khách hàng (`sales`), Việc (`work`), Nhân viên (`team`), Cần duyệt (`review`), Trò chuyện (`comms`). Mỗi dòng có biểu tượng theo loại trên ô màu của nhóm, dùng màu nhóm của menu (`--color-group-*`; Cần duyệt dùng màu nhóm Giám sát).
+- Danh sách chia theo ngày Việt Nam: "Hôm nay", "Hôm qua", "Trước đó".
+- Hàng chip lọc theo nhóm, mỗi chip ghi số chưa đọc của nhóm (`unreadByGroup`). Trên trang Thông báo nhóm lưu trong URL (`?group=`); trong khung chuông nhóm về "Tất cả" mỗi lần mở. API kiểm `group` bằng `IsIn` (sai trả `invalid_input`).
+
+## 2026-12-16: Định nghĩa lại vai trò; cây đại lý theo đúng thứ bậc
+
+Chủ dự án chốt ngày 16/12/2026 (trả lời câu hỏi làm rõ cùng ngày): app chỉ còn các vai trò dưới đây; quản trị viên viết tắt **AD**; ở quy mô một GA, Quản trị viên ở cấp **BM** trên cây; quản lý trực tiếp phải có cấp cao hơn; SA giữ nguyên, ngang FC.
+
+| Vai trò | Viết tắt | Mã trong app | Trên cây đại lý | Ghi chú |
+|---|---|---|---|---|
+| Quản trị nền tảng (DLVN) | | `PLATFORM_ADMIN` | Không | Ngoài mọi GA, tạo GA và Giám đốc GA |
+| Giám đốc GA | GAD | `GAD` | **SUM**, đứng đầu cây | Một người, mọi quyền |
+| Quản trị viên (thư ký GA) | **AD** | `ADMIN` | **BM**, ngay dưới Giám đốc | Trước đây ở cấp FC (quyết định 29/11/2026) |
+| Trưởng ban | BM | `BM` | BM | |
+| Trưởng nhóm | UM | `UM` | UM | |
+| Tư vấn tài chính | FC | `FC` | FC hoặc SA | SA là cấp của Success, ngang FC |
+
+| Điểm | Quyết định |
+|---|---|
+| Thứ bậc trên cây | SUM > BM > UM > FC = SA (thay thứ tự SUM > BM > UM > SA > FC của 26/11/2026; bảng thuật ngữ của đặc tả ghi SUM ngang UM, không còn đúng) |
+| Quản lý trực tiếp | Luôn có cấp **cao hơn** đại lý; được nhảy cấp (UM hoặc FC ngay dưới SUM); không ai nằm dưới người cùng cấp hay thấp hơn. Áp dụng khi thêm đại lý, đổi cấp, đổi quản lý (form, kéo thả trên sơ đồ), thêm tài khoản và nhập file 01_Agents |
+| Lỗi | `manager_rank_too_low` (quản lý không cao hơn), `rank_below_reports` (cấp mới không cao hơn người đang quản lý), `director_rank_sum` (Giám đốc GA luôn là SUM) |
+| Nhập file 01_Agents | Dòng sai thứ bậc bị **từ chối** (cột Quản lý hoặc Tư vấn tài chính), các dòng khác vẫn ghi. Dòng của Giám đốc ghi cấp khác SUM: giữ SUM, cảnh báo `director_rank_kept`, phần còn lại vẫn ghi. Cấp dùng để so là cấp sau khi ghi file (dòng đầu tiên của một mã), nên quản lý được đổi cấp ở dòng sau vẫn tính đúng; đại lý được file chuyển sang quản lý khác không chặn việc hạ cấp người cũ |
+| Giao diện | Ô chọn quản lý chỉ hiện người cấp cao hơn (thêm đại lý, đổi quản lý, thêm tài khoản); sơ đồ không cho thả vào người cùng cấp hay thấp hơn |
+| Dữ liệu cũ | Migration `AdminRankBm1767974400000` đổi đại lý của tài khoản chỉ có vai trò Quản trị viên từ FC/SA sang BM (khi nằm ngay dưới Giám đốc hoặc đứng đầu). Liên kết sai thứ bậc **đã có** không tự sửa: vẫn hiện như cũ, chỉ chặn khi thay đổi. DB dev có 2 liên kết như vậy ở GA Thử nghiệm (một FC dưới FC, một FC dưới SA); web thật chưa kiểm tra |
+| Không đổi | Quyền theo vai trò như cũ (ROLE-6): cấp trên cây chỉ là vị trí; Quản trị viên vẫn có quyền vận hành GA (04/12/2026). Mã vai trò trong code giữ nguyên (`GAD`, `ADMIN`) |
+
+## 2026-12-17: Cập nhật trạng thái lead tính là đã chăm sóc (vòng quét về kho)
+
+Chủ dự án báo: tư vấn viên cập nhật kết quả chăm sóc "Đang chăm sóc - tiềm năng cao" mà lead vẫn về "Chưa phân công". Nguyên nhân: vòng quét buổi sáng (phần 3 của mục 27/11/2026) chỉ đếm ngày từ lần liên hệ gần nhất hoặc lúc được giao; đổi trạng thái không làm mới mốc, nên lead chưa ghi lần liên hệ nào trong 30 ngày vẫn về kho. Chủ dự án đồng ý sửa ngày 17/12/2026.
+
+| Mục | Quyết định |
+|---|---|
+| Mốc chăm sóc | Cột mới `leads.cared_at`: lúc **chính người phụ trách** đổi kết quả chăm sóc, nhu cầu, giai đoạn hoặc lịch hẹn tiếp theo (`caresFor` trong `lead-update.rules.ts`). Người khác sửa (Giám đốc, quản lý) và các sửa khác (ghi chú tiến độ, thông tin liên hệ) không tính |
+| Vòng quét | Lead về kho khi mốc muộn nhất trong lần liên hệ gần nhất, `cared_at` và lúc được giao đã quá số ngày của GA (`GREATEST`). Vì lấy mốc muộn nhất, lead vừa được giao lại cho người mới cũng không bị trả về kho ngay vì lần liên hệ cũ của người trước (trước đây lần liên hệ cũ được ưu tiên hơn lúc được giao) |
+| Báo cáo | "Lần liên hệ gần nhất" giữ nguyên, chỉ tính liên hệ thật với khách |
+| Dữ liệu cũ | Migration `LeadCaredAt1768060800000` điền `cared_at` từ lịch sử lead: lần đổi các trường trên gần nhất của người phụ trách hiện tại, kể từ lúc được giao |
+| Kiểm thử | `leads/test/e2e/assignment-release.e2e-spec.ts` |
+
+## 2026-12-17: Danh sách lead có cột "Tiến độ"; phần "Ghi chú" trên trang lead
+
+Chủ dự án yêu cầu ngày 17/12/2026. Thay tên đặt ngày 16/12/2026 (mục "Tiến độ tư vấn" và cột "Tư vấn").
+
+| Mục | Quyết định |
+|---|---|
+| Tên | Phần ghi chú và liên hệ của người phụ trách trên trang lead (trước là "Tiến độ tư vấn") gọi là **"Ghi chú"**, cả trong khung xem nhanh. Ô `progressNote` giữ tên **"Tư vấn"** (chủ dự án đổi thử thành "Ghi chú tư vấn" rồi đổi lại cùng ngày). Báo cáo vẫn gọi số ghi chú là "Tiến độ tư vấn" |
+| Cột "Tiến độ" | Ngay sau "Tư vấn": mục mới nhất trong phần Ghi chú của lead (ngày, loại liên hệ nếu không phải ghi chú, kết quả, nội dung), cắt gọn trong ô, đủ nội dung khi rê chuột. API trả `latestNote` trong mỗi dòng của `GET /leads` |
+| Ai thấy | Như phần Ghi chú trên trang lead (`seesNotes`): người phụ trách, Giám đốc GA, Quản trị viên. Quản lý tuyến và người hỗ trợ thấy ô trống ("Chưa cập nhật") |
+| Kiểm thử | `leads/test/e2e/pipeline.e2e-spec.ts` |
+
+## 2026-12-17: Mô tả khách hàng trên trang lead
+
+Chủ dự án yêu cầu ngày 17/12/2026.
+
+| Mục | Quyết định |
+|---|---|
+| Chỗ | Nhóm "Mô tả khách hàng" trong khung "Thông tin" trên trang lead, ngay dưới nhóm "Lần liên hệ" (chủ dự án chuyển xuống cùng ngày; lúc đầu là nhóm đầu tiên): nội dung tự do (tối đa 2000 ký tự, cột mới `leads.description`, migration `LeadDescription1768147200000`) |
+| Sửa tại chỗ | Ai làm được lead (`canWork`: người phụ trách, quản lý tuyến, Giám đốc GA, Quản trị viên có quyền quản lý lead) thấy nút bút chì ngay cạnh nội dung; bấm mở ô nhập tại chỗ với Lưu / Hủy (Ctrl/⌘ + Enter lưu, Esc hủy); để trống là xóa. API: `PATCH /leads/:id` với `description`, ghi lịch sử và audit như các trường khác |
+| "Tư vấn" | Bỏ khỏi trang lead, vì phần mô tả đã tách riêng. Ô này vẫn còn ở bảng lead, form sửa lead và file nhập / xuất |
+| PDP | Mô tả là dữ liệu cá nhân như ghi chú: xóa theo PDP thì xóa luôn. Khi gộp lead, lead giữ lại lấy mô tả của lead kia nếu mình còn trống. Không gửi cho AI |
+| Kiểm thử | `leads/test/e2e/pipeline.e2e-spec.ts` |
+
+## 2026-12-17: Thanh giai đoạn trên trang lead tô màu các bước đã qua
+
+Chủ dự án yêu cầu ngày 17/12/2026, bổ sung mục 16/12/2026 (trang lead bố cục A). Các bước lead đã đi qua được tô màu nhạt theo màu của bước hiện tại, có dấu tích; bước hiện tại tô đậm có viền; các bước chưa tới để trắng. Thanh đọc như một thanh tiến độ đến chỗ lead đang đứng. "Mới" không có màu riêng nên dùng màu xanh dương. Lead thất bại giữ như cũ (bước "Thất bại" màu đỏ, không tô các bước trước). Code: `LeadStageSteps` trong `components/LeadStatusHeader.tsx`, `.stage-step.is-done` trong `index.css`.
+
+## 2026-12-17: Màn hình lead gọi là "Lead hoạt động"
+
+Chủ dự án yêu cầu ngày 17/12/2026: mục "Danh sách lead" trên thanh bên đổi thành **"Lead hoạt động"**; tiêu đề màn hình `/leads`, đường dẫn (breadcrumb) và các câu nhắc tới màn hình đổi theo. Đường dẫn `/leads` và tên trong API giữ nguyên.
+
+## 2026-12-17: Màn hình "Lead chưa phân công"; "Lead hoạt động" chỉ còn lead có người giữ
+
+Chủ dự án yêu cầu ngày 17/12/2026: tách lead chưa phân công ra màn hình riêng, chia thành "Lead mới" và "Chốt xịt", thêm các nhóm khác của lead không ai làm; "Lead hoạt động" chỉ hiện lead đã có người phụ trách. Chủ dự án chọn thêm 4 nhóm (Quá hạn chăm sóc, Không quan tâm, Khách đăng ký lại, Lead của người đã nghỉ) và đặt màn hình thành mục riêng trên thanh bên.
+
+| Mục | Quyết định |
+|---|---|
+| Chỗ | Mục "Lead chưa phân công" (`/leads/pool`) ngay dưới "Lead hoạt động" trên thanh bên, chỉ cho người có quyền quản lý lead (`leads.manage`: Giám đốc GA, Quản trị viên). API từ chối người khác (403), cả khi tải về |
+| Nhóm | Mỗi lead nằm trong đúng một nhóm: **Khách đăng ký lại** (khách điền lại form công khai sau khi lead vào kho hoặc từ khi tạo, CMP-4), rồi theo lý do người phụ trách trả lead: **Chốt xịt**, **Quá hạn chăm sóc**, **Không quan tâm**; lead chưa ai giữ bao giờ là **Lead mới** (Quản trị viên tạo không giao, file nhập không có tên TVV, form công khai, lead trả lại người tải lên). **Của người đã nghỉ**: lead vẫn đứng tên người đã nghỉ (câu hỏi 12e), cũng nằm ở đây. **"Tất cả"** gồm mọi nhóm, cả lead của người đã nghỉ (chủ dự án chốt cùng ngày), nên số của nó bằng tổng các nhóm |
+| Bảng | Như bảng "Lead hoạt động" nhưng cột "Tên FC" thay bằng cột "Vì sao": nhóm của lead tô màu theo nhóm, kèm người trả lead và ngày ("từ Phạm Thu Hà 9 · 29/11/2026"). Không có chế độ Kanban. Chọn nhiều lead và phân công như cũ; thông báo lead trả lại người tải lên hiện ở "Tất cả" và "Lead mới" |
+| "Lead hoạt động" | Chỉ còn lead có người giữ (cả lead của người đã nghỉ, để lọc theo người). Bỏ hai tab "Chưa phân công" và "Khách bị bỏ"; bộ lọc người phụ trách bỏ lựa chọn "Chưa phân công". Số "Tất cả" chỉ đếm lead có người giữ. Liên kết cũ (`?tab=unassigned`, `?tab=released`, `?assignee=NONE`) tự mở màn hình mới; trang Hôm nay, báo cáo và bảng theo dõi lead trỏ thẳng tới đó |
+| API | `GET /leads` nhận `pool` (một trong ALL, NEW, DROPPED, IDLE, NOT_INTERESTED, REREGISTERED, DEPARTED; sai thì `invalid_input`) và `held=1`; `GET /leads/counts` trả `pool` (số từng nhóm, rỗng với người không quản lý lead) và `all` chỉ đếm lead có người giữ. Mỗi dòng có thêm `releasedAt`, `releasedFrom`, `releasedFromName` |
+| Kiểm thử | `leads/test/e2e/pool.e2e-spec.ts` (nhóm, số đếm, quyền, TEN-7) |
+
+## 2026-12-17: Báo cáo lead: bấm số mở đúng các lead của số đó
+
+Chủ dự án yêu cầu ngày 17/12/2026: bấm "Tổng lead" của một người chưa ra các lead của người đó; bấm tên phải mở hộp xem có số tổng khớp với phần đang xem; bấm một số phải lọc theo điều kiện của cột.
+
+| Mục | Quyết định |
+|---|---|
+| Bấm một số | Mỗi số khác 0 trong bảng (của một người, của dòng "Chưa phân công" hay dòng "Tổng cộng") mở hộp thoại với đúng các lead của số đó: người đó (cả GA với dòng tổng), khoảng ngày đang lọc, và điều kiện của cột (mới trong ngày / tuần / tháng tính lùi từ ngày cuối của khoảng, đã liên hệ, chưa liên hệ sau 12 giờ, đang chăm sóc - tiềm năng cao, nguồn khác, từng phân loại quan tâm, trạng thái, nguồn). Ô đang xem có viền xanh trong bảng |
+| Bấm tên hoặc dòng | Mở hộp thoại với tất cả lead của người đó trong khoảng ngày. Bên trái là đúng các số của dòng đó trong bảng (thay cho "Tổng quan" và "Theo giai đoạn" cũ, vốn tính trên mọi lead, không theo khoảng ngày); bấm một số ở đây cũng lọc danh sách bên phải, "Xem tất cả" bỏ lọc. Nhóm phân loại / trạng thái / nguồn chỉ liệt kê giá trị có lead |
+| URL | `agent` (mã đại lý, `NONE` cho chưa phân công, `ALL` cho dòng tổng) và `metric` (khóa cột), tải lại vẫn giữ |
+| API | `GET /leads` nhận `metric` (newToday, newThisWeek, newThisMonth, contacted, lateContact, caringPotential, otherSource), cùng định nghĩa với bảng (`lead-tracking.queries.ts`); phân loại / trạng thái / nguồn dùng `interest` / `care` / `source` sẵn có. Giao diện không còn gọi `GET /leads/by-agent` |
+| Kiểm thử | `leads/test/e2e/by-agent.e2e-spec.ts`: mọi ô của bảng, có và không có khoảng ngày, bằng số lead danh sách trả về |
+
+## 2026-12-17: Thanh tab trên trang lead
+
+Chủ dự án chọn ngày 17/12/2026, trong các đề xuất chỉnh trang lead. Tab đầu đổi từ "Thông tin" thành **"Tổng quan"**, vì tab này chứa cả ghi chú và góp ý. Mỗi tab có biểu tượng (Tổng quan, Việc cần làm, Người hỗ trợ, Lịch sử, Khách hàng liên kết). Số trong tab không còn viết "(0)": số việc đang mở, số người hỗ trợ và liên kết khách hàng hiện thành ô số nhỏ cạnh tên, chỉ khi khác 0; ô số của tab đang chọn tô xanh. Trên máy tính, thanh tab vốn đã đứng yên khi nội dung cuộn. Code: `TabItem` (`icon`, `count`) trong `components/ui.tsx`, dùng được cho mọi thanh tab; `TABS` và `tabCount` trong `pages/LeadDetailPage.tsx`. Các đề xuất còn lại (Ghi chú lên trên Góp ý, bỏ nhóm "Lần liên hệ", gom ô trống, bỏ tiêu đề "Thông tin" lặp) chờ chủ dự án chốt.
+
+## 2026-12-17: Quản trị viên là một cấp riêng (AD) trên cây đại lý; danh sách liên kết sai cấp
+
+Chủ dự án yêu cầu 17/12/2026 cập nhật lại quy tắc cây đại lý, trả lời câu hỏi làm rõ cùng ngày: Quản trị viên là **cấp riêng giữa Giám đốc GA và BM**; vẫn được nhảy cấp; liên kết sai cấp đã có thì giữ nguyên và báo để sửa tay. Thay dòng "Quản trị viên ... cấp BM" của quyết định 16/12/2026.
+
+| Điểm | Quyết định |
+|---|---|
+| Thứ bậc trên cây | **SUM (Giám đốc GA) > AD (Quản trị viên) > BM > UM > FC = SA**. Quản lý trực tiếp luôn cao cấp hơn, được nhảy cấp; BM, UM, FC được nằm dưới Quản trị viên |
+| Cấp AD | Cấp bậc mới trên cây (`AGENT_RANKS`), không có trong file Success. Tài khoản Quản trị viên vào cây ở cấp AD ngay dưới Giám đốc. Form đại lý chọn được AD |
+| File 01_Agents | Đại lý đang ở cấp AD giữ AD dù file ghi cấp khác (cảnh báo `admin_rank_kept`, phần còn lại của dòng vẫn ghi), như Giám đốc giữ SUM |
+| Dữ liệu cũ | Migration `AdminRankAd1768190400000` thêm AD vào ràng buộc `agents_rank_check` và chuyển đại lý của tài khoản chỉ có vai trò Quản trị viên (đang ngay dưới Giám đốc hoặc đứng đầu) sang AD. Đã chạy trên DB dev: Quản trị viên duy nhất ở GA Thử nghiệm đang nằm dưới một SA nên vẫn là FC và hiện trong danh sách sai cấp |
+| Liên kết sai cấp | Không tự sửa. Trang Cây đại lý có dải cảnh báo "N đại lý đang nằm dưới quản lý không cao cấp hơn họ" cho người sửa được cây (Giám đốc, Quản trị viên), mở ra danh sách theo thứ tự cây, mỗi dòng có nút "Đổi quản lý" mở thẳng hộp thoại đổi quản lý (`rankIssues` ở `lib/agentTree.ts`, `AgentRankIssues.tsx`) |
+| Chưa đổi | Báo cáo nhóm theo cấp (RPT-1): AD chưa có nhãn nhóm riêng, nhóm của Quản trị viên hiện là "Nhóm" như FC. Cần chủ dự án quyết nếu muốn khác |
+
+## 2026-12-17: Trang Giám sát hệ thống cho Platform Admin
+
+Chủ dự án chọn ngày 17/12/2026, sau khi so sánh Beszel, Netdata, Prometheus + Grafana và VictoriaMetrics: xem số liệu ngay trong app, ở **Quản trị nền tảng > Giám sát hệ thống**, không dựng trang giám sát riêng. Mọi thành phần dùng giấy phép Apache-2.0 hoặc MIT, không mất phí bản quyền.
+
+| Điểm | Quyết định |
+|---|---|
+| Lưu số liệu | VictoriaMetrics bản một máy, giữ 30 ngày, nhẹ hơn Prometheus (VPS staging 2 vCPU, 4 GB RAM). Cùng ba exporter: máy chủ, PostgreSQL, Valkey. Tất cả nằm trong `docker-compose.yml` (profile `monitoring`); thêm tối đa khoảng 576 MB RAM, đo trên máy dev khoảng 110 MB |
+| Số của app | API, realtime, worker, worker-heavy tự **đẩy** số (`prom-client`) lên VictoriaMetrics mỗi 15 giây (`core/metrics/metrics.ts`), không mở route `/metrics`. Gồm RAM, CPU, độ trễ vòng sự kiện của từng tiến trình; thời gian trả lời từng route API (chỉ mẫu route như `/api/v1/leads/:id`, không có id); số việc trong từng hàng đợi |
+| Trang | Chỉ Platform Admin (`GET /platform/monitoring?range=1h|24h|7d`). Gồm tình trạng 8 dịch vụ, 7 ô số, 10 biểu đồ. Câu truy vấn viết sẵn trong `monitoring.rules.ts`, không nhận câu truy vấn từ trình duyệt. Không có dữ liệu GA hay khách hàng nên không ghi kiểm toán |
+| Tắt | Không có `METRICS_URL` thì không đẩy gì và trang báo "chưa bật giám sát". VictoriaMetrics không trả lời thì trang báo lỗi, app vẫn chạy bình thường |
+| Deploy | `remote-deploy.sh` bật bốn dịch vụ giám sát mỗi lần deploy (lỗi thì chỉ cảnh báo, không dừng deploy) và thêm `METRICS_URL` vào `.env` một lần. Chi tiết ở `deploy/README.md`, mục "Giám sát" |
+| Chưa làm | Cảnh báo tự động (vmalert gửi email hoặc Telegram khi ổ đĩa, RAM hay lỗi API vượt ngưỡng). Kiểm tra từ bên ngoài khi cả VPS sập: cần một dịch vụ ping bên ngoài, chủ dự án tự đăng ký |

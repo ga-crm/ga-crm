@@ -1,0 +1,28 @@
+# What VictoriaMetrics reads every 30 seconds (docker-compose.yml, profile `monitoring`). The API,
+# the realtime process and the workers are not here: they push their numbers (METRICS_URL).
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  # The machine (node-exporter listens on the gateway of the `metrics` network)
+  - job_name: node
+    static_configs:
+      - targets: ['172.31.250.1:9101']
+
+  - job_name: postgres
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+
+  # Both Valkeys through one exporter: the target is passed as ?target=, the exporter answers
+  - job_name: valkey
+    metrics_path: /scrape
+    static_configs:
+      - targets: ['redis://valkey:6379', 'redis://valkey-queue:6379']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__address__]
+        regex: 'redis://([^:]+):.*'
+        target_label: instance
+      - target_label: __address__
+        replacement: valkey-exporter:9121

@@ -1,7 +1,11 @@
 import type { EntityManager } from 'typeorm';
 import { rowsOf } from '../../../core/persistence/sql.js';
 import { Notification } from '../shared/notification.entities.js';
-import type { NotificationType } from '../shared/notification.rules.js';
+import { NOTICE_RECORDS_MAX } from '../shared/notification.rules.js';
+import type {
+  NoticeData,
+  NotificationType,
+} from '../shared/notification.rules.js';
 
 export async function insertNotifications(
   db: EntityManager,
@@ -9,7 +13,7 @@ export async function insertNotifications(
     tenantId: string;
     userId: string;
     type: NotificationType;
-    data: Record<string, string | number>;
+    data: NoticeData;
     link: string;
   }[],
 ): Promise<void> {
@@ -17,8 +21,9 @@ export async function insertNotifications(
 }
 
 /**
- * Adds to the person's unread notice with the same data but `count`, and moves it to the top of
- * the list. False when there is none, so the caller writes a new one. The lock makes two jobs for
+ * Adds to the person's unread notice with the same data but `count` and `ids`, and moves it to the
+ * top of the list. Decided 16/12/2026: the new `ids` go first and each id is kept once, up to
+ * NOTICE_RECORDS_MAX. False when there is none, so the caller writes a new one. The lock makes two jobs for
  * the same person wait for each other, so they never write two notices of one kind.
  */
 export async function addToUnread(
@@ -27,7 +32,7 @@ export async function addToUnread(
     tenantId: string;
     userId: string;
     type: NotificationType;
-    data: Record<string, string | number>;
+    data: NoticeData;
   },
 ): Promise<boolean> {
   await db.query(
@@ -38,12 +43,26 @@ export async function addToUnread(
     db,
     `UPDATE notifications
         SET data = data || jsonb_build_object(
-              'count', (data->>'count')::int + ($4::jsonb->>'count')::int),
+              'count', (data->>'count')::int + ($4::jsonb->>'count')::int)
+              || CASE WHEN $4::jsonb ? 'ids' THEN jsonb_build_object('ids', (
+                   SELECT coalesce(jsonb_agg(kept.id ORDER BY kept.first), '[]'::jsonb)
+                     FROM (SELECT e.id, min(e.n) AS first
+                             FROM jsonb_array_elements_text(
+                                    ($4::jsonb->'ids') || coalesce(data->'ids', '[]'::jsonb))
+                                  WITH ORDINALITY AS e (id, n)
+                            GROUP BY e.id ORDER BY first LIMIT $5) AS kept))
+                 ELSE '{}'::jsonb END,
             created_at = now()
       WHERE tenant_id = $1 AND user_id = $2 AND type = $3 AND read_at IS NULL
-        AND data - 'count' = $4::jsonb - 'count'
+        AND data - 'count' - 'ids' = $4::jsonb - 'count' - 'ids'
       RETURNING id`,
-    [row.tenantId, row.userId, row.type, JSON.stringify(row.data)],
+    [
+      row.tenantId,
+      row.userId,
+      row.type,
+      JSON.stringify(row.data),
+      NOTICE_RECORDS_MAX,
+    ],
   );
   return updated.length > 0;
 }

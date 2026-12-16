@@ -53,6 +53,8 @@ export const router = createBrowserRouter([
                   { path: 'leads/import', lazy: screen(pages.leadImport, canImportLeads) },
                   // Decided 15/12/2026 (owner): the per-agent lead sheet, out of the lead list's tabs
                   { path: 'leads/report', lazy: screen(pages.leadReport, canSeeLeadReport) },
+                  // Decided 17/12/2026 (owner): the leads nobody works, for who gives leads out
+                  { path: 'leads/pool', lazy: screen(pages.leadPool, (me) => hasPermission(me, 'leads.manage')) },
                   // LEAD-40: the bin, for whoever manages leads
                   { path: 'leads/deleted', lazy: screen(pages.deletedLeads, (me) => hasPermission(me, 'leads.manage')) },
                   { path: 'leads/:id', lazy: screen(pages.leadDetail, canUseLeads) },
@@ -107,6 +109,7 @@ export const router = createBrowserRouter([
                   { path: 'platform/products', lazy: screen(pages.platformProducts, canManageProducts) },
                   // Section 8.2: background jobs that failed for good
                   { path: 'platform/job-failures', lazy: screen(pages.jobFailures, (me) => hasRole(me, 'PLATFORM_ADMIN')) },
+                  { path: 'platform/monitoring', lazy: screen(pages.monitoring, (me) => hasRole(me, 'PLATFORM_ADMIN')) },
                   // USER-16: the platform-wide MFA switch
                   { path: 'platform/settings', lazy: screen(pages.platformSettings, (me) => hasRole(me, 'PLATFORM_ADMIN')) },
                   { path: 'settings', lazy: screen(pages.settings) },

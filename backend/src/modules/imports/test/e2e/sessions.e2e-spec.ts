@@ -173,17 +173,20 @@ describe('Agent tree and imports (e2e)', () => {
         {
           agentCode: '00100090',
           name: 'UM ngang hàng',
+          rank: 'UM',
           managerCode: '00100002',
         },
         {
           agentCode: '00100091',
           name: 'FC của UM khác',
+          // Decided 16/12/2026: under a UM, so below their level
+          rank: 'FC',
           managerCode: '00100090',
         },
       ]) {
         await head
           .post(`${API}/agents`)
-          .send({ ...dto, rank: 'UM', status: ACTIVE, startDate: '2024-01-01' })
+          .send({ ...dto, status: ACTIVE, startDate: '2024-01-01' })
           .expect(201);
       }
       const codes = async (email: string) => {
@@ -574,25 +577,21 @@ describe('Agent tree and imports (e2e)', () => {
       });
     });
 
-    it('test 12: splits a cycle, warns about it, and keeps the rest of the file', async () => {
+    it('test 12 + decided 16/12/2026: agents managing each other on one level are refused, the rest is kept', async () => {
       const head = await signIn(demoEmail(1, 'head'));
       const { id, sheet } = await commit(head, [
         agentRow('FC: 00100300-Vòng A', 'FC: 00100301-Vòng B'),
         agentRow('FC: 00100301-Vòng B', 'FC: 00100300-Vòng A'),
-        agentRow('FC: 00100302-Dưới Vòng', 'FC: 00100300-Vòng A'),
+        agentRow('FC: 00100302-Dưới Quản Lý', 'UM: 00100003-Trưởng nhóm 1'),
       ]);
-      expect(sheet).toMatchObject({ inserted: 3, rejected: 0, warnings: 2 });
-      const warnings = await errorsOf(head, id);
-      expect(warnings.map((item) => item.code)).toEqual([
-        'manager_cycle_split',
-        'manager_cycle_split',
+      expect(sheet).toMatchObject({ inserted: 1, rejected: 2 });
+      const refused = await errorsOf(head, id);
+      expect(refused.map((item) => [item.code, item.column])).toEqual([
+        ['manager_rank_too_low', 'Quản lý'],
+        ['manager_rank_too_low', 'Quản lý'],
       ]);
-      expect(await getAgent(head, '00100300')).toMatchObject({
-        depth: 0,
-        managerCode: '00100301',
-      });
       expect(await getAgent(head, '00100302')).toMatchObject({
-        ancestors: ['00100300'],
+        managerCode: '00100003',
       });
     });
 
@@ -825,12 +824,17 @@ describe('Agent tree and imports (e2e)', () => {
       const head = await signIn(demoEmail(1, 'head'));
       const started = Date.now();
       const { id } = await startImport(head);
+      // Decided 16/12/2026: a BM, five UMs under them, and everyone else under one of the UMs
+      const rankAt = (index: number) =>
+        index === 0 ? 'BM' : index <= 5 ? 'UM' : 'FC';
+      const managerOf = (index: number) =>
+        index <= 5 ? 0 : ((index - 1) % 5) + 1;
       const rows = Array.from({ length: 2000 }, (_, index) =>
         agentRow(
-          `FC: ${800000 + index}-Đại lý ${index}`,
+          `${rankAt(index)}: ${800000 + index}-Đại lý ${index}`,
           index === 0
             ? ''
-            : `FC: ${800000 + Math.floor((index - 1) / 5)}-Đại lý`,
+            : `${rankAt(managerOf(index))}: ${800000 + managerOf(index)}-Đại lý`,
         ),
       );
       for (let start = 0; start < rows.length; start += 500) {

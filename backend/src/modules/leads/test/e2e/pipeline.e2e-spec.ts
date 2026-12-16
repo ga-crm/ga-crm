@@ -744,6 +744,65 @@ describe('Leads (e2e)', () => {
       expect(tasks[0].status).toBe('OPEN');
     });
 
+    it('decided 17/12/2026: the list shows the latest note to whoever reads the notes, and only to them', async () => {
+      const { id } = await newLead(fc);
+      await fc
+        .post(`${API}/leads/${id}/notes`)
+        .send({ body: 'Gửi bảng minh họa' })
+        .expect(201);
+      await fc
+        .post(`${API}/leads/${id}/activities`)
+        .send({ type: 'CALL', note: 'Hẹn gặp thứ Bảy', outcome: 'Nghe máy' })
+        .expect(201);
+      type Row = { id: string; latestNote: Record<string, unknown> | null };
+      const rowOf = async (agent: Agent) =>
+        ((await list(agent)).items as Row[]).find((row) => row.id === id);
+      for (const reader of [fc, head])
+        expect((await rowOf(reader))?.latestNote).toMatchObject({
+          type: 'CALL',
+          outcome: 'Nghe máy',
+          note: 'Hẹn gặp thứ Bảy',
+        });
+      // The line manager works the lead but does not read the agent's notes
+      const line = await rowOf(um);
+      expect(line).toBeDefined();
+      expect(line?.latestNote).toBeNull();
+    });
+
+    it('decided 17/12/2026: whoever works the lead describes the customer; a PDP erase clears it', async () => {
+      const { id } = await newLead(fc);
+      await update(fc, id, {
+        description: '  Chị làm kế toán, hai con nhỏ  ',
+      }).expect(200);
+      const opened = await open(fc, id);
+      let { lead } = opened;
+      const { history } = opened;
+      expect(lead.description).toBe('Chị làm kế toán, hai con nhỏ');
+      expect(
+        history.find((item: { field: string }) => item.field === 'description'),
+      ).toMatchObject({
+        oldValue: null,
+        newValue: 'Chị làm kế toán, hai con nhỏ',
+      });
+      await update(fc, id, { description: 'x'.repeat(2001) }).expect(400);
+      await (await as('head', 2))
+        .patch(`${API}/leads/${id}`)
+        .send({ description: 'Không phải GA của tôi' })
+        .expect(404);
+      // An empty box clears it
+      await update(fc, id, { description: '' }).expect(200);
+      ({ lead } = await open(fc, id));
+      expect(lead.description).toBeNull();
+
+      await update(fc, id, { description: 'Mô tả sẽ bị xóa' }).expect(200);
+      await head
+        .delete(`${API}/leads/${id}`)
+        .send({ reason: 'Khách yêu cầu xóa dữ liệu', mode: 'PDP' })
+        .expect(204);
+      const erased = await connection.collection('leads').findOne({ _id: id });
+      expect(erased).not.toHaveProperty('description');
+    });
+
     it('NOTE-2: validates length, type and date', async () => {
       const { id } = await newLead(fc);
       await fc.post(`${API}/leads/${id}/notes`).send({ body: ' ' }).expect(400);
@@ -1198,7 +1257,8 @@ describe('Leads (e2e)', () => {
       expect(afterUm.unassigned).toBe(0);
 
       const afterMk = await count(marketing);
-      expect(afterMk.all).toBe(beforeMk.all + 2);
+      // Decided 17/12/2026: "Lead hoạt động" counts the held lead; the other is in the pool
+      expect(afterMk.all).toBe(beforeMk.all + 1);
       expect(afterMk.unassigned).toBe(beforeMk.unassigned + 1);
       expect(
         (await list(marketing, { assignee: 'NONE', pageSize: 1 })).total,

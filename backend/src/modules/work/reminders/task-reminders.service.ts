@@ -74,7 +74,8 @@ export class TaskRemindersService {
       await this.notifications.notify(scope, [user], {
         type: 'TASKS_OVERDUE',
         data: { count },
-        link: '/tasks',
+        // Decided 16/12/2026 (owner): the tasks it counts, due before today
+        link: '/tasks?due=overdue',
       });
   }
 }

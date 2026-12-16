@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { DateRangeFilter } from './DateRangeFilter'
 import { LeadTrackingTable, TrackingSortBar, UNASSIGNED } from './LeadTrackingTable'
+import { TOTAL_ROW, cellLeadsQuery, trackingColumnLabel, trackingKeys } from '../lib/leadTracking'
 import type { TrackingSort } from './LeadTrackingTable'
 import type { SortOrder } from './DataTable'
 import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, LinkButton, NotSet, PhoneLine, Spinner } from './ui'
@@ -12,63 +14,13 @@ import { useLeadOptions } from '../lib/leadOptions'
 import { readDateRange } from '../lib/dateRange'
 import { queries } from '../lib/queries'
 import { vietnamToday } from '../lib/reportPeriods'
-import { LEAD_STAGES } from '../lib/types'
-import type { AgentLeadOverview } from '../lib/types'
+import type { LeadTracking, LeadTrackingRow } from '../lib/types'
 import type { useUrlState } from '../lib/useUrlState'
 
 const PANEL_PAGE_SIZE = 20
 
-const keyOf = (row: AgentLeadOverview) => row.agentCode ?? UNASSIGNED
-const nameOf = (row: AgentLeadOverview) => (row.agentCode ? (row.name ?? row.agentCode) : t('leads.unassigned'))
-
-/**
- * Decided 10/12/2026 (owner): how far each agent has worked their leads, beside where the leads
- * stand. "Not contacted" and "not reported" are the total less the API's counts.
- */
-const WORK: {
-  key: string
-  label: string
-  width: number
-  value: (row: AgentLeadOverview) => number
-  warn?: boolean
-}[] = [
-  {
-    key: 'newThisMonth',
-    label: 'leads.byAgent.newThisMonth',
-    width: 130,
-    value: (row) => row.newThisMonth,
-  },
-  {
-    key: 'potential',
-    label: 'leads.byAgent.potential',
-    width: 104,
-    value: (row) => row.potential,
-  },
-  {
-    key: 'contacted',
-    label: 'leads.byAgent.contacted',
-    width: 100,
-    value: (row) => row.contacted,
-  },
-  {
-    key: 'notContacted',
-    label: 'leads.byAgent.notContacted',
-    width: 118,
-    value: (row) => row.total - row.contacted,
-  },
-  {
-    key: 'reported',
-    label: 'leads.byAgent.reported',
-    width: 112,
-    value: (row) => row.reported,
-  },
-  {
-    key: 'notReported',
-    label: 'leads.byAgent.notReported',
-    width: 128,
-    value: (row) => row.total - row.reported,
-  },
-]
+const keyOf = (row: LeadTrackingRow) => row.agentCode ?? UNASSIGNED
+const nameOf = (key: string, row: LeadTrackingRow) => (key === TOTAL_ROW ? t('leads.tracking.all') : row.agentCode ? (row.name ?? row.agentCode) : t('leads.unassigned'))
 
 /** A count that draws the eye only when it is not zero. */
 function Count({ value, warn = false }: { value: number; warn?: boolean }) {
@@ -76,28 +28,26 @@ function Count({ value, warn = false }: { value: number; warn?: boolean }) {
 }
 
 /**
- * Decided 09/12/2026 (owner): the lead list's "Theo nhân viên" tab, for lead managers. A table of
- * every agent with how many leads they hold and where those stand; a row opens, in a dialog, that
- * agent's numbers by stage and the customers they look after, phones masked by the API as in the
- * list (PDP-3). The chosen agent lives in the URL (`agent`), so a reload keeps it. Decided
- * 10/12/2026 (owner): the details open in a dialog, so the table keeps the whole page.
+ * Decided 09/12/2026 (owner): every agent with how many leads they hold. Decided 13/12/2026 (owner):
+ * laid out as the GA's tracking sheet. Decided 17/12/2026 (owner): a count opens, in a dialog, the
+ * leads behind it (the agent, the sheet's dates and the column's condition); the agent's name opens
+ * all their leads of the sheet, beside the same numbers as their row. The agent and the column live
+ * in the URL (`agent`, `metric`), so a reload keeps them. Phones are masked by the API (PDP-3).
  */
 export function LeadAgentOverview({ url }: { url: ReturnType<typeof useUrlState> }) {
-  // Decided 13/12/2026 (owner): the table is the GA's tracking sheet; the dialog keeps the agent's stages
   // Decided 15/12/2026 (owner): the leads received from one day to another, read from the URL
   // strictly (lib/dateRange.ts), so a hand-edited link never sends a range the API refuses
   const today = vietnamToday()
   const range = readDateRange({ from: url.get('from'), to: url.get('to') }, today)
   const sheet = useQuery(queries.leadTracking(range))
-  const overview = useQuery(queries.leadsByAgent())
-  const rows = overview.data?.items ?? []
   const chosenKey = url.get('agent')
-  const chosen = rows.find((row) => keyOf(row) === chosenKey)
-  const choose = (key: string) => url.set({ agent: key, agentPage: null })
+  const chosen = sheet.data ? rowOf(sheet.data, chosenKey) : undefined
+  const metric = sheet.data ? url.oneOf('metric', trackingKeys(sheet.data.columns)) : ''
+  const choose = (key: string, column?: string) => url.set({ agent: key, metric: column ?? null, agentPage: null }, { push: true })
   // Decided 15/12/2026 (owner): the sheet sorts by any column; the URL keeps it across a reload
   const sort: TrackingSort = { key: url.get('sort') || null, order: (url.oneOf('order', ['asc', 'desc']) || null) as SortOrder }
   const onSort = (next: TrackingSort) => url.set({ sort: next.key, order: next.order })
-  const close = () => url.set({ agent: null, agentPage: null })
+  const close = () => url.set({ agent: null, metric: null, agentPage: null })
 
   return (
     <>
@@ -110,91 +60,152 @@ export function LeadAgentOverview({ url }: { url: ReturnType<typeof useUrlState>
           {sheet.isPending && <Spinner />}
           {sheet.isError && <Alert className="m-4">{errorMessage(sheet.error)}</Alert>}
           {sheet.data && sheet.data.items.length === 0 && <EmptyState>{t('leads.byAgent.empty')}</EmptyState>}
-          {sheet.data && sheet.data.items.length > 0 && <LeadTrackingTable data={sheet.data} chosenKey={chosenKey} onChoose={choose} sort={sort} onSort={onSort} />}
+          {sheet.data && sheet.data.items.length > 0 && <LeadTrackingTable data={sheet.data} chosenKey={chosenKey} chosenMetric={metric} onChoose={choose} sort={sort} onSort={onSort} />}
         </div>
 
-        <Dialog title={chosen ? nameOf(chosen) : ''} description={chosen?.agentCode ? [chosen.rank, chosen.agentCode].filter(Boolean).join(' · ') : undefined} size="2xl" open={!!chosen} onClose={close}>
-          {chosen && <AgentLeads key={keyOf(chosen)} row={chosen} url={url} onClose={close} />}
+        <Dialog
+          title={chosen && chosenKey ? nameOf(chosenKey, chosen) : ''}
+          description={chosen?.agentCode && chosenKey !== TOTAL_ROW ? [chosen.rank, chosen.agentCode].filter(Boolean).join(' · ') : undefined}
+          size="2xl"
+          open={!!chosen}
+          onClose={close}
+        >
+          {chosen && chosenKey && sheet.data && (
+            <AgentLeads
+              key={chosenKey}
+              rowKey={chosenKey}
+              row={chosen}
+              columns={sheet.data.columns}
+              range={range}
+              metric={metric}
+              onMetric={(next) => url.set({ metric: next || null, agentPage: null })}
+              url={url}
+              onClose={close}
+            />
+          )}
         </Dialog>
       </Container>
     </>
   )
 }
 
-/** The dialog's content: one agent's numbers by stage and the customers they look after. */
-function AgentLeads({ row, url, onClose }: { row: AgentLeadOverview; url: ReturnType<typeof useUrlState>; onClose: () => void }) {
+/** The row a key names: the totals, the leads nobody holds, or an agent. */
+function rowOf(data: LeadTracking, key: string): LeadTrackingRow | undefined {
+  if (!key) return undefined
+  if (key === TOTAL_ROW) return data.total
+  return data.items.find((row) => keyOf(row) === key)
+}
+
+/** One number of the dialog: it shows that column's leads, or all of them again when it is the one shown. */
+function Figure({ label, value, active, warn = false, onPick }: { label: string; value: number; active: boolean; warn?: boolean; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onPick}
+      className={`flex min-w-0 cursor-pointer flex-col items-start justify-end rounded-md border px-2.5 py-1.5 text-left transition-colors duration-200 ease-out motion-reduce:transition-none ${active ? 'border-primary bg-band-blue' : 'border-transparent hover:bg-chrome'}`}
+    >
+      {/* A long title takes two lines, so the numbers of a row still line up */}
+      <span className="line-clamp-2 w-full text-caption leading-tight text-ink-meta" title={label}>
+        {label}
+      </span>
+      <span className="text-subhead">
+        <Count value={value} warn={warn} />
+      </span>
+    </button>
+  )
+}
+
+/**
+ * Decided 17/12/2026 (owner): the dialog: the same numbers as the row on the sheet, each opening its
+ * leads, and the leads of the column chosen (all of the row's when none).
+ */
+function AgentLeads({
+  rowKey,
+  row,
+  columns,
+  range,
+  metric,
+  onMetric,
+  url,
+  onClose,
+}: {
+  rowKey: string
+  row: LeadTrackingRow
+  columns: LeadTracking['columns']
+  range: { from: string; to: string }
+  metric: string
+  onMetric: (metric: string) => void
+  url: ReturnType<typeof useUrlState>
+  onClose: () => void
+}) {
   const catalogue = useLeadOptions()
   const page = Math.max(1, Number(url.get('agentPage')) || 1)
-  const params = { page, pageSize: PANEL_PAGE_SIZE, assignee: keyOf(row) }
-  const leads = useQuery(queries.leads(params))
+  const filter = cellLeadsQuery(rowKey, metric, range)
+  const leads = useQuery(queries.leads({ page, pageSize: PANEL_PAGE_SIZE, ...filter }))
   const items = leads.data?.items ?? []
+  const pick = (key: string) => () => onMetric(key === metric || key === 'total' ? '' : key)
+  const figure = (key: string, value: number, options: { warn?: boolean } = {}) => (
+    <Figure key={key} label={trackingColumnLabel(columns, key)} value={value} active={key === 'total' ? !metric : key === metric} warn={options.warn} onPick={pick(key)} />
+  )
+  // The catalogue's groups list only the values the row has, so the dialog stays short
+  const group = (title: string, entries: { key: string; value: number }[]) => {
+    const shown = entries.filter((entry) => entry.value > 0)
+    return (
+      <section className="border-t border-band px-4 py-3">
+        <h3 className="mb-1.5 px-2.5 text-caption font-medium text-ink">{title}</h3>
+        {shown.length === 0 ? <p className="px-2.5 text-caption text-ink-meta">{t('leads.byAgent.noneInGroup')}</p> : <div className="grid grid-cols-2 gap-1">{shown.map((entry) => figure(entry.key, entry.value))}</div>}
+      </section>
+    )
+  }
+  // The lead list opens on the same leads, but for the counts it has no filter of; the leads of
+  // nobody are in "Lead chưa phân công"
+  const unassigned = rowKey === UNASSIGNED
+  const listQuery = new URLSearchParams(Object.entries(filter).filter(([key]) => key !== 'metric' && !(unassigned && key === 'assignee')))
+  const listLink = unassigned ? `/leads/pool?${listQuery}` : `/leads?tab=all&${listQuery}`
   return (
     <>
       {/* Decided 10/12/2026 (owner): numbers on the left, the customers on the right, each scrolling on its own */}
       <DialogBody className="flex flex-col px-0 pt-0 md:grid md:grid-cols-[22rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden">
-        {/* Decided 10/12/2026 (owner): both headings stay in view, side by side, while their column scrolls */}
-        <div className="flex flex-col border-b border-band md:min-h-0 md:border-r md:border-b-0">
-          <h3 id="by-agent-overview" className="mb-0 flex flex-none items-baseline gap-2 px-6 pt-4 pb-2 text-caption font-medium text-ink">
-            {t('leads.byAgent.overviewTitle')}
-          </h3>
-          <div className="md:min-h-0 md:overflow-y-auto">
-            <section aria-labelledby="by-agent-overview" className="border-b border-band px-6 pt-1 pb-4">
-              <dl className="grid grid-cols-3 gap-x-2 gap-y-3 text-caption">
-                <div>
-                  <dt className="text-ink-meta">{t('leads.byAgent.total')}</dt>
-                  <dd className="text-subhead tabular-nums text-ink">{row.total}</dd>
-                </div>
-                {WORK.map((item) => (
-                  // Labels may wrap; the numbers of a row stay on one line
-                  <div key={item.key} className="flex flex-col justify-end">
-                    <dt className="leading-tight text-ink-meta">{tDynamic(item.label, item.label)}</dt>
-                    <dd className="text-subhead tabular-nums text-ink">{item.value(row)}</dd>
-                  </div>
-                ))}
-                <div>
-                  <dt className="text-ink-meta">{t('leads.byAgent.overdue')}</dt>
-                  <dd className={`text-subhead tabular-nums ${row.overdue > 0 ? 'text-warning' : 'text-ink'}`}>{row.overdue}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink-meta">{t('leads.byAgent.unseen')}</dt>
-                  <dd className="text-subhead tabular-nums text-ink">{row.unseen}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section aria-labelledby="by-agent-stages" className="px-6 py-4">
-              <h3 id="by-agent-stages" className="mb-2 text-caption font-medium text-ink">
-                {t('leads.byAgent.byStage')}
-              </h3>
-              <ul className="flex flex-col gap-1.5 text-caption">
-                {LEAD_STAGES.map((stage) => (
-                  <li key={stage} className="flex items-center gap-3">
-                    <span className="w-32 flex-none truncate text-ink-body">{tDynamic(`stage.${stage}`, stage)}</span>
-                    {/* A plain bar against the agent's total, so the stages compare at a glance */}
-                    <span aria-hidden className="h-1.5 min-w-0 flex-1 rounded-sm bg-band">
-                      <span
-                        className="block h-full rounded-sm bg-ink-meta"
-                        style={{
-                          width: `${row.total ? (row.stages[stage] / row.total) * 100 : 0}%`,
-                        }}
-                      />
-                    </span>
-                    <span className="w-8 flex-none text-right">
-                      <Count value={row.stages[stage]} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
+        <div className="flex flex-col border-b border-band md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0">
+          <section className="px-4 pt-4 pb-3">
+            <h3 className="mb-1.5 px-2.5 text-caption font-medium text-ink">{t('leads.byAgent.overviewTitle')}</h3>
+            <div className="grid grid-cols-2 gap-1">
+              {figure('total', row.total)}
+              {figure('newToday', row.newToday)}
+              {figure('newThisWeek', row.newThisWeek)}
+              {figure('newThisMonth', row.newThisMonth)}
+              {figure('contacted', row.contacted)}
+              {figure('lateContact', row.lateContact, { warn: true })}
+            </div>
+          </section>
+          {group(
+            t('leads.tracking.interests'),
+            columns.interests.map((item) => ({ key: `interest:${item.code}`, value: row.interests[item.code] ?? 0 })),
+          )}
+          {group(t('leads.tracking.careStatuses'), [
+            ...columns.careStatuses.map((item) => ({ key: `care:${item.code}`, value: row.careStatuses[item.code] ?? 0 })),
+            { key: 'caringPotential', value: row.caringPotential },
+          ])}
+          {group(t('leads.tracking.sources'), [
+            ...columns.sources.map((item) => ({ key: `source:${item.code}`, value: row.sources[item.code] ?? 0 })),
+            { key: 'otherSource', value: row.otherSource },
+          ])}
         </div>
 
         {/* The numbers set the dialog's height; the list scrolls within it, so no gap is left under them */}
         <div className="md:relative">
           <section aria-labelledby="by-agent-customers" className="flex flex-col md:absolute md:inset-0">
-            <h3 id="by-agent-customers" className="mb-0 flex flex-none items-baseline gap-2 px-6 pt-4 pb-2 text-caption font-medium text-ink">
-              {t('leads.byAgent.customers')}
+            <h3 id="by-agent-customers" className="mb-0 flex min-h-9 flex-none items-center gap-2 px-6 pt-3 pb-1.5 text-caption font-medium text-ink">
+              <span className="min-w-0 truncate">{metric ? trackingColumnLabel(columns, metric) : t('leads.byAgent.customers')}</span>
               {leads.data && <span className="font-normal tabular-nums text-ink-meta">{leads.data.total}</span>}
+              {/* Decided 17/12/2026 (owner): back to all the row's leads */}
+              {metric && (
+                <Button variant="ghost" className="ml-auto" onClick={() => onMetric('')}>
+                  <X aria-hidden size={14} />
+                  {t('leads.byAgent.showAll')}
+                </Button>
+              )}
             </h3>
             {/* Decided 10/12/2026 (owner): the list runs the full width of its column, edge to edge */}
             <div className="border-t border-band md:min-h-0 md:flex-1 md:overflow-y-auto">
@@ -204,7 +215,7 @@ function AgentLeads({ row, url, onClose }: { row: AgentLeadOverview; url: Return
                   <Alert>{errorMessage(leads.error)}</Alert>
                 </div>
               )}
-              {leads.data && items.length === 0 && <p className="px-6 py-3 text-caption text-ink-meta">{t('leads.byAgent.noCustomers')}</p>}
+              {leads.data && items.length === 0 && <p className="px-6 py-3 text-caption text-ink-meta">{t(metric ? 'leads.byAgent.noCustomersHere' : 'leads.byAgent.noCustomers')}</p>}
               {items.length > 0 && (
                 <ul className="divide-y divide-band border-b border-band">
                   {items.map((lead) => (
@@ -282,7 +293,7 @@ function AgentLeads({ row, url, onClose }: { row: AgentLeadOverview; url: Return
       </DialogBody>
       <DialogFooter>
         {/* Decided 15/12/2026 (owner): the sheet has its own screen, so this opens the lead list */}
-        <LinkButton variant="ghost" to={`/leads?tab=all&assignee=${encodeURIComponent(keyOf(row))}`}>
+        <LinkButton variant="ghost" to={listLink}>
           {t('leads.byAgent.openList')}
         </LinkButton>
         <Button onClick={onClose}>{t('common.close')}</Button>

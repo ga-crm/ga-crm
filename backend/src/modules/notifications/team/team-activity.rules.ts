@@ -22,40 +22,33 @@ const vietnamDay = (at: Date): string =>
   new Date(at.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 
 /**
- * Where the notice leads: a report with a row of figures per agent, because a line manager does not
- * open the customers of their line (decided 27/11/2026). Not the list behind R2's numbers (`cell`),
- * which names customers.
+ * Decided 16/12/2026 (owner): the notice opens the list of the very leads or clients it is about,
+ * since a line manager now works the leads and reads the clients of their line (decided 15/12/2026,
+ * in place of the report of figures decided 27/11/2026). The inbox adds the notice to the link
+ * (`notice=`), which the list reads the records from; the list still shows only what the reader
+ * may see.
  */
-function linkOf(kind: TeamActivity['kind'], day: string) {
-  const report = (query: Record<string, string>) =>
-    `/reports?${new URLSearchParams(query).toString()}`;
-  switch (kind) {
-    case 'CONTACT':
-      return report({ report: 'activities', from: day, to: day });
-    case 'LEAD_NEW':
-      return report({ from: day, to: day });
-    case 'LEAD_STAGE':
-    case 'LEAD_DROPPED':
-      return report({ report: 'pipeline' });
-    default:
-      return report({ report: 'care' });
-  }
-}
+export const teamLink = (kind: TeamActivity['kind']): string =>
+  kind === 'CLIENT_NEW' || kind === 'POLICY_NEW'
+    ? '/clients?scope=all'
+    : '/leads?tab=all';
 
 /**
- * NTF-4: who did it, what kind and how many, never the customer. Notices with the same data but
- * `count` add up while unread; `day` keeps each Vietnam day apart.
+ * Who did it, what kind and how many, and which lead or client (`ids`; for a policy, its holder).
+ * NTF-4: names are read in the app, never stored. Notices with the same data but `count` and `ids`
+ * add up while unread; `day` keeps each Vietnam day apart.
  */
 export function teamNotice(
   activity: TeamActivity,
   userId: string,
+  recordId: string,
   at: Date,
 ) {
   const day = vietnamDay(at);
   return {
     type: TYPE_OF[activity.kind],
-    data: { ...activity, userId, day, count: 1 },
-    link: linkOf(activity.kind, day),
+    data: { ...activity, userId, day, count: 1, ids: [recordId] },
+    link: teamLink(activity.kind),
     adds: true,
   };
 }

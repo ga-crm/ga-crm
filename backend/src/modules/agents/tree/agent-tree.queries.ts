@@ -113,6 +113,21 @@ export async function directManagerCode(
   return row?.manager ?? null;
 }
 
+/**
+ * Decided 16/12/2026 (owner): every manager above an agent on the tree, nearest last (AGT-3).
+ */
+export async function managerCodes(
+  db: EntityManager,
+  tenantId: string,
+  agentCode: string,
+): Promise<string[]> {
+  const [row] = (await db.query(
+    `SELECT ancestors FROM agents WHERE tenant_id = $1 AND agent_code = $2`,
+    [tenantId, agentCode],
+  )) as { ancestors: string[] | null }[];
+  return row?.ancestors ?? [];
+}
+
 /** LEAD-23: agents still working here; `codes` limits it to a line (open question 4). */
 export async function pickerAgents(
   db: EntityManager,

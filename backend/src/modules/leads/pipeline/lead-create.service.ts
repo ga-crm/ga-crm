@@ -27,6 +27,7 @@ import {
   leadByPhone,
 } from './lead-pipeline.queries.js';
 import { CampaignStoreService } from '../shared/campaign-store.service.js';
+import { liveLeadNames } from '../shared/lead-lookups.queries.js';
 import type { FormCampaign } from '../shared/campaign-store.service.js';
 
 /** LEAD-2, LEAD-3, CMP-4: a new lead, by hand or from a campaign's public form. */
@@ -45,6 +46,11 @@ export class LeadCreateService {
     private readonly campaignStore: CampaignStoreService,
     private readonly team: TeamActivityService,
   ) {}
+
+  /** Decided 16/12/2026: team notices name the leads they list (section 6.2). */
+  onModuleInit(): void {
+    this.team.onRecordNames('leads', liveLeadNames);
+  }
 
   /**
    * LEAD-3 and LEAD-2. `ownerAgentCode` is for internal callers (FAM-6): a manager's lead goes to
@@ -141,7 +147,7 @@ export class LeadCreateService {
             { keepSeen: !manages },
           );
         // Decided 09/12/2026: the direct manager, the GA director and Admin hear of it
-        await this.team.tell(actor, { kind: 'LEAD_NEW' }, db);
+        await this.team.tell(actor, { kind: 'LEAD_NEW' }, lead.id, db);
         return { id: lead.id };
       });
     } catch (error) {

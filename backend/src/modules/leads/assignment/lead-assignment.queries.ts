@@ -60,14 +60,17 @@ export function idleLeads(
   scope: Scope,
   before: Date,
 ): Promise<Lead[]> {
+  // Decided 17/12/2026 (owner): days count from the latest of the last contact, the assignee's
+  // last update of the lead's status and the assignment, so a lead just given to someone keeps it
   return liveLeads(db, scope)
     .andWhere('lead.assignedAgentCode IS NOT NULL')
     .andWhere(
       "(lead.careStatus IS NULL OR lead.careStatus NOT IN ('WON', 'DROPPED', 'NOT_INTERESTED'))",
     )
-    .andWhere('coalesce(lead.lastContactAt, lead.assignedAt) < :before', {
-      before,
-    })
+    .andWhere(
+      'GREATEST(lead.lastContactAt, lead.caredAt, lead.assignedAt) < :before',
+      { before },
+    )
     .setLock('pessimistic_write')
     .getMany();
 }

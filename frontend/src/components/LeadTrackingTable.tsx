@@ -5,9 +5,10 @@ import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import { CELL_FRAME, SORTER_WIDTH, fitColumn, titleWidth } from '../lib/columnWidth'
 import type { LeadTracking, LeadTrackingRow } from '../lib/types'
+import { TOTAL_ROW, trackingSortOptions } from '../lib/leadTracking'
 
-/** The sheet's own first row: the whole GA. */
-const ALL = 'ALL'
+/** The sheet's own row of totals. */
+const ALL = TOTAL_ROW
 /** How the URL names the row of unassigned leads, as the list's assignee filter does. */
 export const UNASSIGNED = 'NONE'
 /** A count column is never narrower than its numbers need. */
@@ -54,36 +55,6 @@ function sortRows(rows: readonly Row[], sort: TrackingSort): Row[] {
   })
 }
 
-/**
- * Decided 15/12/2026 (owner): the choices of the sort bar above the sheet, one per column and with
- * the same keys, grouped as the sheet's headers are.
- */
-function trackingSortOptions(columns: LeadTracking['columns']): { group: string | null; options: { key: string; label: string }[] }[] {
-  return [
-    {
-      group: null,
-      options: [
-        { key: 'agent', label: t('leads.tracking.agent') },
-        { key: 'total', label: t('leads.tracking.total') },
-        { key: 'newToday', label: t('leads.tracking.newToday') },
-        { key: 'newThisWeek', label: t('leads.tracking.newThisWeek') },
-        { key: 'newThisMonth', label: t('leads.tracking.newThisMonth') },
-        { key: 'contacted', label: t('leads.tracking.contacted') },
-        { key: 'lateContact', label: t('leads.tracking.lateContact') },
-      ],
-    },
-    { group: t('leads.tracking.interests'), options: columns.interests.map((item) => ({ key: `interest:${item.code}`, label: item.label })) },
-    {
-      group: t('leads.tracking.careStatuses'),
-      options: [...columns.careStatuses.map((item) => ({ key: `care:${item.code}`, label: item.label })), { key: 'caringPotential', label: t('leads.tracking.caringPotential') }],
-    },
-    {
-      group: t('leads.tracking.sources'),
-      options: [...columns.sources.map((item) => ({ key: `source:${item.code}`, label: item.label })), { key: 'otherSource', label: t('leads.tracking.otherSource') }],
-    },
-  ]
-}
-
 /** Every column's key, for the table's sorting: the leaves under the groups too. */
 const keysOf = (columns: DataColumns<Row>): string[] => columns.flatMap((column) => ('children' in column && column.children ? keysOf(column.children) : [String(column.key)]))
 
@@ -93,19 +64,45 @@ function Count({ value, warn = false, strong = false }: { value: number; warn?: 
   return <span className={`tabular-nums ${value === 0 ? 'text-ink-meta' : warn ? 'font-medium text-warning [td.cell-tone_&]:text-inherit' : strong ? 'font-medium text-ink' : 'text-ink'}`}>{value}</span>
 }
 
-/** A column that counts one thing of a row. */
-const count = (key: string, title: string, value: (row: Row) => number, options: { warn?: boolean } = {}) => ({
+/** How a count opens its leads: the row's key and the column's. */
+type Pick = (key: string, column?: string) => void
+
+/**
+ * A column that counts one thing of a row. Decided 17/12/2026 (owner): a count that is not zero opens
+ * the leads behind it, the agent's (or all of them on the totals) by the column's condition.
+ */
+const count = (key: string, title: string, value: (row: Row) => number, pick: Pick, chosen: { row: string | null; column: string }, options: { warn?: boolean } = {}) => ({
   key,
   title,
   width: widthOf(title),
   align: 'right' as const,
   // Decided 16/12/2026 (owner, table layout B): a count that needs someone (late contact) fills red
-  onCell: (row: Row) => ({ className: options.warn && value(row) > 0 ? 'cell-tone cell-tone-red is-strong' : undefined }),
-  render: (_value: unknown, row: Row) => <Count value={value(row)} warn={options.warn} strong={row.key === ALL} />,
+  onCell: (row: Row) => ({
+    className: [options.warn && value(row) > 0 ? 'cell-tone cell-tone-red is-strong' : '', row.key === chosen.row && key === (chosen.column || 'total') ? 'is-chosen-cell' : ''].filter(Boolean).join(' ') || undefined,
+  }),
+  render: (_value: unknown, row: Row) =>
+    value(row) > 0 ? (
+      <button
+        type="button"
+        className="tracking-count -my-1 inline-flex min-h-7 cursor-pointer items-center justify-end rounded-sm px-1.5 hover:bg-band-blue hover:text-primary hover:underline"
+        aria-label={t('leads.tracking.openCount', { column: title, count: value(row) })}
+        onClick={(event) => {
+          // The row's own click would open the agent's whole list instead
+          event.stopPropagation()
+          pick(row.key, key === 'total' ? undefined : key)
+        }}
+      >
+        <Count value={value(row)} warn={options.warn} strong={row.key === ALL} />
+      </button>
+    ) : (
+      <Count value={0} />
+    ),
 })
 
 /** The sheet's columns: the agent, the work done, then the three groups as the GA's catalogue names them. */
-function columnsOf(columns: LeadTracking['columns'], agentColumnWidth: number, chosenKey: string | null, onChoose: (key: string) => void): DataColumns<Row> {
+function columnsOf(columns: LeadTracking['columns'], agentColumnWidth: number, chosenKey: string | null, chosenMetric: string, onChoose: Pick): DataColumns<Row> {
+  const chosen = { row: chosenKey, column: chosenMetric }
+  const counted = (key: string, title: string, value: (row: Row) => number, options: { warn?: boolean } = {}) => count(key, title, value, onChoose, chosen, options)
   return [
     {
       key: 'agent',
@@ -143,32 +140,32 @@ function columnsOf(columns: LeadTracking['columns'], agentColumnWidth: number, c
           </button>
         ),
     },
-    count('total', t('leads.tracking.total'), (row) => row.total),
+    counted('total', t('leads.tracking.total'), (row) => row.total),
     // Decided 15/12/2026 (owner): new today and this week, beside this month
-    count('newToday', t('leads.tracking.newToday'), (row) => row.newToday),
-    count('newThisWeek', t('leads.tracking.newThisWeek'), (row) => row.newThisWeek),
-    count('newThisMonth', t('leads.tracking.newThisMonth'), (row) => row.newThisMonth),
-    count('contacted', t('leads.tracking.contacted'), (row) => row.contacted),
-    count('lateContact', t('leads.tracking.lateContact'), (row) => row.lateContact, { warn: true }),
+    counted('newToday', t('leads.tracking.newToday'), (row) => row.newToday),
+    counted('newThisWeek', t('leads.tracking.newThisWeek'), (row) => row.newThisWeek),
+    counted('newThisMonth', t('leads.tracking.newThisMonth'), (row) => row.newThisMonth),
+    counted('contacted', t('leads.tracking.contacted'), (row) => row.contacted),
+    counted('lateContact', t('leads.tracking.lateContact'), (row) => row.lateContact, { warn: true }),
     {
       key: 'interests',
       title: <span className="whitespace-nowrap">{t('leads.tracking.interests')}</span>,
-      children: columns.interests.map((item) => count(`interest:${item.code}`, item.label, (row) => row.interests[item.code] ?? 0)),
+      children: columns.interests.map((item) => counted(`interest:${item.code}`, item.label, (row) => row.interests[item.code] ?? 0)),
     },
     {
       key: 'careStatuses',
       title: <span className="whitespace-nowrap">{t('leads.tracking.careStatuses')}</span>,
       children: [
-        ...columns.careStatuses.map((item) => count(`care:${item.code}`, item.label, (row) => row.careStatuses[item.code] ?? 0)),
-        count('caringPotential', t('leads.tracking.caringPotential'), (row) => row.caringPotential),
+        ...columns.careStatuses.map((item) => counted(`care:${item.code}`, item.label, (row) => row.careStatuses[item.code] ?? 0)),
+        counted('caringPotential', t('leads.tracking.caringPotential'), (row) => row.caringPotential),
       ],
     },
     {
       key: 'sources',
       title: <span className="whitespace-nowrap">{t('leads.tracking.sources')}</span>,
       children: [
-        ...columns.sources.map((item) => count(`source:${item.code}`, item.label, (row) => row.sources[item.code] ?? 0)),
-        count('otherSource', t('leads.tracking.otherSource'), (row) => row.otherSource),
+        ...columns.sources.map((item) => counted(`source:${item.code}`, item.label, (row) => row.sources[item.code] ?? 0)),
+        counted('otherSource', t('leads.tracking.otherSource'), (row) => row.otherSource),
       ],
     },
   ]
@@ -183,19 +180,22 @@ function columnsOf(columns: LeadTracking['columns'], agentColumnWidth: number, c
 export function LeadTrackingTable({
   data,
   chosenKey,
+  chosenMetric = '',
   onChoose,
   sort,
   onSort,
 }: {
   data: LeadTracking
   chosenKey: string | null
-  onChoose: (key: string) => void
+  /** Decided 17/12/2026: the count whose leads the dialog shows, marked on the sheet. */
+  chosenMetric?: string
+  onChoose: Pick
   sort: TrackingSort
   onSort: (sort: TrackingSort) => void
 }) {
   const names = data.items.map((item) => item.name ?? item.agentCode ?? '')
   // Decided 15/12/2026 (owner): every agent's name whole, on one line
-  const columns = columnsOf(data.columns, fitColumn(names, { min: 190, extra: SORTER_WIDTH }), chosenKey, onChoose)
+  const columns = columnsOf(data.columns, fitColumn(names, { min: 190, extra: SORTER_WIDTH }), chosenKey, chosenMetric, onChoose)
   const keys = keysOf(columns)
   // A key from an old link that is no longer a column sorts nothing
   const active: TrackingSort = sort.key && keys.includes(sort.key) ? sort : { key: null, order: null }

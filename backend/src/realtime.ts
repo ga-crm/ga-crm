@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import type { Env } from './config/env.validation.js';
 import { socketsInApi } from './config/env.validation.js';
 import { configureRealtime } from './configure-realtime.js';
+import { startMetricsPush } from './core/metrics/metrics.js';
 import { RealtimeAppModule } from './realtime-app.module.js';
 
 /**
@@ -25,6 +26,7 @@ async function bootstrap(): Promise<void> {
   // SIGTERM closes the sockets (browsers reconnect on their own), then Redis and the database
   app.enableShutdownHooks();
   await app.listen(port);
+  startMetricsPush(config.get('METRICS_URL', { infer: true }), 'realtime');
 
   // Slow-client protection for the HTTP part of the handshake, as in main.ts
   const server = app.getHttpServer() as Server;

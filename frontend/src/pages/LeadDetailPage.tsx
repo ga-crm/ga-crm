@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, ArrowLeft, CalendarClock, Pencil, Phone, Plus, UserPlus, UserRound } from 'lucide-react'
+import { AlarmClock, ArrowLeft, CalendarClock, Handshake, History, LayoutGrid, Link2, ListChecks, Pencil, Phone, Plus, UserPlus, UserRound } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -33,6 +34,7 @@ import { useUrlState } from '../lib/useUrlState'
 import { requiredText } from '../lib/validation'
 import { OptionLabel } from '../components/OptionIcon'
 import { DetailPanel, Fact, FactGroup, LongFact } from '../components/DetailParts'
+import { LeadDescription } from '../components/LeadDescription'
 
 function useRefresh(id: string) {
   const queryClient = useQueryClient()
@@ -211,11 +213,15 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
             <Fact label={t('leads.file.phoneSource')} value={lead.phoneSource} />
             <Fact label={t('leads.campaign')} value={campaign?.name} />
             <Fact label={t('leads.leadDate')} value={showDate(lead.leadDate)} />
-            <LongFact label={t('leads.file.progress')} value={lead.progressNote} />
+            {/* Decided 17/12/2026 (owner): "Ghi chú tư vấn" leaves the page, the description below takes its place */}
           </FactGroup>
           <FactGroup title={t('leads.infoContacts')}>
             <Fact label={t('leads.firstContact')} value={lead.firstContactAt ? formatDateTime(lead.firstContactAt) : null} />
             <Fact label={t('leads.lastContact')} value={lead.lastContactAt ? formatDateTime(lead.lastContactAt) : null} />
+          </FactGroup>
+          {/* Decided 17/12/2026 (owner): the customer described, changed in place, right under the contacts */}
+          <FactGroup title={t('leads.description')}>
+            <LeadDescription leadId={lead.id} name={lead.fullName} value={lead.description} canEdit={canWork} />
           </FactGroup>
           <FactGroup title={t('leads.infoMore')}>
           {/* TENANT-5: the catalogue product, next to what was written freely (an import, the public form) */}
@@ -494,15 +500,24 @@ function HistoryTab({ detail }: { detail: LeadDetail }) {
 }
 
 // Decided 09/12/2026: the comments are under "Thông tin" (`CommentsPanel`), not a tab
-const TABS: { key: 'info' | 'tasks' | 'support' | 'history' | 'link'; label: MessageKey }[] = [
-  { key: 'info', label: 'leads.tabInfo' },
-  { key: 'tasks', label: 'leads.tabTasks' },
+// Decided 17/12/2026 (owner): each tab has an icon, and a count only when it holds something
+const TABS: { key: 'info' | 'tasks' | 'support' | 'history' | 'link'; label: MessageKey; icon: LucideIcon }[] = [
+  { key: 'info', label: 'leads.tabInfo', icon: LayoutGrid },
+  { key: 'tasks', label: 'leads.tabTasks', icon: ListChecks },
   // Decided 26/11/2026: who helps with the lead, without seeing its phone
-  { key: 'support', label: 'leads.tabSupport' },
-  { key: 'history', label: 'leads.tabHistory' },
+  { key: 'support', label: 'leads.tabSupport', icon: Handshake },
+  { key: 'history', label: 'leads.tabHistory', icon: History },
   // LEAD-32
-  { key: 'link', label: 'leads.tabLink' },
+  { key: 'link', label: 'leads.tabLink', icon: Link2 },
 ]
+
+/** How many things a tab holds: open tasks, supporters, the linked client. */
+function tabCount(key: (typeof TABS)[number]['key'], detail: LeadDetail): number | undefined {
+  if (key === 'tasks') return detail.tasks.filter((task) => task.status === 'OPEN').length
+  if (key === 'support') return detail.supporters.length
+  if (key === 'link') return detail.link ? 1 : 0
+  return undefined
+}
 
 export function LeadDetailPage() {
   const { id = '' } = useParams()
@@ -610,10 +625,7 @@ export function LeadDetailPage() {
           label={info.fullName}
           value={tab}
           onValueChange={(key) => url.set({ tab: key === 'info' ? null : key })}
-          items={TABS.map((item) => ({
-            value: item.key,
-            label: item.key === 'support' ? t('leads.tabSupport', { count: data.supporters.length }) : `${t(item.label)}${item.key === 'tasks' ? ` (${data.tasks.filter((task) => task.status === 'OPEN').length})` : ''}`,
-          }))}
+          items={TABS.map((item) => ({ value: item.key, label: t(item.label), icon: item.icon, count: tabCount(item.key, data) }))}
         />
       </Container>
 

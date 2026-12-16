@@ -340,6 +340,26 @@ export class QueueService implements OnModuleDestroy {
       }
   }
 
+  /**
+   * Decided 17/12/2026: the jobs in each queue by state, for the monitoring page. Read from Redis,
+   * so one process reports them for every queue.
+   */
+  async jobCounts(): Promise<
+    { queue: QueueName; counts: Record<string, number> }[]
+  > {
+    return Promise.all(
+      (Object.keys(QUEUES) as QueueName[]).map(async (name) => ({
+        queue: name,
+        counts: await this.queue(name).getJobCounts(
+          'wait',
+          'active',
+          'delayed',
+          'failed',
+        ),
+      })),
+    );
+  }
+
   private queue(name: QueueName): Queue {
     let queue = this.queues.get(name);
     if (!queue) {

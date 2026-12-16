@@ -111,7 +111,8 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
       (await tree(head)).find((agent) => agent.agentCode === '00100096'),
     ).toMatchObject({ name: 'Đại Lý Có Sẵn', rank: 'FC', managerCode: UM });
 
-    // Decided 29/11/2026: Admin sells too, so their code joins the tree as FC under the director
+    // Decided 29/11/2026: Admin sells too, so their code joins the tree under the director; at
+    // their own level, AD, since 17/12/2026
     const staff = await invite(head, {
       email: 'nhan.vien@test.local',
       name: 'Nhân Viên Văn Phòng',
@@ -121,7 +122,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(staff.body.addedToTree).toBe(true);
     expect(
       (await tree(head)).find((agent) => agent.agentCode === '00100093'),
-    ).toMatchObject({ rank: 'FC', managerCode: '00100001' });
+    ).toMatchObject({ rank: 'AD', managerCode: '00100001' });
   });
 
   it('the API refuses an end date before the start date, as the agent form does', async () => {
@@ -174,7 +175,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
         email: 'sau.nay@test.local',
         name: 'Trưởng Nhóm Sau Này',
         roles: ['ADMIN'],
-        // Every account carries a code since 29/11/2026; an Admin joins under the director as FC
+        // Every account carries a code since 29/11/2026; an Admin joins under the director as AD (17/12/2026)
         agentCode: '00100089',
       }).expect(201)
     ).body.user.id as string;
@@ -193,7 +194,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(agents.some((agent) => agent.agentCode === '00100089')).toBe(false);
     expect(
       agents.find((agent) => agent.agentCode === '00100094'),
-    ).toMatchObject({ rank: 'FC', managerCode: DIRECTOR });
+    ).toMatchObject({ rank: 'AD', managerCode: DIRECTOR });
 
     // Saving again changes nothing on the tree
     const again = await head
@@ -206,7 +207,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     ).toMatchObject({ name: 'Trưởng Nhóm Sau Này', managerCode: DIRECTOR });
   });
 
-  it('the direct manager must rank above the account (SUM > BM > UM > SA > FC)', async () => {
+  it('the direct manager must rank above the account (SUM > BM > UM > FC, SA)', async () => {
     // A UM under another UM, or under an FC, is refused, and nothing is written
     for (const managerCode of [UM, '00100004']) {
       const refused = await invite(head, {
@@ -282,7 +283,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     ).toMatchObject({ ancestors: ['00900001'], depth: 1 });
   });
 
-  it('decided 29/11/2026: an Admin with an agent code sits under the director as FC and sells', async () => {
+  it('decided 29/11/2026: an Admin with an agent code sits under the director (at AD since 17/12/2026) and sells', async () => {
     const DIRECTOR = '00100001';
     const ADMIN_CODE = '00100095';
     const [account] = (
@@ -301,7 +302,7 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
     expect(
       (await tree(head)).find((agent) => agent.agentCode === ADMIN_CODE),
     ).toMatchObject({
-      rank: 'FC',
+      rank: 'AD',
       managerCode: DIRECTOR,
       ancestors: [DIRECTOR],
       depth: 1,
@@ -400,5 +401,68 @@ describe('Accounts added by hand join the agent tree (e2e)', () => {
       (await add(head, '00100083', '00200002').expect(400)).body.error,
     ).toBe('manager_not_found');
     await move('00200004', DIRECTOR).expect(404);
+  });
+
+  it('decided 16/12/2026: the tree stays in rank order when agents are added, re-ranked or moved', async () => {
+    const DIRECTOR = '00100001';
+    const FC = '00100004';
+    const add = (agentCode: string, rank: string, managerCode: string) =>
+      head.post(`${API}/agents`).send({
+        agentCode,
+        name: `Đại Lý ${agentCode}`,
+        rank,
+        status: 'Đang hoạt động',
+        startDate: '2026-01-01',
+        managerCode,
+      });
+    const rerank = (code: string, rank: string) =>
+      head.patch(`${API}/agents/${code}`).send({ rank });
+    const move = (code: string, managerCode: string) =>
+      head.patch(`${API}/agents/${code}/manager`).send({ managerCode });
+
+    // Nobody goes under their own level or lower; SA counts as FC
+    for (const [code, rank, manager] of [
+      ['00100071', 'FC', FC],
+      ['00100072', 'SA', FC],
+      ['00100073', 'UM', UM],
+      ['00100074', 'BM', BM],
+    ])
+      expect((await add(code, rank, manager).expect(400)).body.error).toBe(
+        'manager_rank_too_low',
+      );
+    // Decided 17/12/2026: AD sits between the director and BM, so a BM may go under the Admin
+    // and an AD never under a BM
+    expect((await add('00100077', 'AD', BM).expect(400)).body.error).toBe(
+      'manager_rank_too_low',
+    );
+    // The Admin's code since the tests above (decided 13/12/2026)
+    await add('00100078', 'BM', '00100095').expect(201);
+    // A level may be skipped: a UM right under the director
+    await add('00100075', 'UM', DIRECTOR).expect(201);
+    await add('00100076', 'FC', '00100075').expect(201);
+
+    // A new rank stays below the manager and above the team
+    expect((await rerank('00100075', 'FC').expect(409)).body.error).toBe(
+      'rank_below_reports',
+    );
+    expect((await rerank('00100076', 'UM').expect(400)).body.error).toBe(
+      'manager_rank_too_low',
+    );
+    await rerank('00100075', 'BM').expect(200);
+    expect((await rerank(DIRECTOR, 'BM').expect(400)).body.error).toBe(
+      'director_rank_sum',
+    );
+
+    // Moving: under a lower level is refused, under a higher one allowed
+    // An FC of another branch (one below the UM would be a cycle, reported first)
+    expect((await move(UM, '00100076').expect(400)).body.error).toBe(
+      'manager_rank_too_low',
+    );
+    expect((await move(UM, FC).expect(409)).body.error).toBe('manager_cycle');
+    await move('00100076', '00100075').expect(200);
+    const placed = (await tree(head)).find(
+      (agent) => agent.agentCode === '00100076',
+    );
+    expect(placed).toMatchObject({ rank: 'FC', managerCode: '00100075' });
   });
 });

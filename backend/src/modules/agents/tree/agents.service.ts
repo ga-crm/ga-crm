@@ -7,6 +7,7 @@ import { workingUserIds } from '../shared/agent-users.queries.js';
 import {
   agentNames,
   directManagerCode,
+  managerCodes,
   downlineCodes,
   pickerAgents,
 } from './agent-tree.queries.js';
@@ -41,6 +42,19 @@ export class AgentsService {
     return this.tenantDb.run(
       scope,
       (db) => directManagerCode(db, scope.tenantId, agentCode),
+      outer,
+    );
+  }
+
+  /** Decided 16/12/2026 (owner): every manager above the agent, who all hear of their work. */
+  managersAbove(
+    scope: Scope,
+    agentCode: string,
+    outer?: EntityManager,
+  ): Promise<string[]> {
+    return this.tenantDb.run(
+      scope,
+      (db) => managerCodes(db, scope.tenantId, agentCode),
       outer,
     );
   }

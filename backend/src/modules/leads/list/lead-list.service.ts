@@ -5,12 +5,15 @@ import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AccessService } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
+import { noticeRecords } from '../../notifications/notifications.api.js';
 import { MAX_ASSIGN } from '../assignment/lead-assignment.dto.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { hasNewComment, isOverdue, LEAD_STAGES } from '../shared/lead.rules.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
+import type { LatestNote } from './lead-latest-note.queries.js';
+import { latestNotes } from './lead-latest-note.queries.js';
 import {
   countLeads,
   filterLeads,
@@ -45,9 +48,16 @@ export class LeadListService {
     options: { allStages?: boolean; reachOnly?: boolean } = {},
   ) {
     const scope = this.leadAccess.scopeOf(actor);
+    // Decided 17/12/2026 (owner): "Lead chưa phân công" is for who gives leads out
+    if (query.pool && !this.leadAccess.manages(actor)) throw forbidden();
     const now = new Date();
     const deadline = (await this.deadlines.deadline(scope, db)).ms;
     const line = await this.leadAccess.lineOf(actor, db);
+    // Decided 16/12/2026 (owner): a notice opens the list of its leads; someone else's lists none
+    const noticeIds = query.notice
+      ? ((await noticeRecords(db, scope.tenantId, actor.id, query.notice)) ??
+        [])
+      : undefined;
     const filtered = async () =>
       filterLeads(
         await this.leadAccess.visibleLeads(actor, db, {
@@ -57,7 +67,7 @@ export class LeadListService {
         query,
         now,
         deadline,
-        { allStages: options.allStages, line },
+        { allStages: options.allStages, line, noticeIds },
       );
     const ordered = (builder: SelectQueryBuilder<Lead>) =>
       orderLeads(builder, query, now, deadline);
@@ -160,7 +170,10 @@ export class LeadListService {
   ) {
     const agentNames = await this.agents.namesByCode(
       scope,
-      items.flatMap((lead) => lead.assignedAgentCode ?? []),
+      // Decided 17/12/2026: who held a pooled lead last is named in "Lead chưa phân công"
+      items
+        .flatMap((lead) => [lead.assignedAgentCode, lead.releasedFrom])
+        .filter((code): code is string => !!code),
       db,
     );
     const campaigns = await this.campaignStore.get().campaignNames(
@@ -185,6 +198,18 @@ export class LeadListService {
             db,
           );
     const line = await this.leadAccess.lineOf(actor, db);
+    // Decided 17/12/2026 (owner): the latest note, only where the viewer reads the lead's notes
+    const notes = new Map(
+      (
+        await latestNotes(
+          db,
+          scope.tenantId,
+          items
+            .filter((lead) => this.leadAccess.seesNotes(actor, lead))
+            .map((lead) => lead.id),
+        )
+      ).map((note) => [note.leadId, note]),
+    );
     return items.map((lead) => ({
       id: lead.id,
       fullName: lead.fullName,
@@ -197,6 +222,7 @@ export class LeadListService {
       // Decided 03/12/2026: the list follows the GA's lead file, which also has these three
       province: lead.province,
       progressNote: lead.progressNote,
+      latestNote: latestNoteOf(notes.get(lead.id)),
       updatedAt: lead.updatedAt,
       leadDate: lead.leadDate,
       stage: lead.stage,
@@ -204,6 +230,11 @@ export class LeadListService {
       careStatus: lead.careStatus,
       assignedAgentCode: lead.assignedAgentCode,
       releaseReason: lead.releaseReason,
+      releasedAt: lead.releasedAt,
+      releasedFrom: lead.releasedFrom,
+      releasedFromName: lead.releasedFrom
+        ? (agentNames.get(lead.releasedFrom) ?? null)
+        : null,
       agentName: lead.assignedAgentCode
         ? (agentNames.get(lead.assignedAgentCode) ?? null)
         : null,
@@ -223,3 +254,13 @@ export class LeadListService {
     }));
   }
 }
+
+const latestNoteOf = (note: LatestNote | undefined) =>
+  note
+    ? {
+        type: note.type,
+        outcome: note.outcome,
+        note: note.note,
+        occurredAt: note.occurredAt,
+      }
+    : null;

@@ -61,6 +61,15 @@ Quyết định ở `docs/decisions.md` mục 2026-12-13.
 | Giao diện phương án B: thanh bên navy, số đếm việc gấp, tô nền ô trạng thái, form và hộp thoại theo màu nhóm (16/12/2026) | Xong |
 | Phương án A: trang chi tiết lead, chi tiết khách hàng, danh sách khách hàng; chọn kiểu thanh bên A / B trong Cài đặt (16/12/2026) | Xong |
 | Đầu trang theo phương án A; popup tổng quan khi rê chuột vào số đếm ở đầu trang và thanh bên (16/12/2026) | Xong |
+| Xóa, gộp lead thì yêu cầu phân công đang chờ bỏ lead đó, hết lead thì tự hủy; nhãn "Đã xóa" ở trang Duyệt yêu cầu (16/12/2026) | Xong, chờ PR |
+| Thông báo rõ ràng đợt 1: mọi cấp trên nhận hoạt động của tuyến dưới, thông báo ghi tên và mở đúng danh sách lead / khách (16/12/2026) | Xong, chờ PR |
+| Trang lead: thanh tab có biểu tượng, số chỉ khi khác 0, tab đầu là "Tổng quan"; mô tả khách hàng dưới "Lần liên hệ" (17/12/2026) | Xong, chờ PR |
+| Báo cáo lead: bấm số mở đúng các lead của số đó, hộp thoại dùng số của dòng (17/12/2026) | Xong, chờ PR |
+| Màn hình "Lead chưa phân công" theo 6 nhóm; "Lead hoạt động" chỉ còn lead có người giữ (17/12/2026) | Xong, chờ PR |
+| Mô tả khách hàng sửa tại chỗ trên trang lead; bỏ "Tư vấn" khỏi trang (17/12/2026) | Xong, chờ PR |
+| Danh sách lead thêm cột "Tiến độ" (ghi chú mới nhất); phần "Ghi chú" trên trang lead; thanh giai đoạn tô màu bước đã qua (17/12/2026) | Xong, chờ PR |
+| Cập nhật trạng thái lead tính là đã chăm sóc, vòng quét về kho đếm từ mốc này (17/12/2026) | Xong, chờ PR |
+| Thông báo đợt 2: khung xem nhanh khi bấm, khung thông báo có biểu tượng, màu nhóm, chia theo ngày, lọc theo nhóm | Xong, chờ PR |
 | Commit, PR, CI, merge | Chưa làm |
 
 ## Hai file mẫu khách chốt (03/12/2026)

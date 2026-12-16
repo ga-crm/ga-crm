@@ -2,13 +2,20 @@ import type { EntityManager } from 'typeorm';
 import { isId } from '../../../common/pagination.js';
 import { rowsOf } from '../../../core/persistence/sql.js';
 import { Notification } from '../shared/notification.entities.js';
+import { groupOf, typesOf } from '../shared/notification.rules.js';
+import type { NoticeData, NoticeGroup } from '../shared/notification.rules.js';
 
 /** Section 17.12: one person's notifications, newest first. */
 export function notificationPage(
   db: EntityManager,
   tenantId: string,
   userId: string,
-  query: { page: number; pageSize: number; unreadOnly?: boolean },
+  query: {
+    page: number;
+    pageSize: number;
+    unreadOnly?: boolean;
+    group?: NoticeGroup;
+  },
 ): Promise<[Notification[], number]> {
   const builder = db
     .getRepository(Notification)
@@ -18,6 +25,10 @@ export function notificationPage(
       userId,
     });
   if (query.unreadOnly) builder.andWhere('item.readAt IS NULL');
+  if (query.group)
+    builder.andWhere('item.type IN (:...types)', {
+      types: typesOf(query.group),
+    });
   return builder
     .orderBy('item.createdAt', 'DESC')
     .addOrderBy('item.id', 'DESC')
@@ -38,6 +49,30 @@ export async function unreadCount(
     [tenantId, userId],
   );
   return row.n;
+}
+
+/** Decided 16/12/2026 (owner): the unread notices of each group, for the filter. */
+export async function unreadByGroup(
+  db: EntityManager,
+  tenantId: string,
+  userId: string,
+): Promise<Record<NoticeGroup, number>> {
+  const rows = await rowsOf<{ type: string; n: number }>(
+    db,
+    `SELECT type, count(*)::int AS n FROM notifications
+      WHERE tenant_id = $1 AND user_id = $2 AND read_at IS NULL
+      GROUP BY type`,
+    [tenantId, userId],
+  );
+  const counts: Record<NoticeGroup, number> = {
+    sales: 0,
+    work: 0,
+    team: 0,
+    review: 0,
+    comms: 0,
+  };
+  for (const row of rows) counts[groupOf(row.type)] += row.n;
+  return counts;
 }
 
 /** Marks some of one person's notifications read, or all of them; others' ids match nothing. */
@@ -62,7 +97,7 @@ export async function markRead(
 export async function subjectNames(
   db: EntityManager,
   tenantId: string,
-  items: { data?: Record<string, string | number> }[],
+  items: { data?: NoticeData }[],
 ): Promise<Map<string, string>> {
   const ids = (field: string) => [
     ...new Set(
@@ -109,4 +144,26 @@ export async function subjectNames(
   );
   await look('clients', 'clientId', 'id', 'name', ids('clientId'), 'uuid');
   return result;
+}
+
+/**
+ * Decided 16/12/2026 (owner): the leads or clients one of this person's own notices is about, for
+ * the list it opens. Null when the notice is someone else's, missing, or names none.
+ */
+export async function noticeRecords(
+  db: EntityManager,
+  tenantId: string,
+  userId: string,
+  noticeId: string,
+): Promise<string[] | null> {
+  if (!isId(noticeId)) return null;
+  const [row] = await rowsOf<{ ids: string[] }>(
+    db,
+    `SELECT ARRAY(SELECT jsonb_array_elements_text(data->'ids')) AS ids
+       FROM notifications
+      WHERE tenant_id = $1 AND user_id = $2 AND id = $3
+        AND jsonb_typeof(data->'ids') = 'array'`,
+    [tenantId, userId, noticeId],
+  );
+  return row ? row.ids.filter(isId) : null;
 }

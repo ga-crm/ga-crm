@@ -52,6 +52,12 @@ import { ProductCodeReview1767456000000 } from './1767456000000-product-code-rev
 import { DefaultSources1767542400000 } from './1767542400000-default-sources.js';
 import { ImportReview1767628800000 } from './1767628800000-import-review.js';
 import { ImportRowCells1767715200000 } from './1767715200000-import-row-cells.js';
+import { RequestsOfRemovedLeads1767801600000 } from './1767801600000-requests-of-removed-leads.js';
+import { TeamNoticeRecords1767888000000 } from './1767888000000-team-notice-records.js';
+import { AdminRankBm1767974400000 } from './1767974400000-admin-rank-bm.js';
+import { LeadCaredAt1768060800000 } from './1768060800000-lead-cared-at.js';
+import { LeadDescription1768147200000 } from './1768147200000-lead-description.js';
+import { AdminRankAd1768190400000 } from './1768190400000-admin-rank-ad.js';
 import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { AdminRunsGa1767024000000 } from './1767024000000-admin-runs-ga.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
@@ -115,4 +121,10 @@ export const MIGRATIONS = [
   DefaultSources1767542400000,
   ImportReview1767628800000,
   ImportRowCells1767715200000,
+  RequestsOfRemovedLeads1767801600000,
+  TeamNoticeRecords1767888000000,
+  AdminRankBm1767974400000,
+  LeadCaredAt1768060800000,
+  LeadDescription1768147200000,
+  AdminRankAd1768190400000,
 ];

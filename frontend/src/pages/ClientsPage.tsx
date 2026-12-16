@@ -28,6 +28,8 @@ import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 import { badgeStatus, figureCell, statusCell } from '../lib/statusCell'
 import { TierText } from '../components/TierBadge'
+import { NoticeListFilter } from '../components/NoticeListFilter'
+import { readNotice } from '../lib/noticeFilter'
 import { DueDay } from '../components/DueDate'
 
 /** CUS-14: name, the policies the client is on with their roles, tier and the phone the GA keeps. */
@@ -137,7 +139,9 @@ export function ClientsPage() {
   // client list layout A): the page opens on the list by client; the file's layout is one click away,
   // and the tabs work on both
   const byClient = url.oneOf('view', ['contracts']) !== 'contracts'
-  const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agents: agents || undefined, signal: signal || undefined }
+  // Decided 16/12/2026 (owner): opened from a notice, the list shows the clients it is about
+  const notice = readNotice(url.get('notice'))
+  const params = { page: url.page, pageSize: url.pageSize, q: search.committed, tier, agents: agents || undefined, signal: signal || undefined, notice: notice || undefined }
   const clients = useQuery({ ...queries.clients(params), enabled: byClient })
   // SIG-1: the tabs count the same "Khách hàng của" as the list; on the contract list, its agent
   const contractAgent = mine ? (me?.user.agentCode ?? undefined) : canPickAgents ? url.get('agent') || undefined : undefined
@@ -314,6 +318,11 @@ export function ClientsPage() {
       {!byClient && <ContractList ownerCode={mine ? (me?.user.agentCode ?? null) : undefined} signal={signal as ListSignal | ''} viewToggle={viewToggle} />}
       {byClient && (
         <>
+      {notice && (
+        <Container className="flex-none pb-3">
+          <NoticeListFilter kind="clients" count={clients.data?.total} onClear={() => url.set({ notice: null, page: null })} />
+        </Container>
+      )}
       <FilterBand className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterField label={t('common.search')} className="sm:w-72 sm:flex-none">
           <SearchInput label={t('common.search')} placeholder={t('clients.searchPlaceholder')} value={search.input} onValueChange={search.onChange} />

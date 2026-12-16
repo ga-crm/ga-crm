@@ -1,7 +1,8 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
-import type { ActivityDetails, ActivitySummary, AgentDetail, AgentLeadOverview, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
+import type { Monitoring, MonitoringRange } from './monitoring'
+import type { ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -14,6 +15,7 @@ export const keys = {
   tenants: ['tenants'] as const,
   platformSettings: ['platformSettings'] as const,
   jobFailures: ['jobFailures'] as const,
+  monitoring: ['monitoring'] as const,
   agents: ['agents'] as const,
   imports: ['imports'] as const,
   leads: ['leads'] as const,
@@ -115,6 +117,13 @@ export const queries = {
       queryFn: ({ signal }) => api.get<Page<JobFailure>>('/platform/job-failures', params, { signal }),
     }),
 
+  /** Decided 17/12/2026: PLATFORM_ADMIN only; the servers' numbers, no data of any GA. */
+  monitoring: (range: MonitoringRange) =>
+    queryOptions({
+      queryKey: [...keys.monitoring, range],
+      queryFn: ({ signal }) => api.get<Monitoring>('/platform/monitoring', { range }, { signal }),
+    }),
+
   agentTree: () =>
     queryOptions({
       queryKey: [...keys.agents, 'tree'],
@@ -198,13 +207,6 @@ export const queries = {
     queryOptions({
       queryKey: [...keys.leads, 'ids', params],
       queryFn: ({ signal }) => api.get<{ ids: string[]; total: number }>('/leads/ids', params, { signal }),
-      staleTime: 0,
-    }),
-
-  leadsByAgent: () =>
-    queryOptions({
-      queryKey: [...keys.leads, 'by-agent'],
-      queryFn: ({ signal }) => api.get<{ items: AgentLeadOverview[] }>('/leads/by-agent', undefined, { signal }),
       staleTime: 0,
     }),
 

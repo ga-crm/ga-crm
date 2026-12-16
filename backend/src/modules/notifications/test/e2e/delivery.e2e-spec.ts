@@ -283,11 +283,15 @@ describe('Notifications (e2e)', () => {
     const overdue = await stored('fc', 'TASKS_OVERDUE');
     expect(overdue).toHaveLength(overdueBefore + 1);
     expect(overdue.at(-1)!.data.count).toBeGreaterThanOrEqual(1);
+    // Decided 16/12/2026 (owner): it opens the tasks it counts
+    expect(overdue.at(-1)!.link).toBe('/tasks?due=overdue');
 
     // Premium due within 7 days and birthday within 3 days of the morning
     const signals = await stored('fc', 'CLIENT_SIGNALS');
     expect(signals).toHaveLength(1);
     expect(signals[0].data).toMatchObject({ premiumDue: 1, birthdays: 1 });
+    // Decided 16/12/2026 (owner): the client list on the premiums tab, not the home page
+    expect(signals[0].link).toBe('/clients?signal=due');
     // The next morning has nothing new to say about the same client
     await reminders.tick(vn(inDays(4), '08:00'));
     expect(await stored('fc', 'CLIENT_SIGNALS')).toHaveLength(1);

@@ -134,7 +134,7 @@ export class PolicyCreateService {
           db,
         );
         // Decided 09/12/2026: the direct manager, the GA director and Admin hear of it
-        await this.team.tell(actor, { kind: 'POLICY_NEW' }, db);
+        await this.team.tell(actor, { kind: 'POLICY_NEW' }, client.id, db);
       });
     } catch (error) {
       if (pgError(error)?.constraint === 'policies_no_key')

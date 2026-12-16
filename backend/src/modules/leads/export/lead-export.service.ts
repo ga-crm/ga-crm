@@ -45,6 +45,8 @@ export class LeadExportService {
     now = new Date(),
   ): Promise<{ fileName: string; content: Buffer }> {
     if (!actor.permissions.includes(Permission.ExportsData)) throw forbidden();
+    // Decided 17/12/2026 (owner): "Lead chưa phân công" is for who gives leads out
+    if (query.pool && !this.leadAccess.manages(actor)) throw forbidden();
     const scope = this.leadAccess.scopeOf(actor);
     const rows = await this.tenantDb.run(scope, async (db) => {
       const deadline = (await this.deadlines.deadline(scope, db)).ms;

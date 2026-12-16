@@ -6,6 +6,7 @@ import type { PageQueryDto } from '../../../common/pagination.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { dropRemovedLeads } from '../../assignments/assignments.api.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { updateLead } from '../shared/lead.queries.js';
@@ -50,6 +51,14 @@ export class LeadRemovalService {
         await softDeleteLead(db, lead, actor.id, dto.reason, now);
       else await this.erase(lead, now, db);
       await this.hooks.reassigned(scope, [lead.id], now, db);
+      // Decided 16/12/2026: pending assignment requests let the lead go, or are cancelled
+      const requests = await dropRemovedLeads(
+        db,
+        scope.tenantId,
+        [lead.id],
+        actor.id,
+        now,
+      );
       await this.audit.record(
         {
           tenantId: scope.tenantId,
@@ -57,7 +66,7 @@ export class LeadRemovalService {
           action: AuditAction.Delete,
           entity: 'lead',
           entityId: lead.id,
-          meta: { mode: dto.mode, reason: dto.reason },
+          meta: { mode: dto.mode, reason: dto.reason, requests },
         },
         db,
       );

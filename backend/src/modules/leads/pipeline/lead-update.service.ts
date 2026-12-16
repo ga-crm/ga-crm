@@ -24,6 +24,7 @@ import {
   type Classification,
   editLead,
   type LeadEdit,
+  caresFor,
   releaseReasonOf,
   stageAfter,
 } from './lead-update.rules.js';
@@ -83,6 +84,7 @@ export class LeadUpdateService {
       this.applyNumbers(dto, edit);
       this.applyStage(dto, edit, before);
       await this.applyNextAction(actor, scope, dto, edit, db);
+      if (caresFor(actor, lead, edit.rows)) edit.set('caredAt', now);
       await this.saveChanges(actor, scope, id, edit, db);
 
       const reason = releaseReasonOf(lead, before);
@@ -91,11 +93,13 @@ export class LeadUpdateService {
             .length > 0
         : false;
       // Decided 09/12/2026: managers hear of a drop or a move, once per change
-      if (reason) await this.team.tell(actor, { kind: 'LEAD_DROPPED' }, db);
+      if (reason)
+        await this.team.tell(actor, { kind: 'LEAD_DROPPED' }, lead.id, db);
       else if (lead.stage !== stageBefore)
         await this.team.tell(
           actor,
           { kind: 'LEAD_STAGE', stage: lead.stage },
+          lead.id,
           db,
         );
       return {
@@ -173,6 +177,7 @@ export class LeadUpdateService {
     if (dto.phoneSource !== undefined) change('phoneSource', dto.phoneSource);
     if (dto.progressNote !== undefined)
       change('progressNote', dto.progressNote);
+    if (dto.description !== undefined) change('description', dto.description);
   }
 
   /** The product of interest, the consent, and where the lead came from. */

@@ -16,6 +16,9 @@ import {
   supportedLeads,
   unassignedLeads,
 } from './lead-list.queries.js';
+import { LEAD_POOLS } from './lead-pool.constants.js';
+import type { LeadPool } from './lead-pool.constants.js';
+import { heldLeads, poolLeads } from './lead-pool.queries.js';
 import { CampaignStoreService } from '../shared/campaign-store.service.js';
 
 /** LEAD-36: the numbers on the list's tabs, the values its filters offer, and overdue leads. */
@@ -51,7 +54,8 @@ export class LeadCountsService {
       const base = () => this.leadAccess.visibleLeads(actor, db);
       const manages = this.leadAccess.manages(actor);
       const { ms } = await this.deadlines.deadline(scope, db);
-      const all = await countLeads(await base());
+      // Decided 17/12/2026 (owner): "Lead hoạt động" counts only the leads someone holds
+      const all = await countLeads(heldLeads(await base()));
       const mine = await countLeads(assignedTo(await base(), actor));
       const unassigned = manages
         ? await countLeads(unassignedLeads(await base()))
@@ -67,8 +71,14 @@ export class LeadCountsService {
         manages || actor.roles.includes(Role.GAD)
           ? await countLeads(releasedLeads(await base()))
           : 0;
+      // Decided 17/12/2026 (owner): each group of "Lead chưa phân công", for who gives leads out
+      const pool: Partial<Record<LeadPool, number>> = {};
+      if (manages)
+        for (const kind of LEAD_POOLS)
+          pool[kind] = await countLeads(poolLeads(await base(), kind));
       return {
         all,
+        pool,
         mine,
         supporting,
         unassigned,

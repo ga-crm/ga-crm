@@ -1,4 +1,14 @@
-import type { AgentNode } from './types'
+import type { AgentNode, AgentRank } from './types'
+
+/**
+ * Decided 16/12/2026 (owner): the levels of the agent tree, as the API checks them. SUM is the GA
+ * director, then (decided 17/12/2026) AD, the Admin's own level, then BM, then UM, then FC and SA,
+ * which the tree treats alike.
+ */
+const LEVEL: Record<AgentRank, number> = { SUM: 5, AD: 4, BM: 3, UM: 2, SA: 1, FC: 1 }
+
+/** Decided 16/12/2026 (owner): a direct manager ranks above the agent; a level may be skipped. */
+export const outranks = (manager: AgentRank, agent: AgentRank): boolean => LEVEL[manager] > LEVEL[agent]
 
 /** DATA-5: the same comparison the server uses for names. */
 export const normalizeName = (value: string): string =>
@@ -76,8 +86,8 @@ export function visibleRows(index: TreeIndex, isExpanded: (code: string) => bool
 }
 
 /** Everyone who may become this agent's manager: not themselves and nobody below them (AGT-5). */
-export function managerCandidates(items: readonly AgentNode[], code?: string): AgentNode[] {
-  return code ? items.filter((item) => item.agentCode !== code && !item.ancestors.includes(code)) : [...items]
+export function managerCandidates(items: readonly AgentNode[], code?: string, rank?: AgentRank): AgentNode[] {
+  return items.filter((item) => (!code || (item.agentCode !== code && !item.ancestors.includes(code))) && (!rank || outranks(item.rank, rank)))
 }
 
 /**
@@ -92,7 +102,28 @@ export function pickerRows(items: readonly AgentNode[]): VisibleRow[] {
 /** Plain spaces collapse inside an `<option>`, so the indent uses no-break spaces. */
 export const pickerLabel = ({ agent, level }: VisibleRow): string => `${'  '.repeat(level)}${agent.name} (${agent.agentCode})`
 
-/** AGT-5: whether `target` may become the manager of `moving`: not itself, nobody below it, and a change. */
+/**
+ * AGT-5: whether `target` may become the manager of `moving`: not itself, nobody below it, a
+ * change, and above the agent's level (decided 16/12/2026).
+ */
 export function canDropOn(moving: AgentNode, target: AgentNode): boolean {
-  return target.agentCode !== moving.agentCode && !target.ancestors.includes(moving.agentCode) && moving.ancestors.at(-1) !== target.agentCode
+  return target.agentCode !== moving.agentCode && !target.ancestors.includes(moving.agentCode) && moving.ancestors.at(-1) !== target.agentCode && outranks(target.rank, moving.rank)
+}
+
+/** An agent placed under a manager who does not rank above them. */
+export interface RankIssue {
+  agent: AgentNode
+  manager: AgentNode
+}
+
+/**
+ * Decided 17/12/2026 (owner): links made before the rank order was enforced stay as they are, and
+ * the tree lists them so the director or Admin moves each agent by hand. In tree order.
+ */
+export function rankIssues(items: readonly AgentNode[]): RankIssue[] {
+  const byCode = new Map(items.map((item) => [item.agentCode, item]))
+  return pickerRows(items).flatMap(({ agent }) => {
+    const manager = agent.managerCode ? byCode.get(agent.managerCode) : undefined
+    return manager && !outranks(manager.rank, agent.rank) ? [{ agent, manager }] : []
+  })
 }
