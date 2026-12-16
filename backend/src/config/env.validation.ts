@@ -204,6 +204,39 @@ export class Env {
   @IsOptional()
   @IsString()
   S3_SECRET_ACCESS_KEY?: string;
+
+  /**
+   * Decided 17/12/2026: the disk that holds the files when the object storage runs on this machine
+   * (MinIO). Uploads of note images stop while less than STORAGE_MIN_FREE_PERCENT of it is free, so
+   * PostgreSQL on the same disk keeps room. Empty: `/` in production with a local S3_ENDPOINT, no
+   * check otherwise (real S3, development).
+   */
+  @IsOptional()
+  @IsString()
+  STORAGE_DISK_PATH?: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  STORAGE_MIN_FREE_PERCENT: number = 15;
+
+  /**
+   * Decided 17/12/2026: note images one API process takes in at once (each up to 5 MB in memory),
+   * and how many of them it re-encodes at once (each up to about 160 MB while decoded). More are
+   * refused with `upload_busy` before their bytes are read; the browser tries again.
+   */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  NOTE_IMAGE_UPLOADS_AT_ONCE: number = 16;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(32)
+  NOTE_IMAGE_WORK_AT_ONCE: number = 4;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
@@ -220,7 +253,9 @@ export function validateEnv(config: Record<string, unknown>): Env {
             key.startsWith('QUEUE_') ||
             key.startsWith('REALTIME_') ||
             key.startsWith('S3_') ||
-            key.startsWith('METRICS_')) &&
+            key.startsWith('METRICS_') ||
+            key.startsWith('STORAGE_') ||
+            key.startsWith('NOTE_IMAGE_')) &&
           value === ''
         ),
     ),

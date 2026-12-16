@@ -21,6 +21,7 @@ import {
 } from '../../../common/auth.decorators.js';
 import { Role } from '../../../common/rbac.js';
 import type { Actor } from '../../../common/rbac.js';
+import { DiskSpace, type DiskStatus } from '../../../core/storage/disk-space.js';
 import { PlatformSettingsDto } from './platform-settings.dto.js';
 import { PlatformSettingsService } from './platform-settings.service.js';
 
@@ -31,7 +32,17 @@ import { PlatformSettingsService } from './platform-settings.service.js';
 @RequireRoles(Role.PlatformAdmin)
 @Controller('platform/settings')
 export class PlatformSettingsController {
-  constructor(private readonly platform: PlatformSettingsService) {}
+  constructor(
+    private readonly platform: PlatformSettingsService,
+    private readonly disk: DiskSpace,
+  ) {}
+
+  /** Decided 17/12/2026: the room left on the disk of a local object storage; low stops image uploads. */
+  @Get('disk')
+  @ApiOperation({ summary: 'Dung lượng ổ đĩa lưu tệp (khi kho lưu trữ chạy trên máy chủ này)' })
+  diskStatus(): Promise<DiskStatus> {
+    return this.disk.status();
+  }
 
   @Get()
   @ApiOperation({ summary: 'Cài đặt nền tảng' })

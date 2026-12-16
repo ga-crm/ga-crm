@@ -29,6 +29,8 @@ import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { useLeadOptions } from '../lib/leadOptions'
 import type { LeadDetail, LeadTask } from '../lib/types'
+import { NoteImageStrip } from '../components/NoteImageTray'
+import { NoteImagePreview } from '../components/NoteImagePreview'
 import { useSelectedTabInView } from '../lib/useSelectedTabInView'
 import { useUrlState } from '../lib/useUrlState'
 import { requiredText } from '../lib/validation'
@@ -120,7 +122,7 @@ function Timeline({ detail }: { detail: LeadDetail }) {
     <DetailPanel title={`${t('leads.notes')} (${detail.interactions.length})`}>
       {detail.canNote ? (
         <div className="border-b border-band bg-chrome p-3">
-          <NoteComposer className="mt-0" path={`/leads/${detail.lead.id}`} onSaved={refresh} />
+          <NoteComposer className="mt-0" path={`/leads/${detail.lead.id}`} imagesFor={detail.lead.id} onSaved={refresh} />
         </div>
       ) : (
         <p className="border-b border-band bg-chrome px-4 py-2.5 text-caption text-ink-meta sm:px-5">{t('leads.notesReadOnly')}</p>
@@ -158,12 +160,15 @@ function Timeline({ detail }: { detail: LeadDetail }) {
                 </div>
                 {item.outcome && <p className="mt-1 text-caption font-medium text-ink">{item.outcome}</p>}
                 <p className="mt-1 text-caption break-words whitespace-pre-wrap text-ink-body">{item.note}</p>
+                <NoteImageStrip leadId={detail.lead.id} images={item.images} onOpen={(id) => url.set({ image: id }, { push: true })} />
               </li>
             )
           })}
         </ol>
       )}
     </DetailPanel>
+      {/* Decided 17/12/2026: the image's id stays in the URL like any dialog; stepping replaces it, so Back closes */}
+      <NoteImagePreview leadId={detail.lead.id} notes={notes} imageId={url.get('image') || null} onShow={(id) => url.set({ image: id })} onClose={() => url.set({ image: null })} />
       <Dialog title={t('leads.editNoteTitle')} open={!!editing} onClose={() => url.set({ note: null })}>
         {editing && <EditNoteForm key={editing.id} detail={detail} item={editing} onClose={() => url.set({ note: null })} />}
       </Dialog>

@@ -179,6 +179,14 @@ export const ErrorCode = {
   ChatTooManyFiles: 'chat_too_many_files',
   PlanStorageLimit: 'plan_storage_limit',
   StorageUnavailable: 'storage_unavailable',
+  /** Images on lead notes (decided 17/12/2026) */
+  ImageType: 'image_type',
+  ImageTooLarge: 'image_too_large',
+  ImageUnreadable: 'image_unreadable',
+  UploadRateLimited: 'upload_rate_limited',
+  UploadBusy: 'upload_busy',
+  LeadImageLimit: 'lead_image_limit',
+  StorageDiskFull: 'storage_disk_full',
   /** Section 8.2: a scheduler's round is not run again by hand; its next round makes up for it. */
   JobScheduledRound: 'job_scheduled_round',
   /** Section 8.2: Redis keeps a failed job 7 days (1,000 per queue); this one is past that. */

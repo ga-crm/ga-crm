@@ -221,7 +221,7 @@ export interface LeadDetail {
   }
   assignee: { agentCode: string; name: string | null } | null
   campaign: { id: string; name: string } | null
-  interactions: { id: string; type: string; note: string; outcome: string | null; occurredAt: string; initial: boolean; createdBy: string | null; source: string; editedAt: string | null }[]
+  interactions: { id: string; type: string; note: string; outcome: string | null; occurredAt: string; initial: boolean; createdBy: string | null; source: string; editedAt: string | null; images: { id: string; width: number; height: number }[] }[]
   comments: ThreadComment[]
   tasks: LeadTask[]
   history: { id: string; field: string; oldValue: string | null; newValue: string | null; note?: string | null; imported: boolean; changedBy: string | null; changedAt: string }[]
@@ -444,6 +444,16 @@ export interface GaSettings {
 }
 
 /** USER-16: the Platform Admin's switches for every GA. */
+/** Decided 17/12/2026: the disk of a local object storage, as the API last read it. */
+export interface PlatformDisk {
+  checked: boolean
+  totalBytes: number | null
+  freeBytes: number | null
+  freePercent: number | null
+  minFreePercent: number
+  low: boolean
+}
+
 export interface PlatformSettings {
   mfaEnforced: boolean
 }

@@ -61,7 +61,7 @@ grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+) ' "$DEPLOY_KEY_FILE" ||
   fail "$DEPLOY_KEY_FILE is not an OpenSSH public key; pass the .pub file, never the private key"
 for file in deploy/remote-deploy.sh deploy/systemd/ga-crm-api.service deploy/systemd/ga-crm-worker.service \
   deploy/systemd/ga-crm-worker-heavy.service deploy/systemd/ga-crm-realtime.service \
-  deploy/nginx/ga-crm.conf.template deploy/nginx/ga-crm-headers.conf deploy/nginx/ga-crm-upstreams.conf docker-compose.yml infra/postgres/init/01-roles.sh .env.example \
+  deploy/nginx/ga-crm.conf.template deploy/nginx/ga-crm-headers.conf deploy/nginx/ga-crm-upstreams.conf deploy/nginx/ga-crm-note-images.conf docker-compose.yml infra/postgres/init/01-roles.sh .env.example \
   scripts/setup-env.mjs; do
   [[ -f "$SRC/$file" ]] || fail "missing $file next to this script; unpack the archive from deploy/README.md"
 done
@@ -199,6 +199,8 @@ systemctl enable ga-crm-api ga-crm-realtime ga-crm-worker ga-crm-worker-heavy
 
 log "nginx site $DOMAIN"
 install -m 0644 "$SRC/deploy/nginx/ga-crm-headers.conf" /etc/nginx/snippets/ga-crm-headers.conf
+# Uploads of note images (decided 17/12/2026), rewritten on every run like the headers
+install -m 0644 "$SRC/deploy/nginx/ga-crm-note-images.conf" /etc/nginx/snippets/ga-crm-note-images.conf
 # The realtime upstream (G7 stage 4), in the http context, rewritten on every run
 install -m 0644 "$SRC/deploy/nginx/ga-crm-upstreams.conf" /etc/nginx/conf.d/ga-crm-upstreams.conf
 SITE=/etc/nginx/sites-available/ga-crm
@@ -213,6 +215,15 @@ if [[ -f "$SITE" ]] && grep -q 'managed by Certbot' "$SITE"; then
     grep -q 'proxy_pass http://ga_crm_realtime;' "$SITE" ||
       fail "could not point /socket.io/ of $SITE at the realtime process; edit it by hand (deploy/README.md)"
     echo "$SITE: /socket.io/ now goes to the realtime process (copy of the old site: $SITE.before-realtime)."
+  fi
+  # A site from before note images: include their location right before `location /api/`, in every
+  # server block certbot left (the HTTPS one is what browsers use). Nothing else in the site changes.
+  if ! grep -q 'ga-crm-note-images.conf' "$SITE"; then
+    cp "$SITE" "$SITE.before-note-images"
+    sed -i 's|^\(\s*\)location /api/ {|\1include /etc/nginx/snippets/ga-crm-note-images.conf;\n\1location /api/ {|' "$SITE"
+    grep -q 'ga-crm-note-images.conf' "$SITE" ||
+      fail "could not add the note images location to $SITE; edit it by hand (deploy/README.md)"
+    echo "$SITE: uploads of note images now have their own limits (copy of the old site: $SITE.before-note-images)."
   fi
 else
   sed "s/__DOMAIN__/$DOMAIN/g" "$SRC/deploy/nginx/ga-crm.conf.template" >"$SITE"

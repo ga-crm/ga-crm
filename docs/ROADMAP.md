@@ -63,6 +63,8 @@ Quyết định ở `docs/decisions.md` mục 2026-12-13.
 | Đầu trang theo phương án A; popup tổng quan khi rê chuột vào số đếm ở đầu trang và thanh bên (16/12/2026) | Xong |
 | Xóa, gộp lead thì yêu cầu phân công đang chờ bỏ lead đó, hết lead thì tự hủy; nhãn "Đã xóa" ở trang Duyệt yêu cầu (16/12/2026) | Xong, chờ PR |
 | Thông báo rõ ràng đợt 1: mọi cấp trên nhận hoạt động của tuyến dưới, thông báo ghi tên và mở đúng danh sách lead / khách (16/12/2026) | Xong, chờ PR |
+| Ảnh trong ghi chú lead: tải, nén, giới hạn chống spam, xem theo quyền, dọn ảnh bỏ dở (17/12/2026) | Xong, chờ PR (nhánh `feature/note-images`) |
+| Ảnh ghi chú chịu tải: giữ chỗ trước khi đọc, giới hạn `sharp`, đo ổ đĩa, nginx, `MemoryMax`, thử lại và báo lỗi rõ ở trình duyệt (17/12/2026) | Xong, chờ PR (nhánh `feature/note-images`) |
 | Trang lead: thanh tab có biểu tượng, số chỉ khi khác 0, tab đầu là "Tổng quan"; mô tả khách hàng dưới "Lần liên hệ" (17/12/2026) | Xong, chờ PR |
 | Báo cáo lead: bấm số mở đúng các lead của số đó, hộp thoại dùng số của dòng (17/12/2026) | Xong, chờ PR |
 | Màn hình "Lead chưa phân công" theo 6 nhóm; "Lead hoạt động" chỉ còn lead có người giữ (17/12/2026) | Xong, chờ PR |

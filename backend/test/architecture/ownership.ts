@@ -23,6 +23,7 @@ export const TABLE_OWNERS: Record<string, string | readonly string[]> = {
   lead_options: 'leads',
   lead_history: 'leads',
   lead_supporters: 'leads',
+  lead_note_images: 'leads',
 
   // Question C2 of the document: notes and comments serve leads and clients alike and have no
   // single owner yet. Until that is decided both may write them.

@@ -24,9 +24,9 @@ import {
 import { IdPipe } from '../../../common/pagination.js';
 import type { Actor } from '../../../common/rbac.js';
 import {
-  AddActivityDto,
   AddCommentDto,
-  AddNoteDto,
+  AddLeadActivityDto,
+  AddLeadNoteDto,
   AddTaskDto,
   EditNoteDto,
   MentionQueryDto,
@@ -56,9 +56,9 @@ export class LeadActivityController {
   addNote(
     @CurrentActor() actor: Actor,
     @Param('id', IdPipe) id: string,
-    @Body() dto: AddNoteDto,
+    @Body() dto: AddLeadNoteDto,
   ) {
-    return this.notes.addNote(actor, id, dto.body);
+    return this.notes.addNote(actor, id, dto.body, dto.imageIds);
   }
 
   @Patch(':id/notes/:noteId')
@@ -102,7 +102,7 @@ export class LeadActivityController {
   addActivity(
     @CurrentActor() actor: Actor,
     @Param('id', IdPipe) id: string,
-    @Body() dto: AddActivityDto,
+    @Body() dto: AddLeadActivityDto,
   ) {
     return this.notes.addActivity(actor, id, dto);
   }
