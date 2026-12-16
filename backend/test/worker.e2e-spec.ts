@@ -198,6 +198,8 @@ describe('Worker process (e2e)', () => {
     ]);
     expect(await schedulers('maintenance')).toEqual([
       { key: 'activity-snapshot', pattern: '0 * * * *', tz: SCHEDULE_TZ },
+      // Decided 17/12/2026: images no note took within a day
+      { key: 'lead-note-images', pattern: '40 * * * *', tz: SCHEDULE_TZ },
       { key: 'lead-purge', pattern: '15 3 * * *', tz: SCHEDULE_TZ },
       { key: 'notification-retention', pattern: '45 2 * * *', tz: SCHEDULE_TZ },
       { key: 'outbox-cleanup', pattern: '30 2 * * *', tz: SCHEDULE_TZ },
