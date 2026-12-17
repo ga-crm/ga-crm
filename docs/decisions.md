@@ -2697,3 +2697,9 @@ Chủ dự án yêu cầu ngày 17/12/2026: thêm phần góp ý để nâng cao
 | Kiểm toán | Mỗi góp ý ghi `CREATE` thực thể `feedback`, `meta` chỉ có loại và số ảnh (không có nội dung) |
 | Code | Bảng `feedback` (migration `Feedback1768363200000`), module `backend/src/modules/feedback/inbox/`, `frontend/src/components/FeedbackDialog.tsx`, `frontend/src/pages/FeedbackPage.tsx`, `frontend/src/lib/feedback.ts` |
 | Chưa làm | Đánh dấu đã đọc, trạng thái xử lý, trả lời người gửi; xóa góp ý cũ |
+
+## 2026-12-17: Tường lửa cho node-exporter
+
+Trên VPS, trang Giám sát hệ thống báo "Máy chủ: Không phản hồi" và CPU, RAM, ổ đĩa, tải máy hiện "–", còn mọi nguồn khác vẫn chạy. Nguyên nhân: `node-exporter` dùng mạng của máy, nghe ở `172.31.250.1:9101` (cổng của mạng Docker `metrics`), còn VictoriaMetrics gọi nó từ trong mạng Docker; ufw của `setup-server.sh` chặn mọi chiều vào nên VictoriaMetrics hết thời gian chờ ở cả 2307 lần đọc. Trên máy dev (Docker Desktop, không có ufw) không gặp.
+
+Sửa: `setup-server.sh` thêm quy tắc cho riêng dải `172.31.250.0/29` gọi tới `172.31.250.1:9101` (cổng vẫn không mở ra internet). VPS hiện tại đã được chủ dự án thêm tay cùng quy tắc ngày 17/12/2026; nguồn `node` chạy lại trong một phút. `deploy/README.md` mục "Giám sát" ghi lệnh cho VPS dựng trước ngày này.
