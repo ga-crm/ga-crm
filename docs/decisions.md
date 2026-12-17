@@ -2718,3 +2718,14 @@ Chủ dự án yêu cầu ngày 17/12/2026, thay cho dòng "Tư vấn" và một
 | AI | Mô tả được gửi cho AI như "Tư vấn" trước đây: tên người thành token, số điện thoại, email, địa chỉ và câu về sức khỏe bị bỏ (`freeText`). Thay cho "Không gửi cho AI" của mục trước |
 | Lịch sử | Thay đổi "Tư vấn" ghi trước ngày này vẫn hiện tên "Tư vấn"; xóa theo PDP vẫn xóa các dòng lịch sử đó |
 | Kiểm thử | `leads/test/unit/lead-import-plan.spec.ts` (2000 ký tự), `ai/test/e2e/crm-context.e2e-spec.ts` (AI-4, AI-5: mô tả tới AI đã che tên, số) |
+
+## 2026-12-17: Danh sách lead xếp cột chăm sóc lên trước
+
+Chủ dự án yêu cầu ngày 17/12/2026, thay cho thứ tự theo file lead của GA (03/12/2026) và "Tên FC, Ngày cập nhật đứng sau tên khách" (04/12/2026). Lý do: ở màn 1280 px chỉ thấy Tên FC, Ngày cập nhật, Số điện thoại và Mô tả; các cột để chăm sóc khách nằm phía phải, phải cuộn ngang mới thấy.
+
+| Mục | Quyết định |
+|---|---|
+| Thứ tự ("Lead hoạt động") | Tên khách hàng (cố định bên trái trên màn rộng), Số điện thoại, Nhu cầu, Kết quả chăm sóc, Hẹn liên hệ tiếp, Cần chú ý, Tiến độ, Mô tả khách hàng, Liên hệ gần nhất, Tên FC, Nguồn, Chiến dịch, Nguồn SĐT, Khu vực khách hàng, Ngày nhận lead, Ngày cập nhật lead; Thao tác cố định bên phải |
+| Màn 1280 px | Thấy đến "Hẹn liên hệ tiếp" mà không cần cuộn ngang |
+| "Lead chưa phân công" | Cột "Vì sao" (thay cho Tên FC) đứng ngay sau tên khách, vì đó là thông tin chính của màn này; các cột còn lại theo thứ tự trên |
+| File xuất | Giữ nguyên 11 cột theo thứ tự của file lead của GA |

@@ -698,46 +698,17 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
                     }
                   : undefined
               }
-              // Decided 03/12/2026 (owner): the 11 columns of the customer's lead file come first; then the
-              // columns agents work from. Decided 04/12/2026 (owner): the customer leads and is the one
-              // column that stays in view on a wide screen; FC and update date follow it. The download
-              // keeps the file's own order
+              // Decided 17/12/2026 (owner, replacing 03/12 and 04/12): what an agent works from comes first, so a
+              // 1280 px screen shows who to call, where the customer stands and when they were promised a call:
+              // name (fixed on a wide screen), phone, interest, care result, next contact, then what needs a look,
+              // the latest note and the description; who holds the lead and the lead file's other columns follow.
+              // In "Lead chưa phân công" why nobody works the lead stays right after the name. The download
+              // keeps the lead file's own order
               columns={[
                 { key: 'customer', title: t('leads.file.customer'), width: 190, fixed: wide ? 'left' : undefined, render: (_value, lead) => <CustomerCell lead={lead} /> },
-                // Decided 17/12/2026 (owner): in "Lead chưa phân công" the agent column gives way to why nobody works the lead
-                pool
-                  ? { key: 'pool', title: t('leads.poolReason'), width: poolColumnWidth, ...statusCell<LeadRow>((lead) => poolStatus(lead, tab.key)) }
-                  : {
-                      key: 'agent',
-                      title: t('leads.file.agent'),
-                      width: agentColumnWidth,
-                      className: 'whitespace-nowrap',
-                      // Decided 16/12/2026 (owner, table layout B): a lead nobody holds fills its cell in amber
-                      ...statusCell<LeadRow>(
-                        (lead) => (lead.assignedAgentCode ? null : { tone: 'amber', label: t('leads.unassigned'), icon: UserX }),
-                        (lead) => lead.agentName ?? lead.assignedAgentCode,
-                      ),
-                    },
-                // Decided 15/12/2026 (owner): each column fits its content (a date, a number, the "not set" tag); a longer title takes two lines
-                { key: 'updated', title: t('leads.file.updated'), width: 112, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
+                // Decided 17/12/2026 (owner): in "Lead chưa phân công" why nobody works the lead leads the row
+                ...(pool ? [{ key: 'pool', title: t('leads.poolReason'), width: poolColumnWidth, ...statusCell<LeadRow>((lead) => poolStatus(lead, tab.key)) }] : []),
                 { key: 'phone', title: t('leads.file.phone'), width: 160, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
-                // Decided 13/12/2026 (owner): the agent's progress right after the phone
-                // Decided 17/12/2026 (owner): "Tư vấn" merged into the customer's description, the text the lead page
-                // shows; "Tiến độ" next to it is the latest entry of the lead's notes, as on its page
-                { key: 'description', title: t('leads.description'), width: 260, render: (_value, lead) => <TextCell value={lead.description} /> },
-                { key: 'latestNote', title: t('leads.latestNote'), width: 280, render: (_value, lead) => <LatestNoteCell note={lead.latestNote} /> },
-                { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 160, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
-                { key: 'region', title: t('leads.file.region'), width: 160, render: (_value, lead) => <TextCell value={lead.province} /> },
-                {
-                  key: 'source',
-                  title: t('leads.file.source'),
-                  width: 130,
-                  render: (_value, lead) => (
-                    <span title={lead.source}>
-                      <OptionLabel label={lead.source} icon={catalogue.icon('source', lead.source)} />
-                    </span>
-                  ),
-                },
                 {
                   key: 'interest',
                   title: t('leads.file.interest'),
@@ -750,11 +721,45 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
                   width: 196,
                   ...statusCell<LeadRow>((lead) => (lead.careStatus ? careStatus(lead.careStatus, catalogue.label('care_status', lead.careStatus)) : null)),
                 },
-                { key: 'campaign', title: t('leads.file.campaign'), width: 160, render: (_value, lead) => <TextCell value={lead.campaignName} /> },
-                { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
-                { key: 'leadDate', title: t('leads.leadDate'), width: 128, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
-                { key: 'lastContact', title: t('leads.lastContact'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
+                // Decided 15/12/2026 (owner): a due time is red when past and blue when today
                 { key: 'nextAction', title: t('leads.nextAction'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.nextActionAt ? <DueDate at={lead.nextActionAt} /> : <NotSet tag />) },
+                { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
+                // Decided 17/12/2026 (owner): "Tiến độ" is the latest entry of the lead's notes, as on its page, and
+                // the customer's description (which took in "Tư vấn") follows it
+                { key: 'latestNote', title: t('leads.latestNote'), width: 280, render: (_value, lead) => <LatestNoteCell note={lead.latestNote} /> },
+                { key: 'description', title: t('leads.description'), width: 260, render: (_value, lead) => <TextCell value={lead.description} /> },
+                { key: 'lastContact', title: t('leads.lastContact'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
+                // Decided 16/12/2026 (owner, table layout B): a lead nobody holds fills its cell in amber
+                ...(pool
+                  ? []
+                  : [
+                      {
+                        key: 'agent',
+                        title: t('leads.file.agent'),
+                        width: agentColumnWidth,
+                        className: 'whitespace-nowrap',
+                        ...statusCell<LeadRow>(
+                          (lead) => (lead.assignedAgentCode ? null : { tone: 'amber', label: t('leads.unassigned'), icon: UserX }),
+                          (lead) => lead.agentName ?? lead.assignedAgentCode,
+                        ),
+                      },
+                    ]),
+                {
+                  key: 'source',
+                  title: t('leads.file.source'),
+                  width: 130,
+                  render: (_value, lead) => (
+                    <span title={lead.source}>
+                      <OptionLabel label={lead.source} icon={catalogue.icon('source', lead.source)} />
+                    </span>
+                  ),
+                },
+                { key: 'campaign', title: t('leads.file.campaign'), width: 160, render: (_value, lead) => <TextCell value={lead.campaignName} /> },
+                { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 160, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
+                { key: 'region', title: t('leads.file.region'), width: 160, render: (_value, lead) => <TextCell value={lead.province} /> },
+                // Decided 15/12/2026 (owner): each column fits its content (a date, a number, the "not set" tag); a longer title takes two lines
+                { key: 'leadDate', title: t('leads.leadDate'), width: 128, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => showDate(lead.leadDate) },
+                { key: 'updated', title: t('leads.file.updated'), width: 112, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
                 // Decided 10/12/2026 (owner): update the interest and care status without opening the lead
                 {
                   key: 'actions',
