@@ -13,7 +13,7 @@ import {
 } from '../shared/chat.access.js';
 import { canManage, directKey, GROUP_MAX } from '../shared/chat.rules.js';
 import { ChatTimelineService } from '../shared/chat-timeline.service.js';
-import { colleagues } from '../../users/users.api.js';
+import { avatarStamps, colleagues } from '../../users/users.api.js';
 import {
   conversationRows,
   currentMembers,
@@ -21,6 +21,7 @@ import {
 import { toColleague, toConversationItem } from './conversation.view.js';
 import type { ChatPrefsDto, CreateGroupDto } from './conversations.dto.js';
 import {
+  clearForMember,
   directByKey,
   insertDirect,
   insertGroup,
@@ -28,6 +29,7 @@ import {
   insertPair,
   renameConversation,
   savePrefs,
+  unhideForMember,
   unreadCount,
 } from './conversations.queries.js';
 
@@ -49,19 +51,26 @@ export class ConversationsService {
   async people(actor: Actor, q?: string) {
     const scope = chatScope(actor);
     const search = q ? `%${escapeLike(q)}%` : null;
-    const rows = await this.tenantDb.run(scope, (db) =>
-      colleagues(db, scope.tenantId, actor.id, search),
-    );
-    return { items: rows.map(toColleague) };
+    const { rows, avatars } = await this.tenantDb.run(scope, async (db) => {
+      const rows = await colleagues(db, scope.tenantId, actor.id, search);
+      const ids = rows.map((row) => row.id);
+      return { rows, avatars: await avatarStamps(db, scope.tenantId, ids) };
+    });
+    return { items: rows.map((row) => toColleague(row, avatars)) };
   }
 
   /** The actor's conversations, pinned first then the most recent. */
   async list(actor: Actor) {
     const scope = chatScope(actor);
-    const rows = await this.tenantDb.run(scope, (db) =>
-      conversationRows(db, scope.tenantId, actor.id),
-    );
-    return { items: rows.map(toConversationItem) };
+    // Decided 18/12/2026 (owner): photos come from the users module, one statement for the list
+    const { rows, avatars } = await this.tenantDb.run(scope, async (db) => {
+      const rows = await conversationRows(db, scope.tenantId, actor.id);
+      const others = rows.flatMap((row) =>
+        row.other_id ? [row.other_id] : [],
+      );
+      return { rows, avatars: await avatarStamps(db, scope.tenantId, others) };
+    });
+    return { items: rows.map((row) => toConversationItem(row, avatars)) };
   }
 
   /** The number on the chat icon: unread messages of conversations that are not muted. */
@@ -78,7 +87,16 @@ export class ConversationsService {
     const scope = chatScope(actor);
     return this.tenantDb.run(scope, async (db) => {
       const me = await membershipOf(db, id, actor.id);
-      const members = await currentMembers(db, id);
+      const listed = await currentMembers(db, id);
+      const avatars = await avatarStamps(
+        db,
+        scope.tenantId,
+        listed.map((member) => member.id),
+      );
+      const members = listed.map((member) => ({
+        ...member,
+        avatarAt: avatars.get(member.id) ?? null,
+      }));
       const other =
         me.kind === 'DIRECT'
           ? members.find((member) => member.id !== actor.id)
@@ -105,6 +123,7 @@ export class ConversationsService {
       const created = await insertDirect(db, scope.tenantId, key, actor.id);
       if (!created) {
         const existing = await directByKey(db, scope.tenantId, key);
+        await unhideForMember(db, existing.id, actor.id);
         return { id: existing.id };
       }
       await insertPair(db, scope.tenantId, created.id, [actor.id, userId]);
@@ -185,6 +204,35 @@ export class ConversationsService {
         muted: dto.muted ?? null,
         pinned: dto.pinned ?? null,
       });
+      afterCommit(db, () =>
+        this.realtime.toUsers([actor.id], RealtimeEvent.ChatConversation, {
+          conversationId: id,
+        }),
+      );
+    });
+  }
+
+  /**
+   * Decided 18/12/2026 (owner): "delete the conversation", on the actor's side only, as Facebook
+   * does. The others keep every message and the GA head may still review it (K3); a newer message
+   * brings it back to the actor's list, without what was deleted. Audited, without any text.
+   */
+  async clear(actor: Actor, id: string): Promise<void> {
+    const scope = chatScope(actor);
+    await this.tenantDb.run(scope, async (db) => {
+      await membershipOf(db, id, actor.id);
+      const upToSeq = await clearForMember(db, id, actor.id);
+      await this.audit.record(
+        {
+          tenantId: scope.tenantId,
+          userId: actor.id,
+          action: AuditAction.Delete,
+          entity: 'conversation_history',
+          entityId: id,
+          meta: { upToSeq },
+        },
+        db,
+      );
       afterCommit(db, () =>
         this.realtime.toUsers([actor.id], RealtimeEvent.ChatConversation, {
           conversationId: id,

@@ -188,7 +188,7 @@ Module chỉ được import `api.ts` của module **cùng tầng hoặc tầng 
 | Tầng | Module | Vai trò |
 |---|---|---|
 | 3. Tổng hợp | `imports`, `reports`, `ai`, `platform` | Điều phối nhiều vùng nghiệp vụ |
-| 2. Nghiệp vụ | `leads`, `clients`, `campaigns`, `work`, `assignments`, `chat`, `feedback` | Việc kinh doanh hằng ngày. Thứ tự trong tầng: `leads` trước `clients`, `campaigns`, `work`, `assignments` |
+| 2. Nghiệp vụ | `leads`, `clients`, `campaigns`, `work`, `assignments`, `chat`, `feedback`, `notebook` | Việc kinh doanh hằng ngày. Thứ tự trong tầng: `leads` trước `clients`, `campaigns`, `work`, `assignments` |
 | 1. Nền | `audit`, `tenants`, `users`, `auth`, `access`, `agents`, `products`, `geo`, `notifications`, `realtime`, `presence` | Danh tính, phân quyền, cây đại lý, danh mục, thông báo |
 | 0. Hạ tầng | `core/`, `common/`, `config/` | Không có nghiệp vụ |
 
@@ -362,6 +362,7 @@ Trước G3: 12 file nằm ngang hàng (6.199 dòng), `leads.service.ts` 2.789 d
 | `list/` | Danh sách, kanban, chọn tất cả theo bộ lọc, số trên tab, giá trị bộ lọc | LEAD-19, LEAD-24, LEAD-29, LEAD-35 đến LEAD-38 |
 | `assignment/` | Phân công, trả lead về kho, lead của người đã nghỉ | LEAD-9, LEAD-21 đến LEAD-23, AGT-7, câu 12e |
 | `activity/` | Ghi chú, liên hệ, góp ý (@nhắc tên), việc cần làm trên lead | NOTE-2, NOTE-4, NOTE-8, CMT-1, CMT-2, CMT-5, LEAD-18, TASK-2 |
+| `care/` | Ghi nhận chăm sóc: loại, kết quả, ngày hẹn lại, đúng hẹn / trễ; cập nhật lead và việc hẹn trong cùng giao dịch (quyết định 17/12/2026) | NOTE-2, LEAD-18, TASK-2 |
 | `supporters/` | Người hỗ trợ và yêu cầu hỗ trợ / xin rời | Quyết định 26/11 và 29/11/2026 |
 | `removal/` | Thùng rác, xóa theo PDP-6, khôi phục, gộp lead, dọn sau 30 ngày | LEAD-40, LEAD-41, PDP-6 |
 | `options/` | Danh mục lead (nhu cầu, trạng thái, nguồn...) | OPT-2 đến OPT-5, OPT-8 đến OPT-10, OPT-12, OPT-13 |
@@ -1683,6 +1684,24 @@ modules/feedback/
 ```
 
 - Mã hóa lại ảnh dùng chung với ảnh ghi chú lead qua `leads.api.ts` (`processImage`, `reserveUpload`, `sniffImage`), nên `feedback` ở tầng 2, sau `leads`.
+
+### 9.23 `notebook` (mới, 18/12/2026)
+
+```text
+modules/notebook/
+  notebook.module.ts                 SỔ TAY CỦA TÔI (GHI CHÚ NHANH, CHỈ NGƯỜI VIẾT ĐỌC)
+  notebook.api.ts                    NotebookModule
+  notes/
+    notebook.controller.ts           GET /notebook, POST /notebook, PATCH /notebook/:id, DELETE /notebook/:id
+    notebook.service.ts              chủ sổ, giới hạn, kiểm toán
+    notebook.queries.ts              bảng quick_notes
+    notebook.rules.ts                độ dài, số ghi chú mỗi người
+    notebook.dto.ts                  nội dung ghi chú, dạng trả về
+  test/
+    e2e/   notes
+```
+
+- Không dùng module nghiệp vụ nào; đặt ở tầng 2 cạnh `feedback`.
 
 ## 10. Giữ cho nhất quán bằng công cụ
 

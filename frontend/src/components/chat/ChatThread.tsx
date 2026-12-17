@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Paperclip, SendHorizontal, Users, X } from 'lucide-react'
+import { ArrowLeft, Minus, Paperclip, SendHorizontal, Users, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { cn } from '@/lib/utils'
 import { t } from '../../i18n'
 import { api, errorMessage } from '../../lib/api'
 import { ACCEPT, addMessage, attachmentProblem, fileSize, flattenPages, MAX_FILES, sensitiveNumbers, stillEditable, subscribeTyping, typingIn } from '../../lib/chat'
@@ -11,7 +12,11 @@ import { keys, queries } from '../../lib/queries'
 import { sendTyping } from '../../lib/realtime'
 import { toast } from '../../lib/toast'
 import type { ChatConversation, ChatFile, ChatMember, ChatMessage } from '../../lib/types'
-import { Alert, Button, ConfirmDialog, FormError, IconButton, PresenceDot, RowMenu, Spinner, Textarea } from '../ui'
+import { Alert, Button, ConfirmDialog, IconButton, PresenceDot, RowMenu, Spinner, Textarea } from '../ui'
+import { stickerLabel, stickerOf, stickerUrl } from '../../lib/stickers'
+import type { Sticker } from '../../lib/stickers'
+import { ChatFace } from './ChatFace'
+import { StickerPicker } from './StickerPicker'
 import { MessageList } from './MessageList'
 
 /** Typing events go out at most this often; the server drops extras. */
@@ -24,6 +29,8 @@ interface Pending {
   /** Files still to upload; once uploaded their ids are kept, so a retry does not upload twice. */
   files: File[]
   fileIds?: string[]
+  /** A sticker, sent alone (decided 18/12/2026). */
+  sticker?: Sticker
   error?: string
 }
 
@@ -51,15 +58,25 @@ export function ChatThread({
   menuItems,
   focusSeq = null,
   onFocused,
+  compact = false,
+  onClose,
+  onMinimise,
 }: {
   conversationId: string
   meId: string
-  onBack: () => void
+  /** Back to the list; left out in a docked window, which has no list behind it. */
+  onBack?: () => void
   onOpenMembers: () => void
   /** A message to bring into view and outline briefly (search result, @mention). */
   focusSeq?: number | null
   onFocused?: () => void
   menuItems: (detail: ChatConversation) => { label: string; onSelect: () => void; danger?: boolean }[]
+  /** Inside the floating chat window (decided 18/12/2026): the way back to the list shows at every width. */
+  compact?: boolean
+  /** Closes the floating chat window, from the end of the header. */
+  onClose?: () => void
+  /** Turns the docked window into a bubble (decided 18/12/2026). */
+  onMinimise?: () => void
 }) {
   const queryClient = useQueryClient()
   const detail = useQuery(queries.chatConversation(conversationId))
@@ -144,6 +161,7 @@ export function ChatThread({
         fileIds = (await api.upload<{ items: ChatFile[] }>(`/chat/conversations/${conversationId}/files`, item.files)).items.map((file) => file.id)
         setPending((list) => list.map((entry) => (entry.clientMsgId === item.clientMsgId ? { ...entry, fileIds } : entry)))
       }
+      if (item.sticker) return api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { clientMsgId: item.clientMsgId, sticker: item.sticker })
       return api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { clientMsgId: item.clientMsgId, body: item.body, mentions: item.mentions, fileIds })
     },
     onSuccess: (message, item) => {
@@ -153,8 +171,8 @@ export function ChatThread({
     },
     onError: (error, item) => setPending((list) => list.map((entry) => (entry.clientMsgId === item.clientMsgId ? { ...entry, error: errorMessage(error) } : entry))),
   })
-  const submit = (body: string, mentions: string[], files: File[]) => {
-    const item: Pending = { clientMsgId: crypto.randomUUID(), body, mentions, files }
+  const submit = (body: string, mentions: string[], files: File[], sticker?: Sticker) => {
+    const item: Pending = { clientMsgId: crypto.randomUUID(), body, mentions, files, sticker }
     anchor.current.atBottom = true
     setPending((list) => [...list, item])
     send.mutate(item)
@@ -185,13 +203,20 @@ export function ChatThread({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex min-h-15 flex-none items-center gap-2 border-b border-band px-2 md:px-4">
-        <IconButton tone="neutral" label={t('chat.back')} onClick={onBack} className="md:hidden">
-          <ArrowLeft aria-hidden size={20} />
-        </IconButton>
+      <header className={cn('flex min-h-15 flex-none items-center border-b border-band px-2', compact ? 'gap-0.5 bg-chrome' : 'gap-2 md:px-4')}>
+        {onBack && (
+          <IconButton tone="neutral" label={t('chat.back')} onClick={onBack} className={compact ? undefined : 'md:hidden'}>
+            <ArrowLeft aria-hidden size={20} />
+          </IconButton>
+        )}
+        {detail.data && (
+          <span className="relative mr-1 flex-none">
+            <ChatFace group={group} person={other} className={cn(compact ? 'size-9' : 'size-10', 'text-caption')} />
+            {other && <PresenceDot status={presenceOf(other.id).status} className="absolute -right-0.5 -bottom-0.5 ring-2 ring-canvas" />}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 text-subhead font-medium text-ink">
-            {other && <PresenceDot status={presenceOf(other.id).status} />}
+          <h2 className={cn('flex items-center gap-1.5 font-medium text-ink', compact ? 'text-link' : 'text-subhead')}>
             <span className="truncate">{detail.data?.title ?? ''}</span>
           </h2>
           <p className="truncate text-caption text-ink-meta">
@@ -210,6 +235,16 @@ export function ChatThread({
           </IconButton>
         )}
         {detail.data && <RowMenu label={t('chat.menu')} items={menuItems(detail.data)} />}
+        {onMinimise && (
+          <IconButton tone="neutral" label={t('chat.minimise')} onClick={onMinimise}>
+            <Minus aria-hidden size={18} />
+          </IconButton>
+        )}
+        {onClose && (
+          <IconButton tone="neutral" label={t('common.close')} onClick={onClose}>
+            <X aria-hidden size={18} />
+          </IconButton>
+        )}
       </header>
 
       <div
@@ -218,7 +253,7 @@ export function ChatThread({
           const box = event.currentTarget
           anchor.current.atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40
         }}
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-6"
+        className={cn('min-h-0 flex-1 overflow-y-auto px-3 py-3', !compact && 'md:px-6')}
         aria-live="polite"
         aria-relevant="additions"
       >
@@ -239,7 +274,8 @@ export function ChatThread({
           focusSeq={outlined}
           menu={(message) => {
             if (message.senderId !== meId || message.kind !== 'TEXT') return null
-            const editable = stillEditable(message.createdAt)
+            // A sticker has no text to fix
+            const editable = stillEditable(message.createdAt) && !stickerOf(message)
             return (
               <RowMenu
                 label={t('chat.messageMenu')}
@@ -260,10 +296,14 @@ export function ChatThread({
           <ol className="mt-1 flex flex-col items-end gap-1">
             {pending.map((item) => (
               <li key={item.clientMsgId} className="flex max-w-[85%] flex-col items-end md:max-w-[70%]">
-                <div className="rounded-lg bg-band-blue px-3 py-2 text-link break-words whitespace-pre-wrap text-ink-body opacity-70">
-                  {item.files.length > 0 && <span className="block text-caption text-ink-meta">{item.files.map((file) => file.name).join(', ')}</span>}
-                  {item.body}
-                </div>
+                {item.sticker ? (
+                  <img src={stickerUrl(item.sticker)} alt={t('sticker.alt', { name: stickerLabel(item.sticker) })} width={96} height={96} className="size-24 opacity-70" />
+                ) : (
+                  <div className="rounded-lg bg-band-blue px-3 py-2 text-link break-words whitespace-pre-wrap text-ink-body opacity-70">
+                    {item.files.length > 0 && <span className="block text-caption text-ink-meta">{item.files.map((file) => file.name).join(', ')}</span>}
+                    {item.body}
+                  </div>
+                )}
                 {item.error ? (
                   <p className="mt-0.5 flex items-center gap-2 text-xs text-alert">
                     {item.error}
@@ -288,7 +328,7 @@ export function ChatThread({
       </div>
 
       {/* Reserved, so the box below does not jump when someone starts typing */}
-      <p className="min-h-6 flex-none px-4 text-caption text-ink-meta md:px-6">{typing.length > 0 && t('chat.typing', { names: typing.join(', ') })}</p>
+      <p className={cn('min-h-6 flex-none px-4 text-caption text-ink-meta', !compact && 'md:px-6')}>{typing.length > 0 && t('chat.typing', { names: typing.join(', ') })}</p>
 
       {readOnly ? (
         <p className="flex-none border-t border-band px-4 py-4 text-center text-caption text-ink-meta">{t('chat.readOnly')}</p>
@@ -296,6 +336,7 @@ export function ChatThread({
         <Composer
           key={editing?.seq ?? 'new'}
           conversationId={conversationId}
+          compact={compact}
           members={group ? members.filter((member) => member.id !== meId) : []}
           editing={editing}
           editError={edit.isError ? errorMessage(edit.error) : undefined}
@@ -304,6 +345,7 @@ export function ChatThread({
             edit.reset()
           }}
           onSubmit={(body, mentions, files) => (editing ? edit.mutate({ seq: editing.seq, body }) : submit(body, mentions, files))}
+          onSticker={(sticker) => submit('', [], [], sticker)}
         />
       )}
 
@@ -328,18 +370,23 @@ export function ChatThread({
  */
 function Composer({
   conversationId,
+  compact,
   members,
   editing,
   editError,
   onCancelEdit,
   onSubmit,
+  onSticker,
 }: {
   conversationId: string
+  compact: boolean
   members: ChatMember[]
   editing: ChatMessage | null
   editError?: string
   onCancelEdit: () => void
   onSubmit: (body: string, mentions: string[], files: File[]) => void
+  /** Sends a sticker at once: from the picker, or the thumbs-up of an empty box. */
+  onSticker: (sticker: Sticker) => void
 }) {
   const [body, setBody] = useState(editing?.body ?? '')
   const [files, setFiles] = useState<File[]>([])
@@ -398,8 +445,16 @@ function Composer({
     })
   }
 
+  // The box grows with its text up to its max height, then scrolls
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!element) return
+    element.style.height = 'auto'
+    element.style.height = `${element.scrollHeight + 2}px`
+  }, [body])
+
   return (
-    <div className="flex-none border-t border-band px-3 py-2 md:px-6">
+    <div className={cn('flex-none px-2 py-2', !compact && 'md:px-4')}>
       {editing && (
         <div className="mb-1 flex items-center justify-between gap-2 text-caption text-ink-meta">
           <span>{t('chat.editing')}</span>
@@ -421,12 +476,15 @@ function Composer({
           ))}
         </ul>
       )}
-      <div className="relative flex items-end gap-2">
+      {/* Decided 18/12/2026 (owner), as Facebook does: icons left, a round grey box that grows with the
+          text up to five lines, send on the right, all on one line while the text is one line */}
+      <div className="relative flex items-end gap-1">
         {!editing && (
           <>
-            <IconButton tone="neutral" label={t('chat.attach')} onClick={() => picker.current?.click()} className="mb-0.5">
+            <IconButton label={t('chat.attach')} onClick={() => picker.current?.click()}>
               <Paperclip aria-hidden size={20} />
             </IconButton>
+            <StickerPicker onPick={onSticker} />
             <input
               ref={picker}
               type="file"
@@ -448,11 +506,12 @@ function Composer({
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open ? `${listId}-${active}` : undefined}
-          rows={2}
+          rows={1}
           maxLength={4000}
           placeholder={members.length > 0 ? t('chat.placeholderGroup') : t('chat.placeholder')}
+          title={t('chat.enterHint')}
           value={body}
-          className="max-h-40 min-h-11"
+          className="max-h-32 min-h-11 resize-none overflow-y-auto rounded-[22px] border-transparent bg-chrome px-4 py-2.5 leading-6 hover:border-transparent md:min-h-9 md:py-1.5"
           onChange={(event) => {
             setBody(event.target.value)
             if (members.length > 0) {
@@ -498,9 +557,16 @@ function Composer({
             }
           }}
         />
-        <IconButton label={editing ? t('chat.saveEdit') : t('chat.send')} disabled={!body.trim() && files.length === 0} onClick={trySend} className="mb-0.5">
-          <SendHorizontal aria-hidden size={20} />
-        </IconButton>
+        {/* Decided 18/12/2026 (owner), as Facebook does: with nothing to send, the button sends a thumbs-up */}
+        {!editing && !body.trim() && files.length === 0 ? (
+          <IconButton label={t('chat.sendLike')} onClick={() => onSticker('like')}>
+            <img src={stickerUrl('like')} alt="" width={24} height={24} className="size-6" />
+          </IconButton>
+        ) : (
+          <IconButton label={editing ? t('chat.saveEdit') : t('chat.send')} disabled={!body.trim() && files.length === 0} onClick={trySend}>
+            <SendHorizontal aria-hidden size={20} />
+          </IconButton>
+        )}
         {open && (
           <ul id={listId} role="listbox" aria-label={t('comments.mentionList')} className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-full max-w-sm overflow-y-auto rounded-md border border-hairline bg-canvas py-1">
             {options.map((person, index) => (
@@ -519,7 +585,10 @@ function Composer({
           </ul>
         )}
       </div>
-      <FormError message={editError ?? fileError ?? undefined} />
+      {/* Not a form: the thread above shrinks for an error, so no line is kept empty for one */}
+      <p role="alert" className="px-3 text-caption text-alert empty:hidden">
+        {editError ?? fileError ?? ''}
+      </p>
       <ConfirmDialog
         message={confirming ? t('chat.sensitiveConfirm') : null}
         onConfirm={() => {

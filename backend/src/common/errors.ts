@@ -155,6 +155,10 @@ export const ErrorCode = {
   LeadMergeConflict: 'lead_merge_conflict',
   /** NOTE-8 */
   NoteNotEditable: 'note_not_editable',
+  /** Decided 17/12/2026 (owner): a care entry without the day the agent will come back */
+  CareNextRequired: 'care_next_required',
+  /** Decided 17/12/2026 (owner): a care entry written more than 7 days after it happened */
+  CareTooOld: 'care_too_old',
   /** LEAD-38 */
   /** CMP-4 */
   FormUnavailable: 'form_unavailable',
@@ -189,6 +193,8 @@ export const ErrorCode = {
   StorageDiskFull: 'storage_disk_full',
   /** Platform feedback (decided 17/12/2026): one person's feedback in a day */
   FeedbackRateLimited: 'feedback_rate_limited',
+  /** Quick notes (decided 18/12/2026): one person keeps at most 500 */
+  QuickNoteLimit: 'quick_note_limit',
   /** Section 8.2: a scheduler's round is not run again by hand; its next round makes up for it. */
   JobScheduledRound: 'job_scheduled_round',
   /** Section 8.2: Redis keeps a failed job 7 days (1,000 per queue); this one is past that. */

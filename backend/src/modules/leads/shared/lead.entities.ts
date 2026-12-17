@@ -146,6 +146,7 @@ export const INTERACTION_TYPES = [
   'NOTE',
   'CALL',
   'ZALO',
+  'VIDEO',
   'MEETING',
   'SEMINAR',
 ] as const;
@@ -161,6 +162,10 @@ export class Interaction {
   @Column({ type: 'uuid', nullable: true }) clientId: string | null;
   @Column({ type: 'text' }) type: string;
   @text() outcome: string | null;
+  /** Decided 17/12/2026 (owner): a care entry's result, the day promised next and how late it came. */
+  @text() result: string | null;
+  @Column({ type: 'date', nullable: true }) nextOn: string | null;
+  @Column({ type: 'integer', nullable: true }) lateDays: number | null;
   @Column({ type: 'text' }) note: string;
   @Column({ type: 'timestamptz' }) occurredAt: Date;
   @Column({ type: 'text', default: 'APP' }) source: string;

@@ -73,7 +73,8 @@ export function NoticeGroupFilter({ value, onChange, unread, wide = false }: { v
       label={t('notification.groupFilter')}
       value={value || ALL}
       onChange={(next) => onChange(next === ALL ? '' : (next as NoticeGroup))}
-      className={cn('grid w-full grid-cols-2 gap-2 [&>.choice-chip]:w-full [&>.choice-chip]:px-2', wide && 'sm:grid-cols-3 lg:max-w-5xl lg:grid-cols-6')}
+      // Decided 18/12/2026 (owner): three a row in the bell's panel, so the filter that stays at its top takes two rows
+      className={cn('grid w-full gap-2 [&>.choice-chip]:w-full [&>.choice-chip]:px-2', wide ? 'grid-cols-2 sm:grid-cols-3 lg:max-w-5xl lg:grid-cols-6' : 'grid-cols-3')}
       options={[
         { value: ALL, status: { tone: 'blue', icon: null, label: t('notification.group.all') } },
         ...NOTICE_GROUPS.map((group) => ({

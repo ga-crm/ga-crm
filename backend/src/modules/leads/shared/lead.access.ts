@@ -237,15 +237,58 @@ export class LeadAccess {
   }
 
   /**
-   * Decided 29/11/2026: the notes and recorded contacts of a lead are its assignee's own record.
-   * The GA director and Admin read them too; supporters and line managers use the comments.
+   * Decided 29/11/2026: the notes and recorded contacts of a lead are its assignee's own record,
+   * read by the GA director and Admin too. Changed 17/12/2026 (owner): the care log is how the
+   * director and the line managers watch their agents, so the line manager of the assignee
+   * (`line`) and the lead's supporters, who write in it, read it as well.
    */
-  seesNotes(actor: Actor, lead: Pick<Lead, 'assignedAgentCode'>): boolean {
+  seesNotes(
+    actor: Actor,
+    lead: Pick<Lead, 'assignedAgentCode'>,
+    line: readonly string[] = [],
+    supporting = false,
+  ): boolean {
     return (
       this.isAssignee(actor, lead) ||
       actor.roles.includes(Role.GAD) ||
-      actor.roles.includes(Role.Admin)
+      actor.roles.includes(Role.Admin) ||
+      (!!lead.assignedAgentCode && line.includes(lead.assignedAgentCode)) ||
+      supporting
     );
+  }
+
+  /** `seesNotes` for one lead, reading the actor's line and whether they support it. */
+  async seesNotesOf(
+    actor: Actor,
+    lead: Pick<Lead, 'id' | 'assignedAgentCode'>,
+    db: EntityManager,
+  ): Promise<boolean> {
+    if (this.seesNotes(actor, lead)) return true;
+    const line = await this.lineOf(actor, db);
+    return this.seesNotes(
+      actor,
+      lead,
+      line,
+      (await this.supportedBy(actor.id, [lead.id], db)).has(lead.id),
+    );
+  }
+
+  /**
+   * Decided 17/12/2026 (owner): who writes the care log of a lead: whoever holds it and its
+   * supporters, never a manager in their place (404 unseen, 403 lead_not_yours).
+   */
+  async requireCareGiver(
+    actor: Actor,
+    id: string,
+    db: EntityManager,
+  ): Promise<Lead> {
+    const lead = await this.requireVisible(actor, id, db);
+    if (
+      !this.isAssignee(actor, lead) &&
+      !(await this.supportedBy(actor.id, [lead.id], db)).has(lead.id)
+    )
+      throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.LeadNotYours);
+    return lead;
   }
 
   /** Decided 29/11/2026: only the assignee writes notes and records contacts (403 otherwise). */

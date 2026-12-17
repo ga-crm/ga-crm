@@ -50,17 +50,23 @@ export class LeadUpdateService {
   ) {}
 
   /** Section 17.7 PATCH, with LEAD-8, LEAD-11, LEAD-13, LEAD-14, LEAD-17, LEAD-19 and LEAD-31. */
-  /** `outer`: decided 10/12/2026, inside the transaction of a lead turned into a client. */
+  /**
+   * `outer`: decided 10/12/2026, inside the transaction of a lead turned into a client. `care`:
+   * decided 17/12/2026, a care entry changes the lead for whoever may write it, a supporter included.
+   */
   async update(
     actor: Actor,
     id: string,
     dto: UpdateLeadDto,
     outer?: EntityManager,
+    care = false,
   ) {
     const scope = this.leadAccess.scopeOf(actor);
     const manages = this.leadAccess.manages(actor);
     const work = async (db: EntityManager) => {
-      const lead = await this.leadAccess.requireWorkable(actor, id, db);
+      const lead = care
+        ? await this.leadAccess.requireCareGiver(actor, id, db)
+        : await this.leadAccess.requireWorkable(actor, id, db);
       if (
         !manages &&
         (dto.source !== undefined || dto.campaignId !== undefined)

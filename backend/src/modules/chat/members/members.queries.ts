@@ -16,7 +16,8 @@ export async function addOrRejoin(
        FROM unnest($3::uuid[]) AS member
      ON CONFLICT (conversation_id, user_id) DO UPDATE
        SET left_at = NULL, role = 'MEMBER', joined_seq = EXCLUDED.joined_seq,
-           last_read_seq = EXCLUDED.joined_seq, joined_at = now(), muted = false, pinned_at = NULL`,
+           last_read_seq = EXCLUDED.joined_seq, joined_at = now(), muted = false, pinned_at = NULL,
+           cleared_seq = NULL`,
     [tenantId, id, userIds],
   );
 }

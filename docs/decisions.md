@@ -2718,3 +2718,161 @@ Chủ dự án yêu cầu ngày 17/12/2026, thay cho dòng "Tư vấn" và một
 | AI | Mô tả được gửi cho AI như "Tư vấn" trước đây: tên người thành token, số điện thoại, email, địa chỉ và câu về sức khỏe bị bỏ (`freeText`). Thay cho "Không gửi cho AI" của mục trước |
 | Lịch sử | Thay đổi "Tư vấn" ghi trước ngày này vẫn hiện tên "Tư vấn"; xóa theo PDP vẫn xóa các dòng lịch sử đó |
 | Kiểm thử | `leads/test/unit/lead-import-plan.spec.ts` (2000 ký tự), `ai/test/e2e/crm-context.e2e-spec.ts` (AI-4, AI-5: mô tả tới AI đã che tên, số) |
+
+## 2026-12-17: "Ghi nhận chăm sóc" thay cho ghi chú của lead
+
+Chủ dự án chốt ngày 17/12/2026, theo mẫu hộp thoại "Ghi nhận chăm sóc" anh gửi. Mục đích: Chủ GA và quản lý tuyến biết nhân viên chăm sóc khách thế nào. Thay cho thứ tự NOTE-1 (mới nhất dưới ô nhập), cho quy định ngày 29/11/2026 "ghi chú là của người giữ lead, quản lý tuyến và người hỗ trợ dùng Góp ý" và cho NOTE-8 với lần chăm sóc (xem "Sửa, xóa").
+
+| Mục | Quyết định |
+|---|---|
+| Một lần lưu | Ba bước: bạn vừa làm gì (Gọi điện, Chat Zalo, Video call, Gặp mặt, Hội thảo), kết quả (Không nghe máy, Đã nói chuyện, Hẹn gặp, Từ chối), bao giờ liên hệ lại (Hôm nay, Ngày mai, Trong khoảng 3 ngày tới, 1 tuần tới, 2 tuần tới, hoặc chọn ngày, giờ không bắt buộc); ghi chú và tối đa 5 ảnh không bắt buộc. Cùng một giao dịch: ghi một dòng vào quá trình chăm sóc (`interactions`, thêm cột `result`, `next_on`, `late_days`; loại `VIDEO` mới), cập nhật liên hệ đầu tiên, liên hệ gần nhất, Mới → Đã liên hệ, hẹn liên hệ tiếp, mở việc "Liên hệ lại" đúng ngày hẹn (thay việc hẹn cũ, mỗi lead chỉ một hẹn mở), ghi kiểm toán `CREATE lead_care` (`meta`: loại, kết quả, số ngày trễ, số ảnh; không có nội dung) |
+| Ngày hẹn | Ngày cuối của khoảng đã chọn (3 ngày = hôm nay + 3, 1 tuần = + 7, 2 tuần = + 14); rơi vào Chủ nhật thì dời sang thứ Hai. Hẹn lúc 08:00 giờ Việt Nam nếu không chọn giờ, nên nhắc việc đến lúc 08:00 ngày hẹn. Quá hẹn từ 00:00 ngày hôm sau. Không chọn được ngày đã qua |
+| Đúng hẹn / trễ | Mỗi lần chăm sóc so với ngày đã hẹn ở lần trước: "Đúng hẹn" hoặc "Trễ hẹn N ngày" (`late_days`); lần đầu không có hẹn trước thì không ghi |
+| Kết quả đổi lead | Không nghe máy: nhu cầu "Chưa nghe máy" nếu đang trống. Hẹn gặp: giai đoạn "Đã hẹn gặp" (chỉ từ Mới hoặc Đã liên hệ). Từ chối: nhu cầu "Không quan tâm", lead về kho như khi sửa tay; không cần ngày hẹn. Lead đã phát hành hoặc đã mất cũng không cần ngày hẹn. Đã nói chuyện: không đổi gì |
+| Ai ghi | Người giữ lead và người hỗ trợ lead (`requireCareGiver`). Chủ GA, Quản trị viên và quản lý tuyến không ghi thay (403 `lead_not_yours`), họ dùng Góp ý |
+| Ai đọc | Người giữ lead, người hỗ trợ, Chủ GA, Quản trị viên và quản lý tuyến của người giữ lead (`seesNotes`, `seesNotesOf`); ảnh đính kèm theo cùng quy tắc. Thay cho quy định ngày 29/11/2026 |
+| Ghi muộn | Được ghi lại lần chăm sóc đã xảy ra trong 7 ngày (`care_too_old`); ghi sau hơn 2 giờ thì hiện "ghi sau N giờ / ngày" |
+| Sửa, xóa | Người ghi xóa được trong 15 phút; sửa ghi chú và kết quả trong 24 giờ; sau đó không đổi được. Ghi chú thường giữ quy định cũ (sửa, xóa trong 24 giờ) |
+| Trang lead | Mục "Ghi chú" thành "Quá trình chăm sóc (n)", mới nhất trước; ô ghi chú bị bỏ, thay bằng nút "Ghi nhận chăm sóc" ở đầu trang và nút "Thêm" ở mục. Mỗi dòng: thời điểm, loại, kết quả (màu như bảng), "Hẹn lại …", đúng hẹn / trễ, ghi chú, ảnh, người ghi nếu không phải người giữ lead. Mọi ghi chú và liên hệ ghi trước khi có ghi nhận chăm sóc (không có kết quả), cùng ghi chú ban đầu và dòng từ file, giữ nguyên và nằm ở mục "Ghi chú trước đó (n)" ngay dưới các lần chăm sóc, mới nhất trước; số trong tiêu đề "Quá trình chăm sóc (n)" chỉ đếm lần chăm sóc. Điểm danh hội thảo nằm cùng các lần chăm sóc. Migration chỉ thêm cột, không sửa hay xóa dòng cũ nào (máy dev: 93 dòng cũ còn đủ); kiểm thử `care.e2e-spec.ts` chứng minh ghi chú, liên hệ cũ vẫn hiện cho người giữ lead, Chủ GA và quản lý tuyến |
+| Bố cục tab Tổng quan | Chủ dự án chọn phương án A ngày 17/12/2026, thay cho hai nửa bằng nhau của ngày 16/12/2026: từ 768 px nội dung, cột trái rộng (2/3) là "Quá trình chăm sóc" (kèm "Ghi chú trước đó"), cột phải hẹp (1/3) là "Góp ý" rồi "Thông tin"; mỗi cột cuộn riêng. Góp ý đứng trên thông tin để giữ quyết định 09/12/2026 (góp ý ở trước mắt khi mở lead). Người không đọc được quá trình chăm sóc thấy góp ý ở cột trái. Màn hẹp một cột: chăm sóc, góp ý, thông tin. Hàng nút đầu trang xuống dòng trên điện thoại |
+| Ô trạng thái đầu trang lead | Chủ dự án yêu cầu ngày 18/12/2026: bốn ô có màu nhận diện riêng để dễ phân biệt, kể cả khi chưa có giá trị: Nhu cầu theo màu sản phẩm khách quan tâm như trong bảng (Nhân thọ xanh lá, Thẻ sức khỏe xanh ngọc, Không quan tâm cam; chưa rõ thì xám; chủ dự án 18/12/2026, thay cho màu tím cố định), Hẹn liên hệ tiếp xanh dương, Liên hệ gần nhất cam. Kết quả chăm sóc theo màu giai đoạn hiện tại trên thanh quy trình (chủ dự án, 18/12/2026), dùng màu chữ của giai đoạn đó trong bảng vì màu giai đoạn chỉ đủ tương phản cho viền, nền: Mới xám, Đã liên hệ xanh dương, Đã hẹn gặp tím, Đã gặp xanh ngọc, Đã tư vấn vàng, Đã nộp HSYCBH cam, Đã phát hành xanh lá, Thất bại đỏ (tô cả ô). Màu riêng nằm ở nhãn, ô biểu tượng nhỏ trước nhãn, viền và nền rất nhạt. Sửa cùng ngày (chủ dự án: màu nền trạng thái lệch với màu ô): giá trị chỉ mang màu trạng thái ở chữ và biểu tượng, không tô nền; riêng hẹn liên hệ đã quá giờ tô cả ô đỏ. `StatusTile` nhận `hue` và `icon`; trang khách hàng và trang Giám sát chưa dùng |
+| Thanh giai đoạn | Chủ dự án yêu cầu ngày 18/12/2026, thay cho "các bước đã qua cùng màu bước hiện tại" của 17/12/2026: mỗi bước mang màu chuẩn của giai đoạn, cùng bộ với cột Kanban (`--color-stage-*`: Mới xám, Đã liên hệ xanh dương, Đã hẹn gặp tím, Đã gặp xanh ngọc, Đã tư vấn / báo giá vàng, Đã nộp HSYCBH cam, Đã phát hành HĐ xanh lá, Thất bại đỏ). Bước đã qua nhạt và có dấu tích, bước hiện tại đậm, bước chưa tới để trơn; chữ giữ màu chữ thường để đọc được ở mọi giao diện. Lead thất bại hiện các bước đã đi qua tới giai đoạn trước khi thất bại (lấy từ lịch sử đổi giai đoạn), rồi bước Thất bại đỏ |
+| Thứ tự cột danh sách lead | Nhánh này mang luôn thứ tự "chăm sóc trước" của nhánh `feature/lead-list-columns` (mục "Danh sách lead xếp cột chăm sóc lên trước"), vì chủ dự án xem danh sách trên nhánh này ngày 18/12/2026 |
+| Danh sách lead | Menu dòng và khung xem nhanh có "Ghi nhận chăm sóc" cho người giữ lead và người hỗ trợ; cột "Tiến độ" hiện lần chăm sóc mới nhất (loại · kết quả · ghi chú) |
+| Báo cáo hoạt động | Video call tính vào cột "Gọi điện" của R2 (tạm, chờ chủ dự án xác nhận có cần cột riêng) |
+| Thông báo | Dùng nhắc việc sẵn có: 08:00 ngày hẹn (TASK_DUE), sáng hôm sau nếu quá hẹn (việc quá hạn), 15 phút trước lịch hẹn gặp; Hẹn gặp báo quản lý qua thông báo đổi giai đoạn, Từ chối qua thông báo lead về kho. Lần chăm sóc thường không báo ai |
+| Code | Migration `LeadCareLog1768536000000`; `backend/src/modules/leads/care/` (`POST /leads/:id/care`); `frontend/src/components/CareLogDialog.tsx`, `frontend/src/lib/care.ts`; kiểm thử `leads/test/unit/care-log.rules.spec.ts`, `leads/test/e2e/care.e2e-spec.ts` |
+| Chưa làm | Báo cáo "Chăm sóc theo nhân viên"; nhắc trước 1 ngày cho hẹn 1, 2 tuần; tin hằng ngày cho quản lý về lead quá hẹn từ 2 ngày; tóm tắt cuối ngày cho Chủ GA; gợi ý sau 3 lần liền không nghe máy. Route cũ `POST /leads/:id/notes` và `/activities` vẫn còn (khách hàng và nhiều kiểm thử dùng), bỏ ở bước sau |
+
+## 2026-12-18: "Sổ tay của tôi" (ghi chú nhanh)
+
+Chủ dự án yêu cầu một chỗ ghi chú nhanh có biểu tượng bút, đặt trên nút trợ lý AI, và chọn "Sổ tay riêng".
+
+| Điểm | Quyết định |
+|---|---|
+| Ai dùng | Mọi người trong GA (không cần quyền riêng). Quản trị nền tảng không có sổ tay (403) |
+| Ai đọc | Chỉ người viết. Chủ GA, quản lý tuyến và người khác đều không thấy; ghi chú của người khác trả 404 như bản ghi ngoài phạm vi |
+| Gắn với | Không gắn lead hay khách hàng nào, không tính vào báo cáo hay quá trình chăm sóc |
+| Giới hạn | Mỗi ghi chú 1-2000 ký tự; mỗi người tối đa 500 ghi chú (`quick_note_limit`); danh sách hiện 200 ghi chú sửa gần nhất |
+| Kiểm toán | Ghi lại thêm, sửa, xóa (`quick_note`), không lưu nội dung |
+| Giao diện | Nút tròn viền xanh, biểu tượng bút, ngay trên nút trợ lý AI (hoặc ở chỗ của nút đó khi người dùng không có quyền AI); mở khung bên phải "Sổ tay của tôi"; trạng thái mở nằm trên URL (`?notes=1`); Ctrl/⌘ + Enter để lưu; sửa, xóa bằng hai nút biểu tượng trên mỗi ghi chú (menu không dùng được trong khung vì khung giữ focus) |
+| Code | Module `notebook` (tầng 2), bảng `quick_notes` (RLS theo GA), `POST/GET/PATCH/DELETE /notebook` |
+
+## 2026-12-18: Chip lựa chọn là ô nền nhạt, viền cùng màu nền
+
+Chủ dự án thấy viền các chip trong hộp "Ghi nhận chăm sóc" chưa hợp lý và muốn thử viền trùng màu nền của chip. Áp dụng cho mọi `ChoiceChips` (hộp ghi nhận chăm sóc, form lead, form khách hàng, góp ý), để các form giống nhau:
+
+| Trạng thái | Cách hiện |
+|---|---|
+| Chưa chọn | Nền nhạt theo màu của giá trị (70% dải màu của nó trong bảng), viền cùng màu nền; giá trị xám nằm trên nền chrome |
+| Di chuột | Nền đậm hơn (đủ dải màu), viền vẫn cùng nền |
+| Đã chọn | Như cũ: dải màu đầy, viền và vòng trong theo màu chữ của giá trị, chữ đậm, dấu tích |
+| Các chip còn lại khi đã chọn một | Nền nhạt hơn (35%), chữ và biểu tượng mờ; bỏ viền nét đứt vì viền giờ cùng màu nền |
+| Bước chưa trả lời | Bỏ viền đỏ trên từng chip; dòng báo lỗi đỏ ngay dưới bước đó là đủ |
+
+Hộp "Ghi nhận chăm sóc" cũng giãn khoảng cách giữa các bước, ô ngày rộng hơn ô giờ, và nút "Thêm ảnh" nét đứt kèm lời nhắc bên cạnh (như hộp góp ý) thay cho nút chỉ có biểu tượng.
+
+## 2026-12-18: Bảng thông báo tải dần, bộ lọc cố định; sổ tay gọn trên điện thoại
+
+| Điểm | Quyết định |
+|---|---|
+| Thông báo: tải dần | Bảng thông báo ở chuông tải 20 thông báo một lần; cuộn gần cuối thì tự tải trang tiếp, hiện "Đang tải thêm thông báo...", tới khi hết thì hiện "Đã hiện hết thông báo." (`notificationFeed`, `useInfiniteQuery`). Có thông báo mới hay đánh dấu đã đọc thì các trang đã tải cùng làm mới |
+| Thông báo: bộ lọc | Bộ lọc nhóm nằm cố định trên cùng khi danh sách cuộn; trong bảng ở chuông xếp 3 ô một hàng để chỉ chiếm 2 hàng. Trang "Thông báo" giữ cách xếp cũ |
+| Sổ tay trên điện thoại | Ô viết luôn nằm trên cùng khi danh sách cuộn; nút "Lưu ghi chú" cùng hàng với số ký tự (hoặc lỗi), bỏ khoảng trống dành cho dòng lỗi; phím tắt Ctrl/⌘ + Enter chỉ ghi trên màn hình rộng; ô "chưa có ghi chú" thu nhỏ thành biểu tượng và một dòng |
+
+## 2026-12-18: Nút "Thêm lead nhanh" trên mọi màn hình
+
+Chủ dự án yêu cầu thêm nút thêm lead nhanh, đặt trên nút sổ tay, bấm vào mở form điền.
+
+| Điểm | Quyết định |
+|---|---|
+| Ai thấy | Người dùng được trang lead (`canUseLeads`: có mã đại lý hoặc quyền quản lý lead). Người quản lý lead thấy thêm ô giao cho đại lý như ở danh sách lead |
+| Vị trí | Nút tròn viền xanh, biểu tượng thêm người, cách nút sổ tay 12 px phía trên; ẩn khi đang mở trợ lý AI, sổ tay hay chính form này |
+| Form | Đúng form "Thêm lead" của danh sách lead (LEAD-3), tách ra `components/LeadCreateForm.tsx` để dùng chung; chỉ tải khi mở. Trạng thái mở nằm trên URL (`?addLead=1`). Lưu xong mở trang lead vừa tạo |
+
+## 2026-12-18: Cửa sổ trò chuyện nổi
+
+Chủ dự án yêu cầu một khung chat nhỏ cạnh nút "Thêm lead nhanh" và chọn "Cửa sổ chat nổi" (chat nội bộ trong GA).
+
+| Điểm | Quyết định |
+|---|---|
+| Nút | Nút tròn biểu tượng tin nhắn, nằm trên nút "Thêm lead nhanh" (trên nút sổ tay khi người dùng không có trang lead), có số tin chưa đọc góc trên. Ẩn ở màn hình Trò chuyện |
+| Cửa sổ | Góc phải dưới, rộng 380 px, cao tối đa 600 px; trên điện thoại phủ gần hết màn hình. Không chặn trang: vẫn xem, bấm được trang phía sau. Escape hoặc nút X để đóng |
+| Nội dung | Danh sách cuộc trò chuyện (tên, tin cuối, số chưa đọc, trạng thái online); bấm vào là mở hội thoại để nhắn ngay, có nút quay lại danh sách. Nút "Tin nhắn mới" mở hộp chọn đồng nghiệp như màn hình Trò chuyện |
+| Ở màn hình đầy đủ | Tạo nhóm, thành viên nhóm, ghim, tắt thông báo, tìm tin nhắn: bấm "Mở màn hình Trò chuyện" (biểu tượng phóng to hoặc menu của hội thoại) |
+| Trạng thái | Nằm trên URL (`?chat=list`, `?chat=<id>`), tải lại trang vẫn mở đúng chỗ |
+| Nút nổi | Vị trí các nút nổi (sổ tay, thêm lead, trò chuyện) tính chung một chỗ (`lib/floatingButtons.ts`), mỗi nút cách nhau 12 px |
+
+## 2026-12-18: Bong bóng chat kiểu Facebook
+
+Chủ dự án duyệt đề xuất "làm bong bóng chat như Facebook" (thay cách mở một cửa sổ chat duy nhất ở mục trên).
+
+| Điểm | Quyết định |
+|---|---|
+| Nút tin nhắn | Mở danh sách cuộc trò chuyện (`?chat=list`), có nút "Tin nhắn mới" và nút mở màn hình Trò chuyện |
+| Cửa sổ neo | Chọn một cuộc thì mở cửa sổ riêng 330 × 455 px neo ở đáy màn hình, bên trái cột nút nổi. Từ 1280 px mở được 2 cửa sổ cạnh nhau, nhỏ hơn thì 1; mở thêm thì cửa sổ cũ nhất thành bong bóng |
+| Thu nhỏ, đóng | "—" biến cửa sổ thành bong bóng; "×" đóng hẳn |
+| Bong bóng | Tròn, chữ viết tắt tên (biểu tượng nhóm với nhóm), chấm online, số tin chưa đọc; xếp trên nút tin nhắn, tối đa 4 (ít hơn khi màn hình thấp), quá thì gộp "+n" mở danh sách. Rê chuột (hoặc trên màn hình cảm ứng thì luôn) có nút × để bỏ bong bóng; bỏ rồi chỉ hiện lại khi có tin mới hơn |
+| Tin mới | Chỉ thêm bong bóng kèm số chưa đọc, không tự bật cửa sổ (khác Facebook, để không che việc đang làm). Cuộc đã tắt thông báo thì không tạo bong bóng |
+| Nhớ trạng thái | Cửa sổ và bong bóng đang mở lưu trên máy theo từng người (`localStorage`, `lib/chatDock.ts`), chuyển màn hình hay tải lại vẫn còn; cuộc mình đã rời thì tự bỏ |
+| Điện thoại | Dưới 640 px một cuộc trò chuyện phủ toàn màn hình, nút quay lại đưa về danh sách |
+| Tin nhắn | Các tin liền nhau của một người gộp thành một khối: bo góc lớn hơn, góc phía người gửi bo nhỏ ở chỗ hai tin nối nhau (áp dụng cả màn hình Trò chuyện) |
+| Màn hình Trò chuyện | Ẩn nút, cửa sổ và bong bóng, vì đó là bản đầy đủ |
+
+
+## 2026-12-18: Xóa cuộc trò chuyện (chỉ phía mình)
+
+Chủ dự án chọn "Xóa phía mình", giống Facebook.
+
+| Điểm | Quyết định |
+|---|---|
+| Ai xóa | Mọi thành viên, cả trò chuyện 1-1 lẫn nhóm; menu "…" của cuộc trò chuyện (màn hình Trò chuyện và cửa sổ nổi), có hộp xác nhận |
+| Phía người xóa | Không còn thấy tin nhắn và tệp đến lúc xóa, cuộc trò chuyện rời khỏi danh sách và bỏ ghim; không khôi phục được |
+| Người khác | Vẫn giữ nguyên mọi tin nhắn. Giám đốc GA (và Admin) vẫn xem lại được (K3), vì dữ liệu không bị xóa khỏi hệ thống |
+| Có tin mới | Cuộc trò chuyện hiện lại, chỉ có tin từ sau lúc xóa. Mở lại bằng "Tin nhắn mới" cũng hiện lại, không có tin cũ |
+| Cách lưu | `conversation_members.joined_seq` dời tới tin cuối và cột mới `cleared_seq` ẩn khỏi danh sách (migration `ChatClear1768708800000`); route `DELETE /chat/conversations/:id` |
+| Nhật ký | Ghi `DELETE` trên `conversation_history`, chỉ có số thứ tự tin cuối, không có nội dung |
+
+## 2026-12-18: Ô nhập chat kiểu Facebook
+
+Chủ dự án yêu cầu làm lại ô nhập vì bị lệch. Biểu tượng đính kèm bên trái, ô nhập nền xám bo tròn không viền, tự cao theo nội dung đến khoảng 5 dòng rồi mới cuộn, nút gửi bên phải; khi chỉ có một dòng thì cả hàng thẳng nhau. Gợi ý "Enter để gửi, Shift+Enter để xuống dòng" chuyển vào chú thích khi rê chuột. Không còn đường kẻ trên ô nhập và không giữ sẵn dòng trống cho lỗi (lỗi hiện khi có, khung tin nhắn co lại). Đây là ngoại lệ có chủ đích với quy tắc "không bo kiểu viên thuốc", chỉ trong khung chat.
+
+## 2026-12-18: Hồ sơ của mình và ảnh đại diện
+
+Chủ dự án yêu cầu: rê chuột vào ảnh trong bảng "Tài khoản của bạn" hiện bút sửa, bấm vào để sửa hồ sơ; mã đại lý không sửa được; thêm tải ảnh đại diện, hình tròn.
+
+| Điểm | Quyết định |
+|---|---|
+| Mở | Bấm phần đầu bảng tài khoản (ảnh, tên, email); rê chuột thì ảnh tối đi và hiện bút. Hộp "Hồ sơ của bạn" giữ trong URL (`?profile=1`) |
+| Sửa được | Họ tên (bấm "Lưu hồ sơ") và ảnh đại diện (lưu ngay khi chọn, có nút "Bỏ ảnh") |
+| Chỉ xem | Email đăng nhập, mã đại lý, vai trò: do Chủ GA hoặc Admin đổi (ROLE-2, USER-6) |
+| Ảnh | JPEG, PNG, WebP tối đa 5 MB; API kiểm tra loại theo nội dung tệp, cắt vuông 256 px ở giữa (ưu tiên vùng nổi bật), lưu WebP, bỏ mọi thông tin kèm theo (vị trí GPS); ảnh cũ bị xóa khi thay. Lưu ở kho tệp `t/<GA>/avatars/<người>/...`, cột `users.avatar_key`, `avatar_at` (migration `UserAvatar1768795200000`) |
+| Ai xem | Mọi người trong cùng GA (`GET /users/:id/avatar`); GA khác nhận 404. Ảnh không phải dữ liệu khách hàng nên không che. Nhân sự nền tảng chưa có ảnh (403) |
+| Hiển thị | Hình tròn; chưa có ảnh thì chữ viết tắt (chữ đầu và chữ cuối của tên). Hiện ở nút tài khoản trên thanh đầu trang và bảng tài khoản. Trong chat (chủ dự án duyệt 18/12/2026): danh sách trò chuyện (màn hình và cửa sổ nổi), bong bóng, đầu khung trò chuyện, và cạnh tin cuối của mỗi chuỗi tin người khác gửi như Facebook; nhóm giữ biểu tượng nhóm. Danh sách chọn người để nhắn, danh sách người dùng và màn hình Giám đốc xem lại chat chưa dùng |
+| Đọc ảnh từ module khác | Chat lấy `avatar_at` qua `users.api` (`avatarStamps`, một câu lệnh cho cả danh sách theo id), không mở thêm cột công khai của bảng `users` |
+| Nhật ký | `UPDATE` trên `user`, chỉ ghi `fields: ['avatar']` và có bỏ ảnh hay không |
+
+## 2026-12-18: Nhãn dán (sticker) trong chat
+
+Chủ dự án chọn bộ Microsoft Fluent Emoji 3D (giấy phép MIT, đã kiểm tra tệp LICENSE của kho chính thức `microsoft/fluentui-emoji`; thông báo giấy phép nằm ở `frontend/src/assets/stickers/LICENSE-fluent-emoji.txt`).
+
+| Điểm | Quyết định |
+|---|---|
+| Bộ nhãn dán | 17 hình tĩnh, WebP 192 px, tổng 104 KB. Công việc: Cảm ơn, Chúc mừng, Cố lên, OK, Đã gọi khách, Hẹn gặp, Họp nhé, Đang bận. Cảm xúc: Thích, Tuyệt vời, Haha, Thương, Ngạc nhiên, Xin lỗi, Buồn, Sinh nhật, Chào buổi sáng |
+| Gửi | Nút nhãn dán cạnh nút đính kèm mở bảng chọn (tab Gần đây, Công việc, Cảm xúc); bấm là gửi ngay. Ô nhập trống thì nút gửi thành 👍, bấm là gửi "Thích" (như Facebook). "Gần đây" lưu trên máy, tối đa 8 |
+| Lưu | Tin chỉ giữ mã (`messages.data.sticker`), không có chữ, không kèm tệp; API chỉ nhận mã trong danh sách (`chat-stickers.rules.ts`), không nhận ảnh hay đường link. Không cần migration |
+| Hiển thị | Nhãn dán 96 px, không có nền bong bóng, giờ gửi bên dưới; danh sách trò chuyện ghi "[Nhãn dán] Cảm ơn". Trình đọc màn hình đọc "Nhãn dán: Cảm ơn" |
+| Sửa, thu hồi | Không sửa được (API trả `invalid_input`, menu không có "Sửa"); thu hồi được, mã nhãn dán bị xóa cùng |
+| Tải | Hình đi kèm bản build giao diện, địa chỉ có mã băm nên trình duyệt giữ lâu; chỉ tải khi hình được hiện lần đầu; không đi qua kho tệp chat, không tính vào dung lượng GA |
+
+## 2026-12-18: Số tin nhắn chưa đọc ngoài trang
+
+Trong app đã có số đỏ ở nút chat trên thanh đầu, menu bên, nút chat nổi và từng bong bóng. Chủ dự án muốn thấy tin mới cả khi đang ở tab khác:
+
+| Chỗ | Hiển thị |
+|---|---|
+| Tiêu đề tab | "(3) GA CRM", số đứng trước để tab hẹp vẫn thấy; quá 99 thì "99+" |
+| Biểu tượng tab | Chấm đỏ nhỏ góc trên phải với số; quá 9 thì "9+" |
+| Biểu tượng app đã cài | Số trên biểu tượng (Badging API: Chrome, Edge, Safari khi cài như app); trình duyệt không hỗ trợ thì bỏ qua |
+
+Chỉ đếm tin của cuộc trò chuyện không tắt thông báo, cùng số với nút chat. Về 0 hoặc đăng xuất thì cả ba trở lại như cũ.

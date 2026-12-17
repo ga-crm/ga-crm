@@ -27,12 +27,13 @@ export function crmContacts(
     phone: string | null;
   }>(
     db,
-    `SELECT i.agent_code AS "agentCode", i.type, i.occurred_at AS "occurredAt",
+    // Decided 17/12/2026 (owner, care log): a video call counts in the CALL column of R2
+    `SELECT i.agent_code AS "agentCode", CASE WHEN i.type = 'VIDEO' THEN 'CALL' ELSE i.type END AS type, i.occurred_at AS "occurredAt",
             CASE WHEN i.lead_id IS NOT NULL THEN l.phone ELSE c.phone END AS phone
        FROM interactions i
        LEFT JOIN leads l ON l.tenant_id = i.tenant_id AND l.id = i.lead_id AND ${IN_USE}
        LEFT JOIN clients c ON c.tenant_id = i.tenant_id AND c.id = i.client_id
-      WHERE i.tenant_id = $1 AND i.type IN ('CALL', 'ZALO', 'MEETING', 'SEMINAR')
+      WHERE i.tenant_id = $1 AND i.type IN ('CALL', 'VIDEO', 'ZALO', 'MEETING', 'SEMINAR')
         AND i.occurred_at >= $2 AND i.occurred_at < $3 AND i.agent_code IS NOT NULL
         ${agentFilter(scope, 'i.agent_code', crmParams)}`,
     crmParams,
@@ -126,14 +127,14 @@ export function crmDetails(
   const crmParams: unknown[] = [scope.tenantId, start, end, agents];
   return rowsOf<CrmDetail>(
     db,
-    `SELECT i.id, i.agent_code AS "agentCode", i.type, i.occurred_at AS "occurredAt",
+    `SELECT i.id, i.agent_code AS "agentCode", CASE WHEN i.type = 'VIDEO' THEN 'CALL' ELSE i.type END AS type, i.occurred_at AS "occurredAt",
             CASE WHEN i.lead_id IS NOT NULL THEN l.phone ELSE c.phone END AS phone,
             left(i.note, 300) AS note, l.id AS "leadId", l.full_name AS "leadName",
             c.id AS "clientId", c.name AS "clientName"
        FROM interactions i
        LEFT JOIN leads l ON l.tenant_id = i.tenant_id AND l.id = i.lead_id AND ${IN_USE}
        LEFT JOIN clients c ON c.tenant_id = i.tenant_id AND c.id = i.client_id
-      WHERE i.tenant_id = $1 AND i.type IN ('CALL', 'ZALO', 'MEETING', 'SEMINAR')
+      WHERE i.tenant_id = $1 AND i.type IN ('CALL', 'VIDEO', 'ZALO', 'MEETING', 'SEMINAR')
         AND i.occurred_at >= $2 AND i.occurred_at < $3 AND i.agent_code = ANY($4::text[])
         ${agentFilter(scope, 'i.agent_code', crmParams)}
       ORDER BY i.occurred_at, i.id`,

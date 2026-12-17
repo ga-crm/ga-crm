@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
@@ -109,5 +110,81 @@ describe('Chat: conversations (e2e)', () => {
       const id = await direct('fc', 'um');
       await as('bm').get(`/chat/conversations/${id}/messages`).expect(404);
     });
+  });
+
+  /** Decided 18/12/2026 (owner): deleting a conversation hides it on one side only, as Facebook does. */
+  describe('delete on my side', () => {
+    const listed = async (who: string) =>
+      ((await as(who).get('/chat/conversations').expect(200)).body.items as { id: string }[]).map((item) => item.id);
+    const bodies = async (who: string, id: string) =>
+      ((await as(who).get(`/chat/conversations/${id}/messages`).expect(200)).body.items as Message[])
+        .filter((message) => message.kind === 'TEXT')
+        .map((message) => message.body);
+
+    it('hides the messages and the conversation for me only, and audits it without text', async () => {
+      const id = await direct('bm', 'um');
+      await send('bm', id, 'Tin thứ nhất');
+      await send('um', id, 'Tin thứ hai');
+      await as('bm').delete(`/chat/conversations/${id}`).expect(204);
+
+      expect(await listed('bm')).not.toContain(id);
+      expect(await bodies('bm', id)).toEqual([]);
+      expect((await as('bm').get('/chat/unread').expect(200)).body.unread).toBe(0);
+      // The other side and the GA head's review keep every message (K3)
+      expect(await listed('um')).toContain(id);
+      expect(await bodies('um', id)).toEqual(['Tin thứ nhất', 'Tin thứ hai']);
+      const review = (await as('head').get(`/chat/review/${id}/messages`).expect(200)).body.items as Message[];
+      expect(review.filter((message) => message.kind === 'TEXT')).toHaveLength(2);
+
+      const { rows } = await ownerDb().query<{ action: string; meta: Record<string, unknown> }>(
+        `SELECT action, meta FROM audit_events WHERE entity = 'conversation_history' AND entity_id = $1`,
+        [id],
+      );
+      expect(rows).toEqual([{ action: 'DELETE', meta: { upToSeq: 2 } }]);
+    });
+
+    it('a newer message brings it back, without what was deleted', async () => {
+      const id = await direct('admin', 'um');
+      await send('admin', id, 'Cũ');
+      await as('admin').delete(`/chat/conversations/${id}`).expect(204);
+      await send('um', id, 'Mới');
+      expect(await listed('admin')).toContain(id);
+      expect(await bodies('admin', id)).toEqual(['Mới']);
+      const items = (await as('admin').get('/chat/conversations').expect(200)).body.items as { id: string; unread: number }[];
+      expect(items.find((item) => item.id === id)?.unread).toBe(1);
+    });
+
+    it('opening the conversation again lists it, still without the deleted messages', async () => {
+      const id = await direct('head', 'bm');
+      await send('head', id, 'Đã xóa');
+      await as('head').delete(`/chat/conversations/${id}`).expect(204);
+      expect(await direct('head', 'bm')).toBe(id);
+      expect(await listed('head')).toContain(id);
+      expect(await bodies('head', id)).toEqual([]);
+    });
+
+    it('TEN-7: only a member deletes; another GA and a non-member get 404', async () => {
+      const id = await direct('fc', 'bm');
+      await send('fc', id, 'Riêng');
+      await as('um').delete(`/chat/conversations/${id}`).expect(404);
+      await as('head2').delete(`/chat/conversations/${id}`).expect(404);
+      expect(await bodies('fc', id)).toEqual(['Riêng']);
+    });
+  });
+
+  /** Decided 18/12/2026 (owner): people's photos show in the chat. */
+  it('the list, the conversation and the people to write to carry each photo', async () => {
+    const photo = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#2a7' } }).png().toBuffer();
+    await as('um').put('/users/me/avatar').attach('file', photo, 'a.png').expect(204);
+    const id = await direct('fc', 'um');
+    await send('fc', id, 'Ảnh đẹp');
+
+    const items = (await as('fc').get('/chat/conversations').expect(200)).body.items as { id: string; other: { avatarAt: string | null } }[];
+    expect(items.find((item) => item.id === id)?.other.avatarAt).toEqual(expect.any(String));
+    const detail = (await as('fc').get(`/chat/conversations/${id}`).expect(200)).body as { members: { id: string; avatarAt: string | null }[] };
+    expect(detail.members.find((member) => member.id === ids.um)?.avatarAt).toEqual(expect.any(String));
+    expect(detail.members.find((member) => member.id === ids.fc)?.avatarAt).toBeNull();
+    const people = (await as('fc').get('/chat/people').expect(200)).body.items as { id: string; avatarAt: string | null }[];
+    expect(people.find((person) => person.id === ids.um)?.avatarAt).toEqual(expect.any(String));
   });
 });

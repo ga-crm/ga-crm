@@ -14,13 +14,15 @@ import { EditLeadForm } from '../components/LeadEditForm'
 import { DeleteLeadForm, MergeLeadForm } from '../components/LeadRemoval'
 import { LeadLinkTab } from '../components/LeadClientLink'
 import { SupportTab } from '../components/LeadSupporters'
-import { NoteComposer, } from '../components/NoteComposer'
+import { CareLogDialog } from '../components/CareLogDialog'
+import { StatusText } from '../components/StatusCell'
+import { CARE_RESULTS, careKindLabel, careResultStatus, dayLabel, isCareResult, writtenLate } from '../lib/care'
 import { LeadConvertDialog } from '../components/LeadConvertDialog'
 import { LeadStatusDialog } from '../components/LeadStatusDialog'
 import { LeadStageSteps, LeadStatusTiles, OverdueBadge } from '../components/LeadStatusHeader'
 import { hasPermission, hasRole } from '../auth/access'
 import { useMe } from '../auth/useMe'
-import { Alert, Badge, Button, ConfirmDialog, Container, Dialog, EmptyState, LinkButton, PhoneLine, RowMenu, TruncatedText, Field, Input, Notice, Spinner, TabBar, Textarea, Checkbox, DialogForm } from '../components/ui'
+import { Alert, Badge, Button, ChoiceChips, ConfirmDialog, Container, Dialog, EmptyState, LinkButton, PhoneLine, RowMenu, TruncatedText, Field, Input, Notice, Spinner, TabBar, Textarea, Checkbox, DialogForm } from '../components/ui'
 import { formatDate, formatDateTime, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { api, errorMessage } from '../lib/api'
@@ -28,7 +30,7 @@ import { fromLocalInput, historyValue, showDate, toLocalInput } from '../lib/lea
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { useLeadOptions } from '../lib/leadOptions'
-import type { LeadDetail, LeadTask } from '../lib/types'
+import type { LeadDetail, LeadStage, LeadTask } from '../lib/types'
 import { NoteImageStrip } from '../components/NoteImageTray'
 import { NoteImagePreview } from '../components/NoteImagePreview'
 import { useSelectedTabInView } from '../lib/useSelectedTabInView'
@@ -65,8 +67,15 @@ function EditNoteForm({ detail, item, onClose }: { detail: LeadDetail; item: Lea
   const refresh = useRefresh(detail.lead.id)
   const [body, setBody] = useState(item.note)
   const [outcome, setOutcome] = useState(item.outcome ?? '')
+  const [result, setResult] = useState(item.result ?? '')
+  // Decided 17/12/2026 (owner, rule 10): a care entry changes its result and note; its note may be blank
+  const care = isCareResult(item.result)
   const save = useMutation({
-    mutationFn: () => api.patch(`/leads/${detail.lead.id}/notes/${item.id}`, { body: body.trim(), ...(item.type !== 'NOTE' && { outcome: outcome.trim() || null }) }),
+    mutationFn: () =>
+      api.patch(`/leads/${detail.lead.id}/notes/${item.id}`, {
+        body: body.trim(),
+        ...(care ? { result } : item.type !== 'NOTE' && { outcome: outcome.trim() || null }),
+      }),
     onSuccess: async () => {
       await refresh()
       toast.success(t('toast.noteEdited'))
@@ -77,21 +86,26 @@ function EditNoteForm({ detail, item, onClose }: { detail: LeadDetail; item: Lea
     <DialogForm
       onSubmit={(event) => {
         event.preventDefault()
-        if (body.trim()) save.mutate()
+        if (care || body.trim()) save.mutate()
       }}
       onCancel={onClose}
       submitLabel={t('common.save')}
       pending={save.isPending}
-      submitDisabled={!body.trim()}
+      submitDisabled={!care && !body.trim()}
       error={save.isError ? errorMessage(save.error) : undefined}
     >
       <p className="mb-3 text-caption text-ink-meta">{t('leads.editNoteHelp')}</p>
-      {item.type !== 'NOTE' && (
+      {care && (
+        <Field label={t('leadCare.stepResult')} htmlFor="edit-result">
+          <ChoiceChips id="edit-result" label={t('leadCare.stepResult')} value={result} onChange={(value) => value && setResult(value)} options={CARE_RESULTS.map((value) => ({ value, status: careResultStatus(value) }))} />
+        </Field>
+      )}
+      {!care && item.type !== 'NOTE' && (
         <Field label={t('leads.outcome')} htmlFor="edit-outcome">
           <Input id="edit-outcome" maxLength={200} placeholder={t('placeholder.outcome')} value={outcome} onChange={(event) => setOutcome(event.target.value)} />
         </Field>
       )}
-      <Field label={t('leads.noteText')} htmlFor="edit-note" required>
+      <Field label={t('leads.noteText')} htmlFor="edit-note" required={!care}>
         <Textarea id="edit-note" rows={4} maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)} />
       </Field>
     </DialogForm>
@@ -105,7 +119,11 @@ function Timeline({ detail }: { detail: LeadDetail }) {
   const [now] = useState(() => Date.now())
   const [removing, setRemoving] = useState<LeadDetail['interactions'][number] | null>(null)
   const editing = detail.interactions.find((item) => item.id === url.get('note'))
-  const mine = (item: LeadDetail['interactions'][number]) => item.createdBy === me?.user.id && item.source === 'APP' && now - new Date(item.occurredAt).getTime() < 24 * 3_600_000
+  const mine = (item: LeadDetail['interactions'][number]) => item.createdBy === me?.user.id && item.source === 'APP' && now - new Date(item.createdAt ?? item.occurredAt).getTime() < 24 * 3_600_000
+  // Decided 17/12/2026 (owner, rule 10): a plain note goes within 24 hours, a care entry only within 15 minutes
+  const removable = (item: LeadDetail['interactions'][number]) => item.type === 'NOTE' || (isCareResult(item.result) && now - new Date(item.createdAt ?? item.occurredAt).getTime() < 15 * 60_000)
+  // Decided 17/12/2026 (owner, rule 7): whoever holds the lead and its supporters write the care log
+  const canCare = detail.canNote || detail.supporting
   const remove = useMutation({
     mutationFn: (item: LeadDetail['interactions'][number]) => api.delete(`/leads/${detail.lead.id}/notes/${item.id}`),
     onSuccess: async () => {
@@ -114,57 +132,87 @@ function Timeline({ detail }: { detail: LeadDetail }) {
       setRemoving(null)
     },
   })
-  // Decided 29/11/2026: the assignee's own notebook, newest first under the box that writes one
+  // Decided 17/12/2026 (owner): "Quá trình chăm sóc" replaces the notes, newest first, so the GA director
+  // and the line manager read how the agent cares for the customer
   const notes = [...detail.interactions].reverse()
+  // Decided 17/12/2026 (owner): every note and contact written before the care log (and the first note
+  // of the lead, or one from a file) stays whole, under "Ghi chú trước đó"; seminar check-ins are care
+  const isCare = (item: LeadDetail['interactions'][number]) => isCareResult(item.result) || item.type === 'SEMINAR'
+  const care = notes.filter(isCare)
+  const earlier = notes.filter((item) => !isCare(item))
+  const entry = (item: LeadDetail['interactions'][number]) => {
+    // Notes are the assignee's: the writer is named only when it is someone else (a form, the first note)
+    const author = item.createdBy ? (detail.userNames[item.createdBy] ?? '-') : t('leads.byForm')
+    const assignee = detail.assignee?.name
+    return (
+      <li key={item.id} className="px-4 py-3 sm:px-5">
+        <div className="flex items-start gap-2">
+          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-meta">
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <CalendarClock aria-hidden size={14} className="flex-none" />
+              {formatDateTime(item.occurredAt)}
+            </span>
+            {item.type !== 'NOTE' && <Badge tone="info">{careKindLabel(item.type)}</Badge>}
+            {/* Entries no agent wrote show where they came from, and do not count as care */}
+            {item.initial && <Badge tone="muted">{t('leads.initialNote')}</Badge>}
+            {item.source === 'IMPORT' && <Badge tone="muted">{t('leadCare.fromFile')}</Badge>}
+            {item.type === 'SEMINAR' && !isCareResult(item.result) && <Badge tone="muted">{t('leadCare.seminarCheckIn')}</Badge>}
+            {author !== assignee && <span>{t('leads.by', { name: author })}</span>}
+            {item.editedAt && <span>· {t('leads.edited')}</span>}
+            {/* Rule 9: only a care entry says it was written late; older notes kept the time they were typed for */}
+              {isCareResult(item.result) && writtenLate(item.occurredAt, item.createdAt) && <span>· {writtenLate(item.occurredAt, item.createdAt)}</span>}
+          </p>
+          {mine(item) && (
+            <RowMenu
+              label={t('common.more')}
+              items={[
+                { label: t('leads.editNote'), onSelect: () => url.set({ note: item.id }, { push: true }) },
+                ...(removable(item) ? [{ label: t('leads.deleteNote'), danger: true, onSelect: () => setRemoving(item) }] : []),
+              ]}
+            />
+          )}
+        </div>
+        {isCareResult(item.result) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
+            <span className="font-medium"><StatusText status={careResultStatus(item.result)} /></span>
+            {item.nextOn && <span className="text-ink-meta">{t('leadCare.nextOnShort', { day: dayLabel(item.nextOn) })}</span>}
+            {/* Rule 14: kept the promise before it, or how many days late it came */}
+            {item.lateDays === 0 && <Badge tone="success">{t('leadCare.onTime')}</Badge>}
+            {!!item.lateDays && <Badge tone="danger">{t('leadCare.late', { count: item.lateDays })}</Badge>}
+          </div>
+        )}
+        {item.outcome && <p className="mt-1 text-caption font-medium text-ink">{item.outcome}</p>}
+        {item.note && <p className="mt-1 text-caption break-words whitespace-pre-wrap text-ink-body">{item.note}</p>}
+        <NoteImageStrip leadId={detail.lead.id} images={item.images} onOpen={(id) => url.set({ image: id }, { push: true })} />
+      </li>
+    )
+  }
   if (!detail.seesNotes) return null
   return (
-    <div className="mt-6">
-    <DetailPanel title={`${t('leads.notes')} (${detail.interactions.length})`}>
-      {detail.canNote ? (
-        <div className="border-b border-band bg-chrome p-3">
-          <NoteComposer className="mt-0" path={`/leads/${detail.lead.id}`} imagesFor={detail.lead.id} onSaved={refresh} />
-        </div>
+    <div>
+    <DetailPanel
+      title={`${t('leadCare.logTitle')} (${care.length})`}
+      action={
+        canCare ? (
+          <Button variant="secondary" onClick={() => url.set({ care: detail.lead.id }, { push: true })}>
+            <Plus aria-hidden className="size-4" />
+            {t('leadCare.addShort')}
+          </Button>
+        ) : undefined
+      }
+    >
+      {!canCare && <p className="border-b border-band bg-chrome px-4 py-2.5 text-caption text-ink-meta sm:px-5">{t('leadCare.readOnly')}</p>}
+      {care.length === 0 ? (
+        <p className="px-4 py-6 text-center text-caption text-ink-meta sm:px-5">{t(canCare ? 'leadCare.emptyMine' : 'leadCare.empty')}</p>
       ) : (
-        <p className="border-b border-band bg-chrome px-4 py-2.5 text-caption text-ink-meta sm:px-5">{t('leads.notesReadOnly')}</p>
+        <ol className="max-h-[32rem] divide-y divide-band overflow-y-auto @3xl:max-h-none @3xl:overflow-visible">{care.map(entry)}</ol>
       )}
-      {notes.length === 0 ? (
-        <p className="px-4 py-6 text-center text-caption text-ink-meta sm:px-5">{t('leads.noNotes')}</p>
-      ) : (
-        <ol className="max-h-[32rem] divide-y divide-band overflow-y-auto @3xl:max-h-none @3xl:overflow-visible">
-          {notes.map((item) => {
-            // Notes are the assignee's: the writer is named only when it is someone else (a form, the first note)
-            const author = item.createdBy ? (detail.userNames[item.createdBy] ?? '-') : t('leads.byForm')
-            const assignee = detail.assignee?.name
-            return (
-              <li key={item.id} className="px-4 py-3 sm:px-5">
-                <div className="flex items-start gap-2">
-                  <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-meta">
-                    <span className="inline-flex items-center gap-1.5 tabular-nums">
-                      <CalendarClock aria-hidden size={14} className="flex-none" />
-                      {formatDateTime(item.occurredAt)}
-                    </span>
-                    {item.type !== 'NOTE' && <Badge tone="info">{tDynamic(`interaction.${item.type}`, item.type)}</Badge>}
-                    {item.initial && <Badge tone="muted">{t('leads.initialNote')}</Badge>}
-                    {author !== assignee && <span>{t('leads.by', { name: author })}</span>}
-                    {item.editedAt && <span>· {t('leads.edited')}</span>}
-                  </p>
-                  {mine(item) && (
-                    <RowMenu
-                      label={t('common.more')}
-                      items={[
-                        { label: t('leads.editNote'), onSelect: () => url.set({ note: item.id }, { push: true }) },
-                        ...(item.type === 'NOTE' ? [{ label: t('leads.deleteNote'), danger: true, onSelect: () => setRemoving(item) }] : []),
-                      ]}
-                    />
-                  )}
-                </div>
-                {item.outcome && <p className="mt-1 text-caption font-medium text-ink">{item.outcome}</p>}
-                <p className="mt-1 text-caption break-words whitespace-pre-wrap text-ink-body">{item.note}</p>
-                <NoteImageStrip leadId={detail.lead.id} images={item.images} onOpen={(id) => url.set({ image: id }, { push: true })} />
-              </li>
-            )
-          })}
-        </ol>
+      {/* Decided 17/12/2026 (owner): what was written before the care log is kept, apart and read-only in spirit */}
+      {earlier.length > 0 && (
+        <>
+          <h3 className="border-y border-band bg-chrome px-4 py-2 text-caption font-medium text-ink-meta sm:px-5">{t('leadCare.earlier', { count: earlier.length })}</h3>
+          <ol className="max-h-[32rem] divide-y divide-band overflow-y-auto @3xl:max-h-none @3xl:overflow-visible">{earlier.map(entry)}</ol>
+        </>
       )}
     </DetailPanel>
       {/* Decided 17/12/2026: the image's id stays in the URL like any dialog; stepping replaces it, so Back closes */}
@@ -200,9 +248,24 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
           </Notice>
         </div>
       )}
-      {/* Decided 16/12/2026 (owner): the lead's facts and its work share the width equally */}
-      <div className="grid gap-6 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-cols-2 @3xl:grid-rows-[minmax(0,1fr)] [&>*]:min-w-0">
+      {/* Decided 17/12/2026 (owner, overview layout A, replacing the equal halves of 16/12/2026): the care
+          log is the agent's daily work and what the GA director reads, so it takes the wide column on the
+          left; the comments and the lead's facts share the narrow one. One column on a phone: care,
+          comments, facts */}
+      <div className="grid gap-6 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @3xl:grid-rows-[minmax(0,1fr)] [&>*]:min-w-0">
       <div className={COLUMN}>
+        {!canWork && (
+          <div className="mb-6">
+            <Notice>{t(detail.supporting ? 'leads.supportingNotice' : 'leads.viewOnly', { name: detail.assignee?.name ?? '-' })}</Notice>
+          </div>
+        )}
+        <Timeline detail={detail} />
+        {/* Who does not read the care log keeps the comments in the wide column */}
+        {!detail.seesNotes && <CommentsPanel detail={detail} />}
+      </div>
+      <div className={cn('@container/work', COLUMN)}>
+        {/* Decided 09/12/2026 (owner): the comments in front of the agent on opening the lead */}
+        {detail.seesNotes && <CommentsPanel detail={detail} />}
         <DetailPanel title={t('leads.info')}>
           <FactGroup title={t('leads.infoContact')}>
             <Fact label={t('leads.phone')} value={lead.phone && <span className="tabular-nums">{lead.phone}</span>} />
@@ -254,18 +317,6 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
           {lead.policyNo && <Fact label={t('leads.policyNo')} value={lead.policyNo} />}
           </FactGroup>
         </DetailPanel>
-      </div>
-      {/* Decided 09/12/2026 (owner): the comments in front of the agent on opening the lead, then the notes */}
-      <div className={cn('@container/work', COLUMN)}>
-        {/* Decided 16/12/2026 (owner, lead page layout A): the status is changed from the tiles under
-            the lead's name, so this column keeps the comments and the notes */}
-        {!canWork && (
-          <div className="mb-6">
-            <Notice>{t(detail.supporting ? 'leads.supportingNotice' : 'leads.viewOnly', { name: detail.assignee?.name ?? '-' })}</Notice>
-          </div>
-        )}
-        <CommentsPanel detail={detail} />
-        <Timeline detail={detail} />
       </div>
       </div>
     </Container>
@@ -586,13 +637,20 @@ export function LeadDetailPage() {
             </div>
           </div>
           {(data.canWork || data.canAssign || canCall) && (
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               {/* Decided 16/12/2026 (owner): call the customer from the phone this browser runs on */}
               {canCall && (
                 <LinkButton href={`tel:${info.phone}`} variant="secondary">
                   <Phone aria-hidden className="size-4" />
                   {t('leads.call')}
                 </LinkButton>
+              )}
+              {/* Decided 17/12/2026 (owner): recording a care is the page's main action */}
+              {(data.canNote || data.supporting) && (
+                <Button onClick={() => url.set({ care: info.id }, { push: true })}>
+                  <Plus aria-hidden className="size-4" />
+                  {t('leadCare.add')}
+                </Button>
               )}
               {/* Decided 29/11/2026: editing the lead sits with the page's other actions, by its name */}
               {data.canWork && (
@@ -620,7 +678,10 @@ export function LeadDetailPage() {
         </div>
         {/* Decided 16/12/2026 (owner, lead page layout A): where the lead stands, at the top of every tab */}
         <div className="mt-3 flex flex-col gap-2">
-          <LeadStageSteps stage={info.stage} />
+          <LeadStageSteps
+            stage={info.stage}
+            lostFrom={(data.history.find((row) => row.field === 'stage' && row.newValue === 'LOST')?.oldValue as LeadStage | undefined) ?? null}
+          />
           <LeadStatusTiles detail={data} onEdit={data.canWork ? () => url.set({ status: info.id }, { push: true }) : undefined} />
         </div>
       </Container>
@@ -634,6 +695,7 @@ export function LeadDetailPage() {
         />
       </Container>
 
+      <CareLogDialog leadId={url.get('care') || null} onClose={() => url.set({ care: null })} />
       {tab === 'info' && <InfoTab detail={data} />}
       {tab === 'tasks' && <TasksTab detail={data} />}
       {tab === 'support' && <SupportTab detail={data} />}

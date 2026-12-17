@@ -260,4 +260,34 @@ describe('Chat: messages (e2e)', () => {
       expect((await as('um').get('/chat/search?q=phong hop').expect(200)).body.items).toHaveLength(1);
     });
   });
+
+  /** Decided 18/12/2026 (owner): Fluent stickers, kept as a code. */
+  describe('stickers', () => {
+    const post = (who: string, id: string, payload: object) =>
+      as(who).post(`/chat/conversations/${id}/messages`).send({ clientMsgId: randomUUID(), ...payload });
+
+    it('a sticker is a message of its own, read by the other member, never edited, wiped when recalled', async () => {
+      const id = await direct('fc', 'bm');
+      const sent = (await post('fc', id, { sticker: 'thanks' }).expect(201)).body;
+      expect(sent).toMatchObject({ kind: 'TEXT', body: '', data: { sticker: 'thanks' } });
+
+      const items = (await as('bm').get(`/chat/conversations/${id}/messages`).expect(200)).body.items;
+      expect(items.at(-1).data).toEqual({ sticker: 'thanks' });
+      const list = (await as('bm').get('/chat/conversations').expect(200)).body.items;
+      expect(list.find((item: { id: string }) => item.id === id).lastMessage.data).toEqual({ sticker: 'thanks' });
+
+      await as('fc').patch(`/chat/conversations/${id}/messages/${sent.seq}`).send({ body: 'chữ' }).expect(400);
+      await as('fc').delete(`/chat/conversations/${id}/messages/${sent.seq}`).expect(204);
+      const after = (await as('bm').get(`/chat/conversations/${id}/messages`).expect(200)).body.items;
+      expect(after.at(-1)).toMatchObject({ data: {}, deletedAt: expect.any(String) });
+    });
+
+    it('only a sticker of the set, and never with text', async () => {
+      const id = await direct('fc', 'bm');
+      expect((await post('fc', id, { sticker: 'https://example.com/a.png' }).expect(400)).body.error).toBe('invalid_input');
+      await post('fc', id, { sticker: 'nope' }).expect(400);
+      await post('fc', id, { sticker: 'like', body: 'và chữ' }).expect(400);
+      await post('fc', id, { sticker: 'like' }).expect(201);
+    });
+  });
 });

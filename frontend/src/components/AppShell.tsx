@@ -9,16 +9,21 @@ import { SidebarInset, SidebarProvider, useSidebar } from '@/components/shadcn/s
 import { useMe } from '../auth/useMe'
 import { t } from '../i18n'
 import { DialogAccentContext } from '../lib/dialogAccent'
-import { activeNavItem, breadcrumbTrail, groupHue } from '../lib/nav'
+import { activeNavItem, breadcrumbTrail, canUseLeads, groupHue } from '../lib/nav'
+import { hasPermission } from '../auth/access'
 import type { Crumb } from '../lib/nav'
 import type { Me } from '../lib/types'
+import { useUnreadBadge } from '../lib/unreadBadge'
 import { useWorkSignals } from '../lib/workSignals'
 import { useRealtime } from '../lib/realtime'
 import { useSidebarCollapsed } from '../lib/useSidebarCollapsed'
 import { AccountMenu } from './AccountMenu'
 import { ChatButton } from './chat/ChatButton'
+import { FloatingChat } from './chat/FloatingChat'
 import { DevAccountSwitcher } from './DevAccountSwitcher'
 import { NotificationBell } from './NotificationBell'
+import { QuickAddLead } from './QuickAddLead'
+import { QuickNotes } from './QuickNotes'
 import { AppSidebar } from './Sidebar'
 import { CONTAINER, IconButton, Logo } from './ui'
 import { WorkSignalLinks } from './WorkSignalLinks'
@@ -79,6 +84,8 @@ export function AppShell() {
 
 function Frame({ me, pathname, collapsed, setCollapsed }: { me: Me; pathname: string; collapsed: boolean; setCollapsed: (collapsed: boolean) => void }) {
   const signals = useWorkSignals(me)
+  // Decided 18/12/2026 (owner): unread chat messages on the tab and the app's icon
+  useUnreadBadge(me.tenant ? signals.chatUnread : 0)
   // Decided 16/12/2026 (owner): the header follows the sidebar layout picked in Settings. Layout A (light):
   // the waiting work on pale filled tiles with their words, the path to the screen above the page. Layout B
   // (navy): the path in the header, outlined tiles. The role sits in the account panel (decided the same day)
@@ -135,6 +142,12 @@ function Frame({ me, pathname, collapsed, setCollapsed }: { me: Me; pathname: st
         </SidebarInset>
         {/* AI-3: the assistant's bubble on every page, for people with ai.use in a GA */}
         {me.tenant && me.permissions.includes('ai.use') && <AiAssistant me={me} />}
+        {/* Decided 18/12/2026 (owner): "Sổ tay của tôi", a pen button above the assistant's */}
+        {me.tenant && <QuickNotes aboveAssistant={me.permissions.includes('ai.use')} />}
+        {/* Decided 18/12/2026 (owner): add a lead from any screen, above the notebook's button */}
+        {me.tenant && canUseLeads(me) && <QuickAddLead manages={hasPermission(me, 'leads.manage')} aboveAssistant={me.permissions.includes('ai.use')} />}
+        {/* Decided 18/12/2026 (owner): chat in a small window, from a button above "add a lead" */}
+        {me.tenant && <FloatingChat meId={me.user.id} slot={canUseLeads(me) ? 2 : 1} aboveAssistant={me.permissions.includes('ai.use')} />}
       </SidebarProvider>
     </DialogAccentContext>
   )

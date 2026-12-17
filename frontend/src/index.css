@@ -808,32 +808,37 @@ body {
   background: var(--hue);
   color: var(--color-rail);
 }
+/*
+  Decided 18/12/2026 (owner): a chip is a soft tile of its tone, its border the colour of its own
+  ground, so a row of chips reads as colours rather than outlines. Grey chips sit on the chrome.
+*/
 .choice-chip {
+  --chip-ground: color-mix(in srgb, var(--tone-band, var(--color-chrome)) 70%, var(--color-canvas));
   height: auto;
   min-height: 2.75rem;
   cursor: pointer;
   gap: 0.375rem;
   border-radius: var(--radius-md);
-  border-color: var(--color-hairline);
-  background: var(--color-canvas);
+  border-color: var(--chip-ground);
+  background: var(--chip-ground);
   padding-inline: 0.75rem;
   font-size: var(--text-caption);
   font-weight: 400;
   color: var(--color-ink-body);
-  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
 @media (min-width: 48rem) {
   .choice-chip { min-height: 2.25rem; }
 }
 .choice-chip svg { width: 1rem; height: 1rem; color: var(--tone-ink); }
 .choice-chip:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--tone-band, var(--color-chrome)) 55%, var(--color-canvas));
+  --chip-ground: var(--tone-band, color-mix(in srgb, var(--color-ink) 10%, var(--color-chrome)));
   color: var(--color-ink);
 }
 /*
-  Decided 16/12/2026 (owner): the picked chip stands out: its tone's border doubled by an inner ring,
-  its band, bold text and a tick; a grey one fills with the ink. Once one is picked the others fade,
-  with a dashed edge.
+  Decided 16/12/2026 (owner): the picked chip stands out: its full band edged in its tone, doubled by
+  an inner ring, bold text and a tick; a grey one fills with the ink. Once one is picked the others
+  fade to a paler ground.
 */
 .choice-chip[data-state='on'] {
   border-color: var(--tone-ink);
@@ -850,11 +855,14 @@ body {
 }
 .choice-chip.cell-tone-gray[data-state='on'] svg { color: var(--color-ink); }
 .choice-chips:has([data-state='on']) .choice-chip[data-state='off'] {
-  border-style: dashed;
+  --chip-ground: color-mix(in srgb, var(--tone-band, var(--color-chrome)) 35%, var(--color-canvas));
   color: var(--color-ink-meta);
 }
 .choice-chips:has([data-state='on']) .choice-chip[data-state='off'] svg { opacity: 0.55; }
-.choice-chips:has([data-state='on']) .choice-chip[data-state='off']:hover:not(:disabled) { border-style: solid; color: var(--color-ink); }
+.choice-chips:has([data-state='on']) .choice-chip[data-state='off']:hover:not(:disabled) {
+  --chip-ground: var(--tone-band, color-mix(in srgb, var(--color-ink) 10%, var(--color-chrome)));
+  color: var(--color-ink);
+}
 .choice-chips:has([data-state='on']) .choice-chip[data-state='off']:hover:not(:disabled) svg { opacity: 1; }
 
 /* Decided 16/12/2026 (owner, form section A): a form part's head, in the dialog's hue (blue without one) */
@@ -870,7 +878,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .choice-chip { transition: none; }
 }
-[aria-invalid='true'] > .choice-chip { border-color: var(--color-alert); }
+/* A step nobody answered keeps its chips' colours; the field's message below says what is missing */
 
 /*
   Decided 16/12/2026 (owner, lead page layout A): the lead's steps, its own step in the stage's colour,
@@ -891,17 +899,21 @@ body {
 }
 .stage-step:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .stage-step:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+/* Decided 18/12/2026 (owner): each step in its stage's standard colour (--stage); the text stays in
+   the ink colours so it reads on every theme, the colour sits on the edge, the fill and the tick */
 .stage-step.is-done {
-  border-color: color-mix(in srgb, var(--tone-ink) 30%, var(--color-band));
-  background: color-mix(in srgb, var(--tone-band) 55%, var(--color-canvas));
-  color: var(--tone-ink);
+  border-color: color-mix(in srgb, var(--stage) 35%, var(--color-band));
+  background: color-mix(in srgb, var(--stage) 12%, var(--color-canvas));
+  color: var(--color-ink-body);
 }
 .stage-step.is-current {
-  border-color: var(--tone-ink);
-  background: var(--tone-band);
+  border-color: var(--stage);
+  background: color-mix(in srgb, var(--stage) 26%, var(--color-canvas));
   font-weight: 500;
-  color: var(--tone-ink);
+  color: var(--color-ink);
 }
+.stage-step-icon { color: var(--stage); }
+.stage-step.is-current .stage-step-icon { color: var(--color-ink); }
 .status-tile {
   display: block;
   min-width: 0;
@@ -931,6 +943,38 @@ button.status-tile:hover { border-color: var(--tone-ink, var(--color-hairline));
 @media (prefers-reduced-motion: reduce) {
   button.status-tile { transition: none; }
 }
+/* Decided 18/12/2026 (owner): each tile of a row has its own hue (--hue), on its label, its icon tile
+   and its edge, so the tiles tell apart at a glance; the value keeps the tone of its status */
+.status-tile-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--hue);
+}
+.status-tile-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--hue) 20%, var(--color-canvas));
+}
+.status-tile.has-hue {
+  border-color: color-mix(in srgb, var(--hue) 28%, var(--color-band));
+  background: color-mix(in srgb, var(--hue) 5%, var(--color-canvas));
+}
+/* The value says its status by its own colour, without a fill that would fight the tile's hue; only
+   what needs someone now (a missed next contact) fills the tile red */
+.status-tile.has-hue.cell-tone-red {
+  border-color: var(--tone-ink);
+  background: var(--tone-band);
+}
+button.status-tile.has-hue:hover { border-color: var(--hue); }
 
 /* A row the page marks as switched off (rowClassName 'is-muted'): its text greys */
 /*

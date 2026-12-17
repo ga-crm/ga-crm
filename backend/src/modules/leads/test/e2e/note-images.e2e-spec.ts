@@ -99,9 +99,9 @@ describe('Lead note images (e2e)', () => {
     const notes = (await detail(fc, id)).interactions;
     expect(notes.find((note) => note.note === 'Gặp khách, chụp tờ rơi')?.images).toEqual([{ id: a, width: 800, height: 600 }]);
     expect(notes.find((note) => note.note === 'Gặp mặt')?.images.map((image) => image.id)).toEqual([b]);
-    // The director reads the notes; the line manager uses the comments; another GA sees nothing (TEN-7)
+    // The director and, since 17/12/2026, the agent's line manager read the care log; another GA sees nothing (TEN-7)
     await director.get(`${API}/leads/${id}/images/${a}?size=small`).expect(200);
-    await bm.get(`${API}/leads/${id}/images/${a}`).expect(404);
+    await bm.get(`${API}/leads/${id}/images/${a}`).expect(200);
     await director2.get(`${API}/leads/${id}/images/${a}`).expect(404);
     // An image already on a note, or one of another lead, refuses the whole note
     await fc.post(`${API}/leads/${id}/notes`).send({ body: 'Lần nữa', imageIds: [a] }).expect(400);

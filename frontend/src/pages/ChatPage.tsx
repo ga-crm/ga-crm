@@ -2,41 +2,22 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellOff, MessageSquarePlus, Pin, UsersRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useMe } from '../auth/useMe'
-import { CreateGroupDialog, MembersDialog, NewChatDialog, RenameGroupDialog } from '../components/chat/ChatDialogs'
+import { ClearChatDialog, CreateGroupDialog, MembersDialog, NewChatDialog, RenameGroupDialog } from '../components/chat/ChatDialogs'
+import { ChatFace } from '../components/chat/ChatFace'
 import { ChatThread } from '../components/chat/ChatThread'
 import { Alert, ConfirmDialog, EmptyState, IconButton, PresenceDot, SearchInput, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import { ApiError, api, errorMessage } from '../lib/api'
-import { filesOf, messageTime, systemText } from '../lib/chat'
+import { chatPreview, messageTime } from '../lib/chat'
 import { usePresence } from '../lib/presence'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
-import type { ChatConversation, ChatConversationItem } from '../lib/types'
+import type { ChatConversation } from '../lib/types'
 import { useDebounced } from '../lib/useListSearch'
 import { useUrlState } from '../lib/useUrlState'
 import { cn } from '../lib/utils'
 
 const DIALOGS = ['new', 'group', 'members', 'rename'] as const
-
-/** The line under a conversation's name: who said what last. */
-function preview(item: ChatConversationItem, meId: string): string {
-  const last = item.lastMessage
-  if (!last) return t('chat.noMessages')
-  if (last.kind === 'SYSTEM') return systemText({ data: last.data ?? {} })
-  const files = filesOf(last)
-  const text = last.deleted ? t('chat.recalled') : last.body || (files.length > 0 ? `📎 ${files.map((file) => file.name).join(', ')}` : '')
-  if (last.senderId === meId) return t('chat.youSaid', { text })
-  return item.kind === 'GROUP' ? `${last.senderName ?? ''}: ${text}` : text
-}
-
-const initials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => /\p{L}/u.test(word))
-    .slice(-2)
-    .map((word) => word[0].toUpperCase())
-    .join('') || '?'
 
 /**
  * C2, C3: chat inside the GA. Conversations on the left, the open one on the right; on phones one
@@ -57,6 +38,7 @@ export function ChatPage() {
   const q = useDebounced(filter.trim())
   const search = useQuery({ ...queries.chatSearch(q), enabled: q.length >= 2 })
   const [leaving, setLeaving] = useState<ChatConversation | null>(null)
+  const [clearing, setClearing] = useState<ChatConversation | null>(null)
 
   // A conversation that is gone, or no longer ours, closes instead of showing an error
   const missing = detail.error instanceof ApiError && detail.error.status === 404
@@ -93,6 +75,7 @@ export function ChatPage() {
       { label: current?.pinned ? t('chat.unpin') : t('chat.pin'), onSelect: () => prefs.mutate({ id: conversation.id, pinned: !current?.pinned }) },
       { label: current?.muted ? t('chat.unmute') : t('chat.mute'), onSelect: () => prefs.mutate({ id: conversation.id, muted: !current?.muted }) },
       ...(conversation.kind === 'GROUP' && manage ? [{ label: t('chat.rename'), onSelect: () => url.set({ dialog: 'rename' }, { push: true }) }] : []),
+      { label: t('chat.clear'), danger: true, onSelect: () => setClearing(conversation) },
       ...(conversation.kind === 'GROUP' ? [{ label: t('chat.leave'), danger: true, onSelect: () => setLeaving(conversation) }] : []),
     ]
   }
@@ -129,8 +112,8 @@ export function ChatPage() {
                     onClick={() => open(item.id)}
                     className={cn('flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left hover:bg-chrome', item.id === selected && 'bg-band-blue hover:bg-band-blue')}
                   >
-                    <span aria-hidden className="relative flex size-10 flex-none items-center justify-center rounded-md bg-chrome text-caption font-medium text-ink-list">
-                      {item.kind === 'GROUP' ? <UsersRound size={18} /> : initials(name)}
+                    <span className="relative flex-none">
+                      <ChatFace group={item.kind === 'GROUP'} person={item.other} className="size-10 text-caption" />
                       {item.other && <PresenceDot status={statusOf(item.other.id)} className="absolute -right-0.5 -bottom-0.5 ring-2 ring-canvas" />}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -141,7 +124,7 @@ export function ChatPage() {
                         <span className="ml-auto flex-none text-xs text-ink-meta">{messageTime(item.updatedAt)}</span>
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className={cn('truncate text-caption', item.unread > 0 ? 'text-ink-body' : 'text-ink-meta')}>{preview(item, meId)}</span>
+                        <span className={cn('truncate text-caption', item.unread > 0 ? 'text-ink-body' : 'text-ink-meta')}>{chatPreview(item, meId)}</span>
                         {item.unread > 0 && (
                           <span className={cn('ml-auto min-w-5 flex-none rounded-sm px-1 text-center text-xs leading-5 font-medium tabular-nums', item.muted ? 'bg-band text-ink-meta' : 'bg-primary text-on-primary')}>
                             <span className="sr-only">{t('chat.unreadLabel')}</span>
@@ -206,6 +189,7 @@ export function ChatPage() {
       <CreateGroupDialog open={dialog === 'group'} onClose={() => url.set({ dialog: null })} onCreated={open} />
       <MembersDialog conversation={detail.data} meId={meId} open={dialog === 'members'} onClose={() => url.set({ dialog: null })} />
       <RenameGroupDialog conversation={dialog === 'rename' ? (detail.data ?? null) : null} onClose={() => url.set({ dialog: null })} />
+      <ClearChatDialog conversation={clearing} onClose={() => setClearing(null)} onCleared={() => url.set({ c: null, dialog: null })} />
       <ConfirmDialog
         message={leaving ? t('chat.leaveConfirm', { name: leaving.title ?? '' }) : null}
         danger
