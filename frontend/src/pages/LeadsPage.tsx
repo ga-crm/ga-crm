@@ -722,9 +722,9 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
                 { key: 'updated', title: t('leads.file.updated'), width: 112, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => formatDate(lead.updatedAt) },
                 { key: 'phone', title: t('leads.file.phone'), width: 160, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
                 // Decided 13/12/2026 (owner): the agent's progress right after the phone
-                // Decided 17/12/2026 (owner): the agent's progress note keeps its name "Tư vấn" (16/12/2026), and
-                // "Tiến độ" next to it is the latest entry of the lead's notes, as on its page
-                { key: 'progress', title: t('leads.file.progress'), width: 260, render: (_value, lead) => <TextCell value={lead.progressNote} /> },
+                // Decided 17/12/2026 (owner): "Tư vấn" merged into the customer's description, the text the lead page
+                // shows; "Tiến độ" next to it is the latest entry of the lead's notes, as on its page
+                { key: 'description', title: t('leads.description'), width: 260, render: (_value, lead) => <TextCell value={lead.description} /> },
                 { key: 'latestNote', title: t('leads.latestNote'), width: 280, render: (_value, lead) => <LatestNoteCell note={lead.latestNote} /> },
                 { key: 'phoneSource', title: t('leads.file.phoneSource'), width: 160, render: (_value, lead) => <TextCell value={lead.phoneSource} /> },
                 { key: 'region', title: t('leads.file.region'), width: 160, render: (_value, lead) => <TextCell value={lead.province} /> },

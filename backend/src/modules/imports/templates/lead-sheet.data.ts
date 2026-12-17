@@ -104,12 +104,13 @@ export const LEADS_SHEET: SheetTemplate = {
     },
     {
       header: 'TIẾN ĐỘ TƯ VẤN\nTVV',
-      field: 'progressNote',
+      // Decided 17/12/2026 (owner): the column fills the lead's "Mô tả khách hàng"
+      field: 'description',
       type: 'text',
-      maxLength: 4000,
+      maxLength: 2000,
       requiredColumn: false,
-      aliases: ['TIẾN ĐỘ TƯ VẤN', 'Note mới'],
-      note: 'Tối đa 4000 ký tự. Nội dung thay đổi sẽ thành một ghi chú mới.',
+      aliases: ['TIẾN ĐỘ TƯ VẤN', 'Note mới', 'MÔ TẢ KHÁCH HÀNG'],
+      note: 'Mô tả khách hàng, tối đa 2000 ký tự. Nội dung thay đổi sẽ thành một ghi chú mới.',
     },
     {
       header: 'TRẠNG THÁI GỬI TIN NHẮN',

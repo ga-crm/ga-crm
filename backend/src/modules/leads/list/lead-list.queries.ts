@@ -338,7 +338,7 @@ export async function tallyByAgent(
     .addSelect('COUNT(*) FILTER (WHERE lead.firstContactAt IS NOT NULL)', 'contacted')
     .addSelect(
       `COUNT(*) FILTER (WHERE lead.interest IS NOT NULL OR lead.careStatus IS NOT NULL
-        OR NULLIF(BTRIM(lead.progressNote), '') IS NOT NULL)`,
+        OR NULLIF(BTRIM(lead.description), '') IS NOT NULL)`,
       'reported',
     )
     .setParameter('overdueAfter', new Date(now.getTime() - deadline))

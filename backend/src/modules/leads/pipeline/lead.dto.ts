@@ -225,15 +225,10 @@ export class UpdateLeadDto {
   @MaxLength(200)
   phoneSource?: string | null;
 
-  /** Decided 03/12/2026: "TIẾN ĐỘ TƯ VẤN TVV" of the GA's lead file; null clears it. */
-  @ApiPropertyOptional({ nullable: true })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(4000)
-  progressNote?: string | null;
-
-  /** Decided 17/12/2026 (owner): the customer's description on the lead page; null clears it. */
+  /**
+   * Decided 17/12/2026 (owner): the customer's description on the lead page, which also took in
+   * "Tư vấn" (the lead file's "TIẾN ĐỘ TƯ VẤN TVV"); null clears it.
+   */
   @ApiPropertyOptional({ nullable: true, maxLength: 2000 })
   @IsOptional()
   @Transform(trim)
