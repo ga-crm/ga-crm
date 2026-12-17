@@ -5,6 +5,7 @@ export interface LatestNote {
   leadId: string;
   type: string;
   outcome: string | null;
+  result: string | null;
   note: string;
   occurredAt: Date;
 }
@@ -21,7 +22,7 @@ export function latestNotes(
   if (leadIds.length === 0) return Promise.resolve([]);
   return rowsOf<LatestNote>(
     db,
-    `SELECT DISTINCT ON (lead_id) lead_id AS "leadId", type, outcome, note, occurred_at AS "occurredAt"
+    `SELECT DISTINCT ON (lead_id) lead_id AS "leadId", type, outcome, result, note, occurred_at AS "occurredAt"
        FROM interactions
       WHERE tenant_id = $1 AND lead_id = ANY($2::uuid[])
       ORDER BY lead_id, occurred_at DESC, id DESC`,

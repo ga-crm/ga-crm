@@ -265,7 +265,8 @@ describe('Lead supporters (e2e)', () => {
       seesNotes: true,
     });
 
-    // Decided 29/11/2026: the notes are the assignee's own; the director and Admin read them
+    // Decided 29/11/2026: a plain note is the assignee's own. Changed 17/12/2026 (owner): the
+    // supporter reads the care log and writes care entries in it (care.e2e-spec.ts)
     await fc
       .post(`${API}/leads/${leadId}/notes`)
       .send({ body: 'Gợi ý: hỏi thêm về nhu cầu học vấn của con.' })
@@ -275,8 +276,8 @@ describe('Lead supporters (e2e)', () => {
       .send({ body: 'Khách hẹn gọi lại cuối tuần.' })
       .expect(201);
     const supporting = (await fc.get(`${API}/leads/${leadId}`).expect(200)).body;
-    expect(supporting).toMatchObject({ canNote: false, seesNotes: false, interactions: [] });
-    expect(JSON.stringify(supporting)).not.toContain('Khách hẹn gọi lại');
+    expect(supporting).toMatchObject({ canNote: false, seesNotes: true });
+    expect(JSON.stringify(supporting.interactions)).toContain('Khách hẹn gọi lại');
     for (const reader of [head, marketing]) {
       const seen = (await reader.get(`${API}/leads/${leadId}`).expect(200)).body;
       expect(seen).toMatchObject({ canNote: false, seesNotes: true });

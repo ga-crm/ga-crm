@@ -225,3 +225,36 @@ export function MembersDialog({ conversation, meId, open, onClose }: { conversat
     </Dialog>
   )
 }
+
+/**
+ * Decided 18/12/2026 (owner): deletes a conversation on the person's side only, as Facebook does. The
+ * others keep it, and a newer message brings it back without what was deleted.
+ */
+export function ClearChatDialog({ conversation, onClose, onCleared }: { conversation: { id: string; title: string | null } | null; onClose: () => void; onCleared: (id: string) => void }) {
+  const queryClient = useQueryClient()
+  const clear = useMutation({
+    mutationFn: (id: string) => api.delete(`/chat/conversations/${id}`),
+    onSuccess: (_, id) => {
+      toast.success(t('toast.chatCleared', { name: conversation?.title ?? '' }))
+      // The messages already loaded must not show again
+      queryClient.removeQueries({ queryKey: [...keys.chat, 'messages', id] })
+      void queryClient.invalidateQueries({ queryKey: keys.chat })
+      onCleared(id)
+      onClose()
+    },
+  })
+  return (
+    <ConfirmDialog
+      title={conversation ? t('chat.clearTitle', { name: conversation.title ?? '' }) : undefined}
+      message={conversation ? t('chat.clearConfirm') : null}
+      danger
+      pending={clear.isPending}
+      error={clear.isError ? errorMessage(clear.error) : undefined}
+      onConfirm={() => conversation && clear.mutate(conversation.id)}
+      onClose={() => {
+        clear.reset()
+        onClose()
+      }}
+    />
+  )
+}

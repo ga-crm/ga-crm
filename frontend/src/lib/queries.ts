@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/
 import { api, ApiError } from './api'
 import type { LeadColumn } from './leadImport'
 import type { Monitoring, MonitoringRange } from './monitoring'
-import type { ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, FeedbackItem, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformDisk, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
+import type { ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, FeedbackItem, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformDisk, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, QuickNote, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -26,6 +26,7 @@ export const keys = {
   products: ['products'] as const,
   productCodes: ['productCodes'] as const,
   feedback: ['feedback'] as const,
+  notebook: ['notebook'] as const,
   campaigns: ['campaigns'] as const,
   reports: ['reports'] as const,
   tasks: ['tasks'] as const,
@@ -243,6 +244,20 @@ export const queries = {
       queryKey: [...keys.notifications, 'list', params],
       queryFn: ({ signal }) => api.get<NotificationPage>('/notifications', params, { signal }),
       placeholderData: keepPreviousData,
+      staleTime: 0,
+    }),
+
+  /**
+   * Decided 18/12/2026 (owner): the bell's panel loads the next page as its list scrolls to the end,
+   * until every notification of the group is shown. Under `keys.notifications`, so a new notice or a
+   * read refreshes it like the rest.
+   */
+  notificationFeed: (group: string | undefined, pageSize: number) =>
+    infiniteQueryOptions({
+      queryKey: [...keys.notifications, 'feed', group ?? '', pageSize],
+      queryFn: ({ pageParam, signal }) => api.get<NotificationPage>('/notifications', { page: pageParam, pageSize, group }, { signal }),
+      initialPageParam: 1,
+      getNextPageParam: (last) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
       staleTime: 0,
     }),
 
@@ -542,6 +557,13 @@ export const queries = {
       queryKey: ['geo', 'wards', provinceCode],
       queryFn: ({ signal }) => api.get<{ items: Place[] }>(`/geo/provinces/${provinceCode}/wards`, undefined, { signal }),
       staleTime: Infinity,
+    }),
+
+  /** Decided 18/12/2026: "Sổ tay của tôi", the person's own quick notes, the one changed last first. */
+  notebook: () =>
+    queryOptions({
+      queryKey: keys.notebook,
+      queryFn: ({ signal }) => api.get<{ items: QuickNote[] }>('/notebook', undefined, { signal }),
     }),
 
   /** Decided 17/12/2026: feedback on the platform, for the GA director, newest first. */

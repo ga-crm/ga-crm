@@ -46,6 +46,8 @@ export function conversationRows(
       WHERE cm.tenant_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL
         -- An empty one-to-one shows only to whoever opened it
         AND (c.kind = 'GROUP' OR c.last_seq > 0 OR c.created_by = cm.user_id)
+        -- Deleted on their side: back only with a newer message (decided 18/12/2026)
+        AND (cm.cleared_seq IS NULL OR c.last_seq > cm.cleared_seq)
       ORDER BY cm.pinned_at DESC NULLS LAST, coalesce(c.last_message_at, c.created_at) DESC
       LIMIT 200`,
     [tenantId, userId],

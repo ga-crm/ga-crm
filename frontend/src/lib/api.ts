@@ -112,15 +112,21 @@ export const api = {
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body === undefined ? {} : { body }),
   download: (path: string, query?: object) => download(path, query as Query),
   /** Multipart upload: each file under `field`. */
-  upload: <T>(path: string, files: File[], field = 'files') => {
+  upload: <T>(path: string, files: File[], field = 'files', method: 'POST' | 'PUT' = 'POST') => {
     const form = new FormData()
     for (const file of files) form.append(field, file)
-    return request<T>('POST', path, { body: form })
+    return request<T>(method, path, { body: form })
   },
 }
 
 /** Where the API streams a chat file; the session cookie goes with it, so <img> works directly. */
 export const chatFileUrl = (id: string, download = false) => `${BASE_URL}/chat/files/${id}${download ? '?download=1' : ''}`
+
+/**
+ * Decided 18/12/2026 (owner): a person's photo. The address carries the time it changed, so the
+ * browser keeps it until a new one replaces it.
+ */
+export const avatarUrl = (userId: string, avatarAt: string) => `${BASE_URL}/users/${userId}/avatar?v=${encodeURIComponent(avatarAt)}`
 
 /** Which form field an API error belongs to, so it can show on that field instead of on the form. */
 export function errorField<F extends string>(error: unknown, fields: Record<string, F>): F | undefined {

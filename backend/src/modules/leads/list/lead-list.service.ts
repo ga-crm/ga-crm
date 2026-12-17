@@ -205,7 +205,9 @@ export class LeadListService {
           db,
           scope.tenantId,
           items
-            .filter((lead) => this.leadAccess.seesNotes(actor, lead))
+            .filter((lead) =>
+              this.leadAccess.seesNotes(actor, lead, line, supported.has(lead.id)),
+            )
             .map((lead) => lead.id),
         )
       ).map((note) => [note.leadId, note]),
@@ -260,6 +262,7 @@ const latestNoteOf = (note: LatestNote | undefined) =>
     ? {
         type: note.type,
         outcome: note.outcome,
+        result: note.result,
         note: note.note,
         occurredAt: note.occurredAt,
       }

@@ -1,29 +1,45 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CELL_ICONS } from '../lib/cellTones'
 import type { CellStatus, CellTone } from '../lib/cellTones'
+
+/** The plain tones a tile can take as its own hue. */
+export type TileHue = Exclude<CellTone, 'ok' | `tier-${string}`>
 
 /**
  * Decided 16/12/2026 (owner, record page layout A): one fact of a record's state at the top of its
  * page, in the tone the same value has in the tables. A tile that opens something is a button, named
  * by what it shows, with what pressing it does for screen readers.
  */
-export function StatusTile({ label, tone, onClick, action, title, children }: { label: string; tone: CellTone; onClick?: () => void; /** What pressing it does, read after the tile. */ action?: string; title?: string; children: ReactNode }) {
+export function StatusTile({ label, tone, hue, icon: Icon, onClick, action, title, children }: { label: string; tone: CellTone; /** Decided 18/12/2026 (owner): the tile's own colour, so tiles side by side tell apart even when empty; a `--color-cell-*` name. */ hue?: TileHue; /** Shown on a tile of the hue before the label. */ icon?: LucideIcon; onClick?: () => void; /** What pressing it does, read after the tile. */ action?: string; title?: string; children: ReactNode }) {
   const body = (
     <>
-      <span className="block text-caption text-ink-body">{label}</span>
+      {hue ? (
+        <span className="status-tile-label">
+          {Icon && (
+            <span aria-hidden className="status-tile-icon">
+              <Icon size={13} />
+            </span>
+          )}
+          {label}
+        </span>
+      ) : (
+        <span className="block text-caption text-ink-body">{label}</span>
+      )}
       <span className="status-tile-value">{children}</span>
     </>
   )
   // `ok` has no band in a table; a tile with a value always has one, so it fills green (owner, 16/12/2026)
-  const className = cn('status-tile', `cell-tone-${tone === 'ok' ? 'green' : tone}`)
+  const className = cn('status-tile', `cell-tone-${tone === 'ok' ? 'green' : tone}`, hue && 'has-hue')
+  const style = hue ? ({ '--hue': hue === 'gray' ? 'var(--color-ink-meta)' : `var(--color-cell-${hue})` } as CSSProperties) : undefined
   return onClick ? (
-    <button type="button" className={className} title={title} onClick={onClick}>
+    <button type="button" className={className} style={style} title={title} onClick={onClick}>
       {body}
       {action && <span className="sr-only">{action}</span>}
     </button>
   ) : (
-    <div className={className} title={title}>
+    <div className={className} style={style} title={title}>
       {body}
     </div>
   )

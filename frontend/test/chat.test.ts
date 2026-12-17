@@ -68,3 +68,19 @@ describe('chat', () => {
     expect(typingIn('c2', 2_000)).toEqual([])
   })
 })
+
+/** Decided 18/12/2026 (owner): Fluent stickers in the chat. */
+describe('chat stickers', () => {
+  it('knows the stickers of the set only, each with an image and a Vietnamese name', async () => {
+    const { STICKERS, isSticker, stickerLabel, stickerOf, stickerUrl } = await import('../src/lib/stickers')
+    expect(STICKERS).toHaveLength(17)
+    for (const id of STICKERS) {
+      expect(stickerUrl(id)).toBeTruthy()
+      expect(stickerLabel(id)).not.toBe(id)
+    }
+    expect(isSticker('https://example.com/a.png')).toBe(false)
+    expect(stickerOf({ data: { sticker: 'thanks' } })).toBe('thanks')
+    expect(stickerOf({ data: { sticker: 'nope' } })).toBeNull()
+    expect(stickerOf({ data: null })).toBeNull()
+  })
+})

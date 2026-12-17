@@ -18,6 +18,7 @@ import {
   updateInteraction,
 } from './lead-activity.queries.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
+import { CARE_DELETE_MS } from '../care/care-log.rules.js';
 
 /** NOTE-8 */
 const NOTE_EDIT_MS = 24 * 3_600_000;
@@ -71,7 +72,17 @@ export class LeadNotesService {
       const now = new Date();
       const outcome =
         dto.outcome === undefined ? note.outcome : dto.outcome || null;
-      if (dto.body === note.note && outcome === note.outcome) return;
+      // Decided 17/12/2026 (owner, rule 10): a care entry changes its note and result only
+      const result =
+        note.result !== null && dto.result !== undefined ? dto.result : note.result;
+      if (note.type === 'NOTE' && !dto.body)
+        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
+      if (
+        dto.body === note.note &&
+        outcome === note.outcome &&
+        result === note.result
+      )
+        return;
       await insertHistory(db, {
         tenantId: lead.tenantId,
         leadId: lead.id,
@@ -85,7 +96,7 @@ export class LeadNotesService {
       await updateInteraction(
         db,
         { id: note.id, tenantId: lead.tenantId },
-        { note: dto.body, editedAt: now, outcome },
+        { note: dto.body, editedAt: now, outcome, result },
       );
       await this.audit.record(
         {
@@ -101,11 +112,17 @@ export class LeadNotesService {
     });
   }
 
-  /** NOTE-8: only a plain note is deleted; a recorded contact counts in reports (NOTE-4). */
+  /**
+   * NOTE-8: a plain note is deleted within 24 hours; a recorded contact counts in reports (NOTE-4).
+   * Decided 17/12/2026 (owner, rule 10): a care entry goes only within 15 minutes, a mistake.
+   */
   async deleteNote(actor: Actor, id: string, noteId: string): Promise<void> {
     const keys = await this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
       const { lead, note } = await this.ownRecentNote(actor, id, noteId, db);
-      if (note.type !== 'NOTE')
+      const careMistake =
+        note.result !== null &&
+        Date.now() - note.createdAt.getTime() <= CARE_DELETE_MS;
+      if (note.type !== 'NOTE' && !careMistake)
         throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.NoteNotEditable);
       await insertHistory(db, {
         tenantId: lead.tenantId,

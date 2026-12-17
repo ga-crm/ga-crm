@@ -83,6 +83,7 @@ export const LAYERS: Record<string, number> = {
   assignments: 2,
   chat: 2,
   feedback: 2,
+  notebook: 2,
 
   imports: 3,
   reports: 3,

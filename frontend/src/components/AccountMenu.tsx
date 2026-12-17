@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, LogOut, MessageSquareHeart, Settings } from 'lucide-react'
+import { ChevronDown, ChevronRight, LogOut, MessageSquareHeart, Pencil, Settings } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -11,7 +11,9 @@ import type { Me } from '../lib/types'
 import { FeedbackDialog } from './FeedbackDialog'
 import { RoleTag } from './RoleTag'
 import { SidePanel } from './SidePanel'
-import { initials } from '../lib/initials'
+import { useUrlState } from '../lib/useUrlState'
+import { ProfileDialog } from './ProfileDialog'
+import { UserAvatar } from './UserAvatar'
 
 
 /**
@@ -24,6 +26,9 @@ export function AccountMenu({ me }: { me: Me }) {
   const [open, setOpen] = useState(false)
   // Decided 17/12/2026 (owner): feedback on the platform, from anyone in a GA to its director
   const [feedback, setFeedback] = useState<string | null>(null)
+  // Decided 18/12/2026 (owner): the profile opens from the panel's head, kept in the URL
+  const url = useUrlState()
+  const editing = url.get('profile') === '1' && !!me.tenant
 
   const signedOut = () => {
     setSessionUser(null)
@@ -43,12 +48,7 @@ export function AccountMenu({ me }: { me: Me }) {
   })
 
   const avatar = (size: 'sm' | 'lg') => (
-    <span
-      aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-md bg-primary font-medium text-on-primary ${size === 'lg' ? 'size-12 text-link' : 'size-8 text-caption'}`}
-    >
-      {initials(me.user.name)}
-    </span>
+    <UserAvatar userId={me.user.id} name={me.user.name} avatarAt={me.user.avatarAt} className={size === 'lg' ? 'size-12 text-link' : 'size-8 text-caption'} />
   )
   const roleNames = me.roles.map((role) => tDynamic(`role.${role}`, role)).join(', ')
   const facts: { label: string; value: string; show?: ReactNode }[] = [
@@ -98,13 +98,38 @@ export function AccountMenu({ me }: { me: Me }) {
         </button>
       }
     >
-      <div className="flex items-center gap-4 px-5 pt-5 pb-4">
-        {avatar('lg')}
-        <div className="min-w-0">
-          <p className="truncate text-subhead text-ink">{me.user.name}</p>
-          <p className="mt-1 truncate text-caption text-ink-meta">{me.user.email}</p>
+      {me.tenant ? (
+        // The whole head opens the profile; hovering the photo shows the pen
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false)
+            url.set({ profile: '1' }, { push: true })
+          }}
+          aria-label={t('profile.edit')}
+          className="group mx-2 mt-2 mb-2 flex w-[calc(100%-1rem)] cursor-pointer items-center gap-4 rounded-md px-3 py-3 text-left hover:bg-chrome"
+        >
+          <span className="relative flex-none">
+            {avatar('lg')}
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
+              <Pencil aria-hidden size={18} />
+            </span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-subhead text-ink">{me.user.name}</span>
+            <span className="mt-1 block truncate text-caption text-ink-meta">{me.user.email}</span>
+          </span>
+          <Pencil aria-hidden size={16} className="flex-none text-ink-meta opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none" />
+        </button>
+      ) : (
+        <div className="flex items-center gap-4 px-5 pt-5 pb-4">
+          {avatar('lg')}
+          <div className="min-w-0">
+            <p className="truncate text-subhead text-ink">{me.user.name}</p>
+            <p className="mt-1 truncate text-caption text-ink-meta">{me.user.email}</p>
+          </div>
         </div>
-      </div>
+      )}
       <dl className="mx-5 divide-y divide-band rounded-md border border-band px-4 text-caption">
         {facts.map((fact) => (
           <div key={fact.label} className="flex justify-between gap-4 py-3">
@@ -143,6 +168,7 @@ export function AccountMenu({ me }: { me: Me }) {
       )}
     </SidePanel>
     {me.tenant && <FeedbackDialog open={feedback !== null} page={feedback ?? ''} onClose={() => setFeedback(null)} />}
+    {me.tenant && <ProfileDialog me={me} open={editing} onClose={() => url.set({ profile: null })} />}
     </>
   )
 }

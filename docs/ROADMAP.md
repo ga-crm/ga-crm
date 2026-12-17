@@ -12,7 +12,7 @@ Việc chưa làm, xếp theo thứ tự ưu tiên: [viec-con-lai.md](viec-con-l
 |---|---|---|
 | 1 | Nền tảng: repo, CI, môi trường, xác thực, tenant, kiểm toán, i18n, design system | Một phần |
 | 2 | Tenant, người dùng, lời mời, RBAC, cây đại lý, Danh mục | Xong phần lõi (danh sách phụ có 3/5 từ 14/11; Cài đặt GA còn logo, lịch làm việc) |
-| 3 | Lead: tạo, danh sách, chi tiết, trạng thái, phân công, lịch sử phụ trách, góp ý, ghi chú, việc cần làm, nhập file lead | Xong (3b xóa và gộp, 3c kanban, sửa ghi chú, bộ lọc đã lưu). Còn đính kèm ghi chú (cần chỗ lưu file) |
+| 3 | Lead: tạo, danh sách, chi tiết, trạng thái, phân công, lịch sử phụ trách, góp ý, ghi chú, việc cần làm, nhập file lead | Xong (3b xóa và gộp, 3c kanban, sửa ghi chú, bộ lọc đã lưu, ảnh trong ghi chú, ghi nhận chăm sóc 18/12, thêm lead nhanh 18/12) |
 | 4 | Nhập Success 02-05, 07; khách hàng; nhập tay khách hàng / hợp đồng; danh mục chương trình; gia đình; cơ hội chăm sóc; phân công khách hàng | Xong phần lõi (4a-4d); việc trên khách và "Tạo việc" từ tín hiệu xong ở 6c. Báo tín hiệu mới mỗi sáng xong ở 6d; góp ý trên khách hàng và @nhắc tên xong ngày 11/11 |
 | 5 | Liên kết lead - khách hàng, tự chuyển giai đoạn từ dữ liệu nhập, chiến dịch, hội thảo, form công khai | Xong (5a-5c). Còn tự phân công lead từ form (LEAD-27) |
 | 6 | Báo cáo R1-R7 và xuất, "Hôm nay", lịch, thông báo | Xong phần lõi (6a-6d). R4, R6 chờ cột sheet; web push và email tóm tắt chờ PWA / dịch vụ email |

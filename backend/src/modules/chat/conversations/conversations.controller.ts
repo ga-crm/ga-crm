@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -93,5 +94,14 @@ export class ChatController {
     @Body() dto: ChatPrefsDto,
   ) {
     return this.conversations.setPrefs(actor, id, dto);
+  }
+
+  @Delete('conversations/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Xóa cuộc trò chuyện ở phía tôi (người khác vẫn còn tin nhắn)',
+  })
+  clear(@CurrentActor() actor: Actor, @Param('id', IdPipe) id: string) {
+    return this.conversations.clear(actor, id);
   }
 }

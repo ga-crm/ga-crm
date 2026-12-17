@@ -48,7 +48,7 @@ Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:8`
 
 Nguồn: `requirement/06-nguoi-dung-va-xac-thuc.md:11`
 
-Đã trích dẫn trong: `backend/src/modules/users/profile/user-profile.controller.ts`, `backend/src/modules/users/profile/user-profile.dto.ts`, `backend/src/modules/users/profile/user-profile.service.ts`, `backend/src/modules/users/test/e2e/lifecycle.e2e-spec.ts`, `frontend/src/pages/UsersPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/users/profile/user-profile.controller.ts`, `backend/src/modules/users/profile/user-profile.dto.ts`, `backend/src/modules/users/profile/user-profile.service.ts`, `backend/src/modules/users/test/e2e/lifecycle.e2e-spec.ts`, `frontend/src/components/ProfileDialog.tsx`, `frontend/src/pages/UsersPage.tsx`
 
 - **USER-6** Sửa người dùng: tên, vai trò, mã đại lý, **email** [Cooked]. Đổi email: chuẩn hóa như khi mời, phải chưa ai dùng (`409 email_taken`), mật khẩu vẫn dùng được (thông tin đăng nhập đi theo người dùng, không theo địa chỉ). Có audit (trước/sau).
 

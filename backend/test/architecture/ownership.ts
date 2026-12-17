@@ -64,6 +64,8 @@ export const TABLE_OWNERS: Record<string, string | readonly string[]> = {
 
   feedback: 'feedback',
 
+  quick_notes: 'notebook',
+
   ai_settings: 'ai',
   ai_provider_keys: 'ai',
   ai_conversations: 'ai',

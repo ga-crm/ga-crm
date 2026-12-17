@@ -757,16 +757,13 @@ describe('Leads (e2e)', () => {
       type Row = { id: string; latestNote: Record<string, unknown> | null };
       const rowOf = async (agent: Agent) =>
         ((await list(agent)).items as Row[]).find((row) => row.id === id);
-      for (const reader of [fc, head])
+      // Changed 17/12/2026 (owner): the line manager reads the care log of the agents of their line
+      for (const reader of [fc, head, um])
         expect((await rowOf(reader))?.latestNote).toMatchObject({
           type: 'CALL',
           outcome: 'Nghe máy',
           note: 'Hẹn gặp thứ Bảy',
         });
-      // The line manager works the lead but does not read the agent's notes
-      const line = await rowOf(um);
-      expect(line).toBeDefined();
-      expect(line?.latestNote).toBeNull();
     });
 
     it('decided 17/12/2026: whoever works the lead describes the customer; a PDP erase clears it', async () => {
