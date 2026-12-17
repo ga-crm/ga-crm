@@ -1719,7 +1719,7 @@ describe('Leads (e2e)', () => {
       expect(blank.lead).toMatchObject({
         interest: 'LIFE',
         careStatus: 'CARING',
-        progressNote: 'Mới',
+        description: 'Mới',
       });
       expect(blank.interactions).toHaveLength(2);
     });
@@ -2022,7 +2022,7 @@ describe('Leads (e2e)', () => {
               'interest',
               'careStatus',
               'campaignName',
-              'progressNote',
+              'description',
               'consent',
             ].map((field, index) => [field, index]),
           ),

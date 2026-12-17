@@ -82,7 +82,7 @@ describe('planLeads: new leads', () => {
       row(2, {
         agentValue: 'Minh',
         rowDate: '2026-11-02',
-        progressNote: 'Đã gọi',
+        description: 'Đã gọi',
         campaignName: 'CD1',
         consent: true,
       }),
@@ -273,10 +273,10 @@ describe('planLeads: existing leads', () => {
           rowDate: '2026-11-02',
           interest: 'LIFE',
           careStatus: 'WON',
-          progressNote: 'Mới',
+          description: 'Mới',
         }),
       ],
-      existing({ interest: 'NOT_REACHED', progressNote: 'Cũ' }),
+      existing({ interest: 'NOT_REACHED', description: 'Cũ' }),
     );
     expect(result.counts).toMatchObject({ updated: 1, warnings: 1 });
     expect(result.issues[0]).toMatchObject({
@@ -299,13 +299,13 @@ describe('planLeads: existing leads', () => {
         consentMarketing: true,
         interest: 'LIFE',
         careStatus: 'CARING',
-        progressNote: 'Giữ',
+        description: 'Giữ',
       }),
     );
     const { values, note, history } = result.writes[0];
     expect(values).not.toHaveProperty('interest');
     expect(values).not.toHaveProperty('careStatus');
-    expect(values).not.toHaveProperty('progressNote');
+    expect(values).not.toHaveProperty('description');
     expect(values).not.toHaveProperty('consentMarketing');
     expect(note).toBeUndefined();
     expect(history).toEqual([]);
@@ -367,8 +367,8 @@ describe('planLeads: existing leads', () => {
 
   it('NOTE-7: an unchanged progress note makes no new note', () => {
     const result = plan(
-      [row(2, { rowDate: '2026-11-02', progressNote: 'Giữ' })],
-      existing({ progressNote: 'Giữ' }),
+      [row(2, { rowDate: '2026-11-02', description: 'Giữ' })],
+      existing({ description: 'Giữ' }),
     );
     expect(result.writes[0].note).toBeUndefined();
   });
@@ -432,7 +432,7 @@ describe('parseLeadRow', () => {
     'age',
     'valueVnd',
     'consent',
-    'progressNote',
+    'description',
     'extraInfo',
   ];
   const parse = (patch: Record<string, string | number | null> = {}) =>
@@ -519,17 +519,18 @@ describe('parseLeadRow', () => {
   });
 
   it('section 19.7: long text limits differ by column', () => {
-    expect(codes(parse({ progressNote: 'x'.repeat(4000) }))).toEqual([]);
-    expect(codes(parse({ progressNote: 'x'.repeat(4001) }))).toEqual([
+    // Decided 17/12/2026 (owner): the advice column fills the description, 2000 characters at most
+    expect(codes(parse({ description: 'x'.repeat(2000) }))).toEqual([]);
+    expect(codes(parse({ description: 'x'.repeat(2001) }))).toEqual([
       'too_long',
     ]);
     expect(codes(parse({ extraInfo: 'x'.repeat(2001) }))).toEqual(['too_long']);
     expect(codes(parse({ fullName: 'x'.repeat(501) }))).toEqual(['too_long']);
   });
 
-  it('PDP-2: a health note in the progress column is kept as written', () => {
+  it('PDP-2: a health note in the advice column is kept as written in the description', () => {
     expect(
-      parse({ progressNote: 'Khách bị tiểu đường' }).data?.progressNote,
+      parse({ description: 'Khách bị tiểu đường' }).data?.description,
     ).toBe('Khách bị tiểu đường');
   });
 });

@@ -67,7 +67,7 @@ export async function leadData(
       product: lead.productName ?? lead.productInterest,
       productSecondary: lead.productSecondary,
       valueVnd: lead.valueVnd,
-      progressNote: freeText(ctx.names, lead.progressNote),
+      description: freeText(ctx.names, lead.description),
       handlingNote: freeText(ctx.names, lead.handlingNote),
       extraInfo: freeText(ctx.names, lead.extraInfo),
       assignee: detail.assignee

@@ -240,7 +240,7 @@ function planUpdate(
       ...copied(data),
       ...(data.interest && { interest: data.interest }),
       ...(data.careStatus && { careStatus: data.careStatus }),
-      ...(data.progressNote && { progressNote: data.progressNote }),
+      ...(data.description && { description: data.description }),
       // IMP-27: a file can give consent but never take it away
       ...(data.consent &&
         !current.consentMarketing && { consentMarketing: true }),
@@ -252,8 +252,8 @@ function planUpdate(
     createTask: moving && !careStatus,
     // NOTE-7: only when the text changed
     note:
-      data.progressNote && data.progressNote !== current.progressNote
-        ? data.progressNote
+      data.description && data.description !== current.description
+        ? data.description
         : undefined,
     history,
   });
@@ -316,7 +316,7 @@ function planInsert(
       ...copied(data),
       ...(data.interest && { interest: data.interest }),
       ...(data.careStatus && { careStatus: data.careStatus }),
-      ...(data.progressNote && { progressNote: data.progressNote }),
+      ...(data.description && { description: data.description }),
       consentMarketing: !!data.consent,
       stage: stageFor(data.careStatus, data.interest, 'NEW'),
     },
@@ -324,7 +324,7 @@ function planInsert(
     rowDate: data.rowDate,
     assignTo,
     createTask: !!assignTo && !data.careStatus,
-    note: data.progressNote,
+    note: data.description,
     history: [],
   });
 }

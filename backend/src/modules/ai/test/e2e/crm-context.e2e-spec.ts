@@ -300,11 +300,17 @@ describe('AI assistant reading the CRM (e2e, slice 7b-3)', () => {
   it('AI-4, AI-5: a lead screen opens only on a lead the user sees, and its data leads the prompt', async () => {
     await conversation(fc, 'LEAD', umLead, 404);
     const { id } = await conversation(fc, 'LEAD', fcLead);
+    // Decided 17/12/2026 (owner): the description took in "Tư vấn" and reaches the AI, names and numbers masked
+    await fc
+      .patch(`${API}/leads/${fcLead}`)
+      .send({ description: 'Trần Văn Khách muốn tích lũy giáo dục, gọi 0934111222 sau 18h' })
+      .expect(200);
     const before = (await aiReads()).length;
     await ask(fc, id, 'Tóm tắt lead này');
     const system = chats()[0].messages[0].text;
     expect(system).toContain('The user is looking at lead [L1]');
     expect(system).toContain('"stage"');
+    expect(system).toContain('[L1] muốn tích lũy giáo dục, gọi [sđt] sau 18h');
     expect(system).not.toContain('Trần Văn Khách');
     expect(system).not.toContain('0934111222');
     expect((await aiReads()).slice(before)).toEqual([

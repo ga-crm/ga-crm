@@ -221,7 +221,7 @@ export class LeadListService {
       phoneSource: lead.phoneSource,
       // Decided 03/12/2026: the list follows the GA's lead file, which also has these three
       province: lead.province,
-      progressNote: lead.progressNote,
+      description: lead.description,
       latestNote: latestNoteOf(notes.get(lead.id)),
       updatedAt: lead.updatedAt,
       leadDate: lead.leadDate,

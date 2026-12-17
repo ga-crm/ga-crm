@@ -30,7 +30,7 @@ export interface ParsedLeadRow {
   interest?: LeadInterest;
   careStatus?: LeadCareStatus;
   campaignName?: string;
-  progressNote?: string;
+  description?: string;
   messageStatus?: string;
   followUp10d?: string;
   followUp15d?: string;
@@ -58,7 +58,7 @@ export interface ExistingLead {
   interest?: LeadInterest;
   careStatus?: LeadCareStatus;
   assignedAgentCode?: string;
-  progressNote?: string;
+  description?: string;
   consentMarketing: boolean;
   updatedAt: Date;
 }

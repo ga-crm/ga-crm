@@ -32,7 +32,7 @@ const editSchema = z.object({
   productCode: z.string(),
   // Decided 03/12/2026: the lead file's "NGUỒN SĐT" and "TIẾN ĐỘ TƯ VẤN TVV"
   phoneSource: optionalText(200),
-  progressNote: optionalText(4000),
+  description: optionalText(2000),
 })
 type EditValues = z.infer<typeof editSchema>
 const EDIT_ERRORS = { invalid_phone: 'phone', phone_exists: 'phone', unknown_option: 'source', unknown_product: 'productCode', unknown_place: 'wardCode' } as const
@@ -59,7 +59,7 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
       campaignId: lead.campaignId ?? '',
       productCode: lead.productCode ?? '',
       phoneSource: lead.phoneSource ?? '',
-      progressNote: lead.progressNote ?? '',
+      description: lead.description ?? '',
     },
   })
   const { errors, dirtyFields } = form.formState
@@ -67,7 +67,7 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
   // PDP-3 (03/12/2026): only the lead's agent sees its contact data; for anyone else it is read only
   const hidden = { phone: lead.phone === CONTACT_HIDDEN, email: lead.email === CONTACT_HIDDEN, address: lead.addressLine === CONTACT_HIDDEN }
   const save = useMutation({
-    mutationFn: ({ phone, dob, provinceCode, wardCode, addressLine, email, source, campaignId, productCode, phoneSource, progressNote, ...rest }: EditValues) =>
+    mutationFn: ({ phone, dob, provinceCode, wardCode, addressLine, email, source, campaignId, productCode, phoneSource, description, ...rest }: EditValues) =>
       api.patch(`/leads/${lead.id}`, {
         ...rest,
         // Contact data goes back only when changed, so a masked value is never saved over the real one
@@ -80,7 +80,7 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
         // Sent only when changed; null clears it
         ...(dirtyFields.productCode && { productCode: productCode || null }),
         ...(dirtyFields.phoneSource && { phoneSource: phoneSource || null }),
-        ...(dirtyFields.progressNote && { progressNote: progressNote || null }),
+        ...(dirtyFields.description && { description: description || null }),
         // An untouched source is left out, so a lead keeps one the GA has since hidden (OPT-8)
         ...(canManage && { ...(sourceChanged && { source }), campaignId: campaignId || null }),
       }),
@@ -166,8 +166,8 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
           </>
         )}
       </FormSection>
-      <Field label={t('leads.file.progress')} htmlFor="edit-progress" error={errors.progressNote?.message}>
-        <Textarea id="edit-progress" rows={4} maxLength={4000} placeholder={t('placeholder.progressNote')} aria-invalid={!!errors.progressNote} {...form.register('progressNote')} />
+      <Field label={t('leads.description')} htmlFor="edit-description" error={errors.description?.message}>
+        <Textarea id="edit-description" rows={4} maxLength={2000} placeholder={t('placeholder.leadDescription')} aria-invalid={!!errors.description} {...form.register('description')} />
       </Field>
     </DialogForm>
   )

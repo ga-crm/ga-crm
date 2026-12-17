@@ -173,7 +173,7 @@ describe("The customer's lead file (decided 03/12/2026)", () => {
     expect(fieldOf('Tình Trạng TVV')).toBe('interest');
   });
 
-  it.each(['phoneSource', 'progressNote'] as const)(
+  it.each(['phoneSource', 'description'] as const)(
     '%s takes no more in a file than on the lead form',
     (field) => {
       expect(columnMaxLength(LEADS_SHEET, field)).toBe(

@@ -38,6 +38,6 @@ export function leadFileRow(lead: Lead, lookups: LeadFileLookups): string[] {
       ? (lookups.careLabels.get(lead.careStatus) ?? lead.careStatus)
       : '',
     lead.campaignId ? (lookups.campaignNames.get(lead.campaignId) ?? '') : '',
-    lead.progressNote ?? '',
+    lead.description ?? '',
   ];
 }

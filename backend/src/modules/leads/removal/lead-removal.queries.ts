@@ -13,7 +13,6 @@ const PERSONAL_COLUMNS = [
   'dob',
   'age',
   'extra_info',
-  'progress_note',
   'description',
   // Free text from a GA's file, as personal as a note (25/11/2026)
   'follow_up_10d',
@@ -36,6 +35,7 @@ const PERSONAL_HISTORY = [
   'dob',
   'age',
   'extraInfo',
+  // History written before the advice note merged into the description (17/12/2026)
   'progressNote',
   'description',
   'refLink',

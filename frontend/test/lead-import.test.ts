@@ -100,7 +100,7 @@ describe('rowsToSend', () => {
 describe('two-row headers', () => {
   const GROUPED: LeadColumn[] = [
     ...COLUMNS,
-    { field: 'progressNote', header: 'TIẾN ĐỘ TƯ VẤN TVV', required: false, aliases: [] },
+    { field: 'description', header: 'TIẾN ĐỘ TƯ VẤN TVV', required: false, aliases: [] },
     { field: 'lostReason', header: 'LÝ DO CHỐT XỊT/ DỪNG TÌM HIỂU', required: false, aliases: [] },
     { field: 'email', header: 'EMAIL', required: false, aliases: [] },
     { field: 'extraInfo', header: 'THÔNG TIN THÊM', required: false, aliases: [] },
@@ -124,7 +124,7 @@ describe('two-row headers', () => {
   it('names each grouped or blank column from the row below; the group label names nothing', () => {
     const headers = headersAt(file, 0, GROUPED)
     expect(headers).toEqual(['TÊN KHÁCH HÀNG', 'SỐ ĐIỆN THOẠI', 'Nguồn', 'TIẾN ĐỘ TƯ VẤN\nTVV', 'LÝ DO\nCHỐT XỊT/ DỪNG TÌM HIỂU', 'EMAIL', 'THÔNG TIN THÊM'])
-    expect(autoMapColumns(headers, GROUPED)).toEqual({ fullName: 0, phone: 1, source: 2, progressNote: 3, lostReason: 4, email: 5, extraInfo: 6 })
+    expect(autoMapColumns(headers, GROUPED)).toEqual({ fullName: 0, phone: 1, source: 2, description: 3, lostReason: 4, email: 5, extraInfo: 6 })
   })
 
   it('keeps the first lead on the row of the names, without the names as data', () => {

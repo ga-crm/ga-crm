@@ -2703,3 +2703,18 @@ Chủ dự án yêu cầu ngày 17/12/2026: thêm phần góp ý để nâng cao
 Trên VPS, trang Giám sát hệ thống báo "Máy chủ: Không phản hồi" và CPU, RAM, ổ đĩa, tải máy hiện "–", còn mọi nguồn khác vẫn chạy. Nguyên nhân: `node-exporter` dùng mạng của máy, nghe ở `172.31.250.1:9101` (cổng của mạng Docker `metrics`), còn VictoriaMetrics gọi nó từ trong mạng Docker; ufw của `setup-server.sh` chặn mọi chiều vào nên VictoriaMetrics hết thời gian chờ ở cả 2307 lần đọc. Trên máy dev (Docker Desktop, không có ufw) không gặp.
 
 Sửa: `setup-server.sh` thêm quy tắc cho riêng dải `172.31.250.0/29` gọi tới `172.31.250.1:9101` (cổng vẫn không mở ra internet). VPS hiện tại đã được chủ dự án thêm tay cùng quy tắc ngày 17/12/2026; nguồn `node` chạy lại trong một phút. `deploy/README.md` mục "Giám sát" ghi lệnh cho VPS dựng trước ngày này.
+
+## 2026-12-17: "Tư vấn" gộp vào "Mô tả khách hàng"
+
+Chủ dự án yêu cầu ngày 17/12/2026, thay cho dòng "Tư vấn" và một phần dòng "PDP" của mục "Mô tả khách hàng trên trang lead" cùng ngày. Lý do: danh sách lead hiện ô "Tư vấn" (có ở 42/48 lead trên máy dev) nhưng bấm vào trang lead thì không thấy, vì trang chỉ còn "Mô tả khách hàng" (1/48 lead có).
+
+| Mục | Quyết định |
+|---|---|
+| Một ô | Lead chỉ còn "Mô tả khách hàng" (`leads.description`). Cột `progress_note` bị bỏ; migration `LeadDescriptionMerge1768449600000` chép nội dung sang mô tả: lead chưa có mô tả lấy nguyên "Tư vấn"; lead có cả hai giữ mô tả trước, "Tư vấn" xuống đoạn mới. Không cắt chữ nào; `down` chỉ thêm lại cột trống vì không tách lại được |
+| Độ dài | Tối đa 2000 ký tự (API, form, file nhập). Nội dung cũ dài hơn vẫn giữ, chỉ phải rút gọn khi sửa |
+| Danh sách | Cột "Tư vấn" thành "Mô tả khách hàng", cùng chỗ (sau số điện thoại, trước "Tiến độ"). Khung lead theo tư vấn viên cũng vậy |
+| Form sửa lead | Ô "Tư vấn" thành "Mô tả khách hàng" |
+| File nhập / xuất | Giữ tên cột của GA "TIẾN ĐỘ TƯ VẤN TVV" (thêm tên khác "MÔ TẢ KHÁCH HÀNG"); cột này ghi vào mô tả. NOTE-7 giữ nguyên: nội dung khác mô tả hiện có thì thành một ghi chú mới |
+| AI | Mô tả được gửi cho AI như "Tư vấn" trước đây: tên người thành token, số điện thoại, email, địa chỉ và câu về sức khỏe bị bỏ (`freeText`). Thay cho "Không gửi cho AI" của mục trước |
+| Lịch sử | Thay đổi "Tư vấn" ghi trước ngày này vẫn hiện tên "Tư vấn"; xóa theo PDP vẫn xóa các dòng lịch sử đó |
+| Kiểm thử | `leads/test/unit/lead-import-plan.spec.ts` (2000 ký tự), `ai/test/e2e/crm-context.e2e-spec.ts` (AI-4, AI-5: mô tả tới AI đã che tên, số) |

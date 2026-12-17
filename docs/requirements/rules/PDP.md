@@ -16,7 +16,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:27`
 
 Nguồn: `requirement/03-quy-tac-chung.md:28`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`, `backend/src/modules/ai/test/unit/pseudonymizer.spec.ts`, `backend/src/modules/imports/parsing/cells.rules.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/ai/privacy/pseudonymizer.rules.ts`, `backend/src/modules/ai/test/unit/pseudonymizer.spec.ts`, `backend/src/modules/imports/parsing/cells.rules.ts`, `backend/src/modules/imports/test/unit/cells.spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`
 
 - **PDP-2** Ngoại lệ (chủ sản phẩm, 10/2026): thông tin sức khỏe FC ghi về lead (tiến độ tư vấn, file lead) được lưu như đã ghi, theo từng lead. Không đưa vào ngữ cảnh AI (PDP-7).
 
