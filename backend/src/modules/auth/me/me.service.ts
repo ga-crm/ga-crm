@@ -7,7 +7,7 @@ import {
   TenantSettingsService,
 } from '../../tenants/tenants.api.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
-import { updateOwnProfile } from '../../users/users.api.js';
+import { avatarStamp, updateOwnProfile } from '../../users/users.api.js';
 import type { MeDto, UpdateMeDto } from './me.dto.js';
 
 @Injectable()
@@ -45,12 +45,15 @@ export class MeService {
     };
     if (!actor.tenantId) return { ...base, tenant: null, settings: {} };
     const scope = { tenantId: actor.tenantId };
-    const [tenant, settings] = await Promise.all([
+    const [tenant, settings, avatarAt] = await Promise.all([
       this.tenantRegistry.getById(scope),
       this.tenantSettings.getSettings(scope),
+      // Decided 18/12/2026 (owner): the person's own photo
+      this.actorDb.run(actor, (db) => avatarStamp(db, actor.id)),
     ]);
     return {
       ...base,
+      user: { ...base.user, avatarAt },
       tenant: {
         id: tenant.id,
         gaCode: tenant.gaCode,

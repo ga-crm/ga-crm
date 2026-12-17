@@ -14,6 +14,8 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { CONTACT_TYPES } from '../shared/lead.entities.js';
+import { CARE_RESULTS } from '../care/care-log.rules.js';
+import type { CareResult } from '../care/care-log.rules.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -73,12 +75,17 @@ export class AddCommentDto {
 
 /** NOTE-8: the author changes their own note or contact text within 24 hours. */
 export class EditNoteDto {
+  /** A plain note needs text; a care entry's note may be blank (decided 17/12/2026). */
   @ApiProperty()
   @Transform(trim)
   @IsString()
-  @IsNotEmpty()
   @MaxLength(4000)
   body: string;
+
+  @ApiPropertyOptional({ enum: CARE_RESULTS, description: 'Kết quả của lần chăm sóc' })
+  @IsOptional()
+  @IsIn(CARE_RESULTS)
+  result?: CareResult;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 200 })
   @IsOptional()

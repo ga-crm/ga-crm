@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsIn,
   ArrayMaxSize,
   IsArray,
   IsInt,
@@ -15,6 +16,7 @@ import {
 } from 'class-validator';
 import { MAX_FILES } from '../files/chat-files.rules.js';
 import { BODY_MAX } from '../shared/chat.rules.js';
+import { STICKERS } from '../shared/chat-stickers.rules.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -46,6 +48,15 @@ export class SendMessageDto {
   @ArrayMaxSize(MAX_FILES)
   @IsUUID(undefined, { each: true })
   fileIds?: string[];
+
+  // Decided 18/12/2026 (owner): a sticker, alone in its message
+  @ApiPropertyOptional({
+    enum: STICKERS,
+    description: 'Nhãn dán; khi có thì không kèm nội dung hay file',
+  })
+  @IsOptional()
+  @IsIn(STICKERS)
+  sticker?: string;
 
   @ApiPropertyOptional({
     type: [String],

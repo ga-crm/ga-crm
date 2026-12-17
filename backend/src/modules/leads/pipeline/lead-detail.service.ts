@@ -26,6 +26,7 @@ import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import { userNames } from '../../users/users.api.js';
 import { ClientNamesService } from './client-names.service.js';
 import { handoverHistory } from './lead-handover.rules.js';
+import { careEntryView } from '../care/care-log.view.js';
 import {
   leadComments,
   leadHistory,
@@ -147,8 +148,9 @@ export class LeadDetailService {
     db: EntityManager,
   ): Promise<LeadActivity> {
     const owned = { tenantId: scope.tenantId, leadId: lead.id };
-    // Decided 29/11/2026: the notes are the assignee's own; the director and Admin read them
-    const seesNotes = this.leadAccess.seesNotes(actor, lead);
+    // Decided 29/11/2026, changed 17/12/2026: the care log is read by the assignee, the director,
+    // Admin, the assignee's line manager and the lead's supporters
+    const seesNotes = await this.leadAccess.seesNotesOf(actor, lead, db);
     const interactions = seesNotes ? await leadInteractions(db, owned) : [];
     const comments = await leadComments(db, owned);
     const tasks = await this.taskStore.get().tasksOfLead(db, owned);
@@ -284,18 +286,7 @@ export class LeadDetailService {
     line: readonly string[],
   ) {
     return {
-      interactions: interactions.map((item) => ({
-        id: item.id,
-        type: item.type,
-        note: item.note,
-        outcome: item.outcome,
-        occurredAt: item.occurredAt,
-        source: item.source,
-        initial: item.initial,
-        createdBy: item.createdBy,
-        editedAt: item.editedAt,
-        images: item.images,
-      })),
+      interactions: interactions.map(careEntryView),
       comments: comments.map((item) => ({
         id: item.id,
         body: item.body,

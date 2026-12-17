@@ -64,4 +64,5 @@ export type {
 } from './shared/user-lookups.queries.js';
 export { UserStatus } from './shared/user.entities.js';
 export type { User } from './shared/user.entities.js';
+export { avatarStamp, avatarStamps } from './avatar/user-avatar.queries.js';
 export { UsersModule } from './users.module.js';

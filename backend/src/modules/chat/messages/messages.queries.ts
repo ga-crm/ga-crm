@@ -55,10 +55,10 @@ export async function ownMessageRow(
   id: string,
   seq: number,
   userId: string,
-): Promise<{ created_at: Date } | undefined> {
-  const [row] = await rowsOf<{ created_at: Date }>(
+): Promise<{ created_at: Date; sticker: string | null } | undefined> {
+  const [row] = await rowsOf<{ created_at: Date; sticker: string | null }>(
     db,
-    `SELECT created_at FROM messages
+    `SELECT created_at, data->>'sticker' AS sticker FROM messages
       WHERE conversation_id = $1 AND seq = $2 AND sender_id = $3 AND kind = 'TEXT' AND deleted_at IS NULL`,
     [id, seq, userId],
   );
@@ -84,7 +84,7 @@ export async function wipeMessage(
   seq: number,
 ): Promise<void> {
   await db.query(
-    `UPDATE messages SET body = NULL, mentions = '{}', data = data - 'files', deleted_at = now()
+    `UPDATE messages SET body = NULL, mentions = '{}', data = data - 'files' - 'sticker', deleted_at = now()
       WHERE conversation_id = $1 AND seq = $2`,
     [id, seq],
   );

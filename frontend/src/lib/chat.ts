@@ -1,6 +1,7 @@
 import type { InfiniteData } from '@tanstack/react-query'
 import { t } from '../i18n'
-import type { ChatFile, ChatMessage, ChatMessagePage } from './types'
+import { stickerLabel, stickerOf } from './stickers'
+import type { ChatConversationItem, ChatFile, ChatMessage, ChatMessagePage } from './types'
 
 /** C2, C3: the pure parts of chat in the browser. */
 
@@ -140,3 +141,19 @@ export function fileSize(bytes: number): string {
 /** The files a message carries (`data.files`), if any. */
 export const filesOf = (message: { data: Record<string, unknown> | null }): ChatFile[] =>
   Array.isArray(message.data?.files) ? (message.data.files as ChatFile[]) : []
+
+/** The line under a conversation's name: who said what last. */
+export function chatPreview(item: ChatConversationItem, meId: string): string {
+  const last = item.lastMessage
+  if (!last) return t('chat.noMessages')
+  if (last.kind === 'SYSTEM') return systemText({ data: last.data ?? {} })
+  const files = filesOf(last)
+  const sticker = last.deleted ? null : stickerOf(last)
+  const text = last.deleted
+    ? t('chat.recalled')
+    : sticker
+      ? t('chat.stickerPreview', { name: stickerLabel(sticker) })
+      : last.body || (files.length > 0 ? `📎 ${files.map((file) => file.name).join(', ')}` : '')
+  if (last.senderId === meId) return t('chat.youSaid', { text })
+  return item.kind === 'GROUP' ? `${last.senderName ?? ''}: ${text}` : text
+}

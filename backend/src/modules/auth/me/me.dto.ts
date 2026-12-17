@@ -64,6 +64,13 @@ class MeUserDto {
 
   @ApiPropertyOptional()
   agentCode?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Lúc đổi ảnh đại diện; null khi chưa có. Ảnh ở `/users/{id}/avatar?v=<giá trị này>`.',
+  })
+  avatarAt?: string | null;
 }
 
 class MeTenantDto {

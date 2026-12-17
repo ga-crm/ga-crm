@@ -16,12 +16,15 @@ import { UserProfileController } from './profile/user-profile.controller.js';
 import { UserProfileService } from './profile/user-profile.service.js';
 import { AccountLinksService } from './shared/account-links.service.js';
 import { UserHooksService } from './shared/user-hooks.service.js';
+import { UserAvatarController } from './avatar/user-avatar.controller.js';
+import { UserAvatarService } from './avatar/user-avatar.service.js';
 
 @Module({
   imports: [TenantsModule, NotificationsModule, AgentsModule],
   // Static paths (POST /users/invite) before the :id ones
   controllers: [
     UserInvitationsController,
+    UserAvatarController,
     UsersController,
     UserProfileController,
     UserLifecycleController,
@@ -37,6 +40,7 @@ import { UserHooksService } from './shared/user-hooks.service.js';
     UserLifecycleService,
     RemovedAgentAccountsService,
     UserPasswordsService,
+    UserAvatarService,
   ],
   exports: [
     UserDirectoryService,

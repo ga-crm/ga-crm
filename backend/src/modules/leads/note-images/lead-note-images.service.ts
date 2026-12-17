@@ -117,7 +117,9 @@ export class LeadNoteImagesService {
       const lead = await this.leadAccess.requireVisible(actor, leadId, db);
       const image = await findImage(db, lead.tenantId, imageId);
       if (!image || image.leadId !== lead.id) throw notFound();
-      const allowed = image.interactionId ? this.leadAccess.seesNotes(actor, lead) : image.uploaderId === actor.id;
+      const allowed = image.interactionId
+        ? await this.leadAccess.seesNotesOf(actor, lead, db)
+        : image.uploaderId === actor.id;
       if (!allowed) throw notFound();
       return small ? image.thumbKey : image.storageKey;
     });

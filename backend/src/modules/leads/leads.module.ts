@@ -8,6 +8,8 @@ import { AssignmentsModule } from '../assignments/assignments.api.js';
 import { LeadActivityController } from './activity/lead-activity.controller.js';
 import { LeadCommentsService } from './activity/lead-comments.service.js';
 import { LeadNotesService } from './activity/lead-notes.service.js';
+import { CareLogController } from './care/care-log.controller.js';
+import { CareLogService } from './care/care-log.service.js';
 import { LeadTasksService } from './activity/lead-tasks.service.js';
 import { DepartedLeadsService } from './assignment/departed-leads.service.js';
 import { RemovedAgentLeadsService } from './assignment/removed-agent-leads.service.js';
@@ -79,6 +81,7 @@ const EXPORTED = [
     LeadAssignmentController,
     LeadsController,
     LeadActivityController,
+    CareLogController,
     LeadNoteImagesController,
     LeadSupportersController,
     LeadOptionsController,
@@ -88,7 +91,7 @@ const EXPORTED = [
     LeadExportService, LeadAssignmentService, DepartedLeadsService, RemovedAgentLeadsService,
     LeadNotesService, LeadCommentsService, LeadTasksService, LeadNoteImagesService, LeadNoteImagesJob,
     LeadSupportersService, SupportRequestsService, LeadMergeService, LeadPurgeJob,
-    LeadOptionsEditorService, LeadAgentOverviewService,
+    LeadOptionsEditorService, LeadAgentOverviewService, CareLogService,
   ],
   exports: EXPORTED,
 })

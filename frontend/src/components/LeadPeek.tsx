@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, HeartHandshake } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
@@ -7,7 +7,7 @@ import { careTone, interestTone, showDate } from '../lib/leadLabels'
 import { useLeadOptions } from '../lib/leadOptions'
 import { queries } from '../lib/queries'
 import { SidePanel } from './SidePanel'
-import { Alert, Badge, Spinner, LinkButton } from './ui'
+import { Alert, Badge, Button, Spinner, LinkButton } from './ui'
 import { OptionLabel } from './OptionIcon'
 
 /** How many recent notes and contacts the panel shows; the full page has them all. */
@@ -27,7 +27,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * menu, so dragging a card and looking at it never get in each other's way. The full page is one
  * click further. Masking and permissions come from the same API as the detail page.
  */
-export function LeadPeek({ id, onClose }: { id: string | null; onClose: () => void }) {
+/** `onCare`: decided 17/12/2026 (owner), record a care without leaving the list. */
+export function LeadPeek({ id, onClose, onCare }: { id: string | null; onClose: () => void; onCare?: (id: string) => void }) {
   const detail = useQuery({ ...queries.lead(id ?? ''), enabled: !!id })
   const catalogue = useLeadOptions()
   const data = id ? detail.data : undefined
@@ -43,10 +44,18 @@ export function LeadPeek({ id, onClose }: { id: string | null; onClose: () => vo
       description={lead?.phone}
       footer={
         id && (
-          <LinkButton to={`/leads/${id}`} variant="primary" className="w-full justify-center">
-            {t('leads.openDetail')}
-            <ArrowRight aria-hidden size={16} />
-          </LinkButton>
+          <div className="flex flex-col gap-2">
+            {onCare && data && (data.canNote || data.supporting) && (
+              <Button variant="primary" className="w-full justify-center" onClick={() => onCare(id)}>
+                <HeartHandshake aria-hidden size={16} />
+                {t('leadCare.add')}
+              </Button>
+            )}
+            <LinkButton to={`/leads/${id}`} variant="secondary" className="w-full justify-center">
+              {t('leads.openDetail')}
+              <ArrowRight aria-hidden size={16} />
+            </LinkButton>
+          </div>
         )
       }
     >

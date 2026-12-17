@@ -1,33 +1,31 @@
-import { AlarmClock, CalendarClock, Check, PhoneCall, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { AlarmClock, CalendarClock, Check, HeartHandshake, PhoneCall, Target, X } from 'lucide-react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { useContactDeadlineHours } from '../auth/useMe'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { vietnamDayOf } from '../lib/calendarGrid'
 import type { CellStatus, CellTone } from '../lib/cellTones'
 import { careStatus, interestStatus } from '../lib/leadLabels'
-import { useLeadOptions } from '../lib/leadOptions'
 import { stageStatus } from '../lib/statusCell'
+import { useLeadOptions } from '../lib/leadOptions'
 import type { LeadDetail, LeadStage } from '../lib/types'
 import { DueDate } from './DueDate'
-import { StatusTile, StatusTiles, StatusValue } from './StatusTile'
+import { StatusTile, StatusTiles, StatusValue, type TileHue } from './StatusTile'
 import { Badge } from './ui'
 
 /** The way a lead goes when it works out; "Thất bại" ends it instead. */
 const PIPELINE: LeadStage[] = ['NEW', 'CONTACTED', 'APPOINTMENT', 'MET', 'PROPOSAL', 'SUBMITTED', 'ISSUED']
 
 /**
- * Decided 16/12/2026 (owner, lead page layout A): where the lead stands on its way, as on the Kanban:
- * the steps behind it ticked, its own step in the stage's colour, a lost lead ending in red.
- * Decided 17/12/2026 (owner): the steps behind it are filled too, paler, in the colour of the lead's
- * own step, so the way it has come reads as one bar up to where it is.
+ * Decided 16/12/2026 (owner, lead page layout A): where the lead stands on its way, as on the Kanban.
+ * Decided 18/12/2026 (owner, replacing the one colour of 17/12/2026): every step keeps the standard
+ * colour of its stage (`--color-stage-*`, the Kanban's columns): the steps behind the lead pale and
+ * ticked, its own step full, the steps ahead plain. A lost lead shows how far it came (`lostFrom`, the
+ * stage it left for "Thất bại") and ends in red.
  */
-export function LeadStageSteps({ stage }: { stage: LeadStage }) {
+export function LeadStageSteps({ stage, lostFrom }: { stage: LeadStage; lostFrom?: LeadStage | null }) {
   const lost = stage === 'LOST'
-  const at = PIPELINE.indexOf(stage)
-  const reached = lost ? null : stageStatus(stage).tone
-  // "Mới" has no colour of its own (a lead nobody has touched): its step and those behind it go blue
-  const tone = reached === 'gray' ? 'blue' : reached
+  const at = PIPELINE.indexOf(lost ? (lostFrom ?? 'NEW') : stage)
   // On a phone the steps scroll sideways: bring the lead's own step into view, without moving the page
   const list = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
@@ -35,21 +33,23 @@ export function LeadStageSteps({ stage }: { stage: LeadStage }) {
     const current = steps?.querySelector<HTMLElement>('[aria-current="step"]')
     if (steps && current && steps.scrollWidth > steps.clientWidth) steps.scrollLeft += current.getBoundingClientRect().left - steps.getBoundingClientRect().left - 16
   }, [stage])
+  const hue = (step: LeadStage) => ({ '--stage': `var(--color-stage-${step.toLowerCase()})` }) as CSSProperties
   return (
     <ol ref={list} aria-label={t('leads.stage')} className="flex min-w-0 gap-0.5 overflow-x-auto">
       {PIPELINE.map((step, index) => {
-        const current = index === at
-        const done = !lost && index < at
+        const current = !lost && index === at
+        // A lost lead went through the stage it left from, so that step is ticked too
+        const done = lost ? index <= at : index < at
         return (
-          <li key={step} title={tDynamic(`stage.${step}`, step)} aria-current={current ? 'step' : undefined} className={cn('stage-step', (current || done) && `cell-tone-${tone}`, current && 'is-current', done && 'is-done')}>
-            {done && <Check aria-hidden className="size-3.5 flex-none" />}
+          <li key={step} title={tDynamic(`stage.${step}`, step)} aria-current={current ? 'step' : undefined} style={hue(step)} className={cn('stage-step', current && 'is-current', done && 'is-done')}>
+            {done && <Check aria-hidden className="stage-step-icon size-3.5 flex-none" />}
             <span className="truncate">{tDynamic(`stage.${step}`, step)}</span>
           </li>
         )
       })}
       {lost && (
-        <li aria-current="step" className="stage-step is-current cell-tone-red">
-          <X aria-hidden className="size-3.5 flex-none" />
+        <li aria-current="step" style={hue('LOST')} className="stage-step is-current">
+          <X aria-hidden className="stage-step-icon size-3.5 flex-none" />
           <span className="truncate">{tDynamic('stage.LOST', 'LOST')}</span>
         </li>
       )}
@@ -88,21 +88,27 @@ export function LeadStatusTiles({ detail, onEdit }: { detail: LeadDetail; onEdit
   const { lead } = detail
   const unset: CellStatus = { tone: 'gray', label: t('common.notSet') }
   const interest = lead.interest ? interestStatus(lead.interest, catalogue.label('interest', lead.interest)) : unset
-  const care = lead.careStatus ? careStatus(lead.careStatus, catalogue.label('care_status', lead.careStatus)) : unset
+  // Decided 18/12/2026 (owner): the interest tile takes the colour of the product the customer wants
+  // ("Nhân thọ" green, "Thẻ sức khỏe" teal), grey while nobody knows; interests use plain tones only
+  // Decided 18/12/2026 (owner): the care result reads in the colour of the lead's stage on the bar
+  // above (the stage's table tone, which is legible as text), so the two say the same thing
+  // Stages use the plain tones only (STAGE_CELLS), never `ok` or a tier
+  const stageTone = stageStatus(lead.stage).tone
+  const care = lead.careStatus ? { ...careStatus(lead.careStatus, catalogue.label('care_status', lead.careStatus)), tone: stageTone } : unset
   const next = lead.nextActionAt
   const nextTone: CellTone = !next ? 'gray' : new Date(next).getTime() < now ? 'red' : vietnamDayOf(next) === today ? 'blue' : 'gray'
   return (
     <StatusTiles>
-      <StatusTile label={t('leads.interest')} tone={interest.tone} onClick={onEdit} action={t('leads.tileEdit')}>
+      <StatusTile label={t('leads.interest')} hue={interest.tone as TileHue} icon={Target} tone={interest.tone} onClick={onEdit} action={t('leads.tileEdit')}>
         <StatusValue status={interest} />
       </StatusTile>
-      <StatusTile label={t('leads.care')} tone={care.tone} onClick={onEdit} action={t('leads.tileEdit')}>
+      <StatusTile label={t('leads.care')} hue={stageTone as TileHue} icon={HeartHandshake} tone={care.tone} onClick={onEdit} action={t('leads.tileEdit')}>
         <StatusValue status={care} />
       </StatusTile>
-      <StatusTile label={t('leads.nextAction')} tone={nextTone} onClick={onEdit} action={t('leads.tileEdit')}>
+      <StatusTile label={t('leads.nextAction')} hue="blue" icon={CalendarClock} tone={nextTone} onClick={onEdit} action={t('leads.tileEdit')}>
         {next ? <DueDate at={next} /> : <StatusValue status={{ tone: 'gray', label: t('leads.nextActionNone'), icon: CalendarClock }} />}
       </StatusTile>
-      <StatusTile label={t('leads.lastContact')} tone="gray">
+      <StatusTile label={t('leads.lastContact')} hue="orange" icon={PhoneCall} tone="gray">
         {lead.lastContactAt ? (
           <StatusValue status={{ tone: 'gray', label: formatDateTime(lead.lastContactAt), icon: PhoneCall }} />
         ) : (

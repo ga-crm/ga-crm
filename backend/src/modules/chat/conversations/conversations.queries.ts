@@ -119,3 +119,40 @@ export async function savePrefs(
     [id, userId, prefs.muted, prefs.pinned],
   );
 }
+
+/**
+ * Decided 18/12/2026 (owner): deletes the conversation on one member's side. They no longer see the
+ * messages up to now, nor their files, and it leaves their list until a newer message. Returns the
+ * last message it hid.
+ */
+export async function clearForMember(
+  db: EntityManager,
+  id: string,
+  userId: string,
+): Promise<number> {
+  const [row] = await rowsOf<{ cleared_seq: string }>(
+    db,
+    `UPDATE conversation_members cm
+        SET joined_seq = greatest(cm.joined_seq, c.last_seq),
+            last_read_seq = greatest(cm.last_read_seq, c.last_seq),
+            cleared_seq = c.last_seq, pinned_at = NULL
+       FROM conversations c
+      WHERE c.id = cm.conversation_id AND cm.conversation_id = $1 AND cm.user_id = $2
+      RETURNING cm.cleared_seq`,
+    [id, userId],
+  );
+  return Number(row.cleared_seq);
+}
+
+/** Starting a conversation again shows it in the list, still without the deleted messages. */
+export async function unhideForMember(
+  db: EntityManager,
+  id: string,
+  userId: string,
+): Promise<void> {
+  await db.query(
+    `UPDATE conversation_members SET cleared_seq = NULL
+      WHERE conversation_id = $1 AND user_id = $2 AND cleared_seq IS NOT NULL`,
+    [id, userId],
+  );
+}

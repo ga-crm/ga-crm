@@ -10,6 +10,7 @@ import { NotificationsService } from '../../notifications/notifications.api.js';
 import { RealtimeEvent, RealtimeService } from '../../realtime/realtime.api.js';
 import { chatScope, membershipOf } from '../shared/chat.access.js';
 import { canEdit } from '../shared/chat.rules.js';
+import { stickerAlone } from '../shared/chat-stickers.rules.js';
 import { toMessage } from '../shared/chat-message.view.js';
 import type { ChatMessage } from '../shared/chat-message.view.js';
 import { ChatTimelineService } from '../shared/chat-timeline.service.js';
@@ -91,6 +92,9 @@ export class MessagesService {
     await this.tenantDb.run(scope, async (db) => {
       await membershipOf(db, id, actor.id);
       const row = await this.ownMessage(db, id, seq, actor.id);
+      // A sticker has no text to fix
+      if (row.sticker)
+        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
       if (!canEdit(row.created_at))
         throw new ApiException(
           HttpStatus.CONFLICT,
@@ -180,7 +184,11 @@ export class MessagesService {
         : [];
     const body = dto.body ?? '';
     const fileIds = [...new Set(dto.fileIds ?? [])];
-    if (!body && fileIds.length === 0)
+    if (!body && fileIds.length === 0 && !dto.sticker)
+      throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
+    if (
+      !stickerAlone({ sticker: dto.sticker, body, fileCount: fileIds.length })
+    )
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
     // K8: files uploaded to this conversation by the sender and not sent yet
     const files = fileIds.length
@@ -197,6 +205,7 @@ export class MessagesService {
       body,
       mentions,
       clientMsgId: dto.clientMsgId,
+      ...(dto.sticker && { data: { sticker: dto.sticker } }),
       ...(ordered.length > 0 && {
         data: {
           files: ordered.map((file) => ({

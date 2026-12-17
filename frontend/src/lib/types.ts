@@ -99,7 +99,7 @@ export interface LeadRow {
    */
   description: string | null
   /** Decided 17/12/2026 (owner): the latest note or contact; null when none, or the viewer does not read its notes. */
-  latestNote: { type: string; outcome: string | null; note: string; occurredAt: string } | null
+  latestNote: { type: string; outcome: string | null; result?: string | null; note: string; occurredAt: string } | null
   /** The lead file's "NGÀY CẬP NHẬT LEAD": when the lead last changed. */
   updatedAt: string
   leadDate: string
@@ -223,7 +223,7 @@ export interface LeadDetail {
   }
   assignee: { agentCode: string; name: string | null } | null
   campaign: { id: string; name: string } | null
-  interactions: { id: string; type: string; note: string; outcome: string | null; occurredAt: string; initial: boolean; createdBy: string | null; source: string; editedAt: string | null; images: { id: string; width: number; height: number }[] }[]
+  interactions: { id: string; type: string; note: string; outcome: string | null; /** Decided 17/12/2026 (owner): a care entry's result, promised day and days late. */ result: string | null; nextOn: string | null; lateDays: number | null; createdAt?: string; occurredAt: string; initial: boolean; createdBy: string | null; source: string; editedAt: string | null; images: { id: string; width: number; height: number }[] }[]
   comments: ThreadComment[]
   tasks: LeadTask[]
   history: { id: string; field: string; oldValue: string | null; newValue: string | null; note?: string | null; imported: boolean; changedBy: string | null; changedAt: string }[]
@@ -421,7 +421,8 @@ export interface Appearance {
 }
 
 export interface Me {
-  user: { id: string; email: string; name: string; agentCode?: string }
+  /** `avatarAt`: when their photo last changed, null without one (decided 18/12/2026). */
+  user: { id: string; email: string; name: string; agentCode?: string; avatarAt?: string | null }
   tenant: { id: string; gaCode: string; name: string } | null
   roles: Role[]
   permissions: string[]
@@ -1315,7 +1316,8 @@ export interface ChatConversationItem {
   id: string
   kind: ChatKind
   title: string | null
-  other: { id: string; name: string; active: boolean } | null
+  /** `avatarAt`: when their photo last changed, null without one (decided 18/12/2026). */
+  other: { id: string; name: string; active: boolean; avatarAt?: string | null } | null
   memberCount: number
   role: ChatRole
   muted: boolean
@@ -1341,6 +1343,7 @@ export interface ChatMember {
   role: ChatRole
   lastReadSeq: number
   active: boolean
+  avatarAt?: string | null
 }
 
 export interface ChatConversation {
@@ -1357,6 +1360,7 @@ export interface ChatPerson {
   name: string
   email: string
   agentCode: string | null
+  avatarAt?: string | null
 }
 
 export interface ChatReviewItem {
@@ -1543,4 +1547,12 @@ export interface FeedbackItem {
   createdAt: string
   author: { id: string; name: string; agentCode: string | null }
   images: { id: string; width: number; height: number }[]
+}
+
+/** Decided 18/12/2026 (owner): a note of "Sổ tay của tôi", read only by its writer. */
+export interface QuickNote {
+  id: string
+  body: string
+  createdAt: string
+  updatedAt: string
 }
