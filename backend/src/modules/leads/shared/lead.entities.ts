@@ -51,9 +51,10 @@ export class Lead {
   @text() interest: LeadInterest | null;
   @text() careStatus: LeadCareStatus | null;
   @text() lostReason: string | null;
-  /** PDP-2: kept as written and never sent to AI. */
-  @text() progressNote: string | null;
-  /** Decided 17/12/2026 (owner): the customer described in a few lines, on the lead page. */
+  /**
+   * Decided 17/12/2026 (owner): the customer described in a few lines, on the lead page. It took in
+   * "Tư vấn" (the lead file's "TIẾN ĐỘ TƯ VẤN TVV") the same day; the AI reads it with names masked.
+   */
   @text() description: string | null;
   @text() messageStatus: string | null;
   /** A GA's file: what was done 10, 15 and 20 days later, and how it was handled (25/11/2026). */

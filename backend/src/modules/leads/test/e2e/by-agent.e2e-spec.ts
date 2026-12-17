@@ -139,7 +139,7 @@ describe('Lead overview by agent (e2e)', () => {
     // A progress note is a report, not a contact
     await fc
       .patch(`${API}/leads/${id}`)
-      .send({ progressNote: 'Đã gửi bảng minh họa' })
+      .send({ description: 'Đã gửi bảng minh họa' })
       .expect(200);
     const noted = (await overview(head)).find((item) => item.agentCode === FC)!;
     expect(noted.reported).toBe(before.reported + 1);

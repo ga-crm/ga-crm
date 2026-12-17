@@ -192,7 +192,7 @@ describe('Leads go back to the pool (e2e)', () => {
       .expect(200);
     await fc
       .patch(`${API}/leads/${noteOnly}`)
-      .send({ progressNote: 'Chưa gọi được' })
+      .send({ description: 'Chưa gọi được' })
       .expect(200);
 
     const released = await app

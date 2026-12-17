@@ -171,7 +171,7 @@ describe('Team activity for managers (e2e)', () => {
       .send({ careStatus: 'DROPPED' })
       .expect(200);
     // Nothing about the stage: no notice
-    await people.fc.patch(`${API}/leads/${leadId}`).send({ progressNote: 'Hẹn lại' }).expect(200);
+    await people.fc.patch(`${API}/leads/${leadId}`).send({ description: 'Hẹn lại' }).expect(200);
     const unread = (await team(people.um)).filter((item) => !item.read);
     const of = (kind: string, stage?: string) =>
       unread.filter((item) => item.data.kind === kind && item.data.stage === stage);

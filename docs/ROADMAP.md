@@ -70,6 +70,7 @@ Quyết định ở `docs/decisions.md` mục 2026-12-13.
 | Báo cáo lead: bấm số mở đúng các lead của số đó, hộp thoại dùng số của dòng (17/12/2026) | Xong, chờ PR |
 | Màn hình "Lead chưa phân công" theo 6 nhóm; "Lead hoạt động" chỉ còn lead có người giữ (17/12/2026) | Xong, chờ PR |
 | Mô tả khách hàng sửa tại chỗ trên trang lead; bỏ "Tư vấn" khỏi trang (17/12/2026) | Xong, chờ PR |
+| "Tư vấn" gộp vào "Mô tả khách hàng": một ô duy nhất ở danh sách, trang lead, form sửa, file nhập / xuất và AI (17/12/2026) | Xong, chờ PR (nhánh `refactor/lead-description-merge`) |
 | Danh sách lead thêm cột "Tiến độ" (ghi chú mới nhất); phần "Ghi chú" trên trang lead; thanh giai đoạn tô màu bước đã qua (17/12/2026) | Xong, chờ PR |
 | Cập nhật trạng thái lead tính là đã chăm sóc, vòng quét về kho đếm từ mốc này (17/12/2026) | Xong, chờ PR |
 | Thông báo đợt 2: khung xem nhanh khi bấm, khung thông báo có biểu tượng, màu nhóm, chia theo ngày, lọc theo nhóm | Xong, chờ PR |

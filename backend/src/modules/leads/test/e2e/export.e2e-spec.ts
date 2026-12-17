@@ -74,7 +74,7 @@ describe('Lead file download (e2e)', () => {
     ).body.items[0] as { id: string };
     await head
       .patch(`${API}/leads/${lead.id}`)
-      .send({ phoneSource: 'Xin số', progressNote: '11/05 đang tư vấn' })
+      .send({ phoneSource: 'Xin số', description: '11/05 đang tư vấn' })
       .expect(200);
   });
 

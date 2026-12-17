@@ -256,10 +256,10 @@ function AgentLeads({
                           })}
                         </span>
                       </span>
-                      {lead.progressNote?.trim() ? (
-                        <p className="line-clamp-2 text-ink-body" title={lead.progressNote}>
-                          <span className="text-ink-meta">{t('leads.file.progress')}: </span>
-                          {lead.progressNote}
+                      {lead.description?.trim() ? (
+                        <p className="line-clamp-2 text-ink-body" title={lead.description}>
+                          <span className="text-ink-meta">{t('leads.description')}: </span>
+                          {lead.description}
                         </p>
                       ) : (
                         <p className="text-ink-meta">{t('leads.byAgent.noProgress')}</p>

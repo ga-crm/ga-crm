@@ -91,9 +91,13 @@ export interface LeadRow {
   releasedFromName: string | null
   source: string
   phoneSource: string | null
-  /** Decided 03/12/2026: the lead file's "KHU VỰC KHÁCH HÀNG" (the province) and "TIẾN ĐỘ TƯ VẤN TVV". */
+  /** Decided 03/12/2026: the lead file's "KHU VỰC KHÁCH HÀNG" (the province). */
   province: string | null
-  progressNote: string | null
+  /**
+   * Decided 17/12/2026 (owner): "Mô tả khách hàng", which took in "Tư vấn" (the lead file's
+   * "TIẾN ĐỘ TƯ VẤN TVV") the same day.
+   */
+  description: string | null
   /** Decided 17/12/2026 (owner): the latest note or contact; null when none, or the viewer does not read its notes. */
   latestNote: { type: string; outcome: string | null; note: string; occurredAt: string } | null
   /** The lead file's "NGÀY CẬP NHẬT LEAD": when the lead last changed. */
@@ -189,8 +193,6 @@ export interface LeadSupporter {
 export interface LeadDetail {
   // The API sends `assignedAt` here too: the page counts how long a lead has waited past its deadline
   lead: Omit<LeadRow, 'agentName' | 'campaignName' | 'latestNote'> & {
-    /** Decided 17/12/2026 (owner): the customer's description. */
-    description: string | null
     releasedAt: string | null
     releasedFrom: string | null
     email: string | null
