@@ -162,6 +162,7 @@ Cách chạy:
 - **Không có cổng nào mở ra internet:**
   - VictoriaMetrics chỉ nghe `127.0.0.1:8428`.
   - `node-exporter` dùng mạng của máy để đếm đúng lưu lượng, và chỉ nghe ở `172.31.250.1:9101`. Đó là cổng (gateway) của mạng Docker `metrics`, có dải địa chỉ cố định `172.31.250.0/29`.
+  - Vì `node-exporter` nằm ngoài Docker, tường lửa (ufw, mặc định chặn chiều vào) phải cho mạng `metrics` gọi tới cổng 9101; `setup-server.sh` thêm quy tắc này (từ 17/12/2026). VPS dựng trước ngày đó thì chạy một lần, bằng root: `ufw allow from 172.31.250.0/29 to 172.31.250.1 port 9101 proto tcp comment 'GA CRM: node-exporter for VictoriaMetrics'`. Thiếu quy tắc này thì ô "Máy chủ" báo "Không phản hồi" và CPU, RAM, ổ đĩa, tải máy hiện "–", còn các nguồn khác vẫn chạy.
   - Các tiến trình của app **đẩy** số lên, không mở route `/metrics`.
 - **`METRICS_URL` trong `.env`:** các tiến trình đẩy số tới địa chỉ này, và API đọc số từ đây. Lần deploy đầu tiên tự thêm `METRICS_URL=http://127.0.0.1:8428` nếu `.env` chưa có. Muốn tắt: ghi `METRICS_URL=` (để trống) rồi khởi động lại API, realtime và hai worker.
 - **Máy dev:** chạy `docker compose --profile monitoring up -d`, rồi đặt `METRICS_URL=http://127.0.0.1:8428` trong `.env`. Trên Docker Desktop, ổ đĩa hiện là ổ của máy ảo Docker.

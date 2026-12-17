@@ -241,6 +241,11 @@ ufw default deny incoming
 ufw default allow outgoing
 ufw allow "$SSH_PORT/tcp"
 ufw allow 'Nginx Full'
+# Decided 17/12/2026: node-exporter listens on the host, on the gateway of the Docker network
+# `metrics` (docker-compose.yml). VictoriaMetrics scrapes it from inside that network, which the
+# default deny above blocks, so the host tiles of the monitoring page stayed empty. Only that
+# network may reach the port; it is never open to the internet.
+ufw allow from 172.31.250.0/29 to 172.31.250.1 port 9101 proto tcp comment 'GA CRM: node-exporter for VictoriaMetrics'
 ufw --force enable
 ufw status
 
