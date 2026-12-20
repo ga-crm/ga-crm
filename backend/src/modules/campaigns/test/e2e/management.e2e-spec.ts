@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import { connection } from '../../../../../test/support/collections.js';
 import {
   demoEmail,
@@ -137,6 +138,7 @@ describe('Campaigns and seminars (e2e)', () => {
             .expect(201)
         ).body.id,
       );
+    await logContact(leadIds[0]);
     await fc
       .patch(`${API}/leads/${leadIds[0]}`)
       .send({ stage: 'PROPOSAL' })

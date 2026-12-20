@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { StageBadge } from './StageBadge'
 import { Link } from 'react-router-dom'
 import { useLeadOptions } from '../lib/leadOptions'
 import { useQueryClient } from '@tanstack/react-query'
@@ -206,7 +207,7 @@ export function ClientLeadSource({ detail }: { detail: ClientDetail }) {
             lead.fullName
           ),
         )}
-        {fact(t('clients.leadStage'), tDynamic(`stage.${lead.stage}`, lead.stage))}
+        {fact(t('clients.leadStage'), <StageBadge stage={lead.stage} />)}
         {fact(t('clients.leadSource'), catalogue.label('source', lead.source))}
         {fact(t('clients.leadCampaign'), lead.campaignName)}
         {fact(t('clients.leadAgent'), lead.assignedAgentCode ? `${lead.agentName ?? lead.assignedAgentCode} (${lead.assignedAgentCode})` : null)}

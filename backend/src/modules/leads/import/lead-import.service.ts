@@ -110,6 +110,38 @@ export class LeadImportService {
     }
 
     await this.writeRows(plan, scope, rows, context, db);
+    await this.settleDropped(scope, rows, context, db);
+  }
+
+  /**
+   * Decided 20/12/2026 (owner): rows saying "Chốt xịt" and rows giving a lead to someone settle as
+   * on the app (`LeadReleaseService.settleGiven`).
+   */
+  private async settleDropped(
+    scope: Scope,
+    rows: ImportRows,
+    { importId, userId, now }: ImportContext,
+    db: EntityManager,
+  ): Promise<void> {
+    const written = [...rows.inserts, ...rows.updates];
+    // Each row's own time, as the file's history has it
+    const at = new Map(
+      written.map((row) => [row.id as string, row.updatedAt as Date]),
+    );
+    const idsWhere = (test: (row: Record<string, unknown>) => boolean) =>
+      new Set(written.filter(test).map((row) => row.id as string));
+    const stated = idsWhere((row) => row.careStatus === 'DROPPED');
+    const given = idsWhere((row) => !!row.assignedAgentCode);
+    if (stated.size === 0 && given.size === 0) return;
+    await this.releases.settleGiven(
+      scope,
+      stated,
+      given,
+      { id: userId },
+      now,
+      db,
+      { importId, at },
+    );
   }
 
   /** IMP-25: a file's sources map onto the catalogue, and new ones join it. */

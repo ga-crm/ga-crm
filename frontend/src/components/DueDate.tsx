@@ -7,14 +7,14 @@ import { vietnamDayOf } from '../lib/calendarGrid'
  * Decided 16/12/2026 (owner, table layout B): a time something is due, coloured by how near it is: past
  * in red with an alarm, today in blue as "Hôm nay HH:mm", later in the column's own grey. Vietnam days.
  */
-export function DueDate({ at }: { at: string }) {
+export function DueDate({ at, icon = true }: { at: string; /** Off where the frame already shows an icon (a status tile). */ icon?: boolean }) {
   // The moment the cell was first drawn: a list is refetched often enough for the colour to stay right
   const [now] = useState(() => new Date())
   const shown = formatDateTime(at)
   if (new Date(at) < now)
     return (
       <span className="inline-flex items-center gap-1 font-medium text-cell-red" title={t('due.overdue')}>
-        <AlarmClock aria-hidden size={14} className="flex-none" />
+        {icon && <AlarmClock aria-hidden size={14} className="flex-none" />}
         {shown}
         <span className="sr-only">{t('due.overdue')}</span>
       </span>
@@ -22,7 +22,7 @@ export function DueDate({ at }: { at: string }) {
   if (vietnamDayOf(at) === vietnamDayOf(now))
     return (
       <span className="inline-flex items-center gap-1 font-medium text-cell-blue">
-        <CalendarClock aria-hidden size={14} className="flex-none" />
+        {icon && <CalendarClock aria-hidden size={14} className="flex-none" />}
         {t('due.today', { time: shown.slice(-5) })}
       </span>
     )

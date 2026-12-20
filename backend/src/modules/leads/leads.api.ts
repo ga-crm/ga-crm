@@ -49,7 +49,7 @@ export { LeadListService } from './list/lead-list.service.js';
 export { LeadOptionsService } from './options/lead-options.service.js';
 export { ClientNamesService } from './pipeline/client-names.service.js';
 export type { ClientNameReader } from './pipeline/client-names.service.js';
-export { CreateLeadDto } from './pipeline/lead.dto.js';
+export { CreateLeadDto } from './pipeline/lead-create.dto.js';
 export { LeadCreateService } from './pipeline/lead-create.service.js';
 export { LeadDetailService } from './pipeline/lead-detail.service.js';
 export { LeadUpdateService } from './pipeline/lead-update.service.js';
@@ -70,6 +70,7 @@ export {
   LEAD_STAGES,
   PHONE_HIDDEN,
   canLinkLead,
+  isOngoingCare,
   isSystemCare,
   maskPhone,
   parseCareStatus,

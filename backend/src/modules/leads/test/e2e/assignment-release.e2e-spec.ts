@@ -3,7 +3,10 @@ import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { LeadReleaseService } from '../../assignment/lead-release.service.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -50,8 +53,8 @@ describe('Leads go back to the pool (e2e)', () => {
   };
   const pool = async (agent: Agent) =>
     (
-      (await agent.get(`${API}/leads`).query({ released: 1 }).expect(200))
-        .body.items as { id: string; releaseReason: string }[]
+      (await agent.get(`${API}/leads`).query({ released: 1 }).expect(200)).body
+        .items as { id: string; releaseReason: string }[]
     ).map((item) => item.id);
 
   beforeAll(async () => {
@@ -108,20 +111,19 @@ describe('Leads go back to the pool (e2e)', () => {
     expect(rows[0].n).toBe(0);
   });
 
-  it('"Không quan tâm" sends the lead back too', async () => {
+  it('decided 20/12/2026: "Không quan tâm" leaves the lead with its agent', async () => {
     const id = await given('Khách Không Quan Tâm');
     const saved = await fc
       .patch(`${API}/leads/${id}`)
-      .send({ interest: 'NOT_INTERESTED' })
+      .send({ interest: 'NOT_INTERESTED', careStatus: 'NOT_INTERESTED' })
       .expect(200);
-    expect(saved.body.released).toBe(true);
-    expect(
-      (await director.get(`${API}/leads/${id}`).expect(200)).body.lead
-        .releaseReason,
-    ).toBe('NOT_INTERESTED');
+    expect(saved.body.released).toBe(false);
+    const lead = (await fc.get(`${API}/leads/${id}`).expect(200)).body.lead;
+    expect(lead.assignedAgentCode).toBe(FC);
+    expect(lead.releaseReason).toBeNull();
   });
 
-  it('LEAD-9: a lead the FC found themselves stays with them', async () => {
+  it('decided 20/12/2026: a lead the FC found themselves stays with them when "Không quan tâm"', async () => {
     const own = (
       await fc
         .post(`${API}/leads`)
@@ -134,10 +136,57 @@ describe('Leads go back to the pool (e2e)', () => {
     ).body.id as string;
     const saved = await fc
       .patch(`${API}/leads/${own}`)
-      .send({ careStatus: 'DROPPED' })
+      .send({ careStatus: 'NOT_INTERESTED' })
       .expect(200);
     expect(saved.body.released).toBe(false);
     await fc.get(`${API}/leads/${own}`).expect(200);
+  });
+
+  it('decided 20/12/2026: a self-sourced lead marked "Chốt xịt" goes back too, and the GA gives it out', async () => {
+    const own = (
+      await fc
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Khách Tự Khai Thác Xịt',
+          phone: '0913000098',
+          source: 'Facebook',
+        })
+        .expect(201)
+    ).body.id as string;
+    const saved = await fc
+      .patch(`${API}/leads/${own}`)
+      .send({ careStatus: 'DROPPED' })
+      .expect(200);
+    expect(saved.body.released).toBe(true);
+    await fc.get(`${API}/leads/${own}`).expect(404);
+    expect(await pool(director)).toContain(own);
+    // Back in the pool, LEAD-9 no longer holds it
+    await director
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [own], agentCode: FC })
+      .expect(201);
+    expect(
+      (await fc.get(`${API}/leads/${own}`).expect(200)).body.lead.careStatus,
+    ).toBeNull();
+  });
+
+  it('decided 20/12/2026: the morning round sends back every "Chốt xịt" lead still held', async () => {
+    const held = await given('Khách Xịt Còn Giữ');
+    const caring = await given('Khách Đang Chăm');
+    await ownerDb().query(
+      `UPDATE leads SET care_status = 'DROPPED', stage = 'LOST' WHERE id = $1`,
+      [held],
+    );
+    const released = await app
+      .get(LeadReleaseService)
+      .releaseDropped({ tenantId }, new Date());
+    expect(released).toContain(held);
+    expect(released).not.toContain(caring);
+    await fc.get(`${API}/leads/${held}`).expect(404);
+    const lead = (await director.get(`${API}/leads/${held}`).expect(200)).body
+      .lead;
+    expect(lead).toMatchObject({ releaseReason: 'DROPPED' });
+    expect(lead.droppedAt).not.toBeNull();
   });
 
   it('the daily round returns leads left without contact for 30 days, and only those', async () => {
@@ -150,7 +199,11 @@ describe('Leads go back to the pool (e2e)', () => {
     );
     await ownerDb().query(
       'UPDATE leads SET assigned_at = $2, last_contact_at = $3 WHERE id = $1',
-      [recent, new Date(now.getTime() - 40 * DAY), new Date(now.getTime() - 2 * DAY)],
+      [
+        recent,
+        new Date(now.getTime() - 40 * DAY),
+        new Date(now.getTime() - 2 * DAY),
+      ],
     );
     const released = await app
       .get(LeadReleaseService)
@@ -184,7 +237,7 @@ describe('Leads go back to the pool (e2e)', () => {
     );
     await fc
       .patch(`${API}/leads/${cared}`)
-      .send({ careStatus: 'CARING' })
+      .send({ careStatus: 'LOW_POTENTIAL' })
       .expect(200);
     await director
       .patch(`${API}/leads/${byDirector}`)
@@ -215,10 +268,65 @@ describe('Leads go back to the pool (e2e)', () => {
       .post(`${API}/leads/assign`)
       .send({ leadIds: [id], agentCode: FC })
       .expect(201);
-    const back = (await fc.get(`${API}/leads/${id}`).expect(200)).body.lead;
+    const detail = (await fc.get(`${API}/leads/${id}`).expect(200)).body;
+    const back = detail.lead;
     expect(back.phone).not.toContain('***');
     expect(back).toMatchObject({ releasedAt: null, releaseReason: null });
     expect(await pool(director)).not.toContain(id);
+    // Decided 20/12/2026 (owner): it starts its care over, and keeps the mark for its title
+    expect(back).toMatchObject({
+      careStatus: null,
+      stage: 'CONTACTED',
+      interest: 'UNDETERMINED',
+    });
+    expect(back.droppedAt).not.toBeNull();
+    expect(detail.history).toContainEqual(
+      expect.objectContaining({
+        field: 'careStatus',
+        oldValue: 'DROPPED',
+        newValue: null,
+      }),
+    );
+  });
+
+  it('decided 20/12/2026: a lead moved to another agent starts over; a won one keeps its result', async () => {
+    const UM = '00100003';
+    const id = await given('Khách Chuyển Người');
+    await fc
+      .patch(`${API}/leads/${id}`)
+      .send({ interest: 'LIFE', careStatus: 'NOT_INTERESTED' })
+      .expect(200);
+    await director
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [id], agentCode: UM })
+      .expect(201);
+    const detail = (await director.get(`${API}/leads/${id}`).expect(200)).body;
+    expect(detail.lead).toMatchObject({
+      assignedAgentCode: UM,
+      interest: 'UNDETERMINED',
+      careStatus: null,
+      stage: 'CONTACTED',
+    });
+    expect(detail.history).toContainEqual(
+      expect.objectContaining({
+        field: 'interest',
+        oldValue: 'LIFE',
+        newValue: 'UNDETERMINED',
+      }),
+    );
+
+    const won = await given('Khách Đã Chốt Chuyển');
+    await ownerDb().query(
+      `UPDATE leads SET care_status = 'WON', interest = 'LIFE' WHERE id = $1`,
+      [won],
+    );
+    await director
+      .post(`${API}/leads/assign`)
+      .send({ leadIds: [won], agentCode: UM })
+      .expect(201);
+    expect(
+      (await director.get(`${API}/leads/${won}`).expect(200)).body.lead,
+    ).toMatchObject({ careStatus: 'WON', interest: 'LIFE' });
   });
 
   it('TEN-7: another GA sees nothing of the pool', async () => {

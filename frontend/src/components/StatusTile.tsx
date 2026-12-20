@@ -32,7 +32,10 @@ export function StatusTile({ label, tone, hue, icon: Icon, onClick, action, titl
   )
   // `ok` has no band in a table; a tile with a value always has one, so it fills green (owner, 16/12/2026)
   const className = cn('status-tile', `cell-tone-${tone === 'ok' ? 'green' : tone}`, hue && 'has-hue')
-  const style = hue ? ({ '--hue': hue === 'gray' ? 'var(--color-ink-meta)' : `var(--color-cell-${hue})` } as CSSProperties) : undefined
+  // Decided 20/12/2026 (owner): a tile filled red (what needs someone now) takes red for its label, icon
+  // and hover edge too, so nothing of its own hue clashes with the fill
+  const own = hue && tone === 'red' ? 'red' : hue
+  const style = own ? ({ '--hue': own === 'gray' ? 'var(--color-ink-meta)' : `var(--color-cell-${own})` } as CSSProperties) : undefined
   return onClick ? (
     <button type="button" className={className} style={style} title={title} onClick={onClick}>
       {body}
@@ -51,12 +54,19 @@ export function StatusValue({ status }: { status: CellStatus }) {
   return (
     <>
       {Icon && <Icon aria-hidden className="size-4 flex-none" />}
-      <span className="min-w-0 md:truncate">{status.label}</span>
+      {/* Decided 20/12/2026 (owner): a long value (a GA's own care label) folds onto a second line rather than losing its end */}
+      <span className="min-w-0 md:line-clamp-2" title={typeof status.label === 'string' ? status.label : undefined}>
+        {status.label}
+      </span>
     </>
   )
 }
 
-/** The row of tiles: two to a row on a phone, four from 768 px. */
-export function StatusTiles({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{children}</div>
+/**
+ * The row of tiles: two to a row on a phone, four from 768 px. Decided 20/12/2026 (owner): with `fit`
+ * (one row of four), each tile is as wide as its value needs and the rest of the row is shared out, so
+ * a long value (a GA's own care label) stays on one line and the row keeps one height.
+ */
+export function StatusTiles({ fit = false, children }: { fit?: boolean; children: ReactNode }) {
+  return <div className={cn('grid grid-cols-2 gap-2', fit ? 'md:grid-cols-[repeat(4,auto)]' : 'md:grid-cols-4')}>{children}</div>
 }

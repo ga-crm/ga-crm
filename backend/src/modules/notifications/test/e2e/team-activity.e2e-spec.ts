@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
@@ -163,11 +164,14 @@ describe('Team activity for managers (e2e)', () => {
   it('stage moves add up per stage; a drop is told as a drop, not also as a move', async () => {
     await readAll(people.um);
     const second = await addLead(people.fc);
+    await logContact(leadId, second);
     for (const id of [leadId, second])
       await people.fc.patch(`${API}/leads/${id}`).send({ stage: 'MET' }).expect(200);
     await people.fc.patch(`${API}/leads/${second}`).send({ stage: 'PROPOSAL' }).expect(200);
+    // Decided 20/12/2026: a dropped lead leaves for the pool, so another one is dropped here
+    const third = await addLead(people.fc);
     await people.fc
-      .patch(`${API}/leads/${second}`)
+      .patch(`${API}/leads/${third}`)
       .send({ careStatus: 'DROPPED' })
       .expect(200);
     // Nothing about the stage: no notice

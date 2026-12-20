@@ -111,14 +111,16 @@ export async function leadData(
 /** list_leads: open leads the user sees, most urgent first (AI-4). */
 export async function listLeads(
   ctx: CrmToolContext,
-  view: 'all' | 'overdue' | 'new' | 'caring',
+  view: 'all' | 'overdue' | 'new' | 'high_potential' | 'low_potential',
 ): Promise<string> {
   const query = {
     page: 1,
     pageSize: LIST_SIZE,
     ...(view === 'overdue' ? { overdue: '1' } : {}),
     ...(view === 'new' ? { isNew: '1' } : {}),
-    ...(view === 'caring' ? { care: 'CARING' } : {}),
+    // Decided 20/12/2026 (owner): the two levels of care, each on its own
+    ...(view === 'high_potential' ? { care: 'HIGH_POTENTIAL' } : {}),
+    ...(view === 'low_potential' ? { care: 'LOW_POTENTIAL' } : {}),
   } as ListLeadsQueryDto;
   const page = await ctx.services.leadList.list(ctx.actor, query);
   const allowed = await ctx.services.gate.leads(

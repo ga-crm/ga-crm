@@ -12,6 +12,7 @@ import {
   newCommentLeads,
   newlyAssignedLeads,
   overdueLeads,
+  unloggedLeads,
   releasedLeads,
   supportedLeads,
   unassignedLeads,
@@ -63,6 +64,7 @@ export class LeadCountsService {
       const overdue = await countLeads(
         overdueLeads(await base(), new Date(), ms),
       );
+      const unlogged = await countLeads(unloggedLeads(await base()));
       const isNew = await countLeads(newlyAssignedLeads(await base(), actor));
       const newComment = await countLeads(newCommentLeads(await base(), actor));
       const supporting = await countLeads(supportedLeads(await base(), actor));
@@ -83,6 +85,7 @@ export class LeadCountsService {
         supporting,
         unassigned,
         overdue,
+        unlogged,
         isNew,
         newComment,
         released,

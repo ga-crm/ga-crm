@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, ArrowLeft, CalendarClock, Handshake, History, LayoutGrid, Link2, ListChecks, Pencil, Phone, Plus, UserPlus, UserRound } from 'lucide-react'
+import { AlarmClock, ArrowLeft, CalendarClock, CircleX, Handshake, History, LayoutGrid, Link2, ListChecks, Pencil, Phone, Plus, UserPlus, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -8,6 +8,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import { CommentThread } from '../components/CommentThread'
 import { DataTable } from '../components/DataTable'
+import { LeadAssignmentLog } from '../components/LeadAssignmentLog'
 import { cn } from '@/lib/utils'
 import { LeadAssignDialog } from '../components/LeadAssignDialog'
 import { EditLeadForm } from '../components/LeadEditForm'
@@ -249,24 +250,27 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
         </div>
       )}
       {/* Decided 17/12/2026 (owner, overview layout A, replacing the equal halves of 16/12/2026): the care
-          log is the agent's daily work and what the GA director reads, so it takes the wide column on the
-          left; the comments and the lead's facts share the narrow one. One column on a phone: care,
-          comments, facts */}
-      <div className="grid gap-6 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @3xl:grid-rows-[minmax(0,1fr)] [&>*]:min-w-0">
-      <div className={COLUMN}>
+          log is the agent's daily work and what the GA director reads, so it takes the wide column; the
+          comments and the lead's facts share the narrow one. Decided 20/12/2026 (owner): the facts on the
+          left, wider (60 : 40); the comments and the care log on the right. One column on a phone:
+          comments, care, facts */}
+      <div className="grid gap-6 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @3xl:grid-rows-[minmax(0,1fr)] [&>*]:min-w-0">
+      <div className={cn(COLUMN, '@3xl:order-last')}>
         {!canWork && (
           <div className="mb-6">
             <Notice>{t(detail.supporting ? 'leads.supportingNotice' : 'leads.viewOnly', { name: detail.assignee?.name ?? '-' })}</Notice>
           </div>
         )}
+        {/* Decided 09/12/2026 (owner): the comments in front of the agent on opening the lead */}
+        <CommentsPanel detail={detail} />
         <Timeline detail={detail} />
-        {/* Who does not read the care log keeps the comments in the wide column */}
-        {!detail.seesNotes && <CommentsPanel detail={detail} />}
       </div>
       <div className={cn('@container/work', COLUMN)}>
-        {/* Decided 09/12/2026 (owner): the comments in front of the agent on opening the lead */}
-        {detail.seesNotes && <CommentsPanel detail={detail} />}
         <DetailPanel title={t('leads.info')}>
+          {/* Decided 20/12/2026 (owner, replacing 17/12/2026): the customer described, changed in place, first of the facts */}
+          <FactGroup title={t('leads.description')}>
+            <LeadDescription leadId={lead.id} name={lead.fullName} value={lead.description} canEdit={canWork} />
+          </FactGroup>
           <FactGroup title={t('leads.infoContact')}>
             <Fact label={t('leads.phone')} value={lead.phone && <span className="tabular-nums">{lead.phone}</span>} />
             <Fact label={t('leads.dob')} value={showDate(lead.dob)} />
@@ -286,10 +290,6 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
           <FactGroup title={t('leads.infoContacts')}>
             <Fact label={t('leads.firstContact')} value={lead.firstContactAt ? formatDateTime(lead.firstContactAt) : null} />
             <Fact label={t('leads.lastContact')} value={lead.lastContactAt ? formatDateTime(lead.lastContactAt) : null} />
-          </FactGroup>
-          {/* Decided 17/12/2026 (owner): the customer described, changed in place, right under the contacts */}
-          <FactGroup title={t('leads.description')}>
-            <LeadDescription leadId={lead.id} name={lead.fullName} value={lead.description} canEdit={canWork} />
           </FactGroup>
           <FactGroup title={t('leads.infoMore')}>
           {/* TENANT-5: the catalogue product, next to what was written freely (an import, the public form) */}
@@ -510,6 +510,7 @@ function HistoryTab({ detail }: { detail: LeadDetail }) {
   }
   return (
     <Container className="pb-8">
+      <LeadAssignmentLog detail={detail} />
       <Handovers detail={detail} />
       {detail.history.length > 0 && (
       <section>
@@ -626,6 +627,12 @@ export function LeadDetailPage() {
                   tiles below; the name keeps what says who the lead is and what is late */}
               {info.origin === 'FC_OWN' && <Badge tone="muted" icon={UserRound}>{t('leads.badgeOwn')}</Badge>}
               {info.isNew && <Badge tone="info" icon={UserPlus}>{t('leads.badgeNew')}</Badge>}
+              {/* Decided 20/12/2026 (owner): a lead given out again after "Chốt xịt" says so on its name */}
+              {info.droppedAt && info.careStatus !== 'DROPPED' && (
+                <Badge tone="danger" icon={CircleX} title={t('leads.badgeOnceDroppedHint', { date: formatDate(info.droppedAt) })}>
+                  {t('leads.badgeOnceDropped')}
+                </Badge>
+              )}
               {info.overdue && <OverdueBadge assignedAt={info.assignedAt} />}
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-1 text-caption text-ink-meta">
@@ -707,6 +714,7 @@ export function LeadDetailPage() {
           leadId={url.get('status') === info.id ? info.id : null}
           onClose={() => url.set({ status: null })}
           onWon={(id) => url.set({ status: null, convert: id })}
+          onCare={(id) => url.set({ status: null, care: id })}
           onReleased={seesPool ? undefined : () => navigate('/leads')}
         />
       )}

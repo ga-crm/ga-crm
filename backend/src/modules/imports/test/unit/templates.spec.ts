@@ -8,10 +8,8 @@ import {
 } from '../../../clients/policies/policy.dto.js';
 import { ClientFieldsDto } from '../../../clients/profile/client.dto.js';
 import { LEAD_FILE_HEADERS } from '../../../leads/export/lead-file.constants.js';
-import {
-  CreateLeadDto,
-  UpdateLeadDto,
-} from '../../../leads/pipeline/lead.dto.js';
+import { CreateLeadDto } from '../../../leads/pipeline/lead-create.dto.js';
+import { UpdateLeadDto } from '../../../leads/pipeline/lead.dto.js';
 import { normalizeHeader } from '../../parsing/cells.rules.js';
 import { buildTemplate } from '../../shared/import-workbook.util.js';
 import { AGENTS_SHEET } from '../../templates/agent-sheet.data.js';

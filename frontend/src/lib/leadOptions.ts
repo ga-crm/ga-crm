@@ -5,9 +5,13 @@ import { queries } from './queries'
 import type { LeadOption, LeadOptionKind } from './types'
 
 export interface LeadCatalogue {
+  /** The catalogue has loaded, so `has` can be trusted. */
+  ready: boolean
+  /** The GA's catalogue holds this code, hidden or not (CLAUDE.md rule 11: what a filter may send). */
+  has: (kind: LeadOptionKind, code: string) => boolean
   /** Shown values, in the GA's order: what a picker offers (OPT-8). */
   active: (kind: LeadOptionKind) => LeadOption[]
-  /** Every value, hidden ones too: what a filter offers, since old leads still carry them. */
+  /** Every value, hidden ones too: what a filter offers, since old leads still carry them. A merged value is left out: its leads moved. */
   all: (kind: LeadOptionKind) => LeadOption[]
   /** OPT-9: the GA's label for a code; the code itself when the catalogue does not know it. */
   label: (kind: LeadOptionKind, code: string) => string
@@ -25,7 +29,9 @@ export function useLeadOptions(): LeadCatalogue {
     const byKey = new Map(items.map((item) => [`${item.kind}:${item.code}`, item]))
     const byLabel = new Map(items.map((item) => [`${item.kind}:${item.label}`, item]))
     return {
-      all: (kind) => items.filter((item) => item.kind === kind),
+      ready: !!data,
+      has: (kind, code) => byKey.has(`${kind}:${code}`),
+      all: (kind) => items.filter((item) => item.kind === kind && !item.mergedInto),
       active: (kind) => items.filter((item) => item.kind === kind && item.active),
       label: (kind, code) => byKey.get(`${kind}:${code}`)?.label ?? (FALLBACK_KEY[kind] ? tDynamic(`${FALLBACK_KEY[kind]}.${code}`, code) : code),
       icon: (kind, value) => (byKey.get(`${kind}:${value}`) ?? byLabel.get(`${kind}:${value}`))?.icon ?? null,

@@ -187,7 +187,6 @@ describe('Lead overview by agent (e2e)', () => {
         newToday: number;
         newThisWeek: number;
         lateContact: number;
-        caringPotential: number;
         interests: Record<string, number>;
         careStatuses: Record<string, number>;
         sources: Record<string, number>;
@@ -201,7 +200,11 @@ describe('Lead overview by agent (e2e)', () => {
     expect(before.columns.interests.map((item) => item.code)).toEqual(
       expect.arrayContaining(['LIFE', 'NOT_REACHED', 'HEALTH_CARD']),
     );
-    expect(before.columns.careStatuses.map((item) => item.code)).toContain(
+    // Decided 20/12/2026 (owner): each level of care is a column; the hidden "Đang chăm sóc" is not
+    expect(before.columns.careStatuses.map((item) => item.code)).toEqual(
+      expect.arrayContaining(['HIGH_POTENTIAL', 'LOW_POTENTIAL']),
+    );
+    expect(before.columns.careStatuses.map((item) => item.code)).not.toContain(
       'CARING',
     );
     expect(before.columns.sources.map((item) => item.code)).toContain(
@@ -222,7 +225,7 @@ describe('Lead overview by agent (e2e)', () => {
     ).body.id;
     await fc
       .patch(`${API}/leads/${id}`)
-      .send({ interest: 'LIFE', careStatus: 'CARING' })
+      .send({ interest: 'LIFE', careStatus: 'HIGH_POTENTIAL' })
       .expect(200);
     const after = await sheet(head);
     const fcOf = (data: Sheet) =>
@@ -238,9 +241,13 @@ describe('Lead overview by agent (e2e)', () => {
       after.items.reduce((sum, item) => sum + item.newToday, 0),
     );
     expect(now.interests.LIFE).toBe((was.interests.LIFE ?? 0) + 1);
-    expect(now.careStatuses.CARING).toBe((was.careStatuses.CARING ?? 0) + 1);
-    // LIFE is an opportunity value, so the lead is cared for with high potential
-    expect(now.caringPotential).toBe(was.caringPotential + 1);
+    expect(now.careStatuses.HIGH_POTENTIAL).toBe(
+      (was.careStatuses.HIGH_POTENTIAL ?? 0) + 1,
+    );
+    expect(now.careStatuses.LOW_POTENTIAL ?? 0).toBe(
+      was.careStatuses.LOW_POTENTIAL ?? 0,
+    );
+    expect(now).not.toHaveProperty('caringPotential');
     expect(now.sources.Facebook).toBe((was.sources.Facebook ?? 0) + 1);
     // Unassigned first; the GA row adds up the rows, and each row's sources make its total
     expect(after.items[0].agentCode).toBeNull();
@@ -327,7 +334,6 @@ describe('Lead overview by agent (e2e)', () => {
       'newThisMonth',
       'contacted',
       'lateContact',
-      'caringPotential',
       'otherSource',
     ];
     const groups = [

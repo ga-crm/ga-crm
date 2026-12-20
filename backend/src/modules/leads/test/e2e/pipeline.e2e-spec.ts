@@ -3,8 +3,13 @@ import ExcelJS from 'exceljs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { ownerDb } from '../../../../../test/support/owner-db.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import { connection } from '../../../../../test/support/collections.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -476,8 +481,8 @@ describe('Leads (e2e)', () => {
       const view = await open(um, id);
       expect(view.canWork).toBe(true);
       expect(view.canNote).toBe(false);
-      await update(um, id, { careStatus: 'CARING' }).expect(200);
-      expect((await rawLead(id))?.careStatus).toBe('CARING');
+      await update(um, id, { careStatus: 'LOW_POTENTIAL' }).expect(200);
+      expect((await rawLead(id))?.careStatus).toBe('LOW_POTENTIAL');
       await um
         .post(`${API}/leads/${id}/tasks`)
         .send({ title: 'Gọi lại', dueAt: new Date() })
@@ -499,7 +504,7 @@ describe('Leads (e2e)', () => {
       await notYours(um.get(`${API}/leads/${id}/link-suggestions`));
       // A lead of another branch stays out of reach
       const peer = await newLead(marketing, { assignedAgentCode: OTHER_FC });
-      await update(um, peer.id, { careStatus: 'CARING' }).expect(404);
+      await update(um, peer.id, { careStatus: 'LOW_POTENTIAL' }).expect(404);
     });
 
     it('LEAD-8: the agent edits details; source and campaign are for lead managers', async () => {
@@ -546,20 +551,36 @@ describe('Leads (e2e)', () => {
       await update(fc, a.id, { phone: a.phone }).expect(200);
     });
 
-    it('LEAD-14 + test 22: a final interest locks for agents, not for managers', async () => {
+    it('decided 20/12/2026: a lead is added with its interest and stays "Mới"', async () => {
+      const { id } = await newLead(fc, { interest: 'HEALTH_CARD' });
+      expect((await open(fc, id)).lead).toMatchObject({
+        interest: 'HEALTH_CARD',
+        stage: 'NEW',
+        careStatus: null,
+      });
+      const refused = await fc
+        .post(`${API}/leads`)
+        .send({
+          fullName: 'Khách Nhu Cầu Lạ',
+          phone: nextPhone(),
+          source: 'Facebook',
+          interest: 'KHONG_CO',
+        })
+        .expect(400);
+      expect(refused.body.error).toBe('unknown_option');
+      const blank = await newLead(fc, { interest: '' });
+      expect((await open(fc, blank.id)).lead.interest).toBeNull();
+    });
+
+    it('decided 20/12/2026 (LEAD-14 dropped): the agent changes any interest and keeps the lead', async () => {
       const { id } = await newLead(fc);
-      await update(fc, id, { interest: 'NOT_REACHED' }).expect(200);
-      await update(fc, id, { interest: 'UNDETERMINED' }).expect(200);
       await update(fc, id, { interest: 'LIFE' }).expect(200);
-      expect((await open(fc, id)).interestLocked).toBe(true);
-      const refused = await update(fc, id, { interest: 'HEALTH_CARD' }).expect(
-        409,
-      );
-      expect(refused.body.error).toBe('interest_locked');
-      // Sending the same value is not a change
+      await update(fc, id, { interest: 'HEALTH_CARD' }).expect(200);
+      await update(fc, id, { interest: 'NOT_INTERESTED' }).expect(200);
       await update(fc, id, { interest: 'LIFE' }).expect(200);
-      await update(marketing, id, { interest: 'HEALTH_CARD' }).expect(200);
-      expect((await open(marketing, id)).interestLocked).toBe(false);
+      const lead = (await open(fc, id)).lead;
+      expect(lead.interest).toBe('LIFE');
+      expect(lead.assignedAgentCode).not.toBeNull();
     });
 
     it('LEAD-11 + test 22: WON needs a number; DROPPED needs no reason (decided 15/12/2026)', async () => {
@@ -597,28 +618,77 @@ describe('Leads (e2e)', () => {
         (await update(fc, id, { policyNo: null }).expect(400)).body.error,
       ).toBe('won_needs_numbers');
 
+      // Decided 20/12/2026 (owner): the form asks a reason for "Chốt xịt"; the API keeps it when
+      // sent with that result, refuses it with another, and never requires it
       const other = await newLead(fc);
+      await update(fc, other.id, { lostReason: 'Đã mua bên khác' }).expect(400);
       const dropped = await update(fc, other.id, {
         careStatus: 'DROPPED',
+        lostReason: '  Đã mua bên khác  ',
       }).expect(200);
       expect(dropped.body.stage).toBe('LOST');
-      // Decided 15/12/2026 (owner): the reason is gone, so the API refuses it as an unknown field
-      await update(fc, other.id, { lostReason: 'Đã mua bên khác' }).expect(400);
+      expect((await rawLead(other.id))?.lostReason).toBe('Đã mua bên khác');
+      const bare = await newLead(fc);
+      await update(fc, bare.id, { careStatus: 'DROPPED' }).expect(200);
     });
 
-    it('LEAD-13 and LEAD-17: classifying counts as first contact and moves the stage', async () => {
+    it('LEAD-13 and LEAD-17: classifying counts as first contact; the stage moves once a contact is logged', async () => {
       const { id } = await newLead(fc);
       expect((await rawLead(id))?.firstContactAt).toBeUndefined();
       const res = await update(fc, id, { interest: 'NOT_REACHED' }).expect(200);
-      expect(res.body.stage).toBe('CONTACTED');
+      // Decided 20/12/2026 (owner): no contact logged yet, so the lead waits at "Mới"
+      expect(res.body.stage).toBe('NEW');
       const first = (await rawLead(id))?.firstContactAt as Date;
       expect(first).toBeInstanceOf(Date);
-      await update(fc, id, { careStatus: 'CARING' }).expect(200);
+      await logContact(id);
+      const cared = await update(fc, id, { careStatus: 'LOW_POTENTIAL' }).expect(
+        200,
+      );
+      expect(cared.body.stage).toBe('CONTACTED');
       expect((await rawLead(id))?.firstContactAt).toEqual(first);
+    });
+
+    it('decided 20/12/2026: a stage picked by hand waits for a logged contact, and the list flags the lead', async () => {
+      const { id } = await newLead(fc);
+      expect(
+        (await update(fc, id, { stage: 'MET' }).expect(400)).body.error,
+      ).toBe('contact_first');
+      // "Thất bại" needs none
+      const other = await newLead(fc);
+      await update(fc, other.id, { stage: 'LOST' }).expect(200);
+      // A care entry logs the contact, and the stage moves
+      await fc
+        .post(`${API}/leads/${id}/care`)
+        .send({ kind: 'CALL', result: 'TALKED', next: 'TOMORROW' })
+        .expect(201);
+      await update(fc, id, { stage: 'MET' }).expect(200);
+
+      // A lead past "Mới" with no contact logged (from a file) is flagged and counted for its agent
+      const unlogged = async () => ({
+        ids: (await list(fc, { unlogged: '1' })).items.map(
+          (item: { id: string; unlogged: boolean }) =>
+            item.unlogged ? item.id : 'not flagged',
+        ),
+        count: (await fc.get(`${API}/leads/counts`).expect(200)).body
+          .unlogged as number,
+      });
+      const before = await unlogged();
+      const flagged = await newLead(fc);
+      await ownerDb().query(`UPDATE leads SET stage = 'CONTACTED' WHERE id = $1`, [
+        flagged.id,
+      ]);
+      const after = await unlogged();
+      expect(after.ids).toContain(flagged.id);
+      expect(after.ids).not.toContain('not flagged');
+      expect(after.ids).not.toContain(id);
+      expect(after.count).toBe(before.count + 1);
+      await logContact(flagged.id);
+      expect((await unlogged()).ids).not.toContain(flagged.id);
     });
 
     it('LEAD-19: a stage can be set by hand, with the rules of the status it implies', async () => {
       const { id } = await newLead(fc);
+      await logContact(id);
       expect(
         (await update(fc, id, { stage: 'APPOINTMENT' }).expect(200)).body.stage,
       ).toBe('APPOINTMENT');
@@ -649,6 +719,7 @@ describe('Leads (e2e)', () => {
 
     it('LEAD-20 + AUD-4: every change is in the history; the audit log names fields only', async () => {
       const { id, phone } = await newLead(fc);
+      await logContact(id);
       await update(fc, id, {
         phone: nextPhone(),
         interest: 'NOT_REACHED',
@@ -782,7 +853,9 @@ describe('Leads (e2e)', () => {
         newValue: 'Chị làm kế toán, hai con nhỏ',
       });
       await update(fc, id, { description: 'x'.repeat(2001) }).expect(400);
-      await (await as('head', 2))
+      await (
+        await as('head', 2)
+      )
         .patch(`${API}/leads/${id}`)
         .send({ description: 'Không phải GA của tôi' })
         .expect(404);
@@ -1055,11 +1128,16 @@ describe('Leads (e2e)', () => {
         .findOne({ action: 'ASSIGN', entityId: id, 'meta.to': OTHER_FC });
       expect(audit?.meta.from).toBe(FC);
       const { history } = await open(marketing, id);
-      expect(history[0]).toMatchObject({
-        field: 'assignee',
-        oldValue: FC,
-        newValue: OTHER_FC,
-      });
+      expect(history).toContainEqual(
+        expect.objectContaining({
+          field: 'assignee',
+          oldValue: FC,
+          newValue: OTHER_FC,
+        }),
+      );
+      // Decided 20/12/2026 (owner): the new agent starts over
+      expect(raw).toMatchObject({ interest: 'UNDETERMINED' });
+      expect(raw?.careStatus ?? null).toBeNull();
     });
 
     it('LEAD-21: already assigned leads are skipped; unassigning works', async () => {
@@ -1271,9 +1349,10 @@ describe('Leads (e2e)', () => {
         fullName: 'Lọc Thử',
         source: 'Hội thảo',
       });
+      await logContact(id);
       await update(marketing, id, {
         interest: 'LIFE',
-        careStatus: 'CARING',
+        careStatus: 'LOW_POTENTIAL',
       }).expect(200);
       const has = async (query: object) =>
         (await list(marketing, query as Record<string, string>)).items.some(
@@ -1281,7 +1360,7 @@ describe('Leads (e2e)', () => {
         );
       for (const query of [
         { interest: 'LIFE' },
-        { care: 'CARING' },
+        { care: 'LOW_POTENTIAL' },
         { source: 'Hội thảo' },
         { assignee: UM },
         { stage: 'CONTACTED' },
@@ -1305,6 +1384,9 @@ describe('Leads (e2e)', () => {
         { from: '2026-02-30' },
         { to: '2026/11/30' },
         { from: '2026-11-20', to: '2026-11-10' },
+        // An interest or care result is a code, never an id or free text (20/12/2026)
+        { care: '01a293a0-d329-7e22-a2c0-7c3135a91acc' },
+        { interest: 'quan tâm' },
       ])
         expect(
           (await marketing.get(`${API}/leads`).query(query).expect(400)).body
@@ -1548,7 +1630,7 @@ describe('Leads (e2e)', () => {
       expect(leads[0]).toMatchObject({
         source: 'Facebook',
         interest: 'UNDETERMINED',
-        careStatus: 'CARING',
+        careStatus: 'LOW_POTENTIAL',
         campaignName: 'Chiến dịch mẫu',
         consentMarketing: true,
       });
@@ -1626,7 +1708,7 @@ describe('Leads (e2e)', () => {
       const { lead, tasks } = await byPhone(phone);
       expect(tasks).toEqual([]);
       expect(lead).toMatchObject({
-        careStatus: 'CARING',
+        careStatus: 'LOW_POTENTIAL',
         stage: 'CONTACTED',
         overdue: false,
         firstContactAt: null,
@@ -1692,7 +1774,7 @@ describe('Leads (e2e)', () => {
       expect(lead).toMatchObject({
         fullName: 'Tên Mới',
         interest: 'LIFE',
-        careStatus: 'CARING',
+        careStatus: 'LOW_POTENTIAL',
         consentMarketing: true,
       });
       expect(lead.leadDate).toBe('2026-11-01');
@@ -1715,7 +1797,7 @@ describe('Leads (e2e)', () => {
       const blank = await byPhone(phone);
       expect(blank.lead).toMatchObject({
         interest: 'LIFE',
-        careStatus: 'CARING',
+        careStatus: 'LOW_POTENTIAL',
         description: 'Mới',
       });
       expect(blank.interactions).toHaveLength(2);

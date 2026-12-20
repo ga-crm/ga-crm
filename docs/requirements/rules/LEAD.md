@@ -29,7 +29,7 @@ Nguồn: `requirement/08-lead-pipeline.md:5`
 
 Nguồn: `requirement/08-lead-pipeline.md:11`
 
-Đã trích dẫn trong: `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/components/LeadCreateForm.tsx`, `frontend/src/components/QuickAddLead.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.service.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/components/LeadCreateForm.tsx`, `frontend/src/components/QuickAddLead.tsx`
 
 - **LEAD-3** Bắt buộc khi tạo: họ tên, số điện thoại, nguồn (chọn từ Danh mục Nguồn, file 05), câu trả lời đồng ý liên hệ (có hoặc không đều hợp lệ). Tùy chọn: email, khu vực, tỉnh/TP, giới tính, ngày sinh, chiến dịch (chỉ người quản lý lead), ghi chú đầu tiên, người được giao (chỉ người quản lý lead). Ghi chú đầu tiên thành mục NOTE đầu tiên.
 
@@ -132,7 +132,7 @@ Nguồn: `requirement/08-lead-pipeline.md:41`
 
 Nguồn: `requirement/08-lead-pipeline.md:42`
 
-Đã trích dẫn trong: `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/LeadStatusDialog.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/LeadStatusDialog.tsx`
 
 - **LEAD-14** Khóa Nhu cầu: khi lead mang giá trị Nhu cầu có cờ "Khóa sau khi chọn" (`isFinal`; mặc định `LIFE`, `HEALTH_CARD`, `NOT_INTERESTED`), đại lý không đổi được → `409 interest_locked`; người quản lý lead sửa được.
 
@@ -156,7 +156,7 @@ Chưa có trong code
 
 Nguồn: `requirement/08-lead-pipeline.md:47`
 
-Đã trích dẫn trong: `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/templates/lead-sheet.data.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
 
 - **LEAD-17** Suy ra `stageFor(care, interest, current)` (chỉ mã hệ thống có ý nghĩa):
   - care `WON` → `SUBMITTED` (giữ `ISSUED` nếu đã phát hành);

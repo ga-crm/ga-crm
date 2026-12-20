@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import {
   clientIdOf,
   withClientCode,
@@ -189,6 +190,7 @@ describe('Lead - client link (e2e)', () => {
           .expect(409)
       ).body.error,
     ).toBe('lead_not_linkable');
+    await logContact(leadId, otherLeadId);
     for (const id of [leadId, otherLeadId])
       await fc
         .patch(`${API}/leads/${id}`)

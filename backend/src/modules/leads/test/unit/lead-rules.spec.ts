@@ -18,6 +18,8 @@ describe('stageFor', () => {
     ['DROPPED', undefined, 'PROPOSAL', 'LOST'],
     ['NOT_INTERESTED', undefined, 'NEW', 'LOST'],
     ['CARING', undefined, 'NEW', 'CONTACTED'],
+    ['HIGH_POTENTIAL', undefined, 'NEW', 'CONTACTED'],
+    ['LOW_POTENTIAL', undefined, 'LOST', 'CONTACTED'],
     ['CARING', undefined, 'LOST', 'CONTACTED'],
     [undefined, 'LIFE', 'NEW', 'CONTACTED'],
     [undefined, 'NOT_REACHED', 'LOST', 'CONTACTED'],
@@ -60,7 +62,10 @@ describe('Danh mục lead in the rules', () => {
   });
 
   it('OPT-8: a hidden value is not accepted from a file', () => {
-    const catalogue = { labels: new Map(), hidden: new Set(['CARING']) };
+    const catalogue = {
+      labels: new Map(),
+      hidden: new Set(['LOW_POTENTIAL']),
+    };
     expect(parseCareStatus('Đang chăm sóc', catalogue)).toBeNull();
     expect(parseCareStatus('Đã chốt', catalogue)).toBe('WON');
     expect(
@@ -127,9 +132,15 @@ describe('labels in GA files', () => {
   });
 
   it.each([
-    ['Chăm sóc thêm', 'CARING'],
-    ['Hẹn gọi lại', 'CARING'],
-    ['Quan tâm', 'CARING'],
+    // Decided 20/12/2026 (owner): "Đang chăm sóc" has two levels, the plain words read as the low one
+    ['Đang chăm sóc', 'LOW_POTENTIAL'],
+    ['Chăm sóc thêm', 'LOW_POTENTIAL'],
+    ['Hẹn gọi lại', 'LOW_POTENTIAL'],
+    ['Quan tâm', 'LOW_POTENTIAL'],
+    ['Đang chăm sóc-Tiềm năng thấp', 'LOW_POTENTIAL'],
+    ['Đang chăm sóc - Tiềm năng cao', 'HIGH_POTENTIAL'],
+    ['tiềm năng cao', 'HIGH_POTENTIAL'],
+    ['CARING', 'CARING'],
     ['Đã chốt', 'WON'],
     ['Dừng chăm sóc', 'DROPPED'],
     ['Đã mua bên khác', 'DROPPED'],

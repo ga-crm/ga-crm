@@ -320,7 +320,7 @@ describe('Lead supporters (e2e)', () => {
       .expect(403);
     await fc
       .patch(`${API}/leads/${leadId}`)
-      .send({ careStatus: 'CARING' })
+      .send({ careStatus: 'LOW_POTENTIAL' })
       .expect(403);
     await fc
       .post(`${API}/leads/${leadId}/activities`)

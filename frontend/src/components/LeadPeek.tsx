@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { StageBadge } from './StageBadge'
 import { ArrowRight, HeartHandshake } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { careTone, interestTone, showDate } from '../lib/leadLabels'
@@ -64,11 +65,8 @@ export function LeadPeek({ id, onClose, onCare }: { id: string | null; onClose: 
       {lead && data && (
         <div className="space-y-5 px-5 py-5">
           {/* Where it stands: the stage in its Kanban colour, then status and interest */}
-          <div className="flex flex-wrap items-center gap-2" style={{ '--stage': `var(--color-stage-${lead.stage.toLowerCase()})` } as CSSProperties}>
-            <span className="inline-flex items-center gap-2 rounded-sm bg-[color-mix(in_srgb,var(--stage)_14%,transparent)] px-2 py-0.5 text-caption font-medium text-ink">
-              <span aria-hidden className="size-2 rounded-sm bg-[var(--stage)]" />
-              {tDynamic(`stage.${lead.stage}`, lead.stage)}
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <StageBadge stage={lead.stage} />
             {lead.careStatus && <Badge tone={careTone(lead.careStatus)}>{catalogue.label('care_status', lead.careStatus)}</Badge>}
             {lead.interest && <Badge tone={interestTone(lead.interest)}>{catalogue.label('interest', lead.interest)}</Badge>}
             {lead.overdue && <Badge tone="danger">{t('leads.badgeOverdue')}</Badge>}
