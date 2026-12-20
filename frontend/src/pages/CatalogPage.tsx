@@ -219,7 +219,7 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
   const busy = update.isPending || reorder.isPending;
   const shown = rows.filter((option) => option.active).length;
   /** A flag of the value, switched on or off at once (OPT-3). */
-  const flag = (option: LeadOption, field: "active" | "isOpportunity" | "isFinal", label: string) => (
+  const flag = (option: LeadOption, field: "active" | "isOpportunity", label: string) => (
     <Switch
       aria-label={`${label}: ${option.label}`}
       checked={option[field]}
@@ -297,7 +297,6 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
     ...(interest
       ? ([
           { key: "opportunity", title: t("catalog.opportunity"), width: 150, align: "center", render: (_value, option) => flag(option, "isOpportunity", t("catalog.opportunity")) },
-          { key: "final", title: t("catalog.final"), width: 170, align: "center", render: (_value, option) => flag(option, "isFinal", t("catalog.final")) },
         ] satisfies DataColumns<LeadOption>)
       : []),
     ...(ordered ? ([{

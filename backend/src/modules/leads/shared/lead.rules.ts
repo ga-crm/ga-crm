@@ -26,14 +26,32 @@ export type SystemInterest = (typeof LEAD_INTERESTS)[number];
 /** A code from the GA's catalogue: a system code or one the GA added. */
 export type LeadInterest = string;
 
-/** OPT-2 + OPT-7: only these four care codes drive the stage. */
+/**
+ * OPT-2 + OPT-7: only these care codes drive the stage. Decided 20/12/2026 (owner): "Đang chăm sóc"
+ * (CARING) gives way to two levels, "Tiềm năng cao" and "Tiềm năng thấp"; CARING stays a hidden code
+ * so old history still reads, and its leads moved to LOW_POTENTIAL.
+ */
 export const LEAD_CARE_STATUSES = [
-  'CARING',
+  'NOT_INTERESTED',
+  'LOW_POTENTIAL',
+  'HIGH_POTENTIAL',
   'WON',
   'DROPPED',
-  'NOT_INTERESTED',
+  'CARING',
 ] as const;
 export type SystemCareStatus = (typeof LEAD_CARE_STATUSES)[number];
+
+/**
+ * Decided 20/12/2026 (owner): the care results that mean the agent is still caring for the lead, at a
+ * high or low chance of a sale (CARING, the old single value, too). Each is counted on its own.
+ */
+export const ONGOING_CARE = [
+  'HIGH_POTENTIAL',
+  'LOW_POTENTIAL',
+  'CARING',
+] as const;
+export const isOngoingCare = (value: string | null | undefined): boolean =>
+  !!value && (ONGOING_CARE as readonly string[]).includes(value);
 export type LeadCareStatus = string;
 
 export const isSystemCare = (
@@ -130,6 +148,37 @@ export function hasNewComment(
   );
 }
 
+/**
+ * Decided 20/12/2026 (owner): a lead past "Mới" was contacted, so it must have a contact logged ("Liên
+ * hệ gần nhất"). One its agent holds that has none is flagged for the agent until they log one. A
+ * lost lead is out of the question.
+ */
+export const UNLOGGED_STAGES = ['NEW', 'LOST'] as const;
+export function isUnlogged(lead: {
+  assignedAgentCode?: string | null;
+  lastContactAt?: Date | null;
+  stage: string;
+}): boolean {
+  return (
+    !!lead.assignedAgentCode &&
+    !lead.lastContactAt &&
+    !(UNLOGGED_STAGES as readonly string[]).includes(lead.stage)
+  );
+}
+
+/**
+ * Decided 20/12/2026 (owner): moving a lead to a stage past "Mới" (other than "Thất bại") by hand
+ * needs a contact logged first ("Ghi nhận chăm sóc"); the files and Success move it on their own.
+ */
+export const needsContactFirst = (
+  lead: { lastContactAt?: Date | null },
+  from: string,
+  to: string,
+): boolean =>
+  to !== from &&
+  !lead.lastContactAt &&
+  !(UNLOGGED_STAGES as readonly string[]).includes(to);
+
 /** LEAD-29 */
 export function isOverdue(
   lead: {
@@ -176,7 +225,17 @@ const INTEREST_WORDS: Record<SystemInterest, readonly string[]> = {
 };
 
 const CARE_WORDS: Record<SystemCareStatus, readonly string[]> = {
-  CARING: ['Đang chăm sóc', 'Chăm sóc thêm', 'Hẹn gọi lại', 'Quan tâm'],
+  // Decided 20/12/2026 (owner): a file's plain "Đang chăm sóc" reads as the low level
+  HIGH_POTENTIAL: ['Đang chăm sóc - Tiềm năng cao', 'Tiềm năng cao'],
+  LOW_POTENTIAL: [
+    'Đang chăm sóc - Tiềm năng thấp',
+    'Tiềm năng thấp',
+    'Đang chăm sóc',
+    'Chăm sóc thêm',
+    'Hẹn gọi lại',
+    'Quan tâm',
+  ],
+  CARING: [],
   WON: ['Đã chốt'],
   DROPPED: ['Chốt xịt', 'Dừng chăm sóc', 'Đã mua bên khác'],
   NOT_INTERESTED: ['Không quan tâm', 'Không còn nhu cầu', 'Kcnc'],
@@ -186,11 +245,14 @@ function fromWords<T extends string>(
   value: string,
   words: Record<T, readonly string[]>,
 ): T | null {
-  const wanted = normalizeName(value.replace(/_/g, ' '));
+  // "Đang chăm sóc-Tiềm năng cao" and "Đang chăm sóc - Tiềm năng cao" are the same words
+  const norm = (text: string) =>
+    normalizeName(text.replace(/_/g, ' ').replace(/\s*-\s*/g, ' - '));
+  const wanted = norm(value);
   for (const code of Object.keys(words) as T[]) {
     if (
-      normalizeName(code.replace(/_/g, ' ')) === wanted ||
-      words[code].some((word) => normalizeName(word) === wanted)
+      norm(code) === wanted ||
+      words[code].some((word) => norm(word) === wanted)
     ) {
       return code;
     }

@@ -9,6 +9,7 @@ import {
 import { STOPPED_AGENT_STATUS } from '../../agents/agents.api.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { SUPPORTED_BY_VIEWER } from '../shared/lead.queries.js';
+import { UNLOGGED_STAGES } from '../shared/lead.rules.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
 import { heldLeads, poolLeads } from './lead-pool.queries.js';
 import { trackingLeads } from './lead-tracking.queries.js';
@@ -131,6 +132,7 @@ function viewLeads(
       trackingPeriods(query.to ?? todayInVietnam()),
     );
   if (query.overdue) overdueLeads(builder, now, deadline);
+  if (query.unlogged) unloggedLeads(builder);
   if (query.isNew) newlyAssignedLeads(builder, actor);
   if (query.newComment) newCommentLeads(builder, actor);
   if (query.mine) assignedTo(builder, actor);
@@ -178,6 +180,17 @@ export function overdueLeads(
     `lead.assignedAgentCode IS NOT NULL AND lead.assignedAt < :overdueAfter
         AND lead.firstContactAt IS NULL AND lead.interest IS NULL AND lead.careStatus IS NULL`,
     { overdueAfter: new Date(now.getTime() - deadline) },
+  );
+}
+
+/** Decided 20/12/2026 (owner): past "Mới" with no contact logged (`isUnlogged`). */
+export function unloggedLeads(
+  builder: SelectQueryBuilder<Lead>,
+): SelectQueryBuilder<Lead> {
+  return builder.andWhere(
+    `lead.assignedAgentCode IS NOT NULL AND lead.lastContactAt IS NULL
+        AND lead.stage NOT IN (:...unloggedStages)`,
+    { unloggedStages: [...UNLOGGED_STAGES] },
   );
 }
 

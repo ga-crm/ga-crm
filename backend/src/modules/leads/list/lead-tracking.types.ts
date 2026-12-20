@@ -10,7 +10,6 @@ export interface TrackingTally {
   newThisMonth: number;
   contacted: number;
   lateContact: number;
-  caringPotential: number;
   interests: Map<string, number>;
   careStatuses: Map<string, number>;
   sources: Map<string, number>;
@@ -30,7 +29,6 @@ export interface LeadTrackingRow {
   newThisMonth: number;
   contacted: number;
   lateContact: number;
-  caringPotential: number;
   interests: Record<string, number>;
   careStatuses: Record<string, number>;
   sources: Record<string, number>;

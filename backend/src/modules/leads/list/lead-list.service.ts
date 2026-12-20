@@ -9,7 +9,12 @@ import { noticeRecords } from '../../notifications/notifications.api.js';
 import { MAX_ASSIGN } from '../assignment/lead-assignment.dto.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
-import { hasNewComment, isOverdue, LEAD_STAGES } from '../shared/lead.rules.js';
+import {
+  hasNewComment,
+  isOverdue,
+  isUnlogged,
+  LEAD_STAGES,
+} from '../shared/lead.rules.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
 import type { LatestNote } from './lead-latest-note.queries.js';
@@ -253,6 +258,7 @@ export class LeadListService {
       isNew: !!lead.assignedAgentCode && !lead.assigneeSeenAt,
       newComment: hasNewComment(actor, lead),
       overdue: isOverdue(lead, now.getTime(), deadline),
+      unlogged: isUnlogged(lead),
     }));
   }
 }

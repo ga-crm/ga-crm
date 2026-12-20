@@ -13,6 +13,7 @@ import {
   IsOnOrAfter,
 } from '../../../common/validators.js';
 import {
+  OPTION_CODE,
   PRODUCT_KEY,
   PROVINCE_CODE,
   WARD_CODE,
@@ -41,16 +42,16 @@ export class ListLeadsQueryDto extends PageQueryDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(60)
+  @Matches(OPTION_CODE)
   interest?: LeadInterest;
 
   @ApiPropertyOptional({
-    example: 'CARING',
+    example: 'HIGH_POTENTIAL',
     description: 'Mã trong Danh mục lead (OPT-1), hoặc NONE = chưa có',
   })
   @IsOptional()
   @IsString()
-  @MaxLength(60)
+  @Matches(OPTION_CODE)
   care?: LeadCareStatus;
 
   @ApiPropertyOptional({ enum: LEAD_STAGES })
@@ -119,6 +120,15 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(['1'])
   overdue?: '1';
+
+  /** Decided 20/12/2026 (owner): past "Mới" with no contact logged. */
+  @ApiPropertyOptional({
+    enum: ['1'],
+    description: 'Lead đã qua bước Mới nhưng chưa ghi nhận lần liên hệ nào',
+  })
+  @IsOptional()
+  @IsIn(['1'])
+  unlogged?: '1';
 
   /** Decided 16/12/2026 (owner): the leads one of the reader's own notices is about. */
   @ApiPropertyOptional({

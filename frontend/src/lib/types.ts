@@ -119,6 +119,8 @@ export interface LeadRow {
   isNew: boolean
   newComment: boolean
   overdue: boolean
+  /** Decided 20/12/2026 (owner): past "Mới" with no contact logged. */
+  unlogged: boolean
   /** Decided 26/11/2026: the viewer sees this lead only because they support it; its phone is masked. */
   supporting: boolean
 }
@@ -136,7 +138,6 @@ export interface LeadTrackingRow {
   newThisMonth: number
   contacted: number
   lateContact: number
-  caringPotential: number
   interests: Record<string, number>
   careStatuses: Record<string, number>
   sources: Record<string, number>
@@ -156,6 +157,8 @@ export interface LeadCounts {
   supporting: number
   unassigned: number
   overdue: number
+  /** Decided 20/12/2026 (owner): leads past "Mới" with no contact logged. */
+  unlogged: number
   isNew: number
   newComment: number
   /** Decided 27/11/2026: leads back in the pool (director and Admin). */
@@ -193,6 +196,10 @@ export interface LeadSupporter {
 export interface LeadDetail {
   // The API sends `assignedAt` here too: the page counts how long a lead has waited past its deadline
   lead: Omit<LeadRow, 'agentName' | 'campaignName' | 'latestNote'> & {
+    /** Decided 20/12/2026 (owner): the last time the lead was marked "Chốt xịt", kept for good. */
+    droppedAt: string | null
+    /** Decided 20/12/2026 (owner): why the lead is "Chốt xịt"; asked by the form, optional for the API. */
+    lostReason: string | null
     releasedAt: string | null
     releasedFrom: string | null
     email: string | null
@@ -255,7 +262,6 @@ export interface LeadDetail {
   canManage: boolean
   /** LEAD-21, or a line manager for a lead of their line (open question 4). */
   canAssign: boolean
-  interestLocked: boolean
 }
 
 /** LEAD-32: one client a lead may be linked to, with why it was suggested. */
@@ -852,7 +858,7 @@ export interface ClientDetail {
   linkedLead: {
     id: string
     fullName: string
-    stage: string
+    stage: LeadStage
     source: string
     campaignName: string | null
     assignedAgentCode: string | null

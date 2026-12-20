@@ -6,7 +6,6 @@ import { hasClientBook } from '../../access/access.api.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { GeoService } from '../../geo/geo.api.js';
 import { ProductsService } from '../../products/products.api.js';
-import { LeadOptionsService } from '../options/lead-options.service.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import {
   type Comment,
@@ -59,7 +58,6 @@ export class LeadDetailService {
     private readonly tenantDb: TenantDb,
     private readonly leadAccess: LeadAccess,
     private readonly agents: AgentsService,
-    private readonly leadOptions: LeadOptionsService,
     private readonly products: ProductsService,
     private readonly geo: GeoService,
     private readonly deadlines: LeadDeadlineService,
@@ -256,6 +254,7 @@ export class LeadDetailService {
       stage: lead.stage,
       interest: lead.interest,
       careStatus: lead.careStatus,
+      lostReason: lead.lostReason,
       description: lead.description,
       origin: lead.origin,
       assignedAgentCode: lead.assignedAgentCode,
@@ -263,6 +262,7 @@ export class LeadDetailService {
       releasedAt: lead.releasedAt,
       releasedFrom: lead.releasedFrom,
       releaseReason: lead.releaseReason,
+      droppedAt: lead.droppedAt,
       firstContactAt: lead.firstContactAt,
       lastContactAt: lead.lastContactAt,
       nextActionAt: lead.nextActionAt,
@@ -381,10 +381,6 @@ export class LeadDetailService {
         manages ||
         (this.leadAccess.assignsInLine(actor) &&
           (await this.leadAccess.inReach(actor, lead, db))),
-      // LEAD-14: the lock follows the flag of the value in the GA's catalogue
-      interestLocked:
-        !manages &&
-        (await this.leadOptions.isFinalInterest(scope, lead.interest, db)),
     };
   }
 }

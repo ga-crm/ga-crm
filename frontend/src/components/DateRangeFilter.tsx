@@ -26,7 +26,8 @@ export function DateRangeFilter({
     if (problem) toast.warning(t(`filter.date.${problem}` as MessageKey))
     else onChange(next)
   }
-  const preset = PAST_PRESETS.find((key) => {
+  // A range open at both ends covers every day so far, as "Tới nay" does
+  const preset = !from && !to ? 'toDate' : PAST_PRESETS.find((key) => {
     const range = pastRange(key, today)
     return range.from === from && range.to === to
   })
@@ -49,7 +50,7 @@ export function DateRangeFilter({
         onValueChange={(key) => onChange(pastRange(key, today))}
         // Pressing the chosen pick again opens the range to every day
         onClear={() => onChange({ from: '', to: '' })}
-        // On a phone the four picks share the width instead of running off the screen
+        // On a phone the picks share the width instead of running off the screen
         className="w-full sm:w-auto [&>*]:min-w-0 [&>*]:flex-1 [&>*]:px-1 [&>*]:whitespace-normal sm:[&>*]:flex-none sm:[&>*]:whitespace-nowrap sm:[&>*]:px-3"
       />
     </>

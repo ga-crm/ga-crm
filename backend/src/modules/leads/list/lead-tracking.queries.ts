@@ -10,14 +10,6 @@ export const LATE_CONTACT_MS = 12 * 3_600_000;
 const LATE_CONTACT = `lead.firstContactAt IS NULL AND lead.interest IS NULL
   AND lead.careStatus IS NULL AND COALESCE(lead.assignedAt, lead.createdAt) < :lateAfter`;
 
-/**
- * The template's "Đang chăm sóc - Tiềm năng cao": being cared for, with an interest the GA marks as
- * an opportunity (as the "Tiềm năng" count of the lead list's per-agent tab). Confirmed 13/12/2026.
- */
-const CARING_POTENTIAL = `lead.careStatus = 'CARING' AND lead.interest IN (
-  SELECT opt.code FROM lead_options opt
-  WHERE opt.kind = 'interest' AND opt.is_opportunity)`;
-
 /** A source the sheet has no column for: not an active value of the GA's catalogue. */
 const OTHER_SOURCE = `NOT EXISTS (
   SELECT 1 FROM lead_options src
@@ -53,8 +45,6 @@ export function trackingLeads(
       return builder.andWhere(LATE_CONTACT, {
         lateAfter: new Date(now.getTime() - LATE_CONTACT_MS),
       });
-    case 'caringPotential':
-      return builder.andWhere(CARING_POTENTIAL);
     case 'otherSource':
       return builder.andWhere(OTHER_SOURCE);
   }
@@ -105,7 +95,6 @@ export async function trackingByAgent(
       'contacted',
     )
     .addSelect(`COUNT(*) FILTER (WHERE ${LATE_CONTACT})`, 'lateContact')
-    .addSelect(`COUNT(*) FILTER (WHERE ${CARING_POTENTIAL})`, 'caringPotential')
     .setParameter('today', periods.today)
     .setParameter('weekStart', periods.weekStart)
     .setParameter('monthStart', periods.monthStart)
@@ -123,7 +112,6 @@ export async function trackingByAgent(
         newThisMonth: Number(row.newThisMonth),
         contacted: Number(row.contacted),
         lateContact: Number(row.lateContact),
-        caringPotential: Number(row.caringPotential),
         interests: new Map(),
         careStatuses: new Map(),
         sources: new Map(),

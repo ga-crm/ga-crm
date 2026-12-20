@@ -75,6 +75,22 @@ export function idleLeads(
     .getMany();
 }
 
+/**
+ * Decided 20/12/2026 (owner): every lead marked "Chốt xịt" ends in the pool, so the morning round
+ * returns any still held, whatever path marked it; `ids` narrows it to some leads.
+ */
+export function heldDroppedLeads(
+  db: EntityManager,
+  scope: Scope,
+  ids?: string[],
+): Promise<Lead[]> {
+  const query = liveLeads(db, scope)
+    .andWhere('lead.assignedAgentCode IS NOT NULL')
+    .andWhere("lead.careStatus = 'DROPPED'");
+  if (ids) query.andWhere('lead.id = ANY(:ids)', { ids });
+  return query.setLock('pessimistic_write').getMany();
+}
+
 /** Every lead of an agent, those in the bin included (a restore must not bring back their code). */
 export function leadsOfAgent(
   db: EntityManager,

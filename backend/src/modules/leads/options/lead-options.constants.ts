@@ -4,6 +4,8 @@ export interface DefaultOption {
   label: string;
   isOpportunity?: boolean;
   isFinal?: boolean;
+  /** Kept for old history only, hidden from the start. */
+  hidden?: boolean;
 }
 
 /** OPT-2: every GA starts with the codes that the pipeline, reports and imports understand. */
@@ -28,11 +30,14 @@ export const DEFAULTS: Record<
       isFinal: true,
     },
   ],
+  // Decided 20/12/2026 (owner): in this order; "Đang chăm sóc" gave way to its two levels
   care_status: [
-    { code: 'CARING', label: 'Đang chăm sóc' },
+    { code: 'NOT_INTERESTED', label: 'Không quan tâm' },
+    { code: 'LOW_POTENTIAL', label: 'Tiềm năng thấp' },
+    { code: 'HIGH_POTENTIAL', label: 'Tiềm năng cao' },
     { code: 'WON', label: 'Đã chốt' },
     { code: 'DROPPED', label: 'Chốt xịt' },
-    { code: 'NOT_INTERESTED', label: 'Không quan tâm' },
+    { code: 'CARING', label: 'Đang chăm sóc', hidden: true },
   ],
 };
 

@@ -314,7 +314,9 @@ function planInsert(
       // Decided 25/11/2026: only the name and phone are required in a GA's file
       source: data.source ?? UNKNOWN_SOURCE,
       ...copied(data),
-      ...(data.interest && { interest: data.interest }),
+      // Decided 20/12/2026 (owner): a row with no interest gives "Chưa xác định", and the lead
+      // stays "Mới" as the stage only follows what the file says
+      interest: data.interest ?? 'UNDETERMINED',
       ...(data.careStatus && { careStatus: data.careStatus }),
       ...(data.description && { description: data.description }),
       consentMarketing: !!data.consent,

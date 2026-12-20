@@ -102,5 +102,7 @@ export class RemindersJob implements OnModuleInit {
     await this.careSignals.careSignals(scope, today);
     // Decided 27/11/2026: leads left without care go back to the GA's pool
     await this.leadReleases.releaseIdle(scope, now);
+    // Decided 20/12/2026 (owner): and every "Chốt xịt" lead still held, whatever marked it
+    await this.leadReleases.releaseDropped(scope, now);
   }
 }

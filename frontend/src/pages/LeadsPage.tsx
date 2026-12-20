@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, HeartHandshake, CircleOff, CircleX, RotateCcw, Sparkles, Columns3, ListChecks, UserX, Eye, Pencil, Download, FileUp, Table2, Handshake, MessageSquareText, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
+import { AlarmClock, HeartHandshake, CircleOff, CircleX, RotateCcw, Sparkles, Columns3, ListChecks, UserX, Eye, Pencil, Download, FileUp, Table2, Handshake, MessageSquareText, PhoneOff, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -45,7 +45,7 @@ import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { OptionLabel } from '../components/OptionIcon'
 
-type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'all'
+type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'unlogged' | 'all'
 
 /** LEAD-36 */
 const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: Exclude<keyof LeadCounts, 'pool'>; managerOnly?: boolean; lineToo?: boolean; query: Record<string, string> }[] = [
@@ -57,6 +57,8 @@ const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: Exclude<keyof
   { key: 'isNew', label: 'leads.tabNew', count: 'isNew', query: { isNew: '1' } },
   { key: 'newComment', label: 'leads.tabComment', count: 'newComment', query: { newComment: '1' } },
   { key: 'overdue', label: 'leads.tabOverdue', count: 'overdue', query: { overdue: '1' } },
+  // Decided 20/12/2026 (owner): past "Mới" with no contact logged, for the agent to log one
+  { key: 'unlogged', label: 'leads.tabUnlogged', count: 'unlogged', query: { unlogged: '1' } },
   // Decided 17/12/2026 (owner): the unassigned leads and the pool moved to "Lead chưa phân công" (/leads/pool)
   // Decided 15/12/2026 (owner): the per-agent sheet moved to its own screen, "Báo cáo lead" (/leads/report)
 ]
@@ -66,13 +68,17 @@ const MAX_ASSIGN = 200
 
 
 /** The customer's name, which opens the lead. */
+/** Decided 20/12/2026 (owner): the phone sits under the customer's name, in the same cell. */
 function CustomerCell({ lead }: { lead: LeadRow }) {
   return (
-    <TruncatedText text={lead.fullName}>
-      <Link to={`/leads/${lead.id}`} className="font-medium text-primary hover:underline">
-        {lead.fullName}
-      </Link>
-    </TruncatedText>
+    <span className="flex min-w-0 flex-col">
+      <TruncatedText text={lead.fullName}>
+        <Link to={`/leads/${lead.id}`} className="font-medium text-primary hover:underline">
+          {lead.fullName}
+        </Link>
+      </TruncatedText>
+      <PhoneLine phone={lead.phone} name={lead.fullName} label={false} />
+    </span>
   )
 }
 
@@ -99,12 +105,13 @@ function LatestNoteCell({ note }: { note: LeadRow['latestNote'] }) {
 
 /** What needs attention on a lead, in its own column. */
 function SignalsCell({ lead }: { lead: LeadRow }) {
-  if (!(lead.isNew || lead.newComment || lead.origin === 'FC_OWN' || lead.overdue || lead.supporting)) return <NotSet tag>{t('common.noSignals')}</NotSet>
+  if (!(lead.isNew || lead.newComment || lead.origin === 'FC_OWN' || lead.overdue || lead.unlogged || lead.supporting)) return <NotSet tag>{t('common.noSignals')}</NotSet>
   return (
     <span className="flex flex-wrap gap-1">
       {/* Decided 26/11/2026: seen only as a supporter, so the phone is masked */}
       {lead.supporting && <Badge tone="notable" icon={Handshake}>{t('leads.badgeSupporting')}</Badge>}
       {lead.overdue && <Badge tone="danger" icon={AlarmClock}>{t('leads.badgeOverdue')}</Badge>}
+      {lead.unlogged && <Badge tone="warning" icon={PhoneOff}>{t('leads.badgeUnlogged')}</Badge>}
       {lead.isNew && <Badge tone="info" icon={UserPlus}>{t('leads.badgeNew')}</Badge>}
       {lead.newComment && <Badge tone="notable" icon={MessageSquareText}>{t('leads.badgeComment')}</Badge>}
       {lead.origin === 'FC_OWN' && <Badge tone="muted" icon={UserRound}>{t('leads.badgeOwn')}</Badge>}
@@ -198,11 +205,16 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
   const tab = tabs.find((item) => item.key === tabKey) ?? tabs[0]
 
   const catalogue = useLeadOptions()
-  // OPT-1: the codes are the GA's own, so the API simply finds nothing for an unknown one
-  const interest = url.get('interest')
-  const care = url.get('care')
+  // OPT-1 and CLAUDE.md rule 11 (20/12/2026): the codes are the GA's own, so a value the catalogue does
+  // not hold (a hand-edited URL) is dropped rather than sent; NONE is "not set yet"
+  const fromCatalogue = (kind: 'interest' | 'care_status' | 'source', name: string) => {
+    const value = url.get(name)
+    return value && ((value === 'NONE' && kind !== 'source') || catalogue.has(kind, value)) ? value : ''
+  }
+  const interest = fromCatalogue('interest', 'interest')
+  const care = fromCatalogue('care_status', 'care')
   const stage = url.oneOf('stage', LEAD_STAGES)
-  const source = url.get('source')
+  const source = fromCatalogue('source', 'source')
   // Decided 03/12/2026: the lead file's "NGUỒN SĐT"
   const phoneSource = url.get('phoneSource')
   const campaignId = url.get('campaign')
@@ -248,7 +260,9 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
     notice: notice || undefined,
     ...tab.query,
   }
-  const leads = useQuery({ ...queries.leads(params), enabled: !board })
+  // Until the catalogue loads, a catalogue filter in the URL cannot be checked, so the list waits for it
+  const waiting = !catalogue.ready && ['interest', 'care', 'source'].some((name) => url.get(name))
+  const leads = useQuery({ ...queries.leads(params), enabled: !board && !waiting })
   usePrefetchNextPage(queries.leads, params, leads.data)
   useLeaveEmptyPage(url, leads.data?.items.length)
   const facets = useQuery(queries.leadFacets())
@@ -311,6 +325,7 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
   const wards = useQuery({ ...queries.wards(province), enabled: !!ward })
   const drop = (patch: Record<string, null>) => () => url.set({ ...patch, page: null })
   // Decided 15/12/2026 (owner): the agent column fits every agent's name on one line, the GA's agents rather than the page's so it keeps its width
+  const careColumnWidth = fitColumn(catalogue.active('care_status').map((option) => option.label), { min: 196, extra: 24 })
   const agentColumnWidth = fitColumn([t('leads.unassigned'), ...(facets.data?.agents ?? []).map((agent) => agent.name)], { min: 120 })
   // Decided 17/12/2026 (owner): who let a lead go shows whole, as an agent's name does (CLAUDE.md rule 10)
   const poolColumnWidth = fitColumn(
@@ -544,7 +559,7 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
               rows={items}
               rowKey="id"
               loading={leads.isPlaceholderData}
-              minWidth={2450}
+              minWidth={2290}
               // Decided 16/12/2026 (owner, table layout B): a lead past its contact deadline (LEAD-36) is tinted red
               rowTone={(lead) => (lead.overdue ? 'alert' : null)}
               sort={{ key: 'leadDate', order: order || null, onChange: (next) => url.set({ order: next, page: null }) }}
@@ -563,35 +578,16 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
               }
               // Decided 17/12/2026 (owner, replacing 03/12 and 04/12): what an agent works from comes first, so a
               // 1280 px screen shows who to call, where the customer stands and when they were promised a call:
-              // name (fixed on a wide screen), phone, interest, care result, next contact, then what needs a look,
-              // the latest note and the description; who holds the lead and the lead file's other columns follow.
+              // name (fixed on a wide screen) with the phone under it, who holds the lead (20/12/2026), interest,
+              // care result, next contact, then what needs a look, the latest note and the description; the lead
+              // file's other columns follow.
               // In "Lead chưa phân công" why nobody works the lead stays right after the name. The download
               // keeps the lead file's own order
               columns={[
                 { key: 'customer', title: t('leads.file.customer'), width: 190, fixed: wide ? 'left' : undefined, render: (_value, lead) => <CustomerCell lead={lead} /> },
                 // Decided 17/12/2026 (owner): in "Lead chưa phân công" why nobody works the lead leads the row
                 ...(pool ? [{ key: 'pool', title: t('leads.poolReason'), width: poolColumnWidth, ...statusCell<LeadRow>((lead) => poolStatus(lead, tab.key)) }] : []),
-                { key: 'phone', title: t('leads.file.phone'), width: 160, render: (_value, lead) => <PhoneLine phone={lead.phone} name={lead.fullName} label={false} /> },
-                {
-                  key: 'interest',
-                  title: t('leads.file.interest'),
-                  width: 196,
-                  ...statusCell<LeadRow>((lead) => (lead.interest ? interestStatus(lead.interest, catalogue.label('interest', lead.interest)) : null)),
-                },
-                {
-                  key: 'care',
-                  title: t('leads.file.care'),
-                  width: 196,
-                  ...statusCell<LeadRow>((lead) => (lead.careStatus ? careStatus(lead.careStatus, catalogue.label('care_status', lead.careStatus)) : null)),
-                },
-                // Decided 15/12/2026 (owner): a due time is red when past and blue when today
-                { key: 'nextAction', title: t('leads.nextAction'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.nextActionAt ? <DueDate at={lead.nextActionAt} /> : <NotSet tag />) },
-                { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
-                // Decided 17/12/2026 (owner): "Tiến độ" is the latest entry of the lead's notes, as on its page, and
-                // the customer's description (which took in "Tư vấn") follows it
-                { key: 'latestNote', title: t('leads.latestNote'), width: 280, render: (_value, lead) => <LatestNoteCell note={lead.latestNote} /> },
-                { key: 'description', title: t('leads.description'), width: 260, render: (_value, lead) => <TextCell value={lead.description} /> },
-                { key: 'lastContact', title: t('leads.lastContact'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
+                // Decided 20/12/2026 (owner): who holds the lead takes the place the phone had
                 // Decided 16/12/2026 (owner, table layout B): a lead nobody holds fills its cell in amber
                 ...(pool
                   ? []
@@ -607,6 +603,27 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
                         ),
                       },
                     ]),
+                {
+                  key: 'interest',
+                  title: t('leads.file.interest'),
+                  width: 196,
+                  ...statusCell<LeadRow>((lead) => (lead.interest ? interestStatus(lead.interest, catalogue.label('interest', lead.interest)) : null)),
+                },
+                {
+                  key: 'care',
+                  title: t('leads.file.care'),
+                  // Decided 20/12/2026 (owner): "Tiềm năng cao" and "Tiềm năng thấp" must read whole, so the column fits the GA's labels
+                  width: careColumnWidth,
+                  ...statusCell<LeadRow>((lead) => (lead.careStatus ? careStatus(lead.careStatus, catalogue.label('care_status', lead.careStatus)) : null)),
+                },
+                // Decided 15/12/2026 (owner): a due time is red when past and blue when today
+                { key: 'nextAction', title: t('leads.nextAction'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.nextActionAt ? <DueDate at={lead.nextActionAt} /> : <NotSet tag />) },
+                { key: 'signals', title: t('leads.signals'), width: 160, render: (_value, lead) => <SignalsCell lead={lead} /> },
+                // Decided 17/12/2026 (owner): "Tiến độ" is the latest entry of the lead's notes, as on its page, and
+                // the customer's description (which took in "Tư vấn") follows it
+                { key: 'latestNote', title: t('leads.latestNote'), width: 280, render: (_value, lead) => <LatestNoteCell note={lead.latestNote} /> },
+                { key: 'description', title: t('leads.description'), width: 260, render: (_value, lead) => <TextCell value={lead.description} /> },
+                { key: 'lastContact', title: t('leads.lastContact'), width: 160, className: 'whitespace-nowrap text-ink-meta', render: (_value, lead) => (lead.lastContactAt ? formatDateTime(lead.lastContactAt) : <NotSet tag />) },
                 {
                   key: 'source',
                   title: t('leads.file.source'),
@@ -644,7 +661,7 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
                         items={[
                           // Decided 17/12/2026 (owner): the care log, for whoever holds the lead or supports it
                           ...(lead.supporting || (!!me?.user.agentCode && lead.assignedAgentCode === me.user.agentCode)
-                            ? [{ label: t('leadCare.add'), icon: HeartHandshake, onSelect: () => url.set({ care: lead.id }, { push: true }) }]
+                            ? [{ label: t('leadCare.add'), icon: HeartHandshake, onSelect: () => url.set({ careLog: lead.id }, { push: true }) }]
                             : []),
                           { label: t('leads.editLead'), icon: Pencil, onSelect: () => url.set({ editLead: lead.id }, { push: true }) },
                           { label: t('leads.updateStatus'), icon: ListChecks, onSelect: () => url.set({ status: lead.id }, { push: true }) },
@@ -688,10 +705,11 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
       <Dialog size="xl" title={t('leads.addTitle')} open={creating} onClose={() => url.set({ create: null })}>
         {creating && <LeadCreateForm manages={manages} onClose={() => url.set({ create: null })} onCreated={(id) => navigate(`/leads/${id}`)} />}
       </Dialog>
-      <LeadStatusDialog leadId={url.get('status') || null} onClose={() => url.set({ status: null })} onWon={(id) => url.set({ status: null, convert: id })} />
+      <LeadStatusDialog leadId={url.get('status') || null} onClose={() => url.set({ status: null })} onWon={(id) => url.set({ status: null, convert: id })} onCare={(id) => url.set({ status: null, careLog: id })} />
       <LeadConvertDialog leadId={url.get('convert') || null} onClose={() => url.set({ convert: null })} />
       <LeadEditDialog leadId={url.get('editLead') || null} onClose={() => url.set({ editLead: null })} />
-      <CareLogDialog leadId={url.get('care') || null} onClose={() => url.set({ care: null })} />
+      {/* Decided 20/12/2026: its own parameter, since `care` is the care result filter of this list */}
+      <CareLogDialog leadId={url.get('careLog') || null} onClose={() => url.set({ careLog: null })} />
       {manages && <LeadDeleteDialog leadId={url.get('deleteLead') || null} onClose={() => url.set({ deleteLead: null })} />}
       {/* One lead from its row menu; the bar below assigns the picked ones */}
       {assigns && (
@@ -704,7 +722,7 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
         />
       )}
       {/* The board opens its own */}
-      {!board && <LeadPeek id={url.get('peek') || null} onClose={() => url.set({ peek: null })} onCare={(id) => url.set({ peek: null, care: id }, { push: true })} />}
+      {!board && <LeadPeek id={url.get('peek') || null} onClose={() => url.set({ peek: null })} onCare={(id) => url.set({ peek: null, careLog: id }, { push: true })} />}
       <LeadAssignDialog
         leadIds={[...selected]}
         allowUnassign={manages}
