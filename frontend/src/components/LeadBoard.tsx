@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type CSSProperties } from 'react'
+import { stageHue } from '../lib/stage'
+import { useState } from 'react'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
 import { APPLICATION_NO, POLICY_NO, canMove } from '../lib/leadStages'
@@ -14,7 +15,6 @@ import { Alert, Badge, Dialog, DialogForm, EmptyState, Field, Input, RowMenu, Sp
 type Card = Board['columns'][number]['items'][number]
 
 /** The stage's hue (`--color-stage-*` in index.css, one per theme) as `--stage`, for tints and accents below. */
-const stageColor = (stage: LeadStage) => ({ '--stage': `var(--color-stage-${stage.toLowerCase()})` }) as CSSProperties
 
 /** API errors that belong to one field of the move form. */
 const MOVE_ERRORS: Record<string, 'applicationNo' | 'policyNo'> = {
@@ -23,15 +23,16 @@ const MOVE_ERRORS: Record<string, 'applicationNo' | 'policyNo'> = {
   invalid_policy_no: 'policyNo',
 }
 
-/** LEAD-19: the move form. SUBMITTED asks for an application or policy number; LOST for nothing (decided 15/12/2026). */
+/** LEAD-19: the move form. SUBMITTED asks for an application or policy number; LOST for a reason (decided 20/12/2026, owner). */
 function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: () => void }) {
   const queryClient = useQueryClient()
   const [note, setNote] = useState('')
   const [applicationNo, setApplicationNo] = useState('')
   const [policyNo, setPolicyNo] = useState('')
+  const [lostReason, setLostReason] = useState('')
   const appBad = applicationNo.trim() !== '' && !APPLICATION_NO.test(applicationNo.trim())
   const policyBad = policyNo.trim() !== '' && !POLICY_NO.test(policyNo.trim())
-  const ready = to === 'SUBMITTED' ? (applicationNo.trim() !== '' || policyNo.trim() !== '') && !appBad && !policyBad : true
+  const ready = to === 'SUBMITTED' ? (applicationNo.trim() !== '' || policyNo.trim() !== '') && !appBad && !policyBad : to === 'LOST' ? lostReason.trim() !== '' : true
   const move = useMutation({
     mutationFn: () =>
       api.patch(`/leads/${lead.id}`, {
@@ -39,6 +40,7 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
         ...(note.trim() && { stageNote: note.trim() }),
         ...(to === 'SUBMITTED' && applicationNo.trim() && { applicationNo: applicationNo.trim() }),
         ...(to === 'SUBMITTED' && policyNo.trim() && { policyNo: policyNo.trim() }),
+        ...(to === 'LOST' && { lostReason: lostReason.trim() }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: keys.leads })
@@ -70,6 +72,11 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
           </Field>
         </div>
       )}
+      {to === 'LOST' && (
+        <Field label={t('leads.lostReason')} htmlFor="move-reason" required>
+          <Input id="move-reason" maxLength={500} placeholder={t('placeholder.lostReason')} value={lostReason} onChange={(event) => setLostReason(event.target.value)} />
+        </Field>
+      )}
       <Field label={t('leads.moveNote')} htmlFor="move-note">
         <Textarea id="move-note" rows={2} maxLength={500} placeholder={t('placeholder.moveNote')} value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
@@ -95,7 +102,7 @@ function LeadCard({ lead, manages, onMove, onDrag, onPeek }: { lead: Card; manag
       }}
       tabIndex={0}
       aria-label={t('leads.cardLabel', { name: lead.fullName })}
-      style={stageColor(lead.stage)}
+      style={stageHue(lead.stage)}
       // A soft stripe in the stage's hue on the left; the card itself stays on the canvas, so text reads as anywhere else
       className={`rounded-md border border-band border-l-[3px] border-l-[color-mix(in_srgb,var(--stage)_75%,var(--color-canvas))] bg-canvas p-2.5 text-caption select-none hover:border-y-hairline hover:border-r-hairline ${lead.canWork ? 'cursor-grab' : 'cursor-pointer'}`}
     >
@@ -165,7 +172,7 @@ export function LeadBoard({ params, manages }: { params: Record<string, string |
                 if (dragged && droppable) open(dragged, item.stage)
                 setDragged(null)
               }}
-              style={stageColor(item.stage)}
+              style={stageHue(item.stage)}
               // Each stage keeps its hue, faint: a tinted column under a thin accent line
               className={`min-h-0 w-full flex-none flex-col overflow-hidden rounded-lg border-t-[3px] border-t-[color-mix(in_srgb,var(--stage)_80%,var(--color-chrome))] bg-[color-mix(in_srgb,var(--stage)_9%,var(--color-chrome))] md:flex md:w-64 ${item.stage === column ? 'flex' : 'hidden'} ${droppable ? 'outline-2 outline-primary outline-dashed' : ''}`}
             >

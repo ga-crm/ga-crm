@@ -1,4 +1,4 @@
-import { CircleDot, CircleHelp, CircleX, HandHeart, HeartPulse, PhoneMissed, ShieldCheck, ThumbsDown, Trophy } from 'lucide-react'
+import { CircleDot, CircleHelp, CircleX, Flame, HandHeart, HeartPulse, PhoneMissed, ShieldCheck, ThumbsDown, Trophy } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { BadgeTone } from '../components/ui'
 import type { CellStatus, CellTone } from './cellTones'
@@ -13,7 +13,10 @@ const INTEREST_TONES: Record<string, BadgeTone> = {
   HEALTH_CARD: 'info',
 }
 
+// Decided 20/12/2026 (owner): the two levels of care, each with a hue of its own; CARING is the old value
 const CARE_TONES: Record<string, BadgeTone> = {
+  LOW_POTENTIAL: 'info',
+  HIGH_POTENTIAL: 'notable',
   CARING: 'info',
   WON: 'success',
   DROPPED: 'danger',
@@ -32,6 +35,8 @@ const INTEREST_ICONS: Record<string, LucideIcon> = {
   HEALTH_CARD: HeartPulse,
 }
 const CARE_ICONS: Record<string, LucideIcon> = {
+  LOW_POTENTIAL: HandHeart,
+  HIGH_POTENTIAL: Flame,
   CARING: HandHeart,
   WON: Trophy,
   DROPPED: CircleX,
@@ -53,6 +58,8 @@ const INTEREST_CELLS: Record<string, CellTone> = {
   HEALTH_CARD: 'teal',
 }
 const CARE_CELLS: Record<string, CellTone> = {
+  LOW_POTENTIAL: 'blue',
+  HIGH_POTENTIAL: 'violet',
   CARING: 'blue',
   WON: 'green',
   DROPPED: 'red',

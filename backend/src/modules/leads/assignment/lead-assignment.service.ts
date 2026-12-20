@@ -147,6 +147,39 @@ export class LeadAssignmentService implements OnModuleInit {
   }
 
   /** LEAD-22, for one lead or two hundred, in as few round trips as the rules allow. */
+  /**
+   * Decided 20/12/2026 (owner): a lead handed to another agent starts over ("Chưa xác định",
+   * "Đang chăm sóc"); one given for the first time only leaves "Chốt xịt". The leads whose care
+   * started again.
+   */
+  private async startOver(
+    leads: Lead[],
+    agentCode: string,
+    actor: Actor,
+    scope: Scope,
+    now: Date,
+    db: EntityManager,
+  ): Promise<string[]> {
+    const again = leads.filter(
+      (lead) =>
+        lead.assignedAgentCode !== agentCode &&
+        !!(lead.assignedAgentCode || lead.releasedFrom || lead.droppedAt),
+    );
+    const first = leads.filter((lead) => !again.includes(lead));
+    return [
+      ...(await this.releases.restart(
+        scope,
+        again,
+        actor,
+        now,
+        db,
+        undefined,
+        true,
+      )),
+      ...(await this.releases.restart(scope, first, actor, now, db)),
+    ];
+  }
+
   async assignMany(
     leads: Lead[],
     agentCode: string | null,
@@ -196,9 +229,14 @@ export class LeadAssignmentService implements OnModuleInit {
       await this.taskStore
         .get()
         .handOverOpenTasks(db, scope.tenantId, ids, agentCode);
-    // A lead imported with a care status has already been contacted
+    const restarted = agentCode
+      ? await this.startOver(leads, agentCode, actor, scope, now, db)
+      : [];
+    // A lead imported with a care status has already been contacted, unless it starts again
     const needingContact = leads.filter(
-      (lead) => !(lead.origin === 'IMPORT' && lead.careStatus),
+      (lead) =>
+        restarted.includes(lead.id) ||
+        !(lead.origin === 'IMPORT' && lead.careStatus),
     );
     if (agentCode && needingContact.length > 0) {
       const deadline = await this.deadlines.deadline(scope, db);

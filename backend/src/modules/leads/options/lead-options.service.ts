@@ -104,7 +104,7 @@ export class LeadOptionsService {
         labelNorm: normalizeName(row.label),
         isOpportunity: row.isOpportunity ?? false,
         isFinal: row.isFinal ?? false,
-        active: true,
+        active: !('hidden' in row && row.hidden),
         sortOrder: row.sortOrder,
         builtIn: row.builtIn,
         isDefault: row.isDefault ?? false,
@@ -135,28 +135,6 @@ export class LeadOptionsService {
             HttpStatus.BAD_REQUEST,
             ErrorCode.UnknownOption,
           );
-      },
-      db,
-    );
-  }
-
-  /** LEAD-14: whether the interest a lead carries locks it for agents. */
-  async isFinalInterest(
-    scope: Scope,
-    code: string | null | undefined,
-    db?: EntityManager,
-  ): Promise<boolean> {
-    if (!code) return false;
-    return this.tenantDb.run(
-      scope,
-      async (tx) => {
-        await this.list(scope, tx);
-        const option = await findOption(tx, {
-          tenantId: scope.tenantId,
-          kind: 'interest',
-          code,
-        });
-        return !!option?.isFinal;
       },
       db,
     );

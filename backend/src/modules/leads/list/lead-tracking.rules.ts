@@ -17,7 +17,6 @@ const emptyRow = (agentCode: string | null): LeadTrackingRow => ({
   newThisMonth: 0,
   contacted: 0,
   lateContact: 0,
-  caringPotential: 0,
   interests: {},
   careStatuses: {},
   sources: {},
@@ -35,7 +34,6 @@ function add(into: LeadTrackingRow, from: TrackingTally | LeadTrackingRow) {
     'newThisMonth',
     'contacted',
     'lateContact',
-    'caringPotential',
   ] as const)
     into[key] += from[key];
   for (const group of GROUPS) {

@@ -96,9 +96,11 @@ export class CrmTools {
       tool(({ view }) => listLeads(this.ctx, view), {
         name: 'list_leads',
         description:
-          'Open leads the user sees, most urgent first (at most 40). view: all, overdue, new (newly assigned, not yet opened) or caring.',
+          'Open leads the user sees, most urgent first (at most 40). view: all, overdue, new (newly assigned, not yet opened), high_potential or low_potential (being cared for, with a high or low chance of a sale).',
         schema: z.object({
-          view: z.enum(['all', 'overdue', 'new', 'caring']).default('all'),
+          view: z
+            .enum(['all', 'overdue', 'new', 'high_potential', 'low_potential'])
+            .default('all'),
         }),
       }),
       tool(({ lead }) => getLead(this.ctx, lead), {

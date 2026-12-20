@@ -87,8 +87,9 @@ export function needsNextContact(result: CareResult, stage: LeadStage): boolean 
 
 /**
  * Rule 11: what a result changes on the lead. No answer marks the interest only when none is set;
- * an appointment moves the lead to "Đã hẹn gặp"; a refusal marks it not interested, which by the
- * rules already in place lets the lead go to the pool. Talking changes nothing by itself.
+ * an appointment moves the lead to "Đã hẹn gặp"; a refusal marks it not interested and the lead
+ * stays with its agent (decided 20/12/2026: only "Chốt xịt" sends a lead to the pool). Talking
+ * changes nothing by itself. The care form says these changes (`careEffectOf` in frontend/src/lib/care.ts).
  */
 export function leadChangesOf(
   result: CareResult,

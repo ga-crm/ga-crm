@@ -65,13 +65,21 @@ export function readDateRange(raw: { from: string; to: string }, max: string): {
   return from && to && to < from ? { from: '', to: '' } : { from, to }
 }
 
-/** The quick picks of a filter over the past: each ends today at the latest. */
-export const PAST_PRESETS = ['today', 'thisWeek', 'thisMonth', 'lastMonth'] as const
+/**
+ * The quick picks of a filter over the past: each ends today at the latest. Decided 20/12/2026
+ * (owner): "Hôm qua" and "Tới nay" (every day up to today, the start left open) join them.
+ */
+export const PAST_PRESETS = ['yesterday', 'today', 'thisWeek', 'thisMonth', 'lastMonth', 'toDate'] as const
 export type PastPreset = (typeof PAST_PRESETS)[number]
+
+/** The day before a `YYYY-MM-DD` day. */
+const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
 
 /** A quick pick as Vietnam dates, both ends included, cut at `today`. */
 export function pastRange(preset: PastPreset, today: string): { from: string; to: string } {
   if (preset === 'today') return { from: today, to: today }
+  if (preset === 'yesterday') return { from: dayBefore(today), to: dayBefore(today) }
+  if (preset === 'toDate') return { from: '', to: today }
   const range = presetRange(preset, today)
   return { from: range.from, to: range.to < today ? range.to : today }
 }

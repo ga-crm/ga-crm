@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import { confirmImport } from '../../../../../test/support/imports.js';
 import {
   demoEmail,
@@ -92,7 +93,11 @@ describe('Lead file on existing leads (e2e)', () => {
     patch.product ?? null,
     patch.note ?? null,
   ];
-  const importLeads = async (rows: Cell[][], by: Agent = admin) => {
+  const importLeads = async (
+    rows: Cell[][],
+    by: Agent = admin,
+    headers: string[] = HEADERS,
+  ) => {
     const { id } = (
       await by
         .post(`${API}/imports`)
@@ -100,7 +105,7 @@ describe('Lead file on existing leads (e2e)', () => {
           fileName: 'chia-lead.xlsx',
           snapshotDate: '2026-11-06',
           kind: 'LEADS',
-          sheets: [{ name: 'Chia Lead', headers: HEADERS }],
+          sheets: [{ name: 'Chia Lead', headers }],
         })
         .expect(201)
     ).body;
@@ -172,13 +177,59 @@ describe('Lead file on existing leads (e2e)', () => {
       released_at: null,
       released_from: null,
       release_reason: null,
-      // OPT-7: a row repeating nothing new does not bring a LOST lead back
-      stage: 'LOST',
+      // Decided 20/12/2026 (owner): given out again, it starts its care over and keeps the mark
+      care_status: null,
+      stage: 'CONTACTED',
     });
+    expect(lead.dropped_at).not.toBeNull();
+    // The file's hand-over and the care started over read as one step of "Lịch sử phân công"
+    const steps = (
+      await ownerDb().query(
+        `SELECT field, changed_at, import_id FROM lead_history
+          WHERE lead_id = $1 AND field IN ('assignee', 'careStatus') AND import_id IS NOT NULL`,
+        [id],
+      )
+    ).rows as { field: string; changed_at: Date; import_id: string }[];
+    expect(steps.map((step) => step.field).toSorted()).toEqual([
+      'assignee',
+      'careStatus',
+    ]);
+    expect(
+      new Set(steps.map((step) => step.changed_at.toISOString())).size,
+    ).toBe(1);
     const pool = (
       await head.get(`${API}/leads`).query({ released: 1 }).expect(200)
     ).body.items as { id: string }[];
     expect(pool.map((item) => item.id)).not.toContain(id);
+  });
+
+  it('decided 20/12/2026: a row saying "Chốt xịt" sends its lead to the pool, even with an agent named', async () => {
+    const headers = [...HEADERS, 'Trạng Thái Hiện Tại'];
+    const held = await given();
+    await backdate(held.id);
+    const fresh = nextPhone();
+    await importLeads(
+      [
+        [...fileRow(held.phone, { agent: FC }), 'Chốt xịt'],
+        [...fileRow(fresh, { agent: FC }), 'Chốt xịt'],
+      ],
+      admin,
+      headers,
+    );
+    const created = (
+      await ownerDb().query(`SELECT id FROM leads WHERE phone = $1`, [fresh])
+    ).rows[0] as { id: string };
+    for (const id of [held.id, created.id]) {
+      const lead = await stored(id);
+      expect(lead).toMatchObject({
+        assigned_agent_code: null,
+        care_status: 'DROPPED',
+        release_reason: 'DROPPED',
+        released_from: FC,
+      });
+      expect(lead.dropped_at).not.toBeNull();
+    }
+    await fc.get(`${API}/leads/${held.id}`).expect(404);
   });
 
   it("decided 10/12/2026: the leads an agent uploads are that agent's, whatever the agent column says", async () => {
@@ -358,6 +409,7 @@ describe('Lead file on existing leads (e2e)', () => {
           .expect(201)
       ).body.id as string;
       const { id } = await given({ fullName: name, consent: true });
+      await logContact(id);
       await fc
         .patch(`${API}/leads/${id}`)
         .send({ stage: 'PROPOSAL' })

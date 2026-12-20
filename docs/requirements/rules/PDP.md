@@ -40,7 +40,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:30`
 
 Nguồn: `requirement/03-quy-tac-chung.md:31`
 
-Đã trích dẫn trong: `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/pipeline/lead-create.dto.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **PDP-5** Đồng ý liên hệ của lead (`consentMarketing`) lưu kèm nguồn và thời điểm; file nhập chỉ cấp, không bao giờ rút đồng ý.
 

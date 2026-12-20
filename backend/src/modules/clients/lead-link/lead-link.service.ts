@@ -15,6 +15,7 @@ import type { Lead, LeadHistory } from '../../leads/leads.api.js';
 import {
   CampaignStoreService,
   insertHistory,
+  isOngoingCare,
   LeadAccess,
   LeadDetailService,
   LeadReassignService,
@@ -260,10 +261,11 @@ export class LeadLinkService implements OnModuleInit {
           changedAt: now,
         });
       log('stage', lead.stage, next.stage);
-      // LEAD-33: an application makes the lead won, unless it already has a care status
-      if (!lead.careStatus) {
+      // LEAD-33: an application makes the lead won, unless it already has a care status.
+      // Decided 20/12/2026 (owner): a lead still being cared for (high or low) is won by it too
+      if (!lead.careStatus || isOngoingCare(lead.careStatus)) {
         patch.careStatus = 'WON';
-        log('careStatus', null, 'WON');
+        log('careStatus', lead.careStatus, 'WON');
       }
       if (!lead.applicationNo && next.applicationNo)
         patch.applicationNo = next.applicationNo;

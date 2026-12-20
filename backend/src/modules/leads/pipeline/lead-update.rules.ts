@@ -9,6 +9,7 @@ import {
   type LeadCareStatus,
   type LeadInterest,
   type LeadStage,
+  needsContactFirst,
   stageFor,
 } from '../shared/lead.rules.js';
 
@@ -110,6 +111,22 @@ export function stageAfter(
       : lead.stage;
 }
 
+/**
+ * Decided 20/12/2026 (owner): past "Mới" only with a contact logged; a care entry logs it first. A
+ * stage picked by hand is refused (null). The interest or care result that would take a new lead to
+ * "Đã liên hệ" leaves it at "Mới" until a contact is logged; a won lead still moves on (it is flagged
+ * until a contact is logged).
+ */
+export function loggedStage(
+  lead: Pick<Lead, 'stage' | 'lastContactAt'>,
+  stage: LeadStage,
+  target: LeadStage | undefined,
+): LeadStage | null {
+  if (!needsContactFirst(lead, lead.stage, stage)) return stage;
+  if (target !== undefined) return null;
+  return lead.stage === 'NEW' && stage === 'CONTACTED' ? 'NEW' : stage;
+}
+
 /** The changes that show someone is caring for a lead (decided 17/12/2026). */
 const CARE_FIELDS = new Set(['careStatus', 'interest', 'stage', 'nextAction']);
 
@@ -130,17 +147,22 @@ export function caresFor(
   );
 }
 
-/** Decided 27/11/2026: a lead marked "Chốt xịt" or "Không quan tâm" goes back to the pool. */
+/** Decided 20/12/2026 (owner): a reason belongs to a lead left "Chốt xịt", and nothing else. */
+export const reasonFits = (
+  reason: string | null | undefined,
+  care: LeadCareStatus | null,
+): boolean => reason === undefined || reason === null || care === 'DROPPED';
+
+/**
+ * Decided 27/11/2026, narrowed 20/12/2026 (owner): only a lead marked "Chốt xịt" goes back to the
+ * pool. "Không quan tâm", as an interest or a care result, leaves it with its agent, who manages
+ * their own leads.
+ */
 export function releaseReasonOf(
   lead: Lead,
-  { interestBefore, careBefore }: Classification,
+  { careBefore }: Classification,
 ): LeadReleaseReason | null {
   return lead.careStatus !== careBefore && lead.careStatus === 'DROPPED'
     ? 'DROPPED'
-    : (lead.careStatus !== careBefore &&
-          lead.careStatus === 'NOT_INTERESTED') ||
-        (lead.interest !== interestBefore &&
-          lead.interest === 'NOT_INTERESTED')
-      ? 'NOT_INTERESTED'
-      : null;
+    : null;
 }

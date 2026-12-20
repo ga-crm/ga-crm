@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
 import { connection } from '../../../../../test/support/collections.js';
-import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import {
+  demoEmail,
+  seedDemoData,
+} from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -97,12 +100,20 @@ describe('Lead catalogue (e2e)', () => {
       'LIFE',
       'HEALTH_CARD',
     ]);
+    // Decided 20/12/2026 (owner): in this order; "Đang chăm sóc" stays hidden for old history
     expect(codes('care_status')).toEqual([
-      'CARING',
+      'NOT_INTERESTED',
+      'LOW_POTENTIAL',
+      'HIGH_POTENTIAL',
       'WON',
       'DROPPED',
-      'NOT_INTERESTED',
+      'CARING',
     ]);
+    expect(
+      items.find(
+        (item) => item.kind === 'care_status' && item.code === 'CARING',
+      ),
+    ).toMatchObject({ active: false });
     expect(items.find((item) => item.code === 'LIFE')).toMatchObject({
       label: 'Quan tâm nhân thọ',
       isOpportunity: true,
@@ -124,7 +135,7 @@ describe('Lead catalogue (e2e)', () => {
           .findOne({ gaCode: 'GA-HCM' }))!._id,
         builtIn: true,
       }),
-    ).toBe(9);
+    ).toBe(11);
   });
 
   it('PERM-3: only GA_HEAD and Admin (decided 04/12/2026) edit the catalogue; the API refuses everyone else', async () => {
@@ -134,16 +145,24 @@ describe('Lead catalogue (e2e)', () => {
       await edit(agent, life.id, { label: 'Thử' }).expect(403);
       await agent.delete(`${API}/lead-options/${life.id}`).expect(403);
     }
-    expect((await find(head, 'interest', 'LIFE')).label).toBe('Quan tâm nhân thọ');
+    expect((await find(head, 'interest', 'LIFE')).label).toBe(
+      'Quan tâm nhân thọ',
+    );
     // Decided 04/12/2026: Admin adds, renames and deletes a value, as the director does; the value
     // goes again so the catalogue below is the director's
     const made = (
       await add(admin, { kind: 'interest', label: 'Thử Quản Trị' }).expect(201)
     ).body as Option;
-    expect(made).toMatchObject({ kind: 'interest', code: 'THU_QUAN_TRI', label: 'Thử Quản Trị' });
+    expect(made).toMatchObject({
+      kind: 'interest',
+      code: 'THU_QUAN_TRI',
+      label: 'Thử Quản Trị',
+    });
     await edit(admin, made.id, { label: 'Thử Quản Trị Sửa' }).expect(200);
     await admin.delete(`${API}/lead-options/${made.id}`).expect(204);
-    expect((await options(head)).some((item) => item.id === made.id)).toBe(false);
+    expect((await options(head)).some((item) => item.id === made.id)).toBe(
+      false,
+    );
   });
 
   it('test 13 + OPT-3 + OPT-12: a GA_HEAD adds a value, its code comes from the label, and leads can carry it', async () => {
@@ -175,8 +194,9 @@ describe('Lead catalogue (e2e)', () => {
     await updateLead(fc, id, { interest: 'QUAN_TAM_HUU_TRI' }).expect(200);
     const lead = await rawLead(id);
     expect(lead?.interest).toBe('QUAN_TAM_HUU_TRI');
-    // LEAD-13: an interest the GA added is a classification like any other
-    expect(lead?.stage).toBe('CONTACTED');
+    // LEAD-13: an interest the GA added is a classification like any other. Decided 20/12/2026
+    // (owner): with no contact logged yet, the lead waits at "Mới"
+    expect(lead?.stage).toBe('NEW');
     expect(lead?.firstContactAt).toBeInstanceOf(Date);
 
     // A source's code is its label, since files write sources as text
@@ -209,7 +229,7 @@ describe('Lead catalogue (e2e)', () => {
     await add(head, { kind: 'interest', label: 'x'.repeat(61) }).expect(400);
     await add(head, { kind: 'bogus', label: 'Thử' }).expect(400);
 
-    const caring = await find(head, 'care_status', 'CARING');
+    const caring = await find(head, 'care_status', 'LOW_POTENTIAL');
     const renamed = await edit(head, caring.id, { label: 'chốt xịt' }).expect(
       409,
     );
@@ -240,7 +260,9 @@ describe('Lead catalogue (e2e)', () => {
   it('decided 29/11/2026: a value carries an icon from the fixed set, which everyone reads', async () => {
     const source = await find(head, 'source', 'Facebook');
     expect(source.icon).toBeNull();
-    const { body } = await edit(head, source.id, { icon: 'share-2' }).expect(200);
+    const { body } = await edit(head, source.id, { icon: 'share-2' }).expect(
+      200,
+    );
     expect(body).toMatchObject({ code: 'Facebook', icon: 'share-2' });
     expect((await find(fc, 'source', 'Facebook')).icon).toBe('share-2');
     // Only the set's names, and only the director edits
@@ -297,22 +319,26 @@ describe('Lead catalogue (e2e)', () => {
         .error,
     ).toBe('unknown_option');
 
-    await updateLead(fc, id, { careStatus: 'CARING' }).expect(200);
-    const caring = await find(head, 'care_status', 'CARING');
+    await updateLead(fc, id, { careStatus: 'LOW_POTENTIAL' }).expect(200);
+    const caring = await find(head, 'care_status', 'LOW_POTENTIAL');
     await edit(head, caring.id, { active: false }).expect(200);
     try {
       // Editing another field of a lead that carries the hidden value works
       await updateLead(fc, id, { province: 'Hà Nội' }).expect(200);
-      await updateLead(fc, id, { careStatus: 'CARING' }).expect(200);
+      await updateLead(fc, id, { careStatus: 'LOW_POTENTIAL' }).expect(200);
       // But nobody can choose it again
       const other = await newLead(fc);
       expect(
-        (await updateLead(fc, other, { careStatus: 'CARING' }).expect(400)).body
+        (
+          await updateLead(fc, other, { careStatus: 'LOW_POTENTIAL' }).expect(
+            400,
+          )
+        ).body
           .error,
       ).toBe('unknown_option');
       // The hidden value still shows with its label
-      expect(await find(fc, 'care_status', 'CARING')).toMatchObject({
-        label: 'Đang chăm sóc',
+      expect(await find(fc, 'care_status', 'LOW_POTENTIAL')).toMatchObject({
+        label: 'Tiềm năng thấp',
         active: false,
       });
     } finally {
@@ -332,14 +358,15 @@ describe('Lead catalogue (e2e)', () => {
       careStatus: 'DROPPED',
     }).expect(200);
     expect((await rawLead(id))?.stage).toBe('LOST');
-    await updateLead(fc, id, { careStatus: 'HEN_GOI_LAI' }).expect(200);
+    // Decided 20/12/2026: "Chốt xịt" sends even the FC's own lead to the pool, where the director works it
+    await updateLead(head, id, { careStatus: 'HEN_GOI_LAI' }).expect(200);
     lead = await rawLead(id);
     expect(lead?.stage).toBe('LOST');
     expect(lead?.careStatus).toBe('HEN_GOI_LAI');
   });
 
-  it('test 16 + OPT-6 + LEAD-14: the lock follows the flag of each interest value', async () => {
-    const locked = (
+  it('decided 20/12/2026 (LEAD-14 dropped): a flagged interest no longer locks the agent', async () => {
+    const flagged = (
       await add(head, {
         kind: 'interest',
         label: 'Đã mua nơi khác',
@@ -347,26 +374,8 @@ describe('Lead catalogue (e2e)', () => {
       }).expect(201)
     ).body;
     const id = await newLead(fc);
-    await updateLead(fc, id, { interest: locked.code }).expect(200);
-    expect(
-      (await fc.get(`${API}/leads/${id}`).expect(200)).body.interestLocked,
-    ).toBe(true);
-    expect(
-      (await updateLead(fc, id, { interest: 'LIFE' }).expect(409)).body.error,
-    ).toBe('interest_locked');
-    // A lead manager may still change it
-    await updateLead(marketing, id, { interest: 'UNDETERMINED' }).expect(200);
-
-    // Clearing the flag on a system value opens it for agents
-    const life = await find(head, 'interest', 'LIFE');
-    await edit(head, life.id, { isFinal: false }).expect(200);
-    try {
-      const open = await newLead(fc);
-      await updateLead(fc, open, { interest: 'LIFE' }).expect(200);
-      await updateLead(fc, open, { interest: 'NOT_REACHED' }).expect(200);
-    } finally {
-      await edit(head, life.id, { isFinal: true }).expect(200);
-    }
+    await updateLead(fc, id, { interest: flagged.code }).expect(200);
+    await updateLead(fc, id, { interest: 'LIFE' }).expect(200);
   });
 
   it('OPT-13 + OPT-8 (decided 29/11/2026): a known source keeps its catalogue spelling; a hidden or new one is refused', async () => {
@@ -402,13 +411,19 @@ describe('Lead catalogue (e2e)', () => {
   it('decided 09/12/2026: every GA has "KH hội thảo" and "KH thị trường"; a lead picks them, and the director may hide or remove them', async () => {
     for (const agent of [head, await as('head', 2)])
       for (const label of ['KH hội thảo', 'KH thị trường'])
-        expect(await find(agent, 'source', label)).toMatchObject({ label, active: true, builtIn: false });
+        expect(await find(agent, 'source', label)).toMatchObject({
+          label,
+          active: true,
+          builtIn: false,
+        });
     const id = await newLead(fc, { source: 'KH thị trường' });
     expect((await rawLead(id))?.source).toBe('KH thị trường');
     const seminar = await find(head, 'source', 'KH hội thảo');
     await head.delete(`${API}/lead-options/${seminar.id}`).expect(204);
     // Reading the catalogue again does not bring it back
-    expect((await options(head)).some((item) => item.label === 'KH hội thảo')).toBe(false);
+    expect(
+      (await options(head)).some((item) => item.label === 'KH hội thảo'),
+    ).toBe(false);
   });
 
   it('OPT-3: a renamed source is found by its new label or its code', async () => {

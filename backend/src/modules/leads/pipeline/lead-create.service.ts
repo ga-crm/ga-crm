@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import type { DeepPartial } from 'typeorm';
 import { ApiException, ErrorCode, forbidden } from '../../../common/errors.js';
 import { normalizeName, parsePhone } from '../../../common/normalize.js';
+import type { EntityManager } from 'typeorm';
 import type { Actor, Scope } from '../../../common/rbac.js';
 import { newId } from '../../../core/persistence/ids.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
@@ -18,7 +19,7 @@ import { LeadOptionsService } from '../options/lead-options.service.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { today } from '../shared/lead.rules.js';
-import type { CreateLeadDto } from './lead.dto.js';
+import type { CreateLeadDto } from './lead-create.dto.js';
 import {
   insertInteraction,
   insertLead,
@@ -104,11 +105,7 @@ export class LeadCreateService {
           dto.source,
           db,
         );
-        // TENANT-5: a shown product of the shared catalogue
-        if (dto.productCode)
-          await this.products.usable(db, [
-            { code: dto.productCode, path: 'productCode' },
-          ]);
+        await this.checkChoices(scope, dto, db);
         const lead = await insertLead(
           db,
           this.newLead(scope, actor, dto, phone, source, manages, now),
@@ -186,7 +183,9 @@ export class LeadCreateService {
       gender: dto.gender ?? null,
       dob: dto.dob ?? null,
       campaignId: dto.campaignId ?? null,
-      productCode: dto.productCode ?? null,
+      // An empty choice from a form is no choice
+      productCode: dto.productCode || null,
+      interest: dto.interest || null,
       leadDate: today(now),
       stage: 'NEW',
       origin: manages ? 'GA' : 'FC_OWN',
@@ -200,6 +199,28 @@ export class LeadCreateService {
       // Their own lead is not news to them
       ...(!manages && { assigneeSeenAt: now, assigneeViewedAt: now }),
     };
+  }
+
+  /** The interest and the product a new lead names exist and are shown. */
+  private async checkChoices(
+    scope: Scope,
+    dto: CreateLeadDto,
+    db: EntityManager,
+  ): Promise<void> {
+    // OPT-8: an interest shown in the GA's catalogue (decided 20/12/2026, owner)
+    if (dto.interest)
+      await this.leadOptions.assertUsable(
+        scope,
+        'interest',
+        dto.interest,
+        null,
+        db,
+      );
+    // TENANT-5: a shown product of the shared catalogue
+    if (dto.productCode)
+      await this.products.usable(db, [
+        { code: dto.productCode, path: 'productCode' },
+      ]);
   }
 
   /**

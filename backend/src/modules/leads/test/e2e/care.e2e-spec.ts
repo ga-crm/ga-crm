@@ -162,7 +162,7 @@ describe('Lead care log (e2e)', () => {
     expect((await detail(fc, id)).interactions.at(-1)?.lateDays).toBe(3);
   });
 
-  it('rule 11: no answer marks the interest, an appointment moves the stage, a refusal lets the lead go', async () => {
+  it('rule 11: no answer marks the interest, an appointment moves the stage, a refusal marks it (kept, 20/12/2026)', async () => {
     const id = await newLead('Khách Không Nghe');
     await care(fc, id, { kind: 'CALL', result: 'NO_ANSWER', next: 'TOMORROW' }).expect(201);
     expect((await detail(fc, id)).lead.interest).toBe('NOT_REACHED');
@@ -182,7 +182,8 @@ describe('Lead care log (e2e)', () => {
     await care(fc, refused, { kind: 'CALL', result: 'REFUSED' }).expect(201);
     const gone = await detail(head, refused);
     expect(gone.lead.interest).toBe('NOT_INTERESTED');
-    expect(gone.lead.assignedAgentCode).toBeNull();
+    // Decided 20/12/2026: only "Chốt xịt" sends a lead back to the pool
+    expect(gone.lead.assignedAgentCode).not.toBeNull();
   });
 
   it('rules 9 and 12: the next contact is required, never in the past; an entry is at most 7 days late', async () => {

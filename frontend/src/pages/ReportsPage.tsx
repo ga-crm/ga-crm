@@ -118,11 +118,17 @@ function columnsOf({ name, data, from, to, groupBy }: Context): Column[] {
       { key: 'overdue', label: label('overdue'), value: (values) => n(values, 'overdue'), link: (row) => leads(row, { tab: 'overdue' }), alert: 'red' },
       ...interests,
       { key: 'opportunity', label: label('opportunity'), value: (values) => n(values, 'opportunity') },
-      ...(['caring', 'won', 'dropped'] as const).map<Column>((care) => ({
-        key: care,
-        label: label(care),
-        value: (values) => n(values, care),
-        link: (row) => leads(row, { care: care.toUpperCase() }),
+      // Decided 20/12/2026 (owner): each level of care in its own column, never added together
+      ...([
+        ['highPotential', 'HIGH_POTENTIAL'],
+        ['lowPotential', 'LOW_POTENTIAL'],
+        ['won', 'WON'],
+        ['dropped', 'DROPPED'],
+      ] as const).map<Column>(([key, care]) => ({
+        key,
+        label: label(key),
+        value: (values) => n(values, key),
+        link: (row) => leads(row, { care }),
       })),
       { key: 'winRate', label: label('winRate'), value: (values) => percent(n(values, 'won'), n(values, 'total')) },
     ]

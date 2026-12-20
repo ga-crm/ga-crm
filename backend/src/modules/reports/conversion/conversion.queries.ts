@@ -12,7 +12,9 @@ export interface ConversionRow {
   timed: number;
   in24h: number;
   overdue: number;
-  caring: number;
+  /** Decided 20/12/2026 (owner): each level of care on its own, never added together. */
+  highPotential: number;
+  lowPotential: number;
   won: number;
   dropped: number;
 }
@@ -39,7 +41,8 @@ export function conversionRows(
             count(*) FILTER (WHERE l.assigned_agent_code IS NOT NULL AND l.assigned_at < $4
                                AND l.first_contact_at IS NULL AND l.interest IS NULL
                                AND l.care_status IS NULL)::int AS overdue,
-            count(*) FILTER (WHERE l.care_status = 'CARING')::int AS caring,
+            count(*) FILTER (WHERE l.care_status = 'HIGH_POTENTIAL')::int AS "highPotential",
+            count(*) FILTER (WHERE l.care_status = 'LOW_POTENTIAL')::int AS "lowPotential",
             count(*) FILTER (WHERE l.care_status = 'WON')::int AS won,
             count(*) FILTER (WHERE l.care_status = 'DROPPED')::int AS dropped
        FROM leads l

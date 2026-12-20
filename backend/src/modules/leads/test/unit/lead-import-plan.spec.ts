@@ -77,6 +77,16 @@ describe('planLeads: new leads', () => {
     );
   });
 
+  it('decided 20/12/2026: a new lead with no interest in the file is "Chưa xác định" and stays "Mới"', () => {
+    expect(plan([row(2)]).writes[0].values).toMatchObject({
+      interest: 'UNDETERMINED',
+      stage: 'NEW',
+    });
+    expect(plan([row(2, { interest: 'LIFE' })]).writes[0].values.interest).toBe(
+      'LIFE',
+    );
+  });
+
   it('IMP-28: creates the lead, assigns it and asks for a contact', () => {
     const result = plan([
       row(2, {
@@ -465,7 +475,7 @@ describe('parseLeadRow', () => {
       source: 'B',
       rowDate: '2026-11-02',
       interest: 'NOT_REACHED',
-      careStatus: 'CARING',
+      careStatus: 'LOW_POTENTIAL',
       age: 35,
       valueVnd: 13000000,
       consent: true,

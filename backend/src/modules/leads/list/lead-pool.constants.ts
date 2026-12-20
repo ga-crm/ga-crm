@@ -26,7 +26,6 @@ export const TRACKING_METRICS = [
   'newThisMonth',
   'contacted',
   'lateContact',
-  'caringPotential',
   'otherSource',
 ] as const;
 export type TrackingMetric = (typeof TRACKING_METRICS)[number];

@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
@@ -257,6 +258,7 @@ describe('Deleting and merging leads (e2e)', () => {
       .patch(`${API}/leads/${id}/notes/${edited}`)
       .send({ body: 'Đã gọi' })
       .expect(204);
+    await logContact(id);
     await fc
       .patch(`${API}/leads/${id}`)
       .send({ stage: 'CONTACTED', stageNote: 'Chị Lan hẹn tuần sau' })

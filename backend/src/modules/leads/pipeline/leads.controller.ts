@@ -12,7 +12,8 @@ import {
 import { IdPipe } from '../../../common/pagination.js';
 import type { Actor } from '../../../common/rbac.js';
 import { LeadSupportersService } from '../supporters/lead-supporters.service.js';
-import { CreateLeadDto, UpdateLeadDto } from './lead.dto.js';
+import { CreateLeadDto } from './lead-create.dto.js';
+import { UpdateLeadDto } from './lead.dto.js';
 import { LeadCreateService } from './lead-create.service.js';
 import { LeadDetailService } from './lead-detail.service.js';
 import { LeadUpdateService } from './lead-update.service.js';

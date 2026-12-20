@@ -30,6 +30,10 @@ describe('date range filters (decided 15/12/2026)', () => {
     expect(pastRange('thisWeek', TODAY)).toEqual({ from: '2026-12-14', to: TODAY })
     expect(pastRange('thisMonth', TODAY)).toEqual({ from: '2026-12-01', to: TODAY })
     expect(pastRange('lastMonth', TODAY)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    // Decided 20/12/2026 (owner): "Hôm qua", across a month's start too, and "Tới nay"
+    expect(pastRange('yesterday', TODAY)).toEqual({ from: '2026-12-14', to: '2026-12-14' })
+    expect(pastRange('yesterday', '2026-12-01')).toEqual({ from: '2026-11-30', to: '2026-11-30' })
+    expect(pastRange('toDate', TODAY)).toEqual({ from: '', to: TODAY })
   })
 })
 

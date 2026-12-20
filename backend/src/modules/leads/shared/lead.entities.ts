@@ -75,6 +75,8 @@ export class Lead {
   @time() releasedAt: Date | null;
   @text() releasedFrom: string | null;
   @text() releaseReason: LeadReleaseReason | null;
+  /** Decided 20/12/2026 (owner): the last time the lead was marked "Chốt xịt"; kept for good. */
+  @time() droppedAt: Date | null;
   @time() assigneeSeenAt: Date | null;
   @time() assigneeViewedAt: Date | null;
   @time() lastCommentAt: Date | null;

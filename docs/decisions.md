@@ -2876,3 +2876,139 @@ Trong app đã có số đỏ ở nút chat trên thanh đầu, menu bên, nút 
 | Biểu tượng app đã cài | Số trên biểu tượng (Badging API: Chrome, Edge, Safari khi cài như app); trình duyệt không hỗ trợ thì bỏ qua |
 
 Chỉ đếm tin của cuộc trò chuyện không tắt thông báo, cùng số với nút chat. Về 0 hoặc đăng xuất thì cả ba trở lại như cũ.
+
+## 2026-12-20: Mọi lead Chốt xịt về kho; giao lại thì chăm sóc lại từ đầu, gắn nhãn "Từng chốt xịt"
+
+Chủ dự án hỏi vì sao lead "Nguyễn Thu Trang" trên web thật đang Chốt xịt / Thất bại mà vẫn có người giữ. Đối chiếu web thật (chỉ đọc, 20/12/2026): 19 lead Chốt xịt trong danh sách, 12 ở kho đúng. 5 lead bị đánh dấu Chốt xịt trên app ngày 16/12 và đã về kho, rồi ngày 17/12 được giao lại cho một tư vấn viên nhưng vẫn mang Chốt xịt; không phải do file Excel. 2 lead tự khai thác ở lại với FC theo ngoại lệ LEAD-9 (quyết định 27/11/2026). Chủ dự án chốt:
+
+| Điểm | Quyết định |
+|---|---|
+| Mọi lead Chốt xịt về kho | Đánh dấu trên app, kéo thẻ, hay dòng file nói "Chốt xịt" (kể cả khi cùng dòng ghi tên TVV): lead về kho chưa phân công, lý do Chốt xịt. Vòng quét buổi sáng gửi về mọi lead Chốt xịt còn người giữ, dù bằng đường nào (`releaseDropped`) |
+| Lead tự khai thác | Bỏ ngoại lệ LEAD-9 với Chốt xịt: lead tự khai thác Chốt xịt cũng về kho, và GA giao cho người khác được. "Không quan tâm" và quá hạn chăm sóc vẫn giữ ngoại lệ như cũ |
+| Giao lại từ kho | Giao tay, duyệt yêu cầu phân công hay file giao lead (không ghi lại "Chốt xịt"): kết quả chăm sóc về "Đang chăm sóc", giai đoạn Thất bại về "Đã liên hệ", ghi vào lịch sử với tên người giao; người mới nhận việc "Liên hệ khách hàng" như lead mới giao |
+| Nhãn "Từng chốt xịt" | Cột mới `leads.dropped_at` (lần gần nhất bị Chốt xịt, giữ mãi). Tiêu đề trang lead hiện nhãn đỏ "Từng chốt xịt" khi lead không còn Chốt xịt; di chuột thấy ngày. Lịch sử vẫn giữ mọi lần đổi |
+| Dữ liệu cũ | Migration `LeadDroppedAt1768881600000` điền `dropped_at` từ lịch sử. Lead đã được giao lại sau khi Chốt xịt (5 lead trên web thật) chuyển về "Đang chăm sóc" / "Đã liên hệ", ở lại với người đang giữ, lịch sử ghi "Hệ thống". 2 lead tự khai thác Chốt xịt về kho ở vòng quét buổi sáng đầu tiên sau khi deploy |
+
+Khác đặc tả và quyết định 27/11/2026 (ngoại lệ LEAD-9, "Chưa làm: dòng file Chốt xịt chưa đưa lead về kho"). Code: `assignment/lead-release.service.ts` (`release`, `restart`, `settleGiven`, `releaseDropped`), `lead-assignment.service.ts`, `import/lead-import.service.ts`, `work/reminders/reminders.job.ts`; nhãn ở `pages/LeadDetailPage.tsx`.
+
+## 2026-12-20: Lý do chốt xịt bắt buộc trên form, không bắt buộc ở API; lịch sử phân công lead
+
+Chủ dự án yêu cầu (thay quyết định 15/12/2026 "Bỏ lý do chốt xịt" ở phần form):
+
+| Điểm | Quyết định |
+|---|---|
+| Form cập nhật lead | Ô "Lý do chốt xịt" chỉ hiện dưới "Kết quả chăm sóc" khi chọn Chốt xịt (hoặc giai đoạn Thất bại, vốn nghĩa là Chốt xịt), một ngoại lệ có chủ ý của quy tắc "không ẩn/hiện trường trong hộp thoại"; bắt buộc khi lead mới bị chốt xịt, nút Lưu khóa đến khi nhập. Lý do tự gõ, tối đa 500 ký tự. Kéo thẻ sang cột Thất bại trên bảng kanban cũng hỏi lý do |
+| API | Trường `lostReason` nhận lại (tùy chọn, tối đa 500 ký tự), chỉ đi cùng Chốt xịt; gửi kèm kết quả khác thì `invalid_input`. Không bắt buộc, để file nhập và các đường khác linh động. Ghi vào lịch sử ("Lý do chốt xịt") |
+| Hiển thị | Ô "Kết quả chăm sóc" trên trang lead ghi "Chốt xịt · <lý do>". Chốt xịt lần sau hỏi lý do mới; lý do cũ còn trong lịch sử. AI vẫn không nhận lý do; danh mục "Lý do chốt xịt" vẫn bỏ (lý do gõ tự do) |
+| Lịch sử phân công | Tab Lịch sử của lead có bảng mới "Lịch sử phân công" trên "Lịch sử phụ trách": mỗi lần đổi người giữ là một dòng: thời gian, người thực hiện (hoặc "Hệ thống", "(qua file)"), giao cho ai / chuyển từ ai sang ai / thu lại / về kho và lý do, cùng các trạng thái đổi trong cùng bước (kết quả chăm sóc, giai đoạn, nhu cầu, lý do chốt xịt). Dựng từ lịch sử thay đổi có sẵn (`lib/assignmentLog.ts`), không thêm bảng |
+
+## 2026-12-20: FC tự quản lý Nhu cầu; chỉ "Chốt xịt" đưa lead về kho
+
+Chủ dự án yêu cầu, sau khi khách báo FC chọn "Tiềm năng cao" thì lead mất khỏi danh sách và về kho chờ phân công. Nguyên nhân trên web thật: GA đã đổi tên kết quả chăm sóc có sẵn "Không quan tâm" (mã hệ thống `NOT_INTERESTED`) thành "Đang chăm sóc-Tiềm năng cao", nên chọn nó vẫn bị coi là "Không quan tâm" và lead về kho.
+
+| Điểm | Quyết định |
+|---|---|
+| Khóa Nhu cầu (LEAD-14) | Bỏ. FC (và mọi người làm được lead) đổi Nhu cầu bất kỳ lúc nào, không cần Admin hay Giám đốc. Cột "Khóa sau khi chọn" bỏ khỏi màn hình Danh mục; cờ cũ trong dữ liệu không còn tác dụng |
+| Về kho (thay 27/11/2026) | Chỉ khi chọn "Chốt xịt". "Không quan tâm" (là Nhu cầu hay là Kết quả chăm sóc) và Nhật ký chăm sóc "Khách từ chối" để lead lại cho người đang giữ. Form hiện dòng "Khi lưu, lead chuyển về danh sách lead chưa phân công" khi chọn Chốt xịt |
+| Lead đã mất | Migration `LeadNotInterestedBack` trả các lead còn trong kho với lý do "Không quan tâm" về người giữ trước đó (nếu người đó còn làm), giai đoạn về lại như trước khi thành Thất bại; lịch sử ghi là thay đổi của hệ thống |
+| Phân công lại | Khi Giám đốc, Admin hoặc quản lý giao một lead cho người khác (chuyển từ FC này sang FC khác, hay giao từ kho một lead từng có người giữ), lead làm lại từ đầu: Nhu cầu "Chưa xác định", Kết quả "Đang chăm sóc", giai đoạn Thất bại về "Đã liên hệ"; mỗi thay đổi ghi vào lịch sử và hiện trong "Lịch sử phân công". Lead đã chốt (Đã chốt) giữ nguyên. Lead giao lần đầu chỉ đổi nếu đang Chốt xịt. Giao bằng file Excel giữ Nhu cầu và Kết quả của file |
+| Form cập nhật lead | Giai đoạn lên đầu form, bày ra như thanh giai đoạn trên trang lead (mỗi bước một ô, màu của giai đoạn), bấm thẳng một bước để chọn, không còn ô thả xuống |
+| Thêm lead | Form Thêm lead có bộ chọn Nhu cầu như form cập nhật (không bắt buộc); lead mới luôn ở giai đoạn "Mới", Kết quả chăm sóc để trống |
+| Lead từ file | Dòng file không có Nhu cầu thì lead mới mang "Chưa xác định", giai đoạn vẫn "Mới". Lead đã có giữ nguyên Nhu cầu của mình |
+| Đã chốt từ file Success (LEAD-33) | Hồ sơ yêu cầu bảo hiểm làm lead thành "Đã chốt" khi lead chưa có kết quả hoặc đang "Đang chăm sóc" (lead phân công lại mang sẵn "Đang chăm sóc") |
+| Nhu cầu khác | Không thêm ô tự gõ (chủ dự án thử rồi bỏ): Nhu cầu chỉ chọn từ danh mục; GA thêm giá trị mới ở Danh mục |
+| Còn mở | Kết quả "Không quan tâm" (`NOT_INTERESTED`) vẫn đưa giai đoạn sang Thất bại và không tính vào vòng quét quá hạn. Trên web thật nó đang mang tên "Tiềm năng cao": cần chủ dự án quyết định tách mã hay coi là đang chăm sóc |
+
+## 2026-12-20: Bảng lead: số điện thoại nằm dưới tên khách hàng, cột "Tên FC" lên chỗ cột số điện thoại
+
+Chủ dự án yêu cầu. Bảng "Lead hoạt động" không còn cột "Số điện thoại" riêng: số (kèm nút chép) nằm ngay dưới tên khách hàng trong cột "Tên khách hàng". Cột "Tên FC" chuyển lên vị trí cột số điện thoại cũ, ngay sau tên (sau cột lý do ở "Lead chưa phân công", nơi không có cột Tên FC). File tải về giữ thứ tự cột của "Mẫu danh sách lead".
+
+## 2026-12-20: Ghi nhận chăm sóc và Cập nhật trạng thái tách vai (cách B)
+
+Chủ dự án xem hai cách trên trang thử và chọn cách B: giữ hai form, mỗi form một việc, để không nhập trùng.
+
+| Form | Làm gì |
+|---|---|
+| Ghi nhận chăm sóc | Ghi chuyện đã xảy ra: bạn vừa làm gì, kết quả, ngày liên hệ lại, ghi chú, ảnh. Đây là nơi duy nhất đặt ngày hẹn liên hệ. Chọn kết quả xong, form ghi rõ lead sẽ tự đổi gì (Không nghe máy: Nhu cầu "Chưa nghe máy" khi chưa có; Hẹn gặp: giai đoạn "Đã hẹn gặp"; Từ chối: Nhu cầu "Không quan tâm", lead vẫn ở lại với FC). Kết quả không tự đổi gì thì form nhắc dùng Cập nhật trạng thái |
+| Cập nhật trạng thái | Chỉ còn Giai đoạn, Nhu cầu, Kết quả chăm sóc và lý do khi Chốt xịt. Bỏ ô "Hẹn liên hệ tiếp"; form chỉ hiện ngày đã hẹn |
+
+API vẫn nhận `nextActionAt` khi cập nhật lead (không đổi hợp đồng API); giao diện không còn gửi nó. Cách A (một form, câu hỏi đổi theo kết quả) không làm.
+
+## 2026-12-20: Bộ lọc Nhu cầu, Kết quả chăm sóc, Nguồn chỉ nhận giá trị trong danh mục
+
+Lỗi tìm thấy khi thử: trên "Lead hoạt động", nút "Ghi nhận chăm sóc" của từng dòng mở form bằng tham số URL `care`, trùng tên với bộ lọc Kết quả chăm sóc. Mỗi lần ghi chăm sóc từ danh sách, bảng phía sau bị lọc theo mã lead nên trống, kèm thẻ lọc lạ. Sửa:
+
+- Form ghi chăm sóc trên danh sách dùng tham số riêng `careLog`; trang chi tiết lead giữ `care` (ở đó không có bộ lọc).
+- Theo quy tắc lọc (CLAUDE.md mục 11), trình duyệt bỏ giá trị Nhu cầu, Kết quả chăm sóc, Nguồn đọc từ URL mà danh mục của GA không có (NONE vẫn là "chưa có"); danh sách chờ danh mục tải xong mới hỏi API.
+- API từ chối (`invalid_input`) Nhu cầu, Kết quả chăm sóc không đúng dạng mã (`OPTION_CODE`: chữ in hoa, số, gạch dưới, tối đa 60 ký tự). Mã đúng dạng nhưng không có trong danh mục vẫn trả danh sách rỗng như trước (OPT-1).
+
+## 2026-12-20: Một component nhãn giai đoạn dùng chung (`StageBadge`)
+
+Chủ dự án yêu cầu nhãn giai đoạn (ví dụ "Đã gặp" trong danh sách khách của từng FC ở Báo cáo lead) mang màu như thanh giai đoạn ở trang chi tiết, và định nghĩa một lần để không phải sửa nhiều chỗ.
+
+- `StageBadge` (`frontend/src/components/StageBadge.tsx`) vẽ nhãn giai đoạn: viền, nền nhạt và chấm theo màu giai đoạn, chữ giữ màu chữ của giao diện; "Đã cấp HĐ" có dấu tích, "Thất bại" có dấu chéo.
+- Màu lấy từ `--color-stage-*` trong `index.css` qua `stageHue` (`frontend/src/lib/stage.ts`). Thanh giai đoạn trang chi tiết, bộ chọn giai đoạn trong form cập nhật, Kanban và nhãn đều dùng hàm này: đổi màu một giai đoạn chỉ sửa `index.css`.
+- Đã thay ở: Báo cáo lead (danh sách khách của từng FC), khung xem nhanh lead, mục "Lead gốc" ở trang khách hàng. Ô giai đoạn trong bảng vẫn tô cả ô theo `stageStatus` (quy tắc bảng ngày 16/12/2026).
+
+## 2026-12-20: "Đang chăm sóc" tách thành hai mã hệ thống Tiềm năng cao và Tiềm năng thấp
+
+Chủ dự án quyết định Kết quả chăm sóc có hai mức thay cho "Đang chăm sóc", để nhìn vào là biết lead đang được chăm sóc với khả năng chốt đơn cao hay thấp. Hai mức là hai mã hệ thống, không gộp nhau ở bất cứ đâu.
+
+- Mã mới: `LOW_POTENTIAL` "Đang chăm sóc - Tiềm năng thấp", `HIGH_POTENTIAL` "Đang chăm sóc - Tiềm năng cao". Thứ tự lựa chọn: Không quan tâm, Tiềm năng thấp, Tiềm năng cao, Đã chốt, Chốt xịt.
+- Hai mức hành xử như "Đang chăm sóc" trước đây: lead ở lại với FC, không về kho; giai đoạn Mới hoặc Thất bại chuyển thành Đã liên hệ; hồ sơ từ file Success làm lead thành Đã chốt (LEAD-33, `isOngoingCare`).
+- `CARING` "Đang chăm sóc" thành mã ẩn: không chọn được nữa, lịch sử cũ vẫn đọc được tên.
+- Migration `1769054400000-care-potential-levels` (mọi GA):
+  - Mọi lead "Đang chăm sóc" thành "Tiềm năng thấp".
+  - Giá trị GA tự thêm mang chữ "tiềm năng thấp/cao" được gộp vào mã hệ thống tương ứng. Lead đổi mã; giá trị cũ bị ẩn, tên thêm "(cũ)".
+  - GA đã đổi tên "Không quan tâm" thành "...Tiềm năng cao" được trả lại tên "Không quan tâm"; lead mang giá trị đó thành "Tiềm năng cao".
+  - Lead chuyển sang một trong hai mức mà đang "Thất bại" trở về giai đoạn trước đó (hoặc Đã liên hệ).
+  - Mọi thay đổi ghi vào lịch sử lead là thay đổi của hệ thống.
+- File lead: "Đang chăm sóc", "Chăm sóc thêm", "Hẹn gọi lại", "Quan tâm" đọc là Tiềm năng thấp; "Tiềm năng cao" hay "Đang chăm sóc - Tiềm năng cao" đọc là Tiềm năng cao. Có hay không có khoảng trắng quanh dấu gạch đều được.
+- Phân công cho FC khác, hoặc giao lại lead Chốt xịt từ kho: Kết quả chăm sóc để trống, FC mới tự chọn mức (thay cho "Đang chăm sóc" ghi ở mục trước cùng ngày). Lead Đã chốt giữ nguyên.
+- Báo cáo:
+  - Theo dõi lead theo nhân viên: bỏ cột suy ra "Đang chăm sóc - Tiềm năng cao" (trước đây = Đang chăm sóc + Nhu cầu là cơ hội). Mỗi mức là một cột theo đúng mã của nó.
+  - Báo cáo chuyển đổi: cột "Đang chăm sóc" thành hai cột Tiềm năng cao và Tiềm năng thấp.
+  - Trợ lý AI lọc riêng từng mức.
+- Giao diện:
+  - Tiềm năng thấp màu xanh dương, biểu tượng bàn tay.
+  - Tiềm năng cao màu tím, biểu tượng ngọn lửa.
+  - Cột Kết quả chăm sóc trong bảng lead đủ rộng cho tên đầy đủ.
+  - Bộ lọc không liệt kê giá trị đã gộp.
+
+## 2026-12-20: Trang chi tiết lead: Thông tin bên trái, Quá trình chăm sóc bên phải
+
+Chủ dự án yêu cầu đổi chỗ hai cột của tab Tổng quan. Từ 768 px nội dung, cột trái chứa Thông tin, rộng hơn trước một chút (tỉ lệ 2 : 3, trước là 1 : 2); cột phải chứa Góp ý ở trên, Quá trình chăm sóc ở dưới. Trên điện thoại một cột theo thứ tự: góp ý, chăm sóc, thông tin. Hàng ô trạng thái đầu trang lead:
+
+- Mỗi ô rộng theo nội dung, phần thừa chia đều, nên "Đang chăm sóc - Tiềm năng cao" nằm trên một dòng và các ô cao bằng nhau, nhãn thẳng hàng. Chỉ khi màn hình hẹp không đủ chỗ, giá trị mới xuống tối đa hai dòng, không bị cắt.
+- Ô cần xử lý ngay (hẹn liên hệ đã quá, tô đỏ) dùng màu đỏ cho cả nhãn, biểu tượng và viền khi rê chuột, không còn màu xanh riêng của ô lẫn trên nền đỏ.
+
+## 2026-12-20: Lead đã qua bước "Mới" phải có lần liên hệ được ghi nhận
+
+Chủ dự án thấy lead "Đã liên hệ" mà "Liên hệ gần nhất" ghi "Chưa liên hệ lần nào". Trên production, khi xem ngày 20/12/2026, 156/182 lead đã qua bước Mới chưa có liên hệ nào được ghi nhận (9 FC). Nguyên nhân: file lead, việc đặt Nhu cầu hay Kết quả chăm sóc đều tự chuyển lead sang "Đã liên hệ", trong khi "Liên hệ gần nhất" chỉ có khi FC Ghi nhận chăm sóc. Chủ dự án chọn: cảnh báo FC và bắt buộc từ nay.
+
+- **Cảnh báo:** lead có người giữ, ở giai đoạn khác Mới và Thất bại, chưa có liên hệ được ghi nhận (`isUnlogged`), hiện "Chưa ghi nhận liên hệ" màu vàng:
+  - ở cột Tín hiệu của danh sách lead;
+  - ở ô "Liên hệ gần nhất" đầu trang lead;
+  - ở danh sách khách của từng FC trong Báo cáo lead.
+- **Tab lọc:** Lead hoạt động có tab "Chưa ghi nhận liên hệ" kèm số đếm (`unlogged=1`). Lead hết cảnh báo khi được ghi nhận chăm sóc.
+- **Chọn giai đoạn bằng tay:** chuyển sang giai đoạn khác Mới và Thất bại khi lead chưa có liên hệ được ghi nhận bị từ chối (`contact_first`). Form Cập nhật trạng thái khóa các bước đó, báo lý do và có nút mở Ghi nhận chăm sóc.
+- **Đặt Nhu cầu hoặc Kết quả chăm sóc** cho lead Mới chưa có liên hệ: vẫn lưu, vẫn tính là đã phân loại (LEAD-13, không còn quá hạn LEAD-29), nhưng lead đứng ở Mới. Lần Ghi nhận chăm sóc đầu tiên chuyển lead sang Đã liên hệ (LEAD-18).
+- **Ngoại lệ:**
+  - Đã chốt (chuyển khách hàng) vẫn đưa lead lên Đã nộp HSYCBH, kèm cảnh báo.
+  - File lead và file Success vẫn tự chuyển giai đoạn như cũ.
+- **Lead cũ** giữ nguyên dữ liệu, chỉ hiện cảnh báo.
+- **File mẫu nhập lead** (sheet hướng dẫn, danh sách chọn, dòng mẫu) dùng 5 mức Kết quả chăm sóc theo thứ tự danh mục, ghi "Đang chăm sóc" cũ được hiểu là Tiềm năng thấp, và ghi giai đoạn mà mỗi giá trị đưa lead tới, kèm cảnh báo "Chưa ghi nhận liên hệ".
+- **Ô "Đã liên hệ" ở Báo cáo lead** vẫn đếm theo lần liên hệ đầu tiên (LEAD-13: đặt Nhu cầu hay Kết quả chăm sóc là đã liên hệ), nên có thể gồm lead chưa ghi nhận liên hệ; các lead đó mang cảnh báo trong danh sách.
+
+## 2026-12-20: Ô trạng thái đầu trang lead: một biểu tượng, màu riêng cho Kết quả chăm sóc
+
+Chủ dự án thấy mỗi ô có hai biểu tượng (ở nhãn và ở giá trị) nên rối, và ô Kết quả chăm sóc mang màu xanh của giai đoạn, trùng với thanh giai đoạn ngay trên.
+
+- Mỗi ô chỉ còn biểu tượng ở nhãn; giá trị không có biểu tượng riêng.
+- Ô "Hẹn liên hệ tiếp" đã quá hẹn hoặc hẹn hôm nay tô xanh dương như bước "Đã liên hệ" trên thanh giai đoạn, không tô đỏ; "Đã quá hẹn" vẫn có khi rê chuột và với trình đọc màn hình. Ở các bảng, hạn đã qua vẫn màu đỏ.
+- Form "Cập nhật lead" rộng hơn trên máy tính (cỡ xl, 896 px). Ô chọn giai đoạn: mỗi bước là một ô riêng, chữ trên một dòng, các bước nối nhau bằng dấu "-", "Thất bại" đứng riêng không có dấu nối. Trên máy tính cả 6 bước nằm một hàng; màn hẹp thì xuống hàng thay vì co chữ.
+- Kết quả chăm sóc "Đang chăm sóc - Tiềm năng thấp / cao" rút gọn thành "Tiềm năng thấp", "Tiềm năng cao" cho đỡ tốn chỗ (danh mục, bảng, báo cáo, file mẫu). File ghi tên dài vẫn nhập được. GA nào đã tự đổi tên hai mức này thì giữ tên của GA.
+- Trang lead: "Mô tả khách hàng" lên đầu phần Thông tin, trên "Liên hệ" (thay quyết định 17/12/2026: nằm dưới các lần liên hệ).
+- Trang lead: cột Thông tin chiếm 60% chiều ngang, cột Góp ý và Quá trình chăm sóc 40% (thay tỉ lệ 2 : 3 cùng ngày).
+- Báo cáo lead: ô chọn nhanh khoảng ngày có thêm "Hôm qua" và "Tới nay" (mọi ngày đến hôm nay, không giới hạn ngày bắt đầu). Thứ tự: Hôm qua, Hôm nay, Tuần này, Tháng này, Tháng trước, Tới nay. Khi chưa lọc ngày, "Tới nay" được chọn sẵn.
+- Ô Kết quả chăm sóc có màu tím riêng (thay quyết định 18/12/2026: màu theo giai đoạn). Giá trị mang màu như trong bảng lead: Tiềm năng thấp xanh dương, Tiềm năng cao tím, Đã chốt xanh lá, Chốt xịt đỏ, Không quan tâm cam.

@@ -57,11 +57,13 @@ export const LEAD_LOOKUPS = {
     'Quan tâm nhân thọ',
     'Quan tâm thẻ rời',
   ],
+  // Decided 20/12/2026 (owner): the care levels in the catalogue's order; "Đang chăm sóc" is gone
   'Trạng thái hiện tại': [
-    'Đang chăm sóc',
+    'Không quan tâm',
+    'Tiềm năng thấp',
+    'Tiềm năng cao',
     'Đã chốt',
     'Chốt xịt',
-    'Không quan tâm',
   ],
 };
 export const LOOKUPS = {

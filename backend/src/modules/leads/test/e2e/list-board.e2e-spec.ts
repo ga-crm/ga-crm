@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
 
 const API = '/api/v1';
@@ -101,6 +102,7 @@ describe('Lead board (e2e)', () => {
   });
 
   it('LEAD-19: manual moves keep their rules, and a note goes into the history', async () => {
+    await logContact(leadId);
     await fc
       .patch(`${API}/leads/${leadId}`)
       .send({ stage: 'APPOINTMENT', stageNote: 'Khách hẹn thứ Sáu' })

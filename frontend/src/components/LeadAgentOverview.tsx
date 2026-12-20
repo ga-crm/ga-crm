@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { StageBadge } from './StageBadge'
 import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { DateRangeFilter } from './DateRangeFilter'
@@ -7,8 +8,9 @@ import { TOTAL_ROW, cellLeadsQuery, trackingColumnLabel, trackingKeys } from '..
 import type { TrackingSort } from './LeadTrackingTable'
 import type { SortOrder } from './DataTable'
 import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, LinkButton, NotSet, PhoneLine, Spinner } from './ui'
-import { formatDate, t, tDynamic } from '../i18n'
+import { formatDate, t } from '../i18n'
 import { errorMessage } from '../lib/api'
+import { isUnlogged } from '../lib/care'
 import { careIcon, careTone, interestIcon, interestTone } from '../lib/leadLabels'
 import { useLeadOptions } from '../lib/leadOptions'
 import { readDateRange } from '../lib/dateRange'
@@ -185,7 +187,6 @@ function AgentLeads({
           )}
           {group(t('leads.tracking.careStatuses'), [
             ...columns.careStatuses.map((item) => ({ key: `care:${item.code}`, value: row.careStatuses[item.code] ?? 0 })),
-            { key: 'caringPotential', value: row.caringPotential },
           ])}
           {group(t('leads.tracking.sources'), [
             ...columns.sources.map((item) => ({ key: `source:${item.code}`, value: row.sources[item.code] ?? 0 })),
@@ -224,7 +225,7 @@ function AgentLeads({
                         <Link to={`/leads/${lead.id}`} className="min-w-0 flex-1 truncate font-medium text-primary hover:underline">
                           {lead.fullName}
                         </Link>
-                        <Badge tone="muted">{tDynamic(`stage.${lead.stage}`, lead.stage)}</Badge>
+                        <StageBadge stage={lead.stage} />
                       </span>
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <PhoneLine phone={lead.phone} name={lead.fullName} label={false} />
@@ -243,12 +244,13 @@ function AgentLeads({
                       </span>
                       {/* Decided 10/12/2026 (owner): when the agent last reached them and what they wrote */}
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-meta">
+                        {/* Decided 20/12/2026 (owner): past "Mới" a lead must have a contact logged */}
                         <span className={lead.lastContactAt ? '' : 'text-warning'}>
                           {lead.lastContactAt
                             ? t('leads.byAgent.lastContact', {
                                 date: formatDate(lead.lastContactAt),
                               })
-                            : t('leads.byAgent.neverContacted')}
+                            : t(isUnlogged(lead) ? 'leads.unlogged' : 'leads.byAgent.neverContacted')}
                         </span>
                         <span className="ml-auto">
                           {t('leads.byAgent.updated', {

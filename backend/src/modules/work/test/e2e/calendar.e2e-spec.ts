@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { startApp, stopApp } from '../../../../../test/support/app.js';
+import { logContact } from '../../../../../test/support/contact.js';
 import { newClientCode } from '../../../../../test/support/clients.js';
 import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { sha256 } from '../../../../common/crypto.js';
@@ -108,6 +109,7 @@ describe('Calendar (e2e)', () => {
   });
 
   it('TASK-6: the calendar shows tasks and timed appointments; a private ICS feed that a new link replaces', async () => {
+    await logContact(leadId);
     await fc
       .patch(`${API}/leads/${leadId}`)
       .send({ stage: 'APPOINTMENT', nextActionAt: noon(inDays(2)) })

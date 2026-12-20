@@ -157,7 +157,6 @@ function columnsOf(columns: LeadTracking['columns'], agentColumnWidth: number, c
       title: <span className="whitespace-nowrap">{t('leads.tracking.careStatuses')}</span>,
       children: [
         ...columns.careStatuses.map((item) => counted(`care:${item.code}`, item.label, (row) => row.careStatuses[item.code] ?? 0)),
-        counted('caringPotential', t('leads.tracking.caringPotential'), (row) => row.caringPotential),
       ],
     },
     {

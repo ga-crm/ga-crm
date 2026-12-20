@@ -5,13 +5,15 @@ import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { t } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
+import { leadChoices } from '../lib/leadLabels'
+import { useLeadOptions } from '../lib/leadOptions'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { optionalBirthDate, optionalEmail, optionalText, phoneField, requiredText } from '../lib/validation'
 import { OptionPicker } from './OptionPicker'
 import { PlaceFields } from './PlaceFields'
 import { ProductPicker } from './ProductPicker'
-import { DialogForm, Field, FormSection, Input, Select, Textarea } from './ui'
+import { ChoiceChips, DialogForm, Field, FormSection, Input, Select, Textarea } from './ui'
 
 /**
  * LEAD-3: the form that adds a lead. Opened from the lead list and, decided 18/12/2026 (owner), from
@@ -35,6 +37,8 @@ const schema = z.object({
   assignedAgentCode: z.string(),
   // TENANT-5: a shown product of the shared catalogue, optional
   productCode: z.string(),
+  // Decided 20/12/2026 (owner): the interest, picked as on the update form; the stage stays "Mới"
+  interest: z.string(),
 })
 type FormValues = z.infer<typeof schema>
 
@@ -43,16 +47,17 @@ const FIELD_ERRORS = { invalid_phone: 'phone', phone_exists: 'phone', agent_not_
 /** LEAD-3 */
 export function LeadCreateForm({ manages, onClose, onCreated }: { manages: boolean; onClose: () => void; onCreated: (id: string) => void }) {
   const queryClient = useQueryClient()
+  const catalogue = useLeadOptions()
   const facets = useQuery(queries.leadFacets())
   const assignees = useQuery({ ...queries.leadAssignees(), enabled: manages })
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     // Errors appear when leaving a field, then update while it is being corrected
     mode: 'onTouched',
-    defaultValues: { fullName: '', phone: '', source: '', email: '', provinceCode: '', addressLine: '', gender: '', dob: '', note: '', campaignId: '', assignedAgentCode: '', productCode: '' },
+    defaultValues: { fullName: '', phone: '', source: '', email: '', provinceCode: '', addressLine: '', gender: '', dob: '', note: '', campaignId: '', assignedAgentCode: '', productCode: '', interest: '' },
   })
   const create = useMutation({
-    mutationFn: ({ email, provinceCode, addressLine, gender, dob, note, campaignId, assignedAgentCode, productCode, ...required }: FormValues) =>
+    mutationFn: ({ email, provinceCode, addressLine, gender, dob, note, campaignId, assignedAgentCode, productCode, interest, ...required }: FormValues) =>
       api.post<{ id: string }>('/leads', {
         ...required,
         email: email || undefined,
@@ -64,6 +69,7 @@ export function LeadCreateForm({ manages, onClose, onCreated }: { manages: boole
         campaignId: campaignId || undefined,
         assignedAgentCode: assignedAgentCode || undefined,
         productCode: productCode || undefined,
+        interest: interest || undefined,
       }),
     onSuccess: async ({ id }, { fullName }) => {
       // OPT-13: a typed source has joined the GA's list, so the pickers and filters need it
@@ -101,6 +107,16 @@ export function LeadCreateForm({ manages, onClose, onCreated }: { manages: boole
         <PlaceFields control={form.control} setValue={form.setValue} errors={errors} idPrefix="lead" ward={false} />
       </FormSection>
       <FormSection title={t('form.section.interest')} icon={Handshake}>
+        {/* Decided 20/12/2026 (owner): the interest chips of the update form */}
+        <div className="sm:col-span-2 md:col-span-3">
+          <Field label={t('leads.interest')}>
+            <Controller
+              control={form.control}
+              name="interest"
+              render={({ field }) => <ChoiceChips ref={field.ref} id="lead-interest" label={t('leads.interest')} value={field.value} clearable options={leadChoices('interest', catalogue.active('interest'))} onChange={field.onChange} onBlur={field.onBlur} />}
+            />
+          </Field>
+        </div>
         <Field label={t('leads.source')} htmlFor="lead-source" required error={errors.source?.message}>
           {/* OPT-13 (24/11/2026): pick one of the GA's shown sources or type a new one, which joins the list */}
           <Controller

@@ -67,6 +67,18 @@ export const todayInVietnam = () => vietnamDayOf(new Date())
 /** Rule 12: a refusal, or a lead already issued or lost, needs no next contact. */
 export const needsNextContact = (result: CareResult | '', stage: LeadStage) => result !== 'REFUSED' && stage !== 'ISSUED' && stage !== 'LOST'
 
+/**
+ * Rule 11, as the API applies it (`leadChangesOf` in care-log.rules.ts): what a result changes on the
+ * lead by itself. Decided 20/12/2026 (owner, way B): the care form says it; the interest, the care
+ * result and the stage are chosen in "Cập nhật trạng thái".
+ */
+export function careEffectOf(result: CareResult | '', lead: { interest: string | null; stage: LeadStage }): { interest?: string; stage?: LeadStage } {
+  if (result === 'NO_ANSWER') return lead.interest ? {} : { interest: 'NOT_REACHED' }
+  if (result === 'APPOINTMENT') return lead.stage === 'NEW' || lead.stage === 'CONTACTED' ? { stage: 'APPOINTMENT' } : {}
+  if (result === 'REFUSED') return lead.interest === 'NOT_INTERESTED' ? {} : { interest: 'NOT_INTERESTED' }
+  return {}
+}
+
 /** "Thứ Tư 24/12/2026", the day a choice falls on. */
 export function dayLabel(day: string): string {
   const date = new Date(`${day}T00:00:00Z`)
@@ -81,3 +93,10 @@ export function writtenLate(occurredAt: string, createdAt: string | undefined): 
   if (hours <= 2) return null
   return hours < 24 ? t('leadCare.writtenHours', { count: Math.floor(hours) }) : t('leadCare.writtenDays', { count: Math.floor(hours / 24) })
 }
+
+/**
+ * Decided 20/12/2026 (owner): a lead past "Mới" was contacted, so it must have a contact logged; one its
+ * agent holds that has none is flagged until a care entry logs it (backend `isUnlogged`).
+ */
+export const isUnlogged = (lead: { stage: string; lastContactAt: string | null; assignedAgentCode?: string | null }): boolean =>
+  !lead.lastContactAt && lead.stage !== 'NEW' && lead.stage !== 'LOST' && lead.assignedAgentCode !== null

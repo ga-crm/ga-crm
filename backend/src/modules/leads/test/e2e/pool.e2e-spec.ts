@@ -87,10 +87,13 @@ describe('Lead chưa phân công (e2e)', () => {
       .send({ careStatus: 'DROPPED' })
       .expect(200);
     notInterested = await created('Khách Không Quan Tâm', FC);
-    await fc
-      .patch(`${API}/leads/${notInterested}`)
-      .send({ interest: 'NOT_INTERESTED' })
-      .expect(200);
+    // Decided 20/12/2026: "Không quan tâm" no longer releases; the pool keeps those released before
+    await ownerDb().query(
+      `UPDATE leads SET interest = 'NOT_INTERESTED', assigned_agent_code = NULL,
+              released_at = now(), released_from = $2, release_reason = 'NOT_INTERESTED'
+        WHERE id = $1`,
+      [notInterested, FC],
+    );
     // CMP-4: the customer filled a public form again, which leaves a FORM note on the lead
     again = await created('Khách Đăng Ký Lại');
     await ownerDb().query(

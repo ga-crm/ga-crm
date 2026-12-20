@@ -83,7 +83,8 @@ export const LEADS_SHEET: SheetTemplate = {
       requiredColumn: false,
       aliases: ['Tình Trạng', 'Tình Trang'],
       suggest: 'Tình trạng',
-      note: 'Chưa nghe máy, Chưa xác định, Không quan tâm, Quan tâm nhân thọ hoặc Quan tâm thẻ rời.',
+      // LEAD-17 and decided 20/12/2026: what the file says moves the stage; the lead is flagged
+      note: 'Chưa nghe máy, Chưa xác định, Không quan tâm, Quan tâm nhân thọ hoặc Quan tâm thẻ rời. Có giá trị thì lead vào giai đoạn Đã liên hệ (hiện "Chưa ghi nhận liên hệ" đến khi TVV ghi nhận chăm sóc); để trống thì Nhu cầu là Chưa xác định, và lead ở Mới nếu cột Trạng thái hiện tại cũng trống.',
     },
     {
       header: 'Trạng Thái Hiện Tại\nTVV',
@@ -92,7 +93,7 @@ export const LEADS_SHEET: SheetTemplate = {
       requiredColumn: false,
       aliases: ['Trạng Thái Hiện Tại', 'Trạng thái mới'],
       suggest: 'Trạng thái hiện tại',
-      note: 'Đang chăm sóc, Đã chốt, Chốt xịt hoặc Không quan tâm.',
+      note: 'Không quan tâm, Tiềm năng thấp, Tiềm năng cao, Đã chốt hoặc Chốt xịt ("Đang chăm sóc" cũ được hiểu là Tiềm năng thấp). Giai đoạn theo giá trị: Đã chốt → Đã nộp HSYCBH; Chốt xịt, Không quan tâm → Thất bại; Tiềm năng thấp, cao → Đã liên hệ.',
     },
     {
       header: 'Chiến Dịch',
@@ -280,7 +281,7 @@ export const LEADS_SHEET: SheetTemplate = {
       'Hà Nội',
       'Facebook',
       'Chưa xác định',
-      'Đang chăm sóc',
+      'Tiềm năng thấp',
       'Chiến dịch mẫu',
       'Đã gọi lần đầu, hẹn gọi lại.',
     ],

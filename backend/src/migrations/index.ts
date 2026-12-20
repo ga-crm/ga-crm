@@ -65,6 +65,9 @@ import { LeadCareLog1768536000000 } from './1768536000000-lead-care-log.js';
 import { QuickNotes1768622400000 } from './1768622400000-quick-notes.js';
 import { ChatClear1768708800000 } from './1768708800000-chat-clear.js';
 import { UserAvatar1768795200000 } from './1768795200000-user-avatar.js';
+import { LeadDroppedAt1768881600000 } from './1768881600000-lead-dropped-at.js';
+import { LeadNotInterestedBack1768968000000 } from './1768968000000-lead-not-interested-back.js';
+import { CarePotentialLevels1769054400000 } from './1769054400000-care-potential-levels.js';
 import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { AdminRunsGa1767024000000 } from './1767024000000-admin-runs-ga.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
@@ -141,4 +144,7 @@ export const MIGRATIONS = [
   QuickNotes1768622400000,
   ChatClear1768708800000,
   UserAvatar1768795200000,
+  LeadDroppedAt1768881600000,
+  LeadNotInterestedBack1768968000000,
+  CarePotentialLevels1769054400000,
 ];

@@ -83,7 +83,7 @@ describe('Reports (e2e)', () => {
       .expect(201);
     await fc
       .patch(`${API}/leads/${leadIds[0]}`)
-      .send({ interest: 'LIFE', careStatus: 'CARING' })
+      .send({ interest: 'LIFE', careStatus: 'LOW_POTENTIAL' })
       .expect(200);
     // An untouched lead given out three days ago is overdue (LEAD-29)
     await connection

@@ -4,13 +4,14 @@ import { HeartHandshake, ImagePlus } from 'lucide-react'
 import { useRef } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
-import { t } from '../i18n'
+import { t, tDynamic } from '../i18n'
 import { api, errorMessage } from '../lib/api'
 import {
   CARE_KINDS,
   CARE_RESULTS,
   NEXT_CONTACT_CHOICES,
   careKindStatus,
+  careEffectOf,
   careResultStatus,
   dayLabel,
   dueDayOf,
@@ -19,6 +20,7 @@ import {
   todayInVietnam,
 } from '../lib/care'
 import type { CareResult, NextContact } from '../lib/care'
+import { useLeadOptions } from '../lib/leadOptions'
 import { NOTE_IMAGE_TYPES } from '../lib/noteImages'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
@@ -48,12 +50,13 @@ export function CareLogDialog({ leadId, onClose }: { leadId: string | null; onCl
   const name = lead.data?.lead.fullName ?? ''
   return (
     <Dialog size="lg" icon={HeartHandshake} title={name ? t('leadCare.titleFor', { name }) : t('leadCare.title')} description={t('leadCare.description')} open={!!leadId} onClose={onClose}>
-      {lead.isPending && leadId ? <Spinner /> : lead.data && leadId ? <CareForm key={leadId} leadId={leadId} name={name} stage={lead.data.lead.stage} onClose={onClose} /> : null}
+      {lead.isPending && leadId ? <Spinner /> : lead.data && leadId ? <CareForm key={leadId} leadId={leadId} name={name} stage={lead.data.lead.stage} interest={lead.data.lead.interest} onClose={onClose} /> : null}
     </Dialog>
   )
 }
 
-function CareForm({ leadId, name, stage, onClose }: { leadId: string; name: string; stage: LeadStage; onClose: () => void }) {
+function CareForm({ leadId, name, stage, interest, onClose }: { leadId: string; name: string; stage: LeadStage; interest: string | null; onClose: () => void }) {
+  const catalogue = useLeadOptions()
   const queryClient = useQueryClient()
   const today = todayInVietnam()
   const images = useNoteImages(leadId)
@@ -67,6 +70,14 @@ function CareForm({ leadId, name, stage, onClose }: { leadId: string; name: stri
   const result = (useWatch({ control, name: 'result' }) ?? '') as CareResult | ''
   const nextOn = useWatch({ control, name: 'nextOn' })
   const required = needsNextContact(result, stage)
+  // Decided 20/12/2026 (owner, way B): this form records what happened; it says what the result changes
+  // by itself, and the interest, care result and stage are chosen in "Cập nhật trạng thái"
+  const effect = careEffectOf(result, { interest, stage })
+  const effects = [
+    effect.interest && t('leadCare.effectInterest', { value: catalogue.label('interest', effect.interest) }),
+    effect.stage && t('leadCare.effectStage', { value: tDynamic(`stage.${effect.stage}`, effect.stage) }),
+  ].filter(Boolean)
+  const resultHint = effects.length ? t('leadCare.effect', { changes: effects.join(', ') }) : t('leadCare.effectNone')
   const save = useMutation({
     mutationFn: (values: Values) =>
       api.post<{ id: string; nextOn: string | null }>(`/leads/${leadId}/care`, {
@@ -112,7 +123,7 @@ function CareForm({ leadId, name, stage, onClose }: { leadId: string; name: stri
             )}
           />
         </Field>
-        <Field label={t('leadCare.stepResult')} htmlFor="care-result" required error={formState.errors.result?.message}>
+        <Field label={t('leadCare.stepResult')} htmlFor="care-result" required hint={resultHint} error={formState.errors.result?.message}>
           <Controller
             control={control}
             name="result"

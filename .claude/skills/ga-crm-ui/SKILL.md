@@ -26,6 +26,7 @@ The kit is built on shadcn/ui: the generated parts live in `frontend/src/compone
 | Tab row of a screen | `TabBar` (Tabs; `pills` for lists, `line` for record sections), value kept in the URL |
 | Bordered block inside a page | `Panel` (shadcn Card; `as` for `li` / `article`) |
 | Status, error, notice | `Badge`, `Alert`, `Notice` (shadcn Badge and Alert) |
+| A lead's stage outside a table cell | `StageBadge` (`components/StageBadge.tsx`), coloured from `--color-stage-*` through `stageHue` (`lib/stage.ts`), as the steps on the lead page; in a table cell, `stageStatus` |
 | Toast | `toast.*` from `lib/toast.ts` (Sonner) |
 | Tooltip on something else | shadcn Tooltip with `TOOLTIP_CLASS`, as the collapsed sidebar does |
 | Floating panel, drawer | Popover, Sheet |

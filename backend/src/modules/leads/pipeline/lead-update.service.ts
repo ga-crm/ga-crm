@@ -25,7 +25,9 @@ import {
   editLead,
   type LeadEdit,
   caresFor,
+  reasonFits,
   releaseReasonOf,
+  loggedStage,
   stageAfter,
 } from './lead-update.rules.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
@@ -49,7 +51,7 @@ export class LeadUpdateService {
     private readonly team: TeamActivityService,
   ) {}
 
-  /** Section 17.7 PATCH, with LEAD-8, LEAD-11, LEAD-13, LEAD-14, LEAD-17, LEAD-19 and LEAD-31. */
+  /** Section 17.7 PATCH, with LEAD-8, LEAD-11, LEAD-13, LEAD-17, LEAD-19 and LEAD-31. */
   /**
    * `outer`: decided 10/12/2026, inside the transaction of a lead turned into a client. `care`:
    * decided 17/12/2026, a care entry changes the lead for whoever may write it, a supporter included.
@@ -249,12 +251,7 @@ export class LeadUpdateService {
     const target = dto.stage;
     const interestBefore = lead.interest;
     if (dto.interest !== undefined && dto.interest !== lead.interest) {
-      // LEAD-14
-      if (
-        !manages &&
-        (await this.leadOptions.isFinalInterest(scope, lead.interest, db))
-      )
-        throw new ApiException(HttpStatus.CONFLICT, ErrorCode.InterestLocked);
+      // LEAD-14 dropped 20/12/2026 (owner): the agent manages the interest of their own leads
       // LEAD-15
       await this.leadOptions.assertUsable(
         scope,
@@ -283,6 +280,9 @@ export class LeadUpdateService {
       );
     const nextCare = dto.careStatus ?? impliedCare;
     if (nextCare !== undefined) change('careStatus', nextCare);
+    if (!reasonFits(dto.lostReason, lead.careStatus))
+      throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
+    if (dto.lostReason !== undefined) change('lostReason', dto.lostReason);
     return { interestBefore, careBefore };
   }
 
@@ -323,7 +323,9 @@ export class LeadUpdateService {
     // LEAD-13
     if (classified && !lead.firstContactAt) set('firstContactAt', now);
 
-    const stage = stageAfter(lead, target, before);
+    const stage = loggedStage(lead, stageAfter(lead, target, before), target);
+    if (!stage)
+      throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.ContactFirst);
     if (stage !== lead.stage) {
       change('stage', stage);
       // LEAD-19: the note given with a manual move
