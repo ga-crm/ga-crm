@@ -68,7 +68,7 @@ Chưa có trong code
 
 Nguồn: `requirement/05-tenant-va-cau-hinh-ga.md:39`
 
-Đã trích dẫn trong: `backend/src/modules/leads/import/lead-import-values.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/components/LeadStatusDialog.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/import/lead-import-values.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/components/LeadStatusDialog.tsx`, `frontend/src/lib/leadStages.ts`
 
 - **OPT-7** Giá trị Trạng thái hiện tại GA thêm **chỉ là nhãn**: không làm lead thành đã chốt hay thất bại, không đổi giai đoạn. Chỉ 4 mã hệ thống điều khiển giai đoạn (LEAD-16).
 

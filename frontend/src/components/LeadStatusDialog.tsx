@@ -8,6 +8,7 @@ import { leadChoices } from '../lib/leadLabels'
 import { useLeadOptions } from '../lib/leadOptions'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
+import { APPLICATION_NO, POLICY_NO, stageAfterChoice } from '../lib/leadStages'
 import { LEAD_WORK_STAGES } from '../lib/types'
 import type { LeadDetail, LeadOption, LeadOptionKind } from '../lib/types'
 
@@ -53,17 +54,29 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
     stage: lead.stage,
     // An old reason stays in the history; a new drop asks again
     lostReason: (lead.careStatus === 'DROPPED' && lead.lostReason) || '',
+    applicationNo: lead.applicationNo ?? '',
+    policyNo: lead.policyNo ?? '',
   }
   const [values, setValues] = useState(initial)
   const set = (patch: Partial<typeof initial>) => setValues((current) => ({ ...current, ...patch }))
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).filter((key) => values[key] !== initial[key])
   // Decided 10/12/2026: "Đã chốt" on a lead that is not a client yet goes on to the client form
   const toClient = values.careStatus === 'WON' && values.careStatus !== initial.careStatus && !detail.link
+  // Decided 21/12/2026 (owner): until a step is picked by hand, the steps show the stage the new
+  // interest and care result give the lead, as the API will set it; only a step picked is sent
+  const picked = values.stage !== initial.stage
+  const shownStage = picked ? values.stage : stageAfterChoice(lead, values)
   const stageOptions = LEAD_WORK_STAGES.includes(lead.stage) ? LEAD_WORK_STAGES : [lead.stage, ...LEAD_WORK_STAGES]
   // Decided 20/12/2026 (owner): past "Mới" only with a contact logged, so until one is, the steps ahead
   // stay shut (the API refuses them, contact_first); the interest and care result still save
   const unlogged = !lead.lastContactAt
-  const lockedStages = unlogged ? stageOptions.filter((stage) => stage !== lead.stage && stage !== 'NEW' && stage !== 'LOST') : []
+  const lockedStages = unlogged ? stageOptions.filter((stage) => stage !== lead.stage && stage !== shownStage && stage !== 'NEW' && stage !== 'LOST') : []
+  // Decided 21/12/2026 (owner): "Đã nộp HSYCBH" picked here asks for the application number (LEAD-19),
+  // required while the lead has none; the policy number may come with it
+  const submitting = picked && values.stage === 'SUBMITTED' && !toClient
+  const applicationMissing = submitting && !lead.applicationNo && !values.applicationNo.trim()
+  const applicationBad = submitting && values.applicationNo.trim() !== '' && !APPLICATION_NO.test(values.applicationNo.trim())
+  const policyBad = submitting && values.policyNo.trim() !== '' && !POLICY_NO.test(values.policyNo.trim())
   // Decided 20/12/2026 (owner): "Chốt xịt" (or "Thất bại", which means it) needs a reason here; the API
   // keeps it but never asks, so files stay flexible
   const dropped = values.careStatus === 'DROPPED' || values.stage === 'LOST'
@@ -75,7 +88,7 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
       // Only what changed, so an unrelated lock cannot get in the way; the care status of a lead
       // turning into a client is set with the client, in the next step
       const body: Record<string, unknown> = {}
-      for (const key of changed.filter((key) => !(toClient && key === 'careStatus') && !(key === 'lostReason' && !dropped)))
+      for (const key of changed.filter((key) => !(toClient && key === 'careStatus') && !(key === 'lostReason' && !dropped) && !((key === 'applicationNo' || key === 'policyNo') && !submitting)))
         body[key] = values[key].trim() || null
       if (toClient) {
         if (Object.keys(body).length) await api.patch(`/leads/${lead.id}`, body)
@@ -109,7 +122,7 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
       onCancel={onClose}
       submitLabel={t(toClient ? 'leads.convertNext' : 'common.save')}
       pending={save.isPending}
-      submitDisabled={(changed.length === 0 && t('form.nothingChanged')) || (reasonMissing && t('leads.lostReasonRequired'))}
+      submitDisabled={(changed.length === 0 && t('form.nothingChanged')) || (reasonMissing && t('leads.lostReasonRequired')) || (applicationMissing && t('leads.applicationRequired')) || (applicationBad && t('errors.invalid_application_no')) || (policyBad && t('errors.invalid_policy_no'))}
       error={save.isError ? errorMessage(save.error) : undefined}
     >
       {unlogged && (
@@ -126,8 +139,19 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
       )}
       {/* Decided 20/12/2026 (owner): the stage opens the form, as the steps on the lead page */}
       <Field label={t('leads.stage')}>
-        <LeadStagePicker id="row-status-stage" value={values.stage} options={stageOptions} locked={lockedStages} onChange={(stage) => set({ stage })} />
+        <LeadStagePicker id="row-status-stage" value={shownStage} options={stageOptions} locked={lockedStages} onChange={(stage) => set({ stage })} />
       </Field>
+      {/* Decided 21/12/2026 (owner): shown once "Đã nộp HSYCBH" is picked, as the lost reason is */}
+      {submitting && (
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          <Field label={t('leads.applicationNo')} htmlFor="row-status-application" required={!lead.applicationNo} error={applicationBad ? t('errors.invalid_application_no') : undefined} hint={t('leads.applicationHint')}>
+            <Input id="row-status-application" autoFocus maxLength={20} placeholder={t('placeholder.applicationNo')} value={values.applicationNo} aria-invalid={applicationBad} onChange={(event) => set({ applicationNo: event.target.value })} />
+          </Field>
+          <Field label={t('leads.policyNo')} htmlFor="row-status-policy" error={policyBad ? t('errors.invalid_policy_no') : undefined}>
+            <Input id="row-status-policy" inputMode="numeric" maxLength={9} placeholder={t('placeholder.policyNo')} value={values.policyNo} aria-invalid={policyBad} onChange={(event) => set({ policyNo: event.target.value })} />
+          </Field>
+        </div>
+      )}
       {/* Decided 16/12/2026 (owner, form layout B): both are chips coloured as in the list */}
       {/* LEAD-14 dropped 20/12/2026 (owner): the agent manages the interest of their own leads */}
       <Field label={t('leads.interest')}>

@@ -156,7 +156,7 @@ Nguồn: `requirement/08-lead-pipeline.md:46`
 
 Nguồn: `requirement/08-lead-pipeline.md:47`
 
-Đã trích dẫn trong: `backend/src/modules/imports/templates/lead-sheet.data.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/templates/lead-sheet.data.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/lib/leadStages.ts`
 
 - **LEAD-17** Suy ra `stageFor(care, interest, current)` (chỉ mã hệ thống có ý nghĩa):
   - care `WON` → `SUBMITTED` (giữ `ISSUED` nếu đã phát hành);

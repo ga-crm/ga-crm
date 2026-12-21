@@ -3026,3 +3026,14 @@ Chủ dự án báo: lead ký được hợp đồng, chốt sang danh sách kh�
 
 - Code: `isLapsedStatus` ở `clients/shared/client-links.rules.ts`; `CONVERT_POLICY_STATUSES` ở `clients/shared/client.constants.ts` và `frontend/src/lib/types.ts`; `ConvertPolicyDto`, `LeadConvertService.issue`; `awaitsIssue` trong `lead-link.rules.ts`; màu ở `policyStatus` (`frontend/src/lib/statusCell.tsx`).
 - Dữ liệu cũ (chủ dự án: "cập nhật để chị đó không phải gõ tay nữa"): migration `ConvertedPolicyStatus1769140800000` đổi trạng thái gõ tay của hợp đồng nhập tay (`origin = 'MANUAL'`): "Đã phát hành" và các cách viết tương tự thành "Đang hiệu lực", "Đang thẩm định" / "Chờ phát hành" thành "Chờ phát hành"; trạng thái từ Success không đụng tới. Lead đã chốt và liên kết với bên mua của hợp đồng nay "Đang hiệu lực" chuyển từ "Đã nộp HSYCBH" sang "Đã phát hành HĐ", ghi lịch sử là của hệ thống. Trên production: 2 hợp đồng nêu trên, 1 lead sang "Đã phát hành HĐ".
+
+## 2026-12-21: Hộp "Cập nhật lead": giai đoạn theo lựa chọn, số hồ sơ khi "Đã nộp HSYCBH"
+
+Ý kiến của người dùng, chủ dự án chọn cách làm ngày 21/12/2026.
+
+| Điểm | Quyết định | Lý do |
+|---|---|---|
+| Giai đoạn trong hộp | Mở ra ở giai đoạn hiện tại của lead. Khi đổi Nhu cầu hoặc Kết quả chăm sóc, thanh giai đoạn đổi theo ngay, đúng như máy chủ sẽ đặt khi lưu: Đã chốt → Đã nộp HSYCBH (lead đã phát hành giữ nguyên), Không quan tâm / Chốt xịt → Thất bại, lead Mới hoặc Thất bại được phân loại → Đã liên hệ (lead Mới chưa ghi nhận liên hệ vẫn ở Mới). Giá trị GA tự thêm không đổi giai đoạn. Chỉ bước chọn tay mới được gửi lên; bước tự đổi là để xem trước | FC thấy trước giai đoạn sau khi lưu |
+| Số hồ sơ | Chọn tay "Đã nộp HSYCBH" thì hiện ô "Số hồ sơ" (4-20 chữ và số), bắt buộc khi lead chưa có số hồ sơ, và ô "Số hợp đồng" không bắt buộc. Trước đây hộp không có ô nào nên lưu bị lỗi `won_needs_numbers`. API giữ quy tắc LEAD-19 (cần số hồ sơ hoặc số hợp đồng); Kanban vẫn nhận một trong hai | Hộp đòi số mà không có chỗ nhập |
+
+- Code: `stageAfterChoice` ở `frontend/src/lib/leadStages.ts` (cùng các bước với `stageFor`, `stageAfter`, `loggedStage` của API), `components/LeadStatusDialog.tsx`.

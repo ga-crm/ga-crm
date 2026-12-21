@@ -2606,6 +2606,8 @@
   "leads.updateStatus": "Cập nhật trạng thái",
   "leads.choose": "Chọn",
   "leads.applicationNo": "Số hồ sơ",
+  "leads.applicationHint": "Số hồ sơ YCBH đã nộp: 4 đến 20 chữ và số.",
+  "leads.applicationRequired": "Nhập số hồ sơ YCBH để chuyển sang Đã nộp HSYCBH.",
   "leads.applicationPlaceholder": "4-20 ký tự chữ và số",
   "leads.policyNo": "Số hợp đồng",
   "leads.policyPlaceholder": "Đúng 9 chữ số",
