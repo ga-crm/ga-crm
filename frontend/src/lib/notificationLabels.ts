@@ -14,6 +14,7 @@ export const NOTIFICATION_TYPES = [
   'LEAD_COMMENT',
   'MENTION',
   'LEAD_DEADLINE_SOON',
+  'LEAD_CARE_DUE',
   'APPOINTMENT_SOON',
   'TASK_DUE',
   'TASKS_OVERDUE',
@@ -21,6 +22,7 @@ export const NOTIFICATION_TYPES = [
   'CLIENT_COMMENT',
   'CLIENT_SIGNALS',
   'TEAM_OVERDUE',
+  'TEAM_CARE_DUE',
   'TEAM_CONTACT',
   'TEAM_LEAD',
   'TEAM_CLIENT',
@@ -81,6 +83,9 @@ export function notificationText(item: NotificationItem): string {
       return item.data.clientId ? t('notification.mentionClient', { name }) : t('notification.mentionLead', { name })
     case 'LEAD_DEADLINE_SOON':
       return count === 1 ? t('notification.deadlineOne', { name }) : t('notification.deadlineMany', { count })
+    // Decided 22/12/2026 (owner): leads past the care cadence of their care result
+    case 'LEAD_CARE_DUE':
+      return count === 1 ? t('notification.careDueOne', { name }) : t('notification.careDueMany', { count })
     case 'APPOINTMENT_SOON':
       return t('notification.appointment', { name, time: item.data.at ? time(item.data.at) : '' })
     case 'TASK_DUE':
@@ -89,6 +94,8 @@ export function notificationText(item: NotificationItem): string {
       return t('notification.tasksOverdue', { count })
     case 'TEAM_OVERDUE':
       return t('notification.teamOverdue', { count })
+    case 'TEAM_CARE_DUE':
+      return t('notification.teamCareDue', { count })
     // Decided 09/12/2026: what an agent did, for their direct manager; never the customer's name
     case 'TEAM_CONTACT':
       return t('notification.teamContact', { name, count })

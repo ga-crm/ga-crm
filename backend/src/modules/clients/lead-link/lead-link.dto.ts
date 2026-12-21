@@ -60,6 +60,17 @@ export class ConvertLeadDto extends OmitType(CreateClientDto, [
   @ValidateNested()
   @Type(() => ConvertPolicyDto)
   policy: ConvertPolicyDto;
+
+  /** Decided 22/12/2026 (owner): the lead's application number, required to win it (LEAD-11, LEAD-19). */
+  @ApiProperty({
+    example: 'HS12345',
+    description:
+      'Số hồ sơ YCBH, 4-20 chữ và số; điền sẵn từ lead, lưu lại vào lead',
+  })
+  @Transform(trimmed)
+  @IsString()
+  @Matches(APPLICATION_KEY)
+  applicationNo: string;
 }
 
 

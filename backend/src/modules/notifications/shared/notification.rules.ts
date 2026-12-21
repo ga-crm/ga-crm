@@ -18,6 +18,9 @@ export const NOTIFICATION_TYPES = [
   'TASK_DUE',
   'APPOINTMENT_SOON',
   'LEAD_DEADLINE_SOON',
+  /** Decided 22/12/2026 (owner): leads past the care cadence of their care result, and a line's count */
+  'LEAD_CARE_DUE',
+  'TEAM_CARE_DUE',
   'TASKS_OVERDUE',
   'TEAM_OVERDUE',
   /** Decided 09/12/2026: what an agent does, for their direct manager, the GA director and Admin */
@@ -65,6 +68,7 @@ const GROUP_OF: Record<NotificationType, NoticeGroup> = {
   CLIENT_COMMENT: 'sales',
   MENTION: 'sales',
   LEAD_DEADLINE_SOON: 'sales',
+  LEAD_CARE_DUE: 'sales',
   CLIENT_SIGNALS: 'sales',
   FORM_REREGISTERED: 'sales',
   AI_AUTOMATION: 'sales',
@@ -72,6 +76,7 @@ const GROUP_OF: Record<NotificationType, NoticeGroup> = {
   TASKS_OVERDUE: 'work',
   APPOINTMENT_SOON: 'work',
   TEAM_OVERDUE: 'team',
+  TEAM_CARE_DUE: 'team',
   TEAM_CONTACT: 'team',
   TEAM_LEAD: 'team',
   TEAM_CLIENT: 'team',

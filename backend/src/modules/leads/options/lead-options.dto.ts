@@ -16,6 +16,7 @@ import {
   Min,
 } from 'class-validator';
 import { LEAD_OPTION_KINDS } from '../shared/lead.entities.js';
+import { CARE_EVERY_MAX_DAYS } from './lead-options.constants.js';
 import type { LeadOption, LeadOptionKind } from '../shared/lead.entities.js';
 
 /**
@@ -140,6 +141,20 @@ export class UpdateLeadOptionDto {
   @Min(0)
   @Max(10000)
   sortOrder?: number;
+
+  /** Decided 22/12/2026 (owner): care results only; null for no reminder. */
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: CARE_EVERY_MAX_DAYS,
+    nullable: true,
+    description:
+      'Chỉ với Kết quả chăm sóc: ghi nhận chăm sóc tối thiểu mỗi bao nhiêu ngày; null để không nhắc',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(CARE_EVERY_MAX_DAYS)
+  careEveryDays?: number | null;
 }
 
 export class LeadOptionDto {
@@ -184,6 +199,13 @@ export class LeadOptionDto {
     description: 'Chỉ với Nguồn: mã nguồn mà nguồn này đã được chuyển sang',
   })
   mergedInto: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Chỉ với Kết quả chăm sóc: ghi nhận chăm sóc tối thiểu mỗi bao nhiêu ngày (Đang chăm sóc: cả lead chưa có kết quả)',
+  })
+  careEveryDays: number | null;
 }
 
 export class MergeSourceDto {
@@ -231,4 +253,5 @@ export const toLeadOptionDto = (option: LeadOption): LeadOptionDto => ({
   icon: option.icon ?? null,
   isDefault: option.isDefault,
   mergedInto: option.mergedInto ?? null,
+  careEveryDays: option.careEveryDays ?? null,
 });
