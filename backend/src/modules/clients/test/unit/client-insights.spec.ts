@@ -244,6 +244,17 @@ describe('signals (section 10.11)', () => {
     ]);
   });
 
+  it('CUS-10 (decided 21/12/2026): only a lapsed or ended policy is NOT_ACTIVE', () => {
+    const of = (status: string) =>
+      codes(signals({ client: { id: ME }, policies: [policy({ status, maturityDate: null })], coverage: [], family: [], today: TODAY }));
+    for (const status of ['Mất hiệu lực', 'Đã hủy', 'Chấm dứt', 'Từ chối', 'Thanh lý'])
+      expect(of(status)).toContain('NOT_ACTIVE');
+    // Waiting to be issued, matured, a word typed by hand: not in force, but not lapsed either
+    for (const status of ['Chờ phát hành', 'Đã phát hành', 'Đang thẩm định', 'Đáo hạn', 'Chuyển nhượng'])
+      expect(of(status)).not.toContain('NOT_ACTIVE');
+    expect(listFlags(signals({ client: { id: ME }, policies: [policy({ status: 'Chờ phát hành' })], coverage: [], family: [], today: TODAY })).lapsed).toBe(false);
+  });
+
   it('BIRTHDAY: from the birth date when Success sends no day and month', () => {
     const list = signals({
       client: { id: ME, birthMonth: 11, dob: '1990-11-03' },

@@ -36,7 +36,7 @@ export {
   signalClients,
   taskClients,
 } from './shared/client-lookups.queries.js';
-export { isActiveStatus } from './shared/client-links.rules.js';
+export { isActiveStatus, isLapsedStatus } from './shared/client-links.rules.js';
 export { ClientLinksService } from './shared/client-links.service.js';
 export { ActivityImportService } from './success-import/activity-import.service.js';
 export {

@@ -124,4 +124,14 @@ describe('lead - client link (section 8.8)', () => {
       stageFromSuccess({ stage: 'NEW', leadDate: '2026-09-01' }, data)?.stage,
     ).toBe('SUBMITTED');
   });
+
+  it('LEAD-33 (decided 21/12/2026): a policy still waiting to be issued does not make the lead ISSUED', () => {
+    const won = { stage: 'SUBMITTED' as const, leadDate: '2026-09-01', policyNo: '700000001' };
+    const waiting = { policyNo: '700000001', effectiveDate: null, status: 'Chờ phát hành' };
+    expect(stageFromSuccess(won, { applications: [], policies: [waiting] })).toBeNull();
+    // Once Success writes it in force, the next import moves the lead on
+    expect(
+      stageFromSuccess(won, { applications: [], policies: [{ ...waiting, status: 'Đang hiệu lực' }] })?.stage,
+    ).toBe('ISSUED');
+  });
 });

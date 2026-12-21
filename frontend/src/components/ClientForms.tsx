@@ -10,12 +10,13 @@ import { t } from '../i18n'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
-import { CLIENT_TIERS, GENDERS, MARITAL_STATUSES, PREMIUM_FREQUENCIES, PRODUCT_ROLES } from '../lib/types'
+import { CLIENT_TIERS, CONVERT_POLICY_STATUSES, GENDERS, MARITAL_STATUSES, PREMIUM_FREQUENCIES, PRODUCT_ROLES } from '../lib/types'
 import type { ClientDetail, ClientPolicy, LeadDetail, PolicyRole } from '../lib/types'
 import { optionalBirthDate, optionalDate, optionalEmail, optionalText, requiredText } from '../lib/validation'
 import { ProductPicker } from './ProductPicker'
 import { Button, ChoiceChips, DialogForm, Field, FormSection, IconButton, Input, Select, Textarea, WIDE_FORM_GRID } from './ui'
 import { tierStatus } from '../lib/tiers'
+import { policyStatus } from '../lib/statusCell'
 import { pickerLabel, pickerRows } from '../lib/agentTree'
 import { ProvinceNamePicker } from './PlacePicker'
 
@@ -114,6 +115,12 @@ const createSchema = clientSchema
     if (values.role === 'PO' && !values.successCode.trim()) ctx.addIssue({ code: 'custom', path: ['successCode'], message: t('validation.required') })
   })
 type CreateValues = z.infer<typeof createSchema>
+
+/** Decided 21/12/2026 (owner): a lead won names its policy's status, one of two. */
+const convertSchema = createSchema.superRefine((values, ctx) => {
+  if (!(CONVERT_POLICY_STATUSES as readonly string[]).includes(values.policyStatus ?? ''))
+    ctx.addIssue({ code: 'custom', path: ['policyStatus'], message: t('validation.required') })
+})
 
 const emptyProduct = (): PolicyValues['products'][number] => ({
   insuredName: '',
@@ -603,7 +610,7 @@ export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: ()
   const picksAgent = runsGa(me) && !fromLead
   const tree = useQuery({ ...queries.agentTree(), enabled: picksAgent })
   const form = useForm<CreateValues>({
-    resolver: zodResolver(createSchema),
+    resolver: zodResolver(fromLead ? convertSchema : createSchema),
     mode: 'onTouched',
     defaultValues: {
       ...emptyClient(),
@@ -666,9 +673,31 @@ export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: ()
         <Field label={t('contracts.col.insured')} htmlFor="client-policy-insured" hint={t('clients.policyInsuredHint')} error={errors.policyInsured?.message}>
           <Input id="client-policy-insured" placeholder={t('placeholder.name')} aria-invalid={!!errors.policyInsured} {...form.register('policyInsured')} />
         </Field>
-        <Field label={t('contracts.col.status')} htmlFor="client-policy-status" error={errors.policyStatus?.message}>
-          <Input id="client-policy-status" placeholder={t('placeholder.policyStatus')} aria-invalid={!!errors.policyStatus} {...form.register('policyStatus')} />
-        </Field>
+        {fromLead ? (
+          // Decided 21/12/2026 (owner): typed words such as "Đã phát hành" matched no Success status
+          <Field label={t('contracts.col.status')} htmlFor="client-policy-status" required error={errors.policyStatus?.message}>
+            <Controller
+              control={form.control}
+              name="policyStatus"
+              render={({ field }) => (
+                <ChoiceChips
+                  ref={field.ref}
+                  id="client-policy-status"
+                  label={t('contracts.col.status')}
+                  invalid={!!errors.policyStatus}
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  options={CONVERT_POLICY_STATUSES.map((value) => ({ value, status: policyStatus(value)! }))}
+                />
+              )}
+            />
+          </Field>
+        ) : (
+          <Field label={t('contracts.col.status')} htmlFor="client-policy-status" error={errors.policyStatus?.message}>
+            <Input id="client-policy-status" placeholder={t('placeholder.policyStatus')} aria-invalid={!!errors.policyStatus} {...form.register('policyStatus')} />
+          </Field>
+        )}
         <Field label={t('contracts.col.frequency')} htmlFor="client-policy-frequency">
           <Select id="client-policy-frequency" {...form.register('policyFrequency')}>
             <option value="">{t('clients.none')}</option>

@@ -93,7 +93,7 @@ Nguồn: `requirement/10-khach-hang-va-hop-dong.md:38`
 
 Nguồn: `requirement/10-khach-hang-va-hop-dong.md:77`
 
-Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client-links.rules.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763136000000-clients.ts`, `backend/src/modules/clients/care/care-signals.rules.ts`, `backend/src/modules/clients/contracts/contract.queries.ts`, `backend/src/modules/clients/list/client-list.service.ts`, `backend/src/modules/clients/profile/client.view.ts`, `backend/src/modules/clients/shared/client-links.rules.ts`, `backend/src/modules/clients/shared/client.constants.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/test/e2e/lead-convert.e2e-spec.ts`, `backend/src/modules/clients/test/unit/client-insights.spec.ts`
 
 - **CUS-10** Trường hợp đồng: số, mã PO, mã LI chính, đại lý phục vụ, tên PO / LI (+ chuẩn hóa), trạng thái (như Success ghi, ví dụ "Đang hiệu lực"; mất hiệu lực khớp theo "mất hiệu lực"), ngày hiệu lực, ngày đáo hạn, định kỳ, ngày đến hạn phí, phí dự tính, phí cơ bản, phí chưa đóng, nợ APL, có người thụ hưởng.
 

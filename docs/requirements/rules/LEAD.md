@@ -148,7 +148,7 @@ Nguồn: `requirement/08-lead-pipeline.md:43`
 
 Nguồn: `requirement/08-lead-pipeline.md:46`
 
-Chưa có trong code
+Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`
 
 - **LEAD-16** Giai đoạn: `NEW` Mới → `CONTACTED` Đã liên hệ → `APPOINTMENT` Đã hẹn gặp → `MET` Đã gặp → `PROPOSAL` Đã tư vấn / báo giá → `SUBMITTED` Đã nộp HSYCBH → `ISSUED` Đã phát hành HĐ; và `LOST` Thất bại.
 
@@ -284,7 +284,7 @@ Nguồn: `requirement/08-lead-pipeline.md:77`
 
 Nguồn: `requirement/08-lead-pipeline.md:82`
 
-Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-link.queries.ts`, `backend/src/modules/clients/lead-link/lead-link.rules.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/unit/lead-link.spec.ts`, `backend/src/modules/imports/commit/write-steps.service.ts`, `backend/src/modules/leads/link/lead-link.queries.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/clients/lead-link/lead-link.queries.ts`, `backend/src/modules/clients/lead-link/lead-link.rules.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/unit/lead-link.spec.ts`, `backend/src/modules/imports/commit/write-steps.service.ts`, `backend/src/modules/leads/link/lead-link.queries.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`
 
 - **LEAD-33** Tự động chuyển giai đoạn: sau khi một lần nhập Success hoàn tất, với mỗi lead đã liên kết: có hồ sơ YCBH → `SUBMITTED` (đặt care `WON` nếu trống); hồ sơ "Đã phát hành hợp đồng" hoặc có hợp đồng đã phát hành → `ISSUED`. Lịch sử mang importId. Không bao giờ lùi giai đoạn.
 

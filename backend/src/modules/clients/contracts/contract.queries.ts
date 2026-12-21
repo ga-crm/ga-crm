@@ -70,15 +70,15 @@ function contractsWhere(
 /**
  * SIG-1 (decided 16/12/2026, owner): the policies (alias `p`) behind a tab of the contract list, with
  * the windows of the client list: a premium due or a maturity on a policy in force, money owed, the
- * owner's birthday this month, a policy out of force (or Success counting one on the owner).
+ * owner's birthday this month, a lapsed or ended policy (or Success counting one on the owner).
  */
 export function signalWhere(
   signal: ListSignal,
   today: string,
-  inForce: readonly string[],
+  statuses: { inForce: readonly string[]; lapsed: readonly string[] },
 ): Sql {
   const window = signalWindows(today);
-  const active = sql`p.status = ANY(${[...inForce]}::text[])`;
+  const active = sql`p.status = ANY(${[...statuses.inForce]}::text[])`;
   const holder = (condition: Sql) =>
     sql`EXISTS (SELECT 1 FROM clients h WHERE h.tenant_id = p.tenant_id
           AND h.id = p.holder_client_id AND ${condition})`;
@@ -86,7 +86,8 @@ export function signalWhere(
     return holder(sql`h.birth_month = ${window.month}`);
   if (signal === 'lapsed')
     return or(
-      sql`(p.status IS NOT NULL AND NOT (p.status = ANY(${[...inForce]}::text[])))`,
+      // CUS-10 (decided 21/12/2026): lapsed or ended, not merely out of force
+      sql`p.status = ANY(${[...statuses.lapsed]}::text[])`,
       holder(sql`h.lapsed_policies > 0`),
     );
   const filter = signalPolicyFilter(signal, today, window);
