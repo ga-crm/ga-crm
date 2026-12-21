@@ -72,11 +72,15 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
   // stay shut (the API refuses them, contact_first); the interest and care result still save
   const unlogged = !lead.lastContactAt
   const lockedStages = unlogged ? stageOptions.filter((stage) => stage !== lead.stage && stage !== shownStage && stage !== 'NEW' && stage !== 'LOST') : []
-  // Decided 21/12/2026 (owner): "Đã nộp HSYCBH" picked here asks for the application number (LEAD-19),
-  // required while the lead has none; the policy number may come with it
-  const submitting = picked && values.stage === 'SUBMITTED' && !toClient
-  const applicationMissing = submitting && !lead.applicationNo && !values.applicationNo.trim()
+  // Decided 21/12/2026 (owner): "Đã nộp HSYCBH" asks for the application number (LEAD-19), required
+  // when the lead moves there without one; the policy number may come with it. Decided 22/12/2026
+  // (owner): both show whenever the steps stand at "Đã nộp HSYCBH", the lead's own stage included
+  const submitting = shownStage === 'SUBMITTED'
+  const applicationRequired = (submitting && lead.stage !== 'SUBMITTED' && !toClient && !lead.applicationNo) || !!lead.applicationNo
+  const applicationMissing = submitting && applicationRequired && !values.applicationNo.trim()
   const applicationBad = submitting && values.applicationNo.trim() !== '' && !APPLICATION_NO.test(values.applicationNo.trim())
+  // A number the lead has is changed, never removed here
+  const policyMissing = submitting && !!lead.policyNo && !values.policyNo.trim()
   const policyBad = submitting && values.policyNo.trim() !== '' && !POLICY_NO.test(values.policyNo.trim())
   // Decided 20/12/2026 (owner): "Chốt xịt" (or "Thất bại", which means it) needs a reason here; the API
   // keeps it but never asks, so files stay flexible
@@ -123,7 +127,7 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
       onCancel={onClose}
       submitLabel={t(toClient ? 'leads.convertNext' : 'common.save')}
       pending={save.isPending}
-      submitDisabled={(changed.length === 0 && !toClient && t('form.nothingChanged')) || (reasonMissing && t('leads.lostReasonRequired')) || (applicationMissing && t('leads.applicationRequired')) || (applicationBad && t('errors.invalid_application_no')) || (policyBad && t('errors.invalid_policy_no'))}
+      submitDisabled={(changed.length === 0 && !toClient && t('form.nothingChanged')) || (reasonMissing && t('leads.lostReasonRequired')) || (applicationMissing && t('leads.applicationRequired')) || (policyMissing && t('leads.policyRequired')) || (applicationBad && t('errors.invalid_application_no')) || (policyBad && t('errors.invalid_policy_no'))}
       error={save.isError ? errorMessage(save.error) : undefined}
     >
       {unlogged && (
@@ -142,13 +146,13 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
       <Field label={t('leads.stage')}>
         <LeadStagePicker id="row-status-stage" value={shownStage} options={stageOptions} locked={lockedStages} onChange={(stage) => set({ stage })} />
       </Field>
-      {/* Decided 21/12/2026 (owner): shown once "Đã nộp HSYCBH" is picked, as the lost reason is */}
+      {/* Decided 22/12/2026 (owner): shown whenever the steps stand at "Đã nộp HSYCBH" */}
       {submitting && (
         <div className="grid gap-x-4 sm:grid-cols-2">
-          <Field label={t('leads.applicationNo')} htmlFor="row-status-application" required={!lead.applicationNo} error={applicationBad ? t('errors.invalid_application_no') : undefined} hint={t('leads.applicationHint')}>
-            <Input id="row-status-application" autoFocus maxLength={20} placeholder={t('placeholder.applicationNo')} value={values.applicationNo} aria-invalid={applicationBad} onChange={(event) => set({ applicationNo: event.target.value })} />
+          <Field label={t('leads.applicationNo')} htmlFor="row-status-application" required={applicationRequired} error={applicationBad ? t('errors.invalid_application_no') : undefined} hint={t('leads.applicationHint')}>
+            <Input id="row-status-application" autoFocus={picked} maxLength={20} placeholder={t('placeholder.applicationNo')} value={values.applicationNo} aria-invalid={applicationBad} onChange={(event) => set({ applicationNo: event.target.value })} />
           </Field>
-          <Field label={t('leads.policyNo')} htmlFor="row-status-policy" error={policyBad ? t('errors.invalid_policy_no') : undefined}>
+          <Field label={t('leads.policyNo')} htmlFor="row-status-policy" required={!!lead.policyNo} error={policyBad ? t('errors.invalid_policy_no') : undefined}>
             <Input id="row-status-policy" inputMode="numeric" maxLength={9} placeholder={t('placeholder.policyNo')} value={values.policyNo} aria-invalid={policyBad} onChange={(event) => set({ policyNo: event.target.value })} />
           </Field>
         </div>
