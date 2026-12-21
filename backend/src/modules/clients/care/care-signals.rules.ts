@@ -1,4 +1,7 @@
-import { isActiveStatus } from '../shared/client-links.rules.js';
+import {
+  isActiveStatus,
+  isLapsedStatus,
+} from '../shared/client-links.rules.js';
 import type { CoverageRow, InsightPolicy } from './coverage.rules.js';
 
 /** Section 10.11 */
@@ -94,7 +97,7 @@ export function signals(input: {
 
 /**
  * Section 10.11: the signals one policy gives the client, pushed onto `result`. True when the
- * policy is NOT_ACTIVE, which replaces LAPSED.
+ * policy is NOT_ACTIVE (lapsed or ended, CUS-10), which replaces LAPSED.
  */
 function policySignals(
   policy: InsightPolicy,
@@ -144,11 +147,12 @@ function policySignals(
       code: 'MATURITY',
       values: { policyNo: policy.policyNo, date: policy.maturityDate! },
     });
-  // A policy added with its number only has no status yet, so it is not called inactive
-  if (mine.length > 0 && policy.status && !active) {
+  // CUS-10 (decided 21/12/2026, owner): only a lapsed or ended policy, not one still waiting to be
+  // issued; a policy added with its number only has no status yet
+  if (mine.length > 0 && isLapsedStatus(policy.status)) {
     result.push({
       code: 'NOT_ACTIVE',
-      values: { policyNo: policy.policyNo, status: policy.status },
+      values: { policyNo: policy.policyNo, status: policy.status! },
     });
     return true;
   }

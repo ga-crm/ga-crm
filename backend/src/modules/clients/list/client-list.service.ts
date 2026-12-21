@@ -12,7 +12,10 @@ import type { ListSignal } from '../care/care-signals.rules.js';
 import { ClientAccess } from '../shared/client.access.js';
 import { policiesNaming, visiblePolicies } from '../shared/client.queries.js';
 import type { Reach } from '../shared/client.queries.js';
-import { isActiveStatus } from '../shared/client-links.rules.js';
+import {
+  isActiveStatus,
+  isLapsedStatus,
+} from '../shared/client-links.rules.js';
 import { todayInVietnam } from '../shared/client.rules.js';
 import type { ListClientsQueryDto } from './client-list.dto.js';
 import {
@@ -53,12 +56,12 @@ export class ClientListService {
   ): Promise<Sql> {
     const window = signalWindows(today);
     if (signal === 'birthday') return bornInMonth(window.month);
-    // Statuses are free text from Success, so find the ones that are not "Đang hiệu lực"
+    // Statuses are free text from Success, so find the ones that say lapsed or ended (CUS-10)
     const filter =
       signal === 'lapsed'
         ? statusIn(
-            (await policyStatuses(db, scope, reach)).filter(
-              (status) => !isActiveStatus(status),
+            (await policyStatuses(db, scope, reach)).filter((status) =>
+              isLapsedStatus(status),
             ),
           )
         : signalPolicyFilter(signal, today, window);

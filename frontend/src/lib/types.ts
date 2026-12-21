@@ -881,6 +881,11 @@ export const GENDERS = ['Nam', 'Nữ'] as const
 /** Decided 07/12/2026: as the insurer's client list writes them. */
 export const MARITAL_STATUSES = ['Độc thân', 'Đã kết hôn', 'Ly thân', 'Ly hôn', 'Góa'] as const
 export const PREMIUM_FREQUENCIES = ['Năm', 'Nửa năm', 'Quý', 'Tháng'] as const
+/**
+ * Decided 21/12/2026 (owner): the status a lead won gives its policy, picked from two (as
+ * `CONVERT_POLICY_STATUSES` in the API). In force means issued, and the lead moves to "Đã phát hành HĐ".
+ */
+export const CONVERT_POLICY_STATUSES = ['Đang hiệu lực', 'Chờ phát hành'] as const
 
 /** TENANT-5: a product of the shared catalogue, as everyone in a GA sees it. */
 export interface ProductView {

@@ -14,7 +14,10 @@ import type { ListContractsQueryDto } from './contract.dto.js';
 import { LIST_SIGNALS } from '../care/care-signals.rules.js';
 import type { ListSignal } from '../care/care-signals.rules.js';
 import { policyStatuses } from '../list/client-list.queries.js';
-import { isActiveStatus } from '../shared/client-links.rules.js';
+import {
+  isActiveStatus,
+  isLapsedStatus,
+} from '../shared/client-links.rules.js';
 import { todayInVietnam } from '../shared/client.rules.js';
 import type { Sql } from '../../../core/persistence/fragment.js';
 import {
@@ -60,10 +63,11 @@ export class ContractListService {
   ): Promise<Sql | null> {
     if (!signal) return null;
     const scope = this.access.scopeOf(actor);
-    const inForce = (await policyStatuses(db, scope, reach)).filter((status) =>
-      isActiveStatus(status),
-    );
-    return signalWhere(signal, todayInVietnam(), inForce);
+    const statuses = await policyStatuses(db, scope, reach);
+    return signalWhere(signal, todayInVietnam(), {
+      inForce: statuses.filter((status) => isActiveStatus(status)),
+      lapsed: statuses.filter((status) => isLapsedStatus(status)),
+    });
   }
 
   /** SIG-1 (decided 16/12/2026, owner): how many owners each tab of the contract list gathers. */

@@ -20,22 +20,21 @@ const PIPELINE: LeadStage[] = ['NEW', 'CONTACTED', 'APPOINTMENT', 'MET', 'PROPOS
 
 /**
  * Decided 20/12/2026 (owner): the stage picked in the update form, laid out as the steps on the lead
- * page so a click picks it, with no dropdown. The steps before the picked one are ticked.
+ * page so a click picks it, with no dropdown. Decided 21/12/2026 (owner): only the picked step is
+ * ticked and filled; the steps behind it stay plain, so the form never looks as if several are picked.
  */
 export function LeadStagePicker({ id, value, options, locked = [], onChange }: { id?: string; value: LeadStage; options: readonly LeadStage[]; /** Steps shown but not to be picked. */ locked?: readonly LeadStage[]; onChange: (stage: LeadStage) => void }) {
-  const at = value === 'LOST' ? -1 : options.indexOf(value)
   const hue = stageHue
   return (
     <ToggleGroup id={id} type="single" spacing={0} value={value} aria-label={t('leads.stage')} onValueChange={(next) => next && onChange(next as LeadStage)} className="stage-picker flex w-full min-w-0 flex-wrap items-center gap-y-2">
       {options.map((step, index) => {
         const current = step === value
-        const done = index < at && step !== 'LOST'
-        const Icon = step === 'LOST' ? X : done || current ? Check : null
+        const Icon = step === 'LOST' ? X : current ? Check : null
         return (
           // A dash goes with the step after it, so a row never ends on one
           <span key={step} className={cn('flex flex-none items-center', step === 'LOST' && index > 0 && 'ml-4')}>
             {index > 0 && step !== 'LOST' && <span aria-hidden className="stage-sep">-</span>}
-            <ToggleGroupItem value={step} disabled={locked.includes(step)} style={hue(step)} className={cn('stage-step', current && 'is-current', done && 'is-done')}>
+            <ToggleGroupItem value={step} disabled={locked.includes(step)} style={hue(step)} className={cn('stage-step', current && 'is-current')}>
               {Icon && <Icon aria-hidden className="stage-step-icon size-3.5 flex-none" />}
               <span className="stage-step-label">{tDynamic(`stage.${step}`, step)}</span>
             </ToggleGroupItem>

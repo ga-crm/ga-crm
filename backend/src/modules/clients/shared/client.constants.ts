@@ -34,6 +34,18 @@ export const CLIENT_PRIVATE_FIELDS = [
   'careInfo',
 ] as const;
 export type ClientPrivateField = (typeof CLIENT_PRIVATE_FIELDS)[number];
+/**
+ * Decided 21/12/2026 (owner): the status a lead turned into a client gives its policy. The agent
+ * picks one: the contract is issued and in force, or the application is still waiting to be issued.
+ * A word typed by hand ("Đã phát hành", "Đang thẩm định") matched no Success status.
+ */
+export const POLICY_IN_FORCE = 'Đang hiệu lực';
+export const POLICY_AWAITING_ISSUE = 'Chờ phát hành';
+export const CONVERT_POLICY_STATUSES = [
+  POLICY_IN_FORCE,
+  POLICY_AWAITING_ISSUE,
+] as const;
+export type ConvertPolicyStatus = (typeof CONVERT_POLICY_STATUSES)[number];
 /** CUS-10 */
 export const PREMIUM_FREQUENCIES = ['Năm', 'Nửa năm', 'Quý', 'Tháng'] as const;
 /**

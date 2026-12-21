@@ -213,11 +213,12 @@ export const queries = {
     }),
 
   // Decided 15/12/2026 (owner): the leads received from one day to another; empty ends are open
-  leadTracking: (range: { from?: string; to?: string } = {}) =>
+  // Decided 22/12/2026 (owner): and only those with one care result (`care`, NONE for none yet)
+  leadTracking: (range: { from?: string; to?: string; care?: string } = {}) =>
     queryOptions({
-      queryKey: [...keys.leads, 'tracking', range.from ?? '', range.to ?? ''],
+      queryKey: [...keys.leads, 'tracking', range.from ?? '', range.to ?? '', range.care ?? ''],
       queryFn: ({ signal }) =>
-        api.get<LeadTracking>('/leads/tracking', { ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}) }, { signal }),
+        api.get<LeadTracking>('/leads/tracking', { ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}), ...(range.care ? { care: range.care } : {}) }, { signal }),
       placeholderData: keepPreviousData,
       staleTime: 0,
     }),

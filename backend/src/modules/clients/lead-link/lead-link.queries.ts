@@ -156,3 +156,17 @@ export function policiesOf(
 ): Promise<Policy[]> {
   return policyQuery(db, scope, policiesNaming(ids)).getMany();
 }
+
+/** Decided 21/12/2026: the status a policy has, or null when it has none (or no such number). */
+export async function policyStatusOf(
+  db: EntityManager,
+  scope: Scope,
+  policyNo: string,
+): Promise<string | null> {
+  const [row] = await rowsOf<{ status: string | null }>(
+    db,
+    `SELECT status FROM policies WHERE tenant_id = $1 AND policy_no = $2`,
+    [scope.tenantId, policyNo],
+  );
+  return row?.status ?? null;
+}
