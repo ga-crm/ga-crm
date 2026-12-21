@@ -11,10 +11,12 @@ import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
 import {
   hasNewComment,
+  isCareDue,
   isOverdue,
   isUnlogged,
   LEAD_STAGES,
 } from '../shared/lead.rules.js';
+import { careCadences } from '../shared/lead-care-due.queries.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
 import type { LatestNote } from './lead-latest-note.queries.js';
@@ -203,6 +205,7 @@ export class LeadListService {
             db,
           );
     const line = await this.leadAccess.lineOf(actor, db);
+    const cadences = await careCadences(db, scope.tenantId);
     // Decided 17/12/2026 (owner): the latest note, only where the viewer reads the lead's notes
     const notes = new Map(
       (
@@ -211,7 +214,12 @@ export class LeadListService {
           scope.tenantId,
           items
             .filter((lead) =>
-              this.leadAccess.seesNotes(actor, lead, line, supported.has(lead.id)),
+              this.leadAccess.seesNotes(
+                actor,
+                lead,
+                line,
+                supported.has(lead.id),
+              ),
             )
             .map((lead) => lead.id),
         )
@@ -255,13 +263,26 @@ export class LeadListService {
       nextActionAt: lead.nextActionAt,
       consentMarketing: lead.consentMarketing,
       origin: lead.origin,
-      isNew: !!lead.assignedAgentCode && !lead.assigneeSeenAt,
-      newComment: hasNewComment(actor, lead),
-      overdue: isOverdue(lead, now.getTime(), deadline),
-      unlogged: isUnlogged(lead),
+      ...flagsOf(actor, lead, now.getTime(), deadline, cadences),
     }));
   }
 }
+
+/** The flags of a row: new to its agent, a new comment, overdue (LEAD-29), unlogged, care due. */
+const flagsOf = (
+  actor: Actor,
+  lead: Lead,
+  now: number,
+  deadline: number,
+  cadences: ReadonlyMap<string, number>,
+) => ({
+  isNew: !!lead.assignedAgentCode && !lead.assigneeSeenAt,
+  newComment: hasNewComment(actor, lead),
+  overdue: isOverdue(lead, now, deadline),
+  unlogged: isUnlogged(lead),
+  // Decided 22/12/2026 (owner): past the care cadence of its care result
+  careDue: isCareDue(lead, cadences, now),
+});
 
 const latestNoteOf = (note: LatestNote | undefined) =>
   note

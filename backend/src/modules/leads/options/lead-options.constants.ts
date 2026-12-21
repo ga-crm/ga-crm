@@ -6,6 +6,8 @@ export interface DefaultOption {
   isFinal?: boolean;
   /** Kept for old history only, hidden from the start. */
   hidden?: boolean;
+  /** Decided 22/12/2026 (owner): care is logged at least this often, in days. */
+  careEveryDays?: number;
 }
 
 /** OPT-2: every GA starts with the codes that the pipeline, reports and imports understand. */
@@ -33,11 +35,17 @@ export const DEFAULTS: Record<
   // Decided 20/12/2026 (owner): in this order; "Đang chăm sóc" gave way to its two levels
   care_status: [
     { code: 'NOT_INTERESTED', label: 'Không quan tâm' },
-    { code: 'LOW_POTENTIAL', label: 'Tiềm năng thấp' },
-    { code: 'HIGH_POTENTIAL', label: 'Tiềm năng cao' },
+    { code: 'LOW_POTENTIAL', label: 'Tiềm năng thấp', careEveryDays: 30 },
+    { code: 'HIGH_POTENTIAL', label: 'Tiềm năng cao', careEveryDays: 2 },
     { code: 'WON', label: 'Đã chốt' },
     { code: 'DROPPED', label: 'Chốt xịt' },
-    { code: 'CARING', label: 'Đang chăm sóc', hidden: true },
+    // Its cadence covers the leads with no care result yet too (decided 22/12/2026, owner)
+    {
+      code: 'CARING',
+      label: 'Đang chăm sóc',
+      hidden: true,
+      careEveryDays: 3,
+    },
   ],
 };
 
@@ -49,6 +57,9 @@ export const DEFAULT_SOURCES = ['KH hội thảo', 'KH thị trường'] as cons
 
 /** Open question D: at most this many values in one "add many". */
 export const MAX_BULK_OPTIONS = 200;
+
+/** Decided 22/12/2026 (owner): the longest care cadence, in days. */
+export const CARE_EVERY_MAX_DAYS = 365;
 
 /** OPT-3: the longest label a catalogue value may have. */
 export const SOURCE_LABEL_MAX = 60;

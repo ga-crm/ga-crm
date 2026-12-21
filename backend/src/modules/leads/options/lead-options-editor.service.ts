@@ -168,6 +168,9 @@ export class LeadOptionsEditorService {
         if (dto.active !== undefined) option.active = dto.active;
         if (dto.sortOrder !== undefined) option.sortOrder = dto.sortOrder;
         if (dto.icon !== undefined) option.icon = dto.icon;
+        // Decided 22/12/2026 (owner): a cadence belongs to a care result only
+        if (option.kind === 'care_status' && dto.careEveryDays !== undefined)
+          option.careEveryDays = dto.careEveryDays;
         await updateOption(db, option.id, {
           label: option.label,
           labelNorm: option.labelNorm,
@@ -176,6 +179,7 @@ export class LeadOptionsEditorService {
           active: option.active,
           sortOrder: option.sortOrder,
           icon: option.icon,
+          careEveryDays: option.careEveryDays,
         });
         await this.audit.record(
           {
@@ -343,6 +347,7 @@ export class LeadOptionsEditorService {
       sortOrder: option.sortOrder,
       icon: option.icon,
       isDefault: option.isDefault,
+      careEveryDays: option.careEveryDays,
     };
   }
 }

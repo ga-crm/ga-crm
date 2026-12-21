@@ -3057,3 +3057,20 @@ Chủ dự án báo: lead ký được hợp đồng, chốt sang danh sách kh�
 - Cùng ngày (chủ dự án: "thêm cả trong bộ lọc"): ở danh sách lead, ô "Kết quả chăm sóc" có cả trong nút "Bộ lọc", ngay sau Nhu cầu, ngoài ô cạnh ô tìm kiếm; hai ô dùng chung một giá trị, được tính vào số trên nút "Bộ lọc" và bị xóa khi bấm "Xóa bộ lọc" trong đó.
 - API: `GET /leads/tracking?care=` (mã trong danh mục hoặc `NONE`, kiểm tra như ô `care` của danh sách lead, sai thì `invalid_input`); trình duyệt chỉ đọc mã từ URL khi danh mục của GA có mã đó.
 - Code: `LeadTrackingQueryDto.care`, `LeadAgentOverviewService.tracking`, `components/LeadAgentOverview.tsx`, `cellLeadsQuery` ở `lib/leadTracking.ts`.
+
+## 2026-12-22: Chu kỳ cập nhật lead theo Kết quả chăm sóc
+
+Chủ dự án yêu cầu: mỗi Kết quả chăm sóc có một khoảng thời gian (theo ngày, tuần hoặc tháng) mà nhân viên phải cập nhật lead, để thúc nhân viên liên lạc. Ví dụ: Tiềm năng cao tối thiểu 2 ngày 1 lần, Tiềm năng thấp 1 tháng 1 lần, Đang chăm sóc 3 ngày 1 lần. Chủ dự án chọn cách làm ngày 22/12/2026.
+
+| Điểm | Quyết định | Lý do |
+|---|---|---|
+| Nơi đặt | Danh mục › Trạng thái hiện tại, cột "Cập nhật tối thiểu": một số và đơn vị "ngày 1 lần", "tuần 1 lần", "tháng 1 lần" (1 tháng = 30 ngày), lưu bằng số ngày, từ 1 đến 365. Để trống là không nhắc. Chỉ Giám đốc GA sửa, như các cột khác của danh mục. Mặc định cho mọi GA: Tiềm năng cao 2 ngày, Tiềm năng thấp 30 ngày, Đang chăm sóc 3 ngày; Đã chốt, Chốt xịt, Không quan tâm để trống | Ví dụ của chủ dự án |
+| Thế nào là "cập nhật" | Chỉ một lần Ghi nhận chăm sóc (`last_contact_at`); trước lần đầu thì đếm từ lúc lead được giao. Đổi kết quả, giai đoạn hay lịch hẹn không tính | Mục đích là buộc nhân viên liên lạc với khách |
+| Lead chưa có kết quả | Theo chu kỳ của "Đang chăm sóc" (giá trị này ẩn khỏi ô chọn nhưng vẫn có cột chu kỳ, ghi chú "Áp cho cả lead chưa có kết quả") | Lead mới giao cũng cần được liên lạc |
+| Lead tính là quá hạn | Có người giữ, chưa Thất bại, và lần ghi nhận chăm sóc gần nhất (hoặc lúc giao) cũ hơn chu kỳ của kết quả hiện tại | |
+| Ai được nhắc | Danh sách lead có tab "Quá hạn cập nhật" (số đếm như các tab khác), dòng tô đỏ, nhãn "Quá hạn cập nhật" ở cột tín hiệu. Mỗi sáng (vòng nhắc buổi sáng), FC nhận một thông báo gộp `LEAD_CARE_DUE` (một lead thì mở lead đó, nhiều lead thì mở tab); trưởng nhóm, trưởng ban nhận `TEAM_CARE_DUE` với số lead quá hạn của tuyến mình trên cây đại lý. Người dùng tắt được hai loại này trong Cài đặt thông báo | FC + quản lý trực tiếp |
+| Thu hồi về kho | Vòng quét buổi sáng chỉ thu hồi lead sau chu kỳ của kết quả cộng số ngày thu hồi của GA (mặc định 30). Ví dụ: Tiềm năng thấp thu hồi sau 60 ngày không chăm sóc, lead chưa có kết quả sau 33 ngày. Kết quả không có chu kỳ giữ như cũ (30 ngày). Thay mục 27/11/2026 phần 3 ("30 ngày không liên hệ") | Chủ dự án chọn "Thu hồi sau chu kỳ + 30 ngày" |
+
+- API: `PATCH /lead-options/:id` nhận `careEveryDays` (số nguyên 1-365 hoặc `null`; chỉ lưu cho kết quả chăm sóc, danh mục khác bỏ qua; sai thì `invalid_input`). `GET /leads?careDue=1`, cờ `careDue` trên từng dòng, `counts.careDue`.
+- Migration `LeadCareEvery1769227200000`: cột `lead_options.care_every_days` (kiểm tra 1-365) và ba giá trị mặc định cho mọi GA đã có. Đã chạy trên DB dev.
+- Code: `isCareDue` ở `leads/shared/lead.rules.ts`; `leads/shared/lead-care-due.queries.ts`; `idleLeads` ở `leads/assignment/lead-assignment.queries.ts`; `LeadRemindersService.careDue`; `frontend/src/components/CareCadenceInput.tsx`, `lib/careCadence.ts`.

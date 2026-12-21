@@ -201,6 +201,38 @@ export function isOverdue(
   );
 }
 
+/** Decided 22/12/2026 (owner): the care result whose cadence a lead with none yet goes by. */
+export const CARE_DUE_FALLBACK = 'CARING';
+
+/**
+ * Decided 22/12/2026 (owner): a held lead not lost is due for care once its last logged care (or its
+ * assignment, before any) is older than the cadence of its care result (`cadences`, in days).
+ */
+export function isCareDue(
+  lead: {
+    assignedAgentCode?: string | null;
+    assignedAt?: Date | null;
+    lastContactAt?: Date | null;
+    careStatus?: string | null;
+    stage: string;
+  },
+  cadences: ReadonlyMap<string, number>,
+  now: number,
+): boolean {
+  const days = cadences.get(lead.careStatus ?? CARE_DUE_FALLBACK);
+  const since = Math.max(
+    lead.lastContactAt?.getTime() ?? 0,
+    lead.assignedAt?.getTime() ?? 0,
+  );
+  return (
+    !!days &&
+    !!lead.assignedAgentCode &&
+    lead.stage !== 'LOST' &&
+    since > 0 &&
+    now - since > days * 86_400_000
+  );
+}
+
 export const APPLICATION_NO = /^[A-Za-z0-9]{4,20}$/; // LEAD-11
 export const POLICY_NO = /^\d{9}$/; // LEAD-11
 

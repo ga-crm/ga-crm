@@ -234,5 +234,7 @@ export class LeadOption {
   @Column({ type: 'boolean', default: false }) isDefault: boolean;
   /** Decided 10/12/2026: the code of the source this one was moved into; no lead carries it then. */
   @Column({ type: 'text', nullable: true }) mergedInto: string | null;
+  /** Decided 22/12/2026 (owner): a care result's cadence, in days; CARING's covers no result too. */
+  @Column({ type: 'integer', nullable: true }) careEveryDays: number | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt: Date;
 }

@@ -30,6 +30,7 @@ import { LEAD_OPTION_KINDS } from "../lib/types";
 import { BulkOptionsDialog } from "../components/BulkOptionsDialog";
 import { DataTable } from "../components/DataTable";
 import type { DataColumns } from "../components/DataTable";
+import { CareCadenceInput } from "../components/CareCadenceInput";
 import { IconPicker } from "../components/OptionIcon";
 import { SourceMergeForm } from "../components/SourceMergeForm";
 import type { LeadOption, LeadOptionKind } from "../lib/types";
@@ -40,7 +41,7 @@ type SourceView = (typeof SOURCE_VIEWS)[number];
 type Row = LeadOption & { leads?: number };
 
 type Patch = Partial<
-  Pick<LeadOption, "label" | "isOpportunity" | "isFinal" | "active" | "icon">
+  Pick<LeadOption, "label" | "isOpportunity" | "isFinal" | "active" | "icon" | "careEveryDays">
 >;
 
 /** The toast that says what a change did (UI rules: name the thing, never a bare "saved"). */
@@ -54,6 +55,12 @@ function announce(option: LeadOption, patch: Patch) {
     );
   else if (patch.active === true)
     toast.success(t("toast.optionShown", { label: option.label }));
+  else if (patch.careEveryDays !== undefined)
+    toast.success(
+      patch.careEveryDays
+        ? t("toast.optionCareEverySet", { label: option.label, days: patch.careEveryDays })
+        : t("toast.optionCareEveryRemoved", { label: option.label }),
+    );
   else if (patch.icon !== undefined)
     toast.success(t(patch.icon ? "toast.optionIconSet" : "toast.optionIconRemoved", { label: option.label }));
   else toast.success(t("toast.optionFlagged", { label: option.label }));
@@ -294,6 +301,28 @@ export function CatalogPage({ only }: { only?: LeadOptionKind } = {}) {
         </span>
       ),
     },
+    // Decided 22/12/2026 (owner): how often care must be logged for a lead with this result
+    ...(kind === "care_status"
+      ? ([
+          {
+            key: "careEvery",
+            title: t("catalog.careEvery"),
+            width: 270,
+            render: (_value, option) => (
+              <div className="flex flex-col gap-1">
+                <CareCadenceInput
+                  key={option.careEveryDays ?? "none"}
+                  label={option.label}
+                  days={option.careEveryDays}
+                  disabled={!canEdit || busy}
+                  onSave={(careEveryDays) => update.mutate({ option, patch: { careEveryDays } })}
+                />
+                {option.code === "CARING" && <span className="text-caption text-ink-meta">{t("catalog.careEveryNoResult")}</span>}
+              </div>
+            ),
+          },
+        ] satisfies DataColumns<Row>)
+      : []),
     ...(interest
       ? ([
           { key: "opportunity", title: t("catalog.opportunity"), width: 150, align: "center", render: (_value, option) => flag(option, "isOpportunity", t("catalog.opportunity")) },

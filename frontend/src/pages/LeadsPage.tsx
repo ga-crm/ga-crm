@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlarmClock, HeartHandshake, CircleOff, CircleX, RotateCcw, Sparkles, Columns3, ListChecks, UserX, Eye, Pencil, Download, FileUp, Table2, Handshake, MessageSquareText, PhoneOff, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
+import { AlarmClock, CalendarClock, HeartHandshake, CircleOff, CircleX, RotateCcw, Sparkles, Columns3, ListChecks, UserX, Eye, Pencil, Download, FileUp, Table2, Handshake, MessageSquareText, PhoneOff, Plus, Trash2, UserPen, UserPlus, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -45,7 +45,7 @@ import { usePrefetchNextPage } from '../lib/usePrefetchNextPage'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
 import { OptionLabel } from '../components/OptionIcon'
 
-type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'unlogged' | 'all'
+type TabKey = 'mine' | 'supporting' | 'isNew' | 'newComment' | 'overdue' | 'unlogged' | 'careDue' | 'all'
 
 /** LEAD-36 */
 const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: Exclude<keyof LeadCounts, 'pool'>; managerOnly?: boolean; lineToo?: boolean; query: Record<string, string> }[] = [
@@ -59,6 +59,8 @@ const TABS: { key: TabKey; label: Parameters<typeof t>[0]; count?: Exclude<keyof
   { key: 'overdue', label: 'leads.tabOverdue', count: 'overdue', query: { overdue: '1' } },
   // Decided 20/12/2026 (owner): past "Mới" with no contact logged, for the agent to log one
   { key: 'unlogged', label: 'leads.tabUnlogged', count: 'unlogged', query: { unlogged: '1' } },
+  // Decided 22/12/2026 (owner): past the care cadence of their care result (Danh mục lead)
+  { key: 'careDue', label: 'leads.tabCareDue', count: 'careDue', query: { careDue: '1' } },
   // Decided 17/12/2026 (owner): the unassigned leads and the pool moved to "Lead chưa phân công" (/leads/pool)
   // Decided 15/12/2026 (owner): the per-agent sheet moved to its own screen, "Báo cáo lead" (/leads/report)
 ]
@@ -105,12 +107,13 @@ function LatestNoteCell({ note }: { note: LeadRow['latestNote'] }) {
 
 /** What needs attention on a lead, in its own column. */
 function SignalsCell({ lead }: { lead: LeadRow }) {
-  if (!(lead.isNew || lead.newComment || lead.origin === 'FC_OWN' || lead.overdue || lead.unlogged || lead.supporting)) return <NotSet tag>{t('common.noSignals')}</NotSet>
+  if (!(lead.isNew || lead.newComment || lead.origin === 'FC_OWN' || lead.overdue || lead.careDue || lead.unlogged || lead.supporting)) return <NotSet tag>{t('common.noSignals')}</NotSet>
   return (
     <span className="flex flex-wrap gap-1">
       {/* Decided 26/11/2026: seen only as a supporter, so the phone is masked */}
       {lead.supporting && <Badge tone="notable" icon={Handshake}>{t('leads.badgeSupporting')}</Badge>}
       {lead.overdue && <Badge tone="danger" icon={AlarmClock}>{t('leads.badgeOverdue')}</Badge>}
+      {lead.careDue && <Badge tone="danger" icon={CalendarClock}>{t('leads.badgeCareDue')}</Badge>}
       {lead.unlogged && <Badge tone="warning" icon={PhoneOff}>{t('leads.badgeUnlogged')}</Badge>}
       {lead.isNew && <Badge tone="info" icon={UserPlus}>{t('leads.badgeNew')}</Badge>}
       {lead.newComment && <Badge tone="notable" icon={MessageSquareText}>{t('leads.badgeComment')}</Badge>}
@@ -573,7 +576,7 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
               loading={leads.isPlaceholderData}
               minWidth={2290}
               // Decided 16/12/2026 (owner, table layout B): a lead past its contact deadline (LEAD-36) is tinted red
-              rowTone={(lead) => (lead.overdue ? 'alert' : null)}
+              rowTone={(lead) => (lead.overdue || lead.careDue ? 'alert' : null)}
               sort={{ key: 'leadDate', order: order || null, onChange: (next) => url.set({ order: next, page: null }) }}
               rowSelection={
                 assigns
