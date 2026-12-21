@@ -60,8 +60,9 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
   const [values, setValues] = useState(initial)
   const set = (patch: Partial<typeof initial>) => setValues((current) => ({ ...current, ...patch }))
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).filter((key) => values[key] !== initial[key])
-  // Decided 10/12/2026: "Đã chốt" on a lead that is not a client yet goes on to the client form
-  const toClient = values.careStatus === 'WON' && values.careStatus !== initial.careStatus && !detail.link
+  // Decided 10/12/2026: "Đã chốt" on a lead that is not a client yet goes on to the client form.
+  // Decided 22/12/2026 (owner): a lead saved as "Đã chốt" before it became a client goes on too
+  const toClient = values.careStatus === 'WON' && !detail.link
   // Decided 21/12/2026 (owner): until a step is picked by hand, the steps show the stage the new
   // interest and care result give the lead, as the API will set it; only a step picked is sent
   const picked = values.stage !== initial.stage
@@ -122,7 +123,7 @@ function StatusFields({ detail, onClose, onWon, onReleased, onCare }: { detail: 
       onCancel={onClose}
       submitLabel={t(toClient ? 'leads.convertNext' : 'common.save')}
       pending={save.isPending}
-      submitDisabled={(changed.length === 0 && t('form.nothingChanged')) || (reasonMissing && t('leads.lostReasonRequired')) || (applicationMissing && t('leads.applicationRequired')) || (applicationBad && t('errors.invalid_application_no')) || (policyBad && t('errors.invalid_policy_no'))}
+      submitDisabled={(changed.length === 0 && !toClient && t('form.nothingChanged')) || (reasonMissing && t('leads.lostReasonRequired')) || (applicationMissing && t('leads.applicationRequired')) || (applicationBad && t('errors.invalid_application_no')) || (policyBad && t('errors.invalid_policy_no'))}
       error={save.isError ? errorMessage(save.error) : undefined}
     >
       {unlogged && (
