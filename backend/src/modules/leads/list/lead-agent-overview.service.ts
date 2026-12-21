@@ -78,7 +78,10 @@ export class LeadAgentOverviewService {
    * sheet, by the interests, care statuses and sources of its catalogue (lead-tracking.rules.ts).
    * Counts only (PDP-3).
    */
-  async tracking(actor: Actor, range: { from?: string; to?: string } = {}) {
+  async tracking(
+    actor: Actor,
+    range: { from?: string; to?: string; care?: string } = {},
+  ) {
     this.mayOverview(actor);
     const scope = this.leadAccess.scopeOf(actor);
     const everyone = await this.agents.listForPicker(scope);
@@ -91,9 +94,17 @@ export class LeadAgentOverviewService {
         reachOnly: true,
       });
       if (range.from)
-        leads.andWhere('lead.leadDate >= :rangeFrom', { rangeFrom: range.from });
+        leads.andWhere('lead.leadDate >= :rangeFrom', {
+          rangeFrom: range.from,
+        });
       if (range.to)
         leads.andWhere('lead.leadDate <= :rangeTo', { rangeTo: range.to });
+      // Decided 22/12/2026 (owner): only the leads with one care result, as the lead list filters
+      if (range.care === 'NONE') leads.andWhere('lead.careStatus IS NULL');
+      else if (range.care)
+        leads.andWhere('lead.careStatus = :rangeCare', {
+          rangeCare: range.care,
+        });
       const tallies = await trackingByAgent(
         leads,
         new Date(),

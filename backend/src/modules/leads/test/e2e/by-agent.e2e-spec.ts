@@ -316,6 +316,38 @@ describe('Lead overview by agent (e2e)', () => {
       ).toBe('invalid_input');
   });
 
+  it('decided 22/12/2026: the tracking sheet counts only the leads with the care result picked', async () => {
+    type Sheet = {
+      total: Row & { careStatuses: Record<string, number> };
+    };
+    const sheet = async (query: Record<string, string>) =>
+      (await head.get(`${API}/leads/tracking`).query(query).expect(200))
+        .body as Sheet;
+    const all = await sheet({});
+    const high = await sheet({ care: 'HIGH_POTENTIAL' });
+    const none = await sheet({ care: 'NONE' });
+    // As many leads as the column counts, and only that column has any
+    expect(high.total.total).toBe(all.total.careStatuses.HIGH_POTENTIAL);
+    expect(high.total.total).toBeGreaterThan(0);
+    expect(Object.keys(high.total.careStatuses)).toEqual(['HIGH_POTENTIAL']);
+    // The leads with no care result yet, and those of each result, make every lead
+    const cared = Object.values(all.total.careStatuses).reduce(
+      (sum, n) => sum + n,
+      0,
+    );
+    expect(none.total.total).toBe(all.total.total - cared);
+    expect(none.total.careStatuses).toEqual({});
+    // The same rule as the list's filter (CLAUDE.md rule 11): a code, never free text
+    expect(
+      (
+        await head
+          .get(`${API}/leads/tracking`)
+          .query({ care: "x' OR 1=1" })
+          .expect(400)
+      ).body.error,
+    ).toBe('invalid_input');
+  });
+
   it('decided 17/12/2026: every count of the sheet opens as many leads in the list, in a date range too', async () => {
     type Counted = Record<string, number> & {
       agentCode: string | null;

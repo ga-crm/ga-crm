@@ -313,8 +313,9 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
   const filtered = !!(search.input || interest || care || stage || source || campaignId || product || province || assignee || from || to)
   // Decided 29/11/2026: what sits behind "Bộ lọc"; the search and the care status stay in view
   const assigneeFilter = !pool && tab.key !== 'mine'
-  const moreFilters = [interest, stage, source, campaignId, product, province, ward, assigneeFilter ? assignee : '', from, to].filter(Boolean).length
-  const clearMoreFilters = () => url.set({ interest: null, stage: null, source: null, campaign: null, product: null, province: null, ward: null, assignee: null, from: null, to: null, page: null })
+  // Decided 22/12/2026 (owner): the care result shows in "Bộ lọc" too, beside the interest
+  const moreFilters = [interest, care, stage, source, campaignId, product, province, ward, assigneeFilter ? assignee : '', from, to].filter(Boolean).length
+  const clearMoreFilters = () => url.set({ interest: null, care: null, stage: null, source: null, campaign: null, product: null, province: null, ward: null, assignee: null, from: null, to: null, page: null })
   const clearFilters = () => {
     search.onChange('')
     url.set({ q: null, interest: null, care: null, stage: null, source: null, campaign: null, product: null, province: null, ward: null, assignee: null, from: null, to: null, page: null })
@@ -436,6 +437,17 @@ export function LeadsPage({ pool = false }: { pool?: boolean }) {
               <option value="">{t('leads.allInterests')}</option>
               <option value="NONE">{t('leads.noInterest')}</option>
               {catalogue.all('interest').map((option) => (
+                <option key={option.id} value={option.code}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label={t('leads.care')} showLabel>
+            <Select value={care} onChange={(event) => url.set({ care: event.target.value, page: null })}>
+              <option value="">{t('leads.allCare')}</option>
+              <option value="NONE">{t('leads.noCare')}</option>
+              {catalogue.all('care_status').map((option) => (
                 <option key={option.id} value={option.code}>
                   {option.label}
                 </option>

@@ -3038,3 +3038,12 @@ Chủ dự án báo: lead ký được hợp đồng, chốt sang danh sách kh�
 
 - Thanh giai đoạn trong hộp (chủ dự án, 21/12/2026, sau ý kiến "để giai đoạn mặc định theo giai đoạn của lead"): chỉ bước đang chọn có dấu tích và tô màu; các bước đã qua để trơn như bước chưa tới, để hộp không trông như chọn nhiều bước. Thanh giai đoạn trên trang lead vẫn đánh dấu các bước đã qua.
 - Code: `stageAfterChoice` ở `frontend/src/lib/leadStages.ts` (cùng các bước với `stageFor`, `stageAfter`, `loggedStage` của API), `components/LeadStatusDialog.tsx`.
+
+## 2026-12-22: Báo cáo lead lọc theo Kết quả chăm sóc
+
+Ý kiến người dùng "Thêm mục lọc theo Kết quả chăm sóc"; chủ dự án chọn đặt ở trang Báo cáo lead ngày 22/12/2026 (danh sách lead đã có ô lọc này).
+
+- Thanh lọc của Báo cáo lead có thêm ô "Kết quả chăm sóc", cạnh khoảng ngày: Mọi kết quả, Chưa có kết quả chăm sóc, hoặc một giá trị trong Danh mục lead, như ô lọc của danh sách lead. Bảng chỉ đếm lead có kết quả đã chọn; bấm một con số thì danh sách lead mở ra cũng giữ bộ lọc này, nên số lead khớp với con số.
+- Cùng ngày (chủ dự án: "thêm cả trong bộ lọc"): ở danh sách lead, ô "Kết quả chăm sóc" có cả trong nút "Bộ lọc", ngay sau Nhu cầu, ngoài ô cạnh ô tìm kiếm; hai ô dùng chung một giá trị, được tính vào số trên nút "Bộ lọc" và bị xóa khi bấm "Xóa bộ lọc" trong đó.
+- API: `GET /leads/tracking?care=` (mã trong danh mục hoặc `NONE`, kiểm tra như ô `care` của danh sách lead, sai thì `invalid_input`); trình duyệt chỉ đọc mã từ URL khi danh mục của GA có mã đó.
+- Code: `LeadTrackingQueryDto.care`, `LeadAgentOverviewService.tracking`, `components/LeadAgentOverview.tsx`, `cellLeadsQuery` ở `lib/leadTracking.ts`.
