@@ -68,6 +68,8 @@ export interface LeadOption {
   isDefault: boolean
   /** Decided 10/12/2026, sources only: the code of the source this one was moved into. */
   mergedInto: string | null
+  /** Decided 22/12/2026 (owner), care results only: care is logged at least this often, in days; CARING's covers no result yet. */
+  careEveryDays: number | null
 }
 export const LEAD_STAGES = ['NEW', 'CONTACTED', 'APPOINTMENT', 'MET', 'PROPOSAL', 'SUBMITTED', 'ISSUED', 'LOST'] as const
 export type LeadStage = (typeof LEAD_STAGES)[number]
@@ -121,6 +123,8 @@ export interface LeadRow {
   overdue: boolean
   /** Decided 20/12/2026 (owner): past "Mới" with no contact logged. */
   unlogged: boolean
+  /** Decided 22/12/2026 (owner): past the care cadence of its care result (Danh mục lead). */
+  careDue: boolean
   /** Decided 26/11/2026: the viewer sees this lead only because they support it; its phone is masked. */
   supporting: boolean
 }
@@ -159,6 +163,7 @@ export interface LeadCounts {
   overdue: number
   /** Decided 20/12/2026 (owner): leads past "Mới" with no contact logged. */
   unlogged: number
+  careDue: number
   isNew: number
   newComment: number
   /** Decided 27/11/2026: leads back in the pool (director and Admin). */

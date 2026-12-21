@@ -99,6 +99,8 @@ export class RemindersJob implements OnModuleInit {
     if (claimed.size === 0) return;
     await this.taskReminders.overdueTasks(scope, today);
     await this.leadReminders.teamOverdue(scope, settings.grants, now);
+    // Decided 22/12/2026 (owner): leads past the care cadence of their care result
+    await this.leadReminders.careDue(scope, settings.grants, now);
     await this.careSignals.careSignals(scope, today);
     // Decided 27/11/2026: leads left without care go back to the GA's pool
     await this.leadReleases.releaseIdle(scope, now);

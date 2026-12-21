@@ -60,7 +60,7 @@ describe('Lead converted to a client (e2e)', () => {
       await fc
         .post(`${API}/leads/${leadId}/convert`)
         .send({
-          policyNo: '700000001',
+          policyNo: '700000001', applicationNo: 'HS700000001',
           role: 'PO',
           successCode: '7000000001',
           name: 'Khách Chốt Một',
@@ -73,7 +73,7 @@ describe('Lead converted to a client (e2e)', () => {
     expect(detail.lead).toMatchObject({
       careStatus: 'WON',
       stage: 'SUBMITTED',
-      policyNo: '700000001',
+      policyNo: '700000001', applicationNo: 'HS700000001',
     });
     expect(detail.link).toMatchObject({ clientId, clientName: 'Khách Chốt Một' });
     // CUS-4: the FC sees and owns the new client
@@ -82,7 +82,7 @@ describe('Lead converted to a client (e2e)', () => {
     // Converting it again is refused
     const again = await fc
       .post(`${API}/leads/${leadId}/convert`)
-      .send({ policyNo: '700000002', role: 'PO', successCode: '7000000002', name: 'Khách Chốt Một', policy: WAITING })
+      .send({ policyNo: '700000002', applicationNo: 'HS700000002', role: 'PO', successCode: '7000000002', name: 'Khách Chốt Một', policy: WAITING })
       .expect(409);
     expect(again.body.error).toBe('lead_already_client');
   });
@@ -92,7 +92,7 @@ describe('Lead converted to a client (e2e)', () => {
     // MAN-2: the policy holder needs a client code
     const res = await fc
       .post(`${API}/leads/${leadId}/convert`)
-      .send({ policyNo: '700000003', role: 'PO', name: 'Khách Chốt Hai', policy: WAITING })
+      .send({ policyNo: '700000003', applicationNo: 'HS700000003', role: 'PO', name: 'Khách Chốt Hai', policy: WAITING })
       .expect(400);
     expect(res.body.error).toBe('invalid_client_code');
     const detail = (await fc.get(`${API}/leads/${leadId}`).expect(200)).body;
@@ -101,7 +101,7 @@ describe('Lead converted to a client (e2e)', () => {
     // A client code another client of the GA has
     const taken = await fc
       .post(`${API}/leads/${leadId}/convert`)
-      .send({ policyNo: '700000004', role: 'PO', successCode: '7000000001', name: 'Khách Chốt Hai', policy: WAITING })
+      .send({ policyNo: '700000004', applicationNo: 'HS700000004', role: 'PO', successCode: '7000000001', name: 'Khách Chốt Hai', policy: WAITING })
       .expect(409);
     expect(taken.body.error).toBe('client_code_exists');
     expect((await fc.get(`${API}/leads/${leadId}`).expect(200)).body.lead.careStatus).toBeNull();
@@ -109,7 +109,7 @@ describe('Lead converted to a client (e2e)', () => {
 
   it('decided 21/12/2026: the policy status is one of two, picked by the agent', async () => {
     const leadId = await newLead('Khách Chốt Bốn');
-    const body = { policyNo: '700000006', role: 'PO', successCode: '7000000006', name: 'Khách Chốt Bốn' };
+    const body = { policyNo: '700000006', applicationNo: 'HS700000006', role: 'PO', successCode: '7000000006', name: 'Khách Chốt Bốn' };
     for (const policy of [undefined, { status: 'Đã phát hành' }, { status: 'Đang thẩm định' }]) {
       const res = await fc.post(`${API}/leads/${leadId}/convert`).send({ ...body, policy }).expect(400);
       expect(res.body.error).toBe('invalid_input');
@@ -122,7 +122,7 @@ describe('Lead converted to a client (e2e)', () => {
     const { clientId } = (
       await fc
         .post(`${API}/leads/${leadId}/convert`)
-        .send({ policyNo: '700000007', role: 'PO', successCode: '7000000007', name: 'Khách Chốt Năm', policy: IN_FORCE })
+        .send({ policyNo: '700000007', applicationNo: 'HS700000007', role: 'PO', successCode: '7000000007', name: 'Khách Chốt Năm', policy: IN_FORCE })
         .expect(201)
     ).body;
     const detail = (await fc.get(`${API}/leads/${leadId}`).expect(200)).body;
@@ -139,7 +139,7 @@ describe('Lead converted to a client (e2e)', () => {
     const { clientId } = (
       await fc
         .post(`${API}/leads/${leadId}/convert`)
-        .send({ policyNo: '700000008', role: 'PO', successCode: '7000000008', name: 'Khách Chốt Sáu', policy: WAITING })
+        .send({ policyNo: '700000008', applicationNo: 'HS700000008', role: 'PO', successCode: '7000000008', name: 'Khách Chốt Sáu', policy: WAITING })
         .expect(201)
     ).body;
     expect((await fc.get(`${API}/leads/${leadId}`).expect(200)).body.lead.stage).toBe('SUBMITTED');
@@ -151,11 +151,21 @@ describe('Lead converted to a client (e2e)', () => {
     expect(JSON.stringify(insights)).not.toContain('NOT_ACTIVE');
   });
 
+  it('decided 22/12/2026: winning a lead needs its application number, kept on the lead', async () => {
+    const leadId = await newLead('Khách Chốt Bảy');
+    const body = { policyNo: '700000009', role: 'PO', successCode: '7000000009', name: 'Khách Chốt Bảy', policy: WAITING };
+    for (const applicationNo of [undefined, '', 'HS1'])
+      expect((await fc.post(`${API}/leads/${leadId}/convert`).send({ ...body, applicationNo }).expect(400)).body.error).toBe('invalid_input');
+    expect((await fc.get(`${API}/leads/${leadId}`).expect(200)).body.lead.careStatus).toBeNull();
+    await fc.post(`${API}/leads/${leadId}/convert`).send({ ...body, applicationNo: ' HS0009 ' }).expect(201);
+    expect((await fc.get(`${API}/leads/${leadId}`).expect(200)).body.lead).toMatchObject({ careStatus: 'WON', applicationNo: 'HS0009' });
+  });
+
   it('TEN-7: another GA cannot convert GA-1’s lead', async () => {
     const leadId = await newLead('Khách Chốt Ba');
     await head2
       .post(`${API}/leads/${leadId}/convert`)
-      .send({ policyNo: '700000005', role: 'PO', successCode: '7000000005', name: 'Khách Chốt Ba', policy: WAITING })
+      .send({ policyNo: '700000005', applicationNo: 'HS700000005', role: 'PO', successCode: '7000000005', name: 'Khách Chốt Ba', policy: WAITING })
       .expect(404);
   });
 });

@@ -9,6 +9,7 @@ import {
 import { STOPPED_AGENT_STATUS } from '../../agents/agents.api.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { SUPPORTED_BY_VIEWER } from '../shared/lead.queries.js';
+import { careDueLeads } from '../shared/lead-care-due.queries.js';
 import { UNLOGGED_STAGES } from '../shared/lead.rules.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
 import { heldLeads, poolLeads } from './lead-pool.queries.js';
@@ -133,6 +134,7 @@ function viewLeads(
     );
   if (query.overdue) overdueLeads(builder, now, deadline);
   if (query.unlogged) unloggedLeads(builder);
+  if (query.careDue) careDueLeads(builder, now);
   if (query.isNew) newlyAssignedLeads(builder, actor);
   if (query.newComment) newCommentLeads(builder, actor);
   if (query.mine) assignedTo(builder, actor);

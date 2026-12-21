@@ -130,6 +130,15 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @IsIn(['1'])
   unlogged?: '1';
 
+  /** Decided 22/12/2026 (owner): held leads past the care cadence of their care result. */
+  @ApiPropertyOptional({
+    enum: ['1'],
+    description: 'Lead quá chu kỳ cập nhật của Kết quả chăm sóc (Danh mục lead)',
+  })
+  @IsOptional()
+  @IsIn(['1'])
+  careDue?: '1';
+
   /** Decided 16/12/2026 (owner): the leads one of the reader's own notices is about. */
   @ApiPropertyOptional({
     description:

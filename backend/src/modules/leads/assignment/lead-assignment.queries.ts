@@ -2,6 +2,7 @@ import type { EntityManager, QueryDeepPartialEntity } from 'typeorm';
 import type { Scope } from '../../../common/rbac.js';
 import { rowsOf } from '../../../core/persistence/sql.js';
 import { Lead } from '../shared/lead.entities.js';
+import { careEverySql } from '../shared/lead-care-due.queries.js';
 import { liveLeads } from '../shared/lead.queries.js';
 
 /** Live leads by id, locked so two managers assigning the same leads cannot interleave. */
@@ -61,14 +62,17 @@ export function idleLeads(
   before: Date,
 ): Promise<Lead[]> {
   // Decided 17/12/2026 (owner): days count from the latest of the last contact, the assignee's
-  // last update of the lead's status and the assignment, so a lead just given to someone keeps it
+  // last update of the lead's status and the assignment, so a lead just given to someone keeps it.
+  // Decided 22/12/2026 (owner): a lead with a care cadence keeps it that much longer, so its agent
+  // is always reminded before losing it
   return liveLeads(db, scope)
     .andWhere('lead.assignedAgentCode IS NOT NULL')
     .andWhere(
       "(lead.careStatus IS NULL OR lead.careStatus NOT IN ('WON', 'DROPPED', 'NOT_INTERESTED'))",
     )
     .andWhere(
-      'GREATEST(lead.lastContactAt, lead.caredAt, lead.assignedAt) < :before',
+      `GREATEST(lead.lastContactAt, lead.caredAt, lead.assignedAt)
+         + make_interval(days => COALESCE(${careEverySql('lead')}, 0)) < :before`,
       { before },
     )
     .setLock('pessimistic_write')

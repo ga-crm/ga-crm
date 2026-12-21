@@ -49,16 +49,18 @@ export class LeadConvertService {
       const lead = await this.leadAccess.requireLinkable(actor, leadId, db);
       if (lead.linkStatus === 'CONFIRMED' && lead.clientId)
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.LeadAlreadyClient);
-      // LEAD-11: the number the client is added on is the lead's policy number
+      // LEAD-11: the number the client is added on is the lead's policy number; decided 22/12/2026
+      // (owner): the application number comes with it, kept on the lead
+      const { applicationNo, ...client } = dto;
       await this.leads.update(
         actor,
         leadId,
-        { careStatus: 'WON', policyNo: dto.policyNo },
+        { careStatus: 'WON', policyNo: dto.policyNo, applicationNo },
         db,
       );
       const { id: clientId } = await this.profiles.create(
         actor,
-        { ...dto, agentCode: lead.assignedAgentCode ?? undefined },
+        { ...client, agentCode: lead.assignedAgentCode ?? undefined },
         db,
       );
       await this.links.link(actor, leadId, { clientId }, db);

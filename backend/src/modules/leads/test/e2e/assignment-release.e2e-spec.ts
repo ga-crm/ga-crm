@@ -193,9 +193,10 @@ describe('Leads go back to the pool (e2e)', () => {
     const idle = await given('Khách Bỏ Quên');
     const recent = await given('Khách Vừa Gọi');
     const now = new Date();
+    // Decided 22/12/2026 (owner): 30 days after the 3-day care cadence of a lead with no result yet
     await ownerDb().query(
       'UPDATE leads SET assigned_at = $2, last_contact_at = NULL WHERE id = $1',
-      [idle, new Date(now.getTime() - 31 * DAY)],
+      [idle, new Date(now.getTime() - 34 * DAY)],
     );
     await ownerDb().query(
       'UPDATE leads SET assigned_at = $2, last_contact_at = $3 WHERE id = $1',

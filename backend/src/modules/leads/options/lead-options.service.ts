@@ -108,6 +108,7 @@ export class LeadOptionsService {
         sortOrder: row.sortOrder,
         builtIn: row.builtIn,
         isDefault: row.isDefault ?? false,
+        careEveryDays: row.careEveryDays ?? null,
       }));
     // Another request may create the same values at the same moment
     await insertOptionsOnce(db, values);

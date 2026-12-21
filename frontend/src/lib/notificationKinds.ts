@@ -36,6 +36,8 @@ const ICONS: Record<string, LucideIcon> = {
   CHAT_UNREAD: MessageCircle,
   LEAD_DEADLINE_SOON: AlarmClock,
   TEAM_OVERDUE: AlarmClock,
+  LEAD_CARE_DUE: CalendarClock,
+  TEAM_CARE_DUE: CalendarClock,
   APPOINTMENT_SOON: CalendarClock,
   TASK_DUE: ListChecks,
   TASKS_OVERDUE: ListChecks,

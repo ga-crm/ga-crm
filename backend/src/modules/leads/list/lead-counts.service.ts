@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Actor } from '../../../common/rbac.js';
+import type { Actor, Scope } from '../../../common/rbac.js';
 import { Role } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AgentsService } from '../../agents/agents.api.js';
@@ -17,6 +17,10 @@ import {
   supportedLeads,
   unassignedLeads,
 } from './lead-list.queries.js';
+import {
+  careDueByAgent,
+  careDueLeads,
+} from '../shared/lead-care-due.queries.js';
 import { LEAD_POOLS } from './lead-pool.constants.js';
 import type { LeadPool } from './lead-pool.constants.js';
 import { heldLeads, poolLeads } from './lead-pool.queries.js';
@@ -49,6 +53,29 @@ export class LeadCountsService {
     });
   }
 
+  /**
+   * Decided 22/12/2026 (owner): the leads of a line manager's line past their care cadence, for the
+   * morning notice (the leads they only support left out).
+   */
+  async careDueCount(actor: Actor, now = new Date()): Promise<number> {
+    const scope = this.leadAccess.scopeOf(actor);
+    return this.tenantDb.run(scope, async (db) =>
+      countLeads(
+        careDueLeads(
+          await this.leadAccess.visibleLeads(actor, db, { reachOnly: true }),
+          now,
+        ),
+      ),
+    );
+  }
+
+  /** Decided 22/12/2026 (owner): a GA's leads past their care cadence, by the agent holding them. */
+  careDueByAgent(scope: Scope, now: Date) {
+    return this.tenantDb.run(scope, (db) =>
+      careDueByAgent(db, scope.tenantId, now),
+    );
+  }
+
   async counts(actor: Actor) {
     const scope = this.leadAccess.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
@@ -65,6 +92,7 @@ export class LeadCountsService {
         overdueLeads(await base(), new Date(), ms),
       );
       const unlogged = await countLeads(unloggedLeads(await base()));
+      const careDue = await countLeads(careDueLeads(await base(), new Date()));
       const isNew = await countLeads(newlyAssignedLeads(await base(), actor));
       const newComment = await countLeads(newCommentLeads(await base(), actor));
       const supporting = await countLeads(supportedLeads(await base(), actor));
@@ -86,6 +114,7 @@ export class LeadCountsService {
         unassigned,
         overdue,
         unlogged,
+        careDue,
         isNew,
         newComment,
         released,

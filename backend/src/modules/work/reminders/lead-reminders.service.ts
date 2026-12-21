@@ -113,4 +113,44 @@ export class LeadRemindersService {
       });
     }
   }
+
+  /**
+   * Decided 22/12/2026 (owner): each morning, the leads past the care cadence of their care result
+   * ("cập nhật tối thiểu N ngày 1 lần", Danh mục lead): one notice to each agent holding some, and to
+   * each line manager (UM, BM) the number in their line. The morning round runs once a day.
+   */
+  async careDue(scope: Scope, grants: Grants, now: Date): Promise<void> {
+    const due = await this.leadCounts.careDueByAgent(scope, now);
+    if (due.length === 0) return;
+    for (const { agentCode, ids } of due)
+      await this.notifications.notifyAgent(
+        scope,
+        agentCode,
+        ids.length === 1
+          ? {
+              type: 'LEAD_CARE_DUE',
+              data: { count: 1, leadId: ids[0] },
+              link: `/leads/${ids[0]}`,
+            }
+          : {
+              type: 'LEAD_CARE_DUE',
+              data: { count: ids.length },
+              link: '/leads?tab=careDue',
+            },
+      );
+    const people = await this.tenantDb.run(scope, (db) =>
+      activeUsers(db, scope.tenantId),
+    );
+    for (const person of people) {
+      const actor = actorOf({ ...person, tenantId: scope.tenantId }, grants);
+      if (actor.reach !== 'DOWNLINE') continue;
+      const count = await this.leadCounts.careDueCount(actor, now);
+      if (count === 0) continue;
+      await this.notifications.notify(scope, [person.id], {
+        type: 'TEAM_CARE_DUE',
+        data: { count },
+        link: '/leads?tab=careDue',
+      });
+    }
+  }
 }
