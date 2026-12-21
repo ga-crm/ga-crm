@@ -14,6 +14,21 @@ Việc đang chờ người khác quyết định. Khi có câu trả lời, ghi
 | H | Chuỗi hash audit (AUD-1) có được niêm phong chạy nền, chia nhiều chuỗi, hay giữ nguyên một chuỗi mỗi GA | Một chuỗi mỗi GA buộc mọi lệnh ghi có audit trong GA phải chờ nhau (`thiet-ke-he-thong.md` mục 5.6) | Pháp chế DLVN |
 | M | Nhập 01_Agents từ 09/12/2026 (chỉ Giám đốc GA đứng đầu cây): một dòng đại lý mới để trống ô Quản lý, một quản lý chỉ có ở cột Quản lý (AGT-4, hệ thống tự tạo) hoặc chưa có trong file nào (AGT-3) hiện vẫn tạm đứng đầu cây. Những người này nên tự vào dưới Giám đốc GA, bị bỏ qua, hay giữ như bây giờ? Trong file Success thật, đại lý đầu nhánh có để trống ô Quản lý không? | Thêm tay đã chặn gốc thứ hai; bỏ qua dòng ở file có thể làm cả nhánh bên dưới thành gốc tạm | Chủ dự án |
 
+### Rà logic nghiệp vụ 22/12/2026
+
+Từ [danh-gia-logic-nghiep-vu.md](danh-gia-logic-nghiep-vu.md); số trong ngoặc là số mục ở file đó, có hiện trạng, đường dẫn code và đề xuất chi tiết.
+
+| # | Câu hỏi | Vì sao cần hỏi | Hỏi ai |
+|---|---|---|---|
+| N1 | (Mục 1) Danh mục sản phẩm dùng chung mọi GA, nhưng Giám đốc của GA nào cũng thêm, sửa, ẩn được (quyết định 30/11/2026); hàng "Mã sản phẩm chờ duyệt" của một GA cũng thêm hoặc gộp vào danh mục chung. Chỉ Quản trị nền tảng sửa danh mục chung, còn GA gửi đề xuất? Hay mỗi GA có tên gọi riêng đè lên danh mục chung? | Thay đổi của một GA làm sai sản phẩm, quyền lợi và khoảng trống của khách ở GA khác; trái tinh thần tách GA | Product Owner |
+| N2 | (Mục 2) Khi chốt lead, FC chọn "Đang hiệu lực" là lead sang "Đã phát hành HĐ", trong khi chọn tay giai đoạn này chỉ người quản lý lead được làm. Chốt lead chỉ tới "Đã nộp HSYCBH", còn "Đã phát hành HĐ" chỉ đến từ file Success hoặc người quản lý xác nhận? Hay giữ như hiện nay nhưng gắn nhãn "FC tự khai"? | Chuyển đổi và doanh số đang dựa vào lời khai, không có số liệu DLVN | Product Owner |
+| N3 | (Mục 3) Ghi nhận chăm sóc được ghi lùi 7 ngày, và "Đúng hẹn / Trễ hẹn" tính theo thời điểm FC tự khai. Đổi sang tính theo lúc ghi vào hệ thống, và hiện nhãn "ghi lùi N ngày" cho quản lý? | FC ghi lùi về đúng ngày hẹn là thành "Đúng hẹn" | Product Owner |
+| N4 | (Mục 4) Đổi Nhu cầu, Kết quả, giai đoạn hay lịch hẹn đang được tính là đã chăm sóc (quyết định 17/12/2026); đặt Nhu cầu cũng đưa lead ra khỏi cột "chưa liên hệ sau 12 giờ". Chỉ một lần ghi nhận liên hệ mới làm mới mốc quá hạn và mốc liên hệ? | FC giữ lead mãi không gọi khách chỉ bằng cách đổi trạng thái; quy tắc trả lead về kho (`abandonDays`) mất tác dụng | Product Owner |
+| N5 | (Mục 5) Lead có Kết quả "Không quan tâm" sang Thất bại, không về kho và bị vòng quét quá hạn bỏ qua, nên nằm mãi ở FC; nhóm kho "Không quan tâm" không còn đường vào. Sau N ngày (ví dụ 90) đưa lead về nhóm này để chăm sóc lại? Hay bỏ nhóm và tạo việc "Liên hệ lại sau N tháng" cho FC? | Lead tích lại ở từng FC, không ai chăm sóc lại; màn hình kho có một nhóm luôn trống | Product Owner |
+| N6 | (Mục 10) FC nghỉ: lưu trữ tài khoản thì lead vào kho "Của người đã nghỉ"; xóa khỏi cây thì mọi lead, khách, hợp đồng và việc mở thành của Giám đốc. Dùng một quy trình bàn giao chung: lead về kho, khách vào danh sách "Khách chờ giao lại", việc mở đi theo người nhận mới? (gộp với câu 12e) | Cùng một việc mà dữ liệu đi hai ngả; Giám đốc thành chủ sở hữu hàng trăm khách, trái bài học 1.6 của đặc tả | Product Owner |
+| N7 | (Mục 14) Mã khách hàng bắt buộc khi thêm tay Bên mua BH và khi chốt lead (07/12/2026). Cho phép khách "chưa có mã" (nhãn "Chờ mã Success") để lần nhập file sau điền mã theo số HĐ hoặc số hồ sơ? | Đặc tả 1.2 điểm 5 cần FC tự nhập khách chưa có trên Success, mà khách chưa có trên Success thì chưa có mã | Product Owner, DLVN |
+| N8 | (Mục 15) Hồ sơ "Từ chối" đang tính là "mất hiệu lực" và vào tab "Có HĐ mất hiệu lực"; lead đã chốt "Chờ phát hành" vẫn là "Đã chốt" khi hồ sơ bị từ chối. Hồ sơ bị từ chối hay hoãn thì lead quay về pipeline (giai đoạn nào?) và FC được báo; tab "mất hiệu lực" chỉ gồm hợp đồng từng có hiệu lực? | Báo cáo chuyển đổi đếm hồ sơ bị từ chối là thành công; hai nhóm khách cần chăm sóc khác nhau bị lẫn | Product Owner |
+
 ## Từ mục 26 của đặc tả
 
 Nguyên văn đầy đủ tại [requirement/26-cau-hoi-mo.md](../requirement/26-cau-hoi-mo.md).
