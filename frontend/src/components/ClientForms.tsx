@@ -12,6 +12,7 @@ import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import { CLIENT_TIERS, CONVERT_POLICY_STATUSES, GENDERS, MARITAL_STATUSES, PREMIUM_FREQUENCIES, PRODUCT_ROLES } from '../lib/types'
 import type { ClientDetail, ClientPolicy, LeadDetail, PolicyRole } from '../lib/types'
+import { APPLICATION_NO } from '../lib/leadStages'
 import { optionalBirthDate, optionalDate, optionalEmail, optionalText, requiredText } from '../lib/validation'
 import { ProductPicker } from './ProductPicker'
 import { Button, ChoiceChips, DialogForm, Field, FormSection, IconButton, Input, Select, Textarea, WIDE_FORM_GRID } from './ui'
@@ -96,6 +97,8 @@ type ClientValues = z.infer<typeof clientSchema>
 const createSchema = clientSchema
   .extend({
     policyNo,
+    // Decided 22/12/2026 (owner): the application number of a lead won, required in the convert form
+    applicationNo: z.string().trim(),
     role: z.string().min(1, t('validation.required')),
     agentCode: z.string(),
     // Decided 07/12/2026: the policy columns of the client file, entered with the client
@@ -118,6 +121,8 @@ type CreateValues = z.infer<typeof createSchema>
 
 /** Decided 21/12/2026 (owner): a lead won names its policy's status, one of two. */
 const convertSchema = createSchema.superRefine((values, ctx) => {
+  if (!values.applicationNo) ctx.addIssue({ code: 'custom', path: ['applicationNo'], message: t('validation.required') })
+  else if (!APPLICATION_NO.test(values.applicationNo)) ctx.addIssue({ code: 'custom', path: ['applicationNo'], message: t('errors.invalid_application_no') })
   if (!(CONVERT_POLICY_STATUSES as readonly string[]).includes(values.policyStatus ?? ''))
     ctx.addIssue({ code: 'custom', path: ['policyStatus'], message: t('validation.required') })
 })
@@ -555,6 +560,7 @@ function placeError(error: unknown, setError: (name: never, value: { message: st
 
 // MAN-1: API errors shown on the field they are about
 const CLIENT_ERRORS = {
+  invalid_application_no: 'applicationNo',
   invalid_policy_no: 'policyNo',
   policy_not_yours: 'policyNo',
   policy_exists: 'policyNo',
@@ -616,6 +622,7 @@ export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: ()
       ...emptyClient(),
       ...(fromLead && leadValues(fromLead)),
       policyNo: fromLead?.policyNo ?? '',
+      applicationNo: fromLead?.applicationNo ?? '',
       role: fromLead ? 'PO' : '',
       agentCode: me?.user.agentCode ?? '',
       policyInsured: '',
@@ -637,7 +644,7 @@ export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: ()
     mutationFn: async (values: CreateValues) => {
       const body = { policyNo: values.policyNo, role: values.role as PolicyRole, ...clientBody(values, false), policy: policyDetails(values) }
       // Decided 10/12/2026: the lead is won, the client added and the two linked in one step
-      if (fromLead) return { id: (await api.post<{ clientId: string }>(`/leads/${fromLead.id}/convert`, body)).clientId }
+      if (fromLead) return { id: (await api.post<{ clientId: string }>(`/leads/${fromLead.id}/convert`, { ...body, applicationNo: values.applicationNo })).clientId }
       return api.post<{ id: string }>('/clients', { ...body, agentCode: text(values.agentCode) })
     },
     onSuccess: async ({ id }, values) => {
@@ -655,6 +662,12 @@ export function CreateClientForm({ onClose, onCreated, fromLead }: { onClose: ()
     <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t(fromLead ? 'leads.convertSubmit' : 'clients.saveClient')} pending={save.isPending} error={formError}>
       <p className="mb-3 text-caption text-ink-meta">{t(fromLead ? 'leads.convertHint' : 'clients.policyNoHint')}</p>
       <FormSection title={t('clients.sectionPolicy')} icon={FileText}>
+        {/* Decided 22/12/2026 (owner): the application number entered at "Đã nộp HSYCBH", filled in */}
+        {fromLead && (
+          <Field label={t('leads.convertApplicationNo')} htmlFor="client-application-no" required error={errors.applicationNo?.message}>
+            <Input id="client-application-no" maxLength={20} placeholder={t('placeholder.applicationNo')} aria-invalid={!!errors.applicationNo} {...form.register('applicationNo')} />
+          </Field>
+        )}
         <Field label={t('clients.policyNoLabel')} htmlFor="client-policy-no" required error={errors.policyNo?.message}>
           <Input id="client-policy-no" inputMode="numeric" maxLength={9} placeholder={t('placeholder.policyNo')} aria-invalid={!!errors.policyNo} {...form.register('policyNo')} />
         </Field>

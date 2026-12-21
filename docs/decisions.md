@@ -3040,6 +3040,14 @@ Chủ dự án báo: lead ký được hợp đồng, chốt sang danh sách kh�
 - Lead đã lưu "Đã chốt" mà chưa thành khách hàng (chủ dự án, 22/12/2026, sau câu hỏi "chọn Đã chốt mà không hiện mục tiếp tục với khách hàng"): trước đây hộp chỉ mở bước "Tiếp tục: thông tin khách hàng" khi vừa đổi sang Đã chốt, nên lead đã chốt từ trước (qua Kanban, file hoặc bản cũ) không có đường sang khách hàng. Nay hộp luôn mở bước đó khi Kết quả chăm sóc là Đã chốt và lead chưa là khách hàng, kể cả khi không đổi gì khác.
 - Code: `stageAfterChoice` ở `frontend/src/lib/leadStages.ts` (cùng các bước với `stageFor`, `stageAfter`, `loggedStage` của API), `components/LeadStatusDialog.tsx`.
 
+## 2026-12-22: Form chốt lead thành khách hàng có số hồ sơ YCBH
+
+Ý kiến người dùng "form chốt đang thiếu field HSYCBH đã nhập"; chủ dự án chọn "Bắt buộc" ngày 22/12/2026.
+
+- Form "Chốt lead … chuyển thành khách hàng" có ô "Số hồ sơ YCBH" đầu phần Hợp đồng, điền sẵn số của lead (nhập ở bước Đã nộp HSYCBH), bắt buộc, 4-20 chữ và số. Khi chốt, số này lưu lại vào lead cùng số hợp đồng.
+- API: `POST /leads/:id/convert` bắt buộc `applicationNo` (sai hoặc thiếu thì `invalid_input`, lead giữ nguyên). Thay LEAD-11 "số hồ sơ hoặc số hợp đồng" cho bước chốt thành khách: chốt thành khách cần cả hai. Số hồ sơ chỉ lưu ở lead; hợp đồng (`policies`) không có cột số hồ sơ, bảng `applications` vẫn chỉ đến từ file Success.
+- Code: `ConvertLeadDto.applicationNo`, `LeadConvertService.convert`, `CreateClientForm` (`convertSchema`) ở `frontend/src/components/ClientForms.tsx`.
+
 ## 2026-12-22: Báo cáo lead lọc theo Kết quả chăm sóc
 
 Ý kiến người dùng "Thêm mục lọc theo Kết quả chăm sóc"; chủ dự án chọn đặt ở trang Báo cáo lead ngày 22/12/2026 (danh sách lead đã có ô lọc này).
