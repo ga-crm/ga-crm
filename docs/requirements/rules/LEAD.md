@@ -101,7 +101,7 @@ Nguồn: `requirement/08-lead-pipeline.md:23`
 
 Nguồn: `requirement/08-lead-pipeline.md:32`
 
-Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-contact-gate.spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
 
 - **LEAD-11** "Trạng thái hiện tại" (`careStatus`):
   | Mã | Nhãn | Từ đồng nghĩa | Quy tắc |
@@ -176,7 +176,7 @@ Nguồn: `requirement/08-lead-pipeline.md:52`
 
 Nguồn: `requirement/08-lead-pipeline.md:53`
 
-Đã trích dẫn trong: `backend/src/modules/leads/list/lead-list.controller.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/test/e2e/list-board.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/LeadBoard.tsx`, `frontend/src/components/LeadPeek.tsx`, `frontend/src/components/LeadStatusDialog.tsx`, `frontend/src/lib/leadStages.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/list/lead-list.controller.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/test/e2e/list-board.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-contact-gate.spec.ts`, `frontend/src/components/LeadBoard.tsx`, `frontend/src/components/LeadPeek.tsx`, `frontend/src/components/LeadStatusDialog.tsx`, `frontend/src/lib/leadStages.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`
 
 - **LEAD-19** **NEW (kanban)**: FC chuyển lead giữa `CONTACTED`, `APPOINTMENT`, `MET`, `PROPOSAL` bằng tay (kéo thả hoặc menu), có ghi chú tùy chọn; chuyển sang `LOST` cần lý do và đặt care `DROPPED`; chuyển sang `SUBMITTED` cần số hồ sơ / hợp đồng và đặt care `WON`. `ISSUED` chỉ hệ thống (LEAD-32) hoặc người quản lý lead đặt.
 

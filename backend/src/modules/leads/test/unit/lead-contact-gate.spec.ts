@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { loggedStage } from '../../pipeline/lead-update.rules.js';
+import {
+  loggedStage,
+  numbersMissing,
+} from '../../pipeline/lead-update.rules.js';
 import { isUnlogged } from '../../shared/lead.rules.js';
 
 const at = new Date('2026-12-20T03:00:00Z');
@@ -49,5 +52,43 @@ describe('the contact gate', () => {
         undefined,
       ),
     ).toBe('CONTACTED');
+  });
+});
+
+describe('numbersMissing (LEAD-11, LEAD-19)', () => {
+  const lead = {
+    stage: 'PROPOSAL' as const,
+    careStatus: null,
+    applicationNo: null,
+    policyNo: null,
+  };
+  it('decided 21/12/2026: a move to SUBMITTED by hand needs the application number', () => {
+    expect(numbersMissing('SUBMITTED', lead)).toBe('application_required');
+    expect(
+      numbersMissing('SUBMITTED', { ...lead, policyNo: '700000001' }),
+    ).toBe('application_required');
+    expect(
+      numbersMissing('SUBMITTED', { ...lead, applicationNo: 'HS1234' }),
+    ).toBeNull();
+    expect(
+      numbersMissing('SUBMITTED', {
+        ...lead,
+        stage: 'SUBMITTED',
+        careStatus: 'WON',
+        policyNo: '700000001',
+      }),
+    ).toBeNull();
+  });
+  it('LEAD-11: a won lead still needs an application or a policy number', () => {
+    expect(numbersMissing(undefined, { ...lead, careStatus: 'WON' })).toBe(
+      'won_needs_numbers',
+    );
+    expect(
+      numbersMissing(undefined, {
+        ...lead,
+        careStatus: 'WON',
+        policyNo: '700000001',
+      }),
+    ).toBeNull();
   });
 });

@@ -129,6 +129,8 @@ export const ErrorCode = {
   /** Open question 4: a line manager assigns only to agents of their line */
   AgentOutOfLine: 'agent_out_of_line',
   WonNeedsNumbers: 'won_needs_numbers',
+  /** Decided 21/12/2026 (owner): a lead moved to SUBMITTED by hand needs its application number */
+  ApplicationRequired: 'application_required',
   /** Decided 20/12/2026 (owner): a lead moves past "Mới" only once a contact is logged */
   ContactFirst: 'contact_first',
   InvalidApplicationNo: 'invalid_application_no',

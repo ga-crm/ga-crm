@@ -121,7 +121,13 @@ describe('Lead board (e2e)', () => {
       .patch(`${API}/leads/${leadId}`)
       .send({ stage: 'SUBMITTED' })
       .expect(400);
-    expect(won.body.error).toBe('won_needs_numbers');
+    expect(won.body.error).toBe('application_required');
+    // Decided 21/12/2026 (owner): a policy number alone no longer does
+    const policyOnly = await fc
+      .patch(`${API}/leads/${leadId}`)
+      .send({ stage: 'SUBMITTED', policyNo: '700000099' })
+      .expect(400);
+    expect(policyOnly.body.error).toBe('application_required');
     await fc
       .patch(`${API}/leads/${leadId}`)
       .send({ stage: 'ISSUED' })

@@ -694,7 +694,7 @@ describe('Leads (e2e)', () => {
       ).toBe('APPOINTMENT');
       expect(
         (await update(fc, id, { stage: 'SUBMITTED' }).expect(400)).body.error,
-      ).toBe('won_needs_numbers');
+      ).toBe('application_required');
       await update(fc, id, { stage: 'ISSUED' }).expect(403);
       await update(fc, id, { stage: 'NEW' }).expect(400);
 

@@ -28,6 +28,7 @@ import {
   reasonFits,
   releaseReasonOf,
   loggedStage,
+  numbersMissing,
   stageAfter,
 } from './lead-update.rules.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
@@ -304,9 +305,9 @@ export class LeadUpdateService {
         );
       change('policyNo', dto.policyNo);
     }
-    // LEAD-11: checked on the final values, so numbers can arrive with the status or before it
-    if (lead.careStatus === 'WON' && !lead.applicationNo && !lead.policyNo)
-      throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.WonNeedsNumbers);
+    // LEAD-11, LEAD-19: checked on the final values, so numbers can arrive with the status or before it
+    const missing = numbersMissing(dto.stage, lead);
+    if (missing) throw new ApiException(HttpStatus.BAD_REQUEST, missing);
     // Decided 15/12/2026 (owner): Chốt xịt no longer asks for a reason (LEAD-11 changed)
   }
 
