@@ -1,3 +1,4 @@
+import { ErrorCode } from '../../../common/errors.js';
 import type { Actor } from '../../../common/rbac.js';
 import type {
   Lead,
@@ -165,4 +166,24 @@ export function releaseReasonOf(
   return lead.careStatus !== careBefore && lead.careStatus === 'DROPPED'
     ? 'DROPPED'
     : null;
+}
+
+/**
+ * The numbers a lead still lacks, as an error code, or null. LEAD-19 (decided 21/12/2026, owner): a
+ * move to SUBMITTED picked by hand needs the application number itself, not only a policy number; one
+ * stored already counts. LEAD-11: a won lead needs an application or a policy number.
+ */
+export function numbersMissing(
+  target: LeadStage | undefined,
+  lead: Pick<Lead, 'stage' | 'careStatus' | 'applicationNo' | 'policyNo'>,
+): ErrorCode | null {
+  if (
+    target === 'SUBMITTED' &&
+    lead.stage !== 'SUBMITTED' &&
+    !lead.applicationNo
+  )
+    return ErrorCode.ApplicationRequired;
+  if (lead.careStatus === 'WON' && !lead.applicationNo && !lead.policyNo)
+    return ErrorCode.WonNeedsNumbers;
+  return null;
 }

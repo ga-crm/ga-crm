@@ -216,4 +216,15 @@ export class LeadTrackingQueryDto {
   @IsNotFutureDate()
   @IsOnOrAfter('from')
   to?: string;
+
+  /** Decided 22/12/2026 (owner): the report counts only the leads with this care result. */
+  @ApiPropertyOptional({
+    example: 'HIGH_POTENTIAL',
+    description:
+      'Kết quả chăm sóc: mã trong Danh mục lead (OPT-1), hoặc NONE = chưa có',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(OPTION_CODE)
+  care?: string;
 }

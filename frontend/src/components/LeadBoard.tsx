@@ -20,10 +20,11 @@ type Card = Board['columns'][number]['items'][number]
 const MOVE_ERRORS: Record<string, 'applicationNo' | 'policyNo'> = {
   invalid_application_no: 'applicationNo',
   won_needs_numbers: 'applicationNo',
+  application_required: 'applicationNo',
   invalid_policy_no: 'policyNo',
 }
 
-/** LEAD-19: the move form. SUBMITTED asks for an application or policy number; LOST for a reason (decided 20/12/2026, owner). */
+/** LEAD-19: the move form. SUBMITTED asks for the application number, the policy number optional (decided 21/12/2026, owner); LOST for a reason (decided 20/12/2026, owner). */
 function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: () => void }) {
   const queryClient = useQueryClient()
   const [note, setNote] = useState('')
@@ -32,7 +33,7 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
   const [lostReason, setLostReason] = useState('')
   const appBad = applicationNo.trim() !== '' && !APPLICATION_NO.test(applicationNo.trim())
   const policyBad = policyNo.trim() !== '' && !POLICY_NO.test(policyNo.trim())
-  const ready = to === 'SUBMITTED' ? (applicationNo.trim() !== '' || policyNo.trim() !== '') && !appBad && !policyBad : to === 'LOST' ? lostReason.trim() !== '' : true
+  const ready = to === 'SUBMITTED' ? applicationNo.trim() !== '' && !appBad && !policyBad : to === 'LOST' ? lostReason.trim() !== '' : true
   const move = useMutation({
     mutationFn: () =>
       api.patch(`/leads/${lead.id}`, {
@@ -64,7 +65,7 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
       <p className="mb-3 text-caption text-ink-meta">{t('leads.moveHelp', { from: tDynamic(`stage.${lead.stage}`, lead.stage), to: tDynamic(`stage.${to}`, to) })}</p>
       {to === 'SUBMITTED' && (
         <div className="grid gap-x-4 sm:grid-cols-2">
-          <Field label={t('leads.applicationNo')} htmlFor="move-app" error={appBad ? t('errors.invalid_application_no') : fieldError === 'applicationNo' ? errorMessage(move.error) : undefined} hint={t('leads.moveNumbersHint')}>
+          <Field label={t('leads.applicationNo')} htmlFor="move-app" required error={appBad ? t('errors.invalid_application_no') : fieldError === 'applicationNo' ? errorMessage(move.error) : undefined} hint={t('leads.applicationHint')}>
             <Input id="move-app" maxLength={20} placeholder={t('placeholder.applicationNo')} value={applicationNo} aria-invalid={appBad} onChange={(event) => setApplicationNo(event.target.value)} />
           </Field>
           <Field label={t('leads.policyNo')} htmlFor="move-policy" error={policyBad ? t('errors.invalid_policy_no') : fieldError === 'policyNo' ? errorMessage(move.error) : undefined}>

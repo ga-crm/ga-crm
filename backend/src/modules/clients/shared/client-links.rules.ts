@@ -82,3 +82,16 @@ export function deriveLinks(input: {
 /** COV-1 + CUS-10: Success writes the status as text; "Đang hiệu lực" is the active one. */
 export const isActiveStatus = (status?: string | null): boolean =>
   !!status && normalizeName(status) === 'DANG HIEU LUC';
+
+/** Whole words only, so "Chuyển nhượng" is not read as "Hủy". */
+const LAPSED_WORDS = /\b(MAT HIEU LUC|HUY|CHAM DUT|TU CHOI|THANH LY)\b/;
+
+/**
+ * CUS-10 (decided 21/12/2026, owner): a policy counts as lapsed only when its status says it lapsed or
+ * ended: "Mất hiệu lực", cancelled, terminated, refused or surrendered. Any other status that is not
+ * "Đang hiệu lực" (waiting to be issued, matured, a word typed by hand) is not in force but not lapsed
+ * either, so it never lands in the "Có HĐ mất hiệu lực" tab. The browser colours the same words red
+ * (`policyStatus` in `frontend/src/lib/statusCell.tsx`).
+ */
+export const isLapsedStatus = (status?: string | null): boolean =>
+  !!status && LAPSED_WORDS.test(normalizeName(status));

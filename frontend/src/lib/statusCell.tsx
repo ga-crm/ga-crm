@@ -64,7 +64,7 @@ export function policyStatus(status: string | null | undefined, active?: boolean
   if (!status) return null
   const key = normalizeName(status)
   if (active ?? key === 'DANG HIEU LUC') return { tone: 'ok', label: status, icon: CircleCheck }
-  if (/MAT HIEU LUC|HUY|CHAM DUT|TU CHOI|THANH LY/.test(key)) return { tone: 'red', label: status, icon: CircleOff, strong: true }
+  if (/\b(MAT HIEU LUC|HUY|CHAM DUT|TU CHOI|THANH LY)\b/.test(key)) return { tone: 'red', label: status, icon: CircleOff, strong: true }
   if (/DAO HAN|HET HAN/.test(key)) return { tone: 'violet', label: status, icon: Hourglass }
   return { tone: 'amber', label: status, icon: CircleAlert }
 }

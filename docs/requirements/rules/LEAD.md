@@ -101,7 +101,7 @@ Nguồn: `requirement/08-lead-pipeline.md:23`
 
 Nguồn: `requirement/08-lead-pipeline.md:32`
 
-Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-contact-gate.spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
 
 - **LEAD-11** "Trạng thái hiện tại" (`careStatus`):
   | Mã | Nhãn | Từ đồng nghĩa | Quy tắc |
@@ -148,7 +148,7 @@ Nguồn: `requirement/08-lead-pipeline.md:43`
 
 Nguồn: `requirement/08-lead-pipeline.md:46`
 
-Chưa có trong code
+Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`
 
 - **LEAD-16** Giai đoạn: `NEW` Mới → `CONTACTED` Đã liên hệ → `APPOINTMENT` Đã hẹn gặp → `MET` Đã gặp → `PROPOSAL` Đã tư vấn / báo giá → `SUBMITTED` Đã nộp HSYCBH → `ISSUED` Đã phát hành HĐ; và `LOST` Thất bại.
 
@@ -156,7 +156,7 @@ Chưa có trong code
 
 Nguồn: `requirement/08-lead-pipeline.md:47`
 
-Đã trích dẫn trong: `backend/src/modules/imports/templates/lead-sheet.data.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`
+Đã trích dẫn trong: `backend/src/modules/imports/templates/lead-sheet.data.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/lib/leadStages.ts`
 
 - **LEAD-17** Suy ra `stageFor(care, interest, current)` (chỉ mã hệ thống có ý nghĩa):
   - care `WON` → `SUBMITTED` (giữ `ISSUED` nếu đã phát hành);
@@ -176,7 +176,7 @@ Nguồn: `requirement/08-lead-pipeline.md:52`
 
 Nguồn: `requirement/08-lead-pipeline.md:53`
 
-Đã trích dẫn trong: `backend/src/modules/leads/list/lead-list.controller.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/test/e2e/list-board.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/LeadBoard.tsx`, `frontend/src/components/LeadPeek.tsx`, `frontend/src/components/LeadStatusDialog.tsx`, `frontend/src/lib/leadStages.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/list/lead-list.controller.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/pipeline/lead.dto.ts`, `backend/src/modules/leads/test/e2e/list-board.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-contact-gate.spec.ts`, `frontend/src/components/LeadBoard.tsx`, `frontend/src/components/LeadPeek.tsx`, `frontend/src/components/LeadStatusDialog.tsx`, `frontend/src/lib/leadStages.ts`, `frontend/src/lib/queries.ts`, `frontend/src/lib/types.ts`
 
 - **LEAD-19** **NEW (kanban)**: FC chuyển lead giữa `CONTACTED`, `APPOINTMENT`, `MET`, `PROPOSAL` bằng tay (kéo thả hoặc menu), có ghi chú tùy chọn; chuyển sang `LOST` cần lý do và đặt care `DROPPED`; chuyển sang `SUBMITTED` cần số hồ sơ / hợp đồng và đặt care `WON`. `ISSUED` chỉ hệ thống (LEAD-32) hoặc người quản lý lead đặt.
 
@@ -284,7 +284,7 @@ Nguồn: `requirement/08-lead-pipeline.md:77`
 
 Nguồn: `requirement/08-lead-pipeline.md:82`
 
-Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-link.queries.ts`, `backend/src/modules/clients/lead-link/lead-link.rules.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/unit/lead-link.spec.ts`, `backend/src/modules/imports/commit/write-steps.service.ts`, `backend/src/modules/leads/link/lead-link.queries.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/lead-link/lead-convert.service.ts`, `backend/src/modules/clients/lead-link/lead-link.queries.ts`, `backend/src/modules/clients/lead-link/lead-link.rules.ts`, `backend/src/modules/clients/lead-link/lead-link.service.ts`, `backend/src/modules/clients/test/e2e/lead-link.e2e-spec.ts`, `backend/src/modules/clients/test/unit/lead-link.spec.ts`, `backend/src/modules/imports/commit/write-steps.service.ts`, `backend/src/modules/leads/link/lead-link.queries.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `frontend/src/components/LeadClientLink.tsx`
 
 - **LEAD-33** Tự động chuyển giai đoạn: sau khi một lần nhập Success hoàn tất, với mỗi lead đã liên kết: có hồ sơ YCBH → `SUBMITTED` (đặt care `WON` nếu trống); hồ sơ "Đã phát hành hợp đồng" hoặc có hợp đồng đã phát hành → `ISSUED`. Lịch sử mang importId. Không bao giờ lùi giai đoạn.
 

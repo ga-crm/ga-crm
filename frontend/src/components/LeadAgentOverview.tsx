@@ -7,7 +7,7 @@ import { LeadTrackingTable, TrackingSortBar, UNASSIGNED } from './LeadTrackingTa
 import { TOTAL_ROW, cellLeadsQuery, trackingColumnLabel, trackingKeys } from '../lib/leadTracking'
 import type { TrackingSort } from './LeadTrackingTable'
 import type { SortOrder } from './DataTable'
-import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, LinkButton, NotSet, PhoneLine, Spinner } from './ui'
+import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, FilterField, LinkButton, NotSet, PhoneLine, Select, Spinner } from './ui'
 import { formatDate, t } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { isUnlogged } from '../lib/care'
@@ -40,8 +40,14 @@ export function LeadAgentOverview({ url }: { url: ReturnType<typeof useUrlState>
   // Decided 15/12/2026 (owner): the leads received from one day to another, read from the URL
   // strictly (lib/dateRange.ts), so a hand-edited link never sends a range the API refuses
   const today = vietnamToday()
-  const range = readDateRange({ from: url.get('from'), to: url.get('to') }, today)
-  const sheet = useQuery(queries.leadTracking(range))
+  const dates = readDateRange({ from: url.get('from'), to: url.get('to') }, today)
+  // Decided 22/12/2026 (owner): only the leads with one care result, as the lead list filters; a code
+  // from the URL counts only once the GA's catalogue knows it (CLAUDE.md rule 11)
+  const catalogue = useLeadOptions()
+  const careCodes = catalogue.all('care_status').map((option) => option.code)
+  const care = catalogue.ready ? url.oneOf('care', ['NONE', ...careCodes]) : ''
+  const range = { ...dates, care }
+  const sheet = useQuery({ ...queries.leadTracking(range), enabled: catalogue.ready || !url.get('care') })
   const chosenKey = url.get('agent')
   const chosen = sheet.data ? rowOf(sheet.data, chosenKey) : undefined
   const metric = sheet.data ? url.oneOf('metric', trackingKeys(sheet.data.columns)) : ''
@@ -55,6 +61,17 @@ export function LeadAgentOverview({ url }: { url: ReturnType<typeof useUrlState>
     <>
       <TrackingSortBar columns={sheet.data?.columns} sort={sort} onSort={onSort}>
         <DateRangeFilter from={range.from} to={range.to} today={today} onChange={(next) => url.set({ from: next.from || null, to: next.to || null })} />
+        <FilterField label={t('leads.care')} className="sm:w-48 sm:flex-none">
+          <Select value={care} onChange={(event) => url.set({ care: event.target.value || null, agent: null, metric: null, agentPage: null })}>
+            <option value="">{t('leads.allCare')}</option>
+            <option value="NONE">{t('leads.noCare')}</option>
+            {catalogue.all('care_status').map((option) => (
+              <option key={option.id} value={option.code}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </FilterField>
       </TrackingSortBar>
       <Container className="flex flex-col gap-4 pb-4 md:min-h-0 md:flex-1 md:pb-6">
         {/* The list card's frame (ui.tsx Card) */}
@@ -135,7 +152,7 @@ function AgentLeads({
   rowKey: string
   row: LeadTrackingRow
   columns: LeadTracking['columns']
-  range: { from: string; to: string }
+  range: { from: string; to: string; care?: string }
   metric: string
   onMetric: (metric: string) => void
   url: ReturnType<typeof useUrlState>

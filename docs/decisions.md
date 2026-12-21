@@ -3012,3 +3012,38 @@ Chủ dự án thấy mỗi ô có hai biểu tượng (ở nhãn và ở giá t
 - Trang lead: cột Thông tin chiếm 60% chiều ngang, cột Góp ý và Quá trình chăm sóc 40% (thay tỉ lệ 2 : 3 cùng ngày).
 - Báo cáo lead: ô chọn nhanh khoảng ngày có thêm "Hôm qua" và "Tới nay" (mọi ngày đến hôm nay, không giới hạn ngày bắt đầu). Thứ tự: Hôm qua, Hôm nay, Tuần này, Tháng này, Tháng trước, Tới nay. Khi chưa lọc ngày, "Tới nay" được chọn sẵn.
 - Ô Kết quả chăm sóc có màu tím riêng (thay quyết định 18/12/2026: màu theo giai đoạn). Giá trị mang màu như trong bảng lead: Tiềm năng thấp xanh dương, Tiềm năng cao tím, Đã chốt xanh lá, Chốt xịt đỏ, Không quan tâm cam.
+
+## 2026-12-21: Chốt lead thành khách: chọn trạng thái hợp đồng, chỉ tính "mất hiệu lực" khi thật sự mất
+
+Chủ dự án báo: lead ký được hợp đồng, chốt sang danh sách khách hàng nhưng khách hiện "Mất hiệu lực". Trên production (xem ngày 21/12/2026) có 2 khách như vậy, hợp đồng ghi "Đã phát hành" và "Đang thẩm định": ô trạng thái khi chốt là ô chữ tự gõ, và mọi chữ khác "Đang hiệu lực" đều bị tính là không hiệu lực, vào tab "Có HĐ mất hiệu lực".
+
+| Điểm | Quyết định (chủ dự án, 21/12/2026) | Lý do |
+|---|---|---|
+| Ô trạng thái khi "Chốt và chuyển thành khách hàng" | Bắt buộc chọn 1 trong 2: "Đang hiệu lực" (hợp đồng đã phát hành) hoặc "Chờ phát hành" (hồ sơ còn đang thẩm định). API từ chối giá trị khác (`invalid_input`). Form "Thêm khách hàng" vẫn để gõ như cũ | Chữ tự gõ không khớp trạng thái nào của Success |
+| Mất hiệu lực (CUS-10, SIG-1) | Chỉ hợp đồng có trạng thái Mất hiệu lực, Hủy, Chấm dứt, Từ chối, Thanh lý (so theo từ nguyên, nên "Chuyển nhượng" không bị đọc là "Hủy") mới có tín hiệu NOT_ACTIVE, nhãn và tab "Có HĐ mất hiệu lực", ở cả danh sách khách hàng và danh sách hợp đồng. Trạng thái khác "Đang hiệu lực" (Chờ phát hành, Đáo hạn, chữ gõ tay) là chưa / không hiệu lực, hiện màu vàng (đáo hạn màu tím), không vào tab đó. Thay quyết định SIG-1 trước đây ("`lapsed`: có hợp đồng không hiệu lực") | Spec CUS-10: mất hiệu lực khớp theo chữ "mất hiệu lực" |
+| Giai đoạn lead khi chốt | Hợp đồng "Đang hiệu lực" thì lead tự sang "Đã phát hành HĐ" (ghi lịch sử, audit), kể cả khi người chốt là FC; "Chờ phát hành" thì lead ở "Đã nộp HSYCBH". Số hợp đồng GA đã có thì theo trạng thái đang lưu của hợp đồng đó | Thay một phần quy tắc "chỉ người quản lý lead đưa lead sang Đã phát hành HĐ" cho trường hợp này |
+| LEAD-33 | Hợp đồng "Chờ phát hành" không làm lead sang "Đã phát hành HĐ" khi nhập file Success; khi Success ghi hợp đồng đang hiệu lực thì lần nhập sau mới chuyển | Hợp đồng chưa phát hành chưa phải hợp đồng đã phát hành |
+
+- Code: `isLapsedStatus` ở `clients/shared/client-links.rules.ts`; `CONVERT_POLICY_STATUSES` ở `clients/shared/client.constants.ts` và `frontend/src/lib/types.ts`; `ConvertPolicyDto`, `LeadConvertService.issue`; `awaitsIssue` trong `lead-link.rules.ts`; màu ở `policyStatus` (`frontend/src/lib/statusCell.tsx`).
+- Dữ liệu cũ (chủ dự án: "cập nhật để chị đó không phải gõ tay nữa"): migration `ConvertedPolicyStatus1769140800000` đổi trạng thái gõ tay của hợp đồng nhập tay (`origin = 'MANUAL'`): "Đã phát hành" và các cách viết tương tự thành "Đang hiệu lực", "Đang thẩm định" / "Chờ phát hành" thành "Chờ phát hành"; trạng thái từ Success không đụng tới. Lead đã chốt và liên kết với bên mua của hợp đồng nay "Đang hiệu lực" chuyển từ "Đã nộp HSYCBH" sang "Đã phát hành HĐ", ghi lịch sử là của hệ thống. Trên production: 2 hợp đồng nêu trên, 1 lead sang "Đã phát hành HĐ".
+
+## 2026-12-21: Hộp "Cập nhật lead": giai đoạn theo lựa chọn, số hồ sơ khi "Đã nộp HSYCBH"
+
+Ý kiến của người dùng, chủ dự án chọn cách làm ngày 21/12/2026.
+
+| Điểm | Quyết định | Lý do |
+|---|---|---|
+| Giai đoạn trong hộp | Mở ra ở giai đoạn hiện tại của lead. Khi đổi Nhu cầu hoặc Kết quả chăm sóc, thanh giai đoạn đổi theo ngay, đúng như máy chủ sẽ đặt khi lưu: Đã chốt → Đã nộp HSYCBH (lead đã phát hành giữ nguyên), Không quan tâm / Chốt xịt → Thất bại, lead Mới hoặc Thất bại được phân loại → Đã liên hệ (lead Mới chưa ghi nhận liên hệ vẫn ở Mới). Giá trị GA tự thêm không đổi giai đoạn. Chỉ bước chọn tay mới được gửi lên; bước tự đổi là để xem trước | FC thấy trước giai đoạn sau khi lưu |
+| Số hồ sơ | Chọn tay "Đã nộp HSYCBH" thì hiện ô "Số hồ sơ" (4-20 chữ và số), bắt buộc khi lead chưa có số hồ sơ, và ô "Số hợp đồng" không bắt buộc. Trước đây hộp không có ô nào nên lưu bị lỗi `won_needs_numbers`. Cùng ngày (chủ dự án: "Bắt buộc luôn"): API và Kanban cũng bắt buộc số hồ sơ khi chuyển tay sang Đã nộp HSYCBH, số hợp đồng một mình không đủ nữa (mã lỗi mới `application_required`, `numbersMissing` ở `leads/pipeline/lead-update.rules.ts`); thay LEAD-19 "cần số hồ sơ / hợp đồng" cho bước chuyển tay. "Đã chốt" (LEAD-11) vẫn nhận số hồ sơ hoặc số hợp đồng, và chốt thành khách vẫn theo số hợp đồng | Hộp đòi số mà không có chỗ nhập |
+
+- Thanh giai đoạn trong hộp (chủ dự án, 21/12/2026, sau ý kiến "để giai đoạn mặc định theo giai đoạn của lead"): chỉ bước đang chọn có dấu tích và tô màu; các bước đã qua để trơn như bước chưa tới, để hộp không trông như chọn nhiều bước. Thanh giai đoạn trên trang lead vẫn đánh dấu các bước đã qua.
+- Code: `stageAfterChoice` ở `frontend/src/lib/leadStages.ts` (cùng các bước với `stageFor`, `stageAfter`, `loggedStage` của API), `components/LeadStatusDialog.tsx`.
+
+## 2026-12-22: Báo cáo lead lọc theo Kết quả chăm sóc
+
+Ý kiến người dùng "Thêm mục lọc theo Kết quả chăm sóc"; chủ dự án chọn đặt ở trang Báo cáo lead ngày 22/12/2026 (danh sách lead đã có ô lọc này).
+
+- Thanh lọc của Báo cáo lead có thêm ô "Kết quả chăm sóc", cạnh khoảng ngày: Mọi kết quả, Chưa có kết quả chăm sóc, hoặc một giá trị trong Danh mục lead, như ô lọc của danh sách lead. Bảng chỉ đếm lead có kết quả đã chọn; bấm một con số thì danh sách lead mở ra cũng giữ bộ lọc này, nên số lead khớp với con số.
+- Cùng ngày (chủ dự án: "thêm cả trong bộ lọc"): ở danh sách lead, ô "Kết quả chăm sóc" có cả trong nút "Bộ lọc", ngay sau Nhu cầu, ngoài ô cạnh ô tìm kiếm; hai ô dùng chung một giá trị, được tính vào số trên nút "Bộ lọc" và bị xóa khi bấm "Xóa bộ lọc" trong đó.
+- API: `GET /leads/tracking?care=` (mã trong danh mục hoặc `NONE`, kiểm tra như ô `care` của danh sách lead, sai thì `invalid_input`); trình duyệt chỉ đọc mã từ URL khi danh mục của GA có mã đó.
+- Code: `LeadTrackingQueryDto.care`, `LeadAgentOverviewService.tracking`, `components/LeadAgentOverview.tsx`, `cellLeadsQuery` ở `lib/leadTracking.ts`.

@@ -55,11 +55,13 @@ const METRICS = new Set(['newToday', 'newThisWeek', 'newThisMonth', 'contacted',
  * Decided 17/12/2026 (owner): the lead list's filter behind one count of the sheet: the agent (none
  * for the totals), the sheet's date range, and the column's own condition.
  */
-export function cellLeadsQuery(key: string, metric: string, range: { from: string; to: string }): Record<string, string> {
+export function cellLeadsQuery(key: string, metric: string, range: { from: string; to: string; care?: string }): Record<string, string> {
   const query: Record<string, string> = {}
   if (key !== TOTAL_ROW) query.assignee = key
   if (range.from) query.from = range.from
   if (range.to) query.to = range.to
+  // Decided 22/12/2026 (owner): the sheet's care filter, so the leads match the count
+  if (range.care) query.care = range.care
   const [group, code] = metric.split(':')
   if (code !== undefined) query[group === 'interest' ? 'interest' : group === 'care' ? 'care' : 'source'] = code
   else if (METRICS.has(metric)) query.metric = metric

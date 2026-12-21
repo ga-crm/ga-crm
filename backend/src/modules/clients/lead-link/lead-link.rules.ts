@@ -1,6 +1,7 @@
 import { normalizeName } from '../../../common/normalize.js';
 import { LEAD_STAGES } from '../../leads/leads.api.js';
 import type { LeadStage } from '../../leads/leads.api.js';
+import { POLICY_AWAITING_ISSUE } from '../shared/client.constants.js';
 
 export { canLinkLead } from '../../leads/leads.api.js';
 
@@ -84,6 +85,10 @@ export function linkScore(
 /** CUS-13 */
 const ISSUED_APPLICATION = 'Đã phát hành hợp đồng';
 
+/** Decided 21/12/2026 (owner): the status a lead won gives a policy not issued yet. */
+export const awaitsIssue = (status?: string | null): boolean =>
+  !!status && normalizeName(status) === normalizeName(POLICY_AWAITING_ISSUE);
+
 /**
  * LEAD-33: the stage Success data puts a linked lead at, or null when it would not move. The
  * application the agent named counts; without one, those made since the lead. An issued
@@ -106,7 +111,11 @@ export function stageFromSuccess(
       policyNo?: string | null;
     }[];
     /** Policies the client holds (PO). */
-    policies: readonly { policyNo: string; effectiveDate: string | null }[];
+    policies: readonly {
+      policyNo: string;
+      effectiveDate: string | null;
+      status?: string | null;
+    }[];
   },
 ): { stage: LeadStage; applicationNo?: string; policyNo?: string } | null {
   if (lead.stage === 'LOST') return null;
@@ -118,9 +127,11 @@ export function stageFromSuccess(
   const issuedApplication = relevant.find(
     (item) => item.status === ISSUED_APPLICATION || !!item.issuedDate,
   );
+  // Decided 21/12/2026 (owner): a policy still waiting to be issued is not an issued contract
+  const issued = data.policies.filter((item) => !awaitsIssue(item.status));
   const policy =
-    data.policies.find((item) => item.policyNo === lead.policyNo) ??
-    data.policies.find(
+    issued.find((item) => item.policyNo === lead.policyNo) ??
+    issued.find(
       (item) =>
         item.policyNo === issuedApplication?.policyNo ||
         // A policy known only by its number has no date yet, so it moves nothing
