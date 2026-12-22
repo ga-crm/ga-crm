@@ -4,6 +4,7 @@ import { ApiException, ErrorCode } from '../../../common/errors.js';
 import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
+import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { saveInteraction } from '../activity/lead-activity.queries.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
 import { LeadNoteImagesService } from '../note-images/lead-note-images.service.js';
@@ -38,6 +39,7 @@ export class CareLogService {
     private readonly taskStore: TaskStoreService,
     private readonly images: LeadNoteImagesService,
     private readonly updates: LeadUpdateService,
+    private readonly team: TeamActivityService,
   ) {}
 
   async add(actor: Actor, id: string, dto: AddCareDto) {
@@ -93,6 +95,9 @@ export class CareLogService {
         },
         db,
       );
+      // Decided 22/12/2026 (owner): a care entry reaches the managers above, the GA director and Admin,
+      // as the contacts it replaced on 17/12/2026 did (decided 09/12/2026)
+      await this.team.tell(actor, { kind: 'CONTACT' }, lead.id, db);
       return { id: entry.id, nextOn };
     });
   }
@@ -112,6 +117,9 @@ export class CareLogService {
   private leadChange(dto: AddCareDto, lead: Lead, nextOn: string | null): UpdateLeadDto {
     const change: UpdateLeadDto = { ...leadChangesOf(dto.result, lead) } as UpdateLeadDto;
     if (nextOn) change.nextActionAt = nextContactAt(nextOn, dto.nextTime);
+    // Rule 12: a refusal ends the promise before it, so the lead is not later counted as missing it
+    else if (dto.result === 'REFUSED' && lead.nextActionAt)
+      change.nextActionAt = null;
     return change;
   }
 

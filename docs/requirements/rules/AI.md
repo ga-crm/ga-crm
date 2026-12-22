@@ -24,7 +24,7 @@ Nguồn: `requirement/14-tro-ly-ai.md:12`
 
 Nguồn: `requirement/14-tro-ly-ai.md:15`
 
-Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-chat.controller.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/components/AppShell.tsx`, `frontend/src/lib/nav.ts`
+Đã trích dẫn trong: `backend/src/modules/ai/chat/ai-chat.controller.ts`, `frontend/src/components/AiAssistant.tsx`, `frontend/src/components/FloatingTools.tsx`, `frontend/src/lib/aiDock.ts`, `frontend/src/lib/nav.ts`
 
 - **AI-3** Người có `ai.use` mở trợ lý từ nút nổi "Trợ lý AI" trên mọi trang (ngăn kéo bên phải; toàn màn hình trên điện thoại).
 

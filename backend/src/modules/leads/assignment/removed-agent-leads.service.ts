@@ -60,7 +60,6 @@ export class RemovedAgentLeadsService implements OnModuleInit {
             assignedAgentCode: toCode,
             assignedBy: actor.id,
             assignedAt: now,
-            assigneeSeenAt: null,
             assigneeViewedAt: null,
           },
     );

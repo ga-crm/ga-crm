@@ -58,7 +58,6 @@ export interface LeadOption {
   code: string
   label: string
   isOpportunity: boolean
-  isFinal: boolean
   active: boolean
   sortOrder: number
   builtIn: boolean
@@ -125,6 +124,8 @@ export interface LeadRow {
   unlogged: boolean
   /** Decided 22/12/2026 (owner): past the care cadence of its care result (Danh mục lead). */
   careDue: boolean
+  /** Decided 22/12/2026 (owner): past its promised day with no care logged since. */
+  nextMissed: boolean
   /** Decided 26/11/2026: the viewer sees this lead only because they support it; its phone is masked. */
   supporting: boolean
 }
@@ -142,6 +143,8 @@ export interface LeadTrackingRow {
   newThisMonth: number
   contacted: number
   lateContact: number
+  /** Decided 22/12/2026 (owner): past the promised day with no care logged since. */
+  nextMissed: number
   interests: Record<string, number>
   careStatuses: Record<string, number>
   sources: Record<string, number>
@@ -164,6 +167,7 @@ export interface LeadCounts {
   /** Decided 20/12/2026 (owner): leads past "Mới" with no contact logged. */
   unlogged: number
   careDue: number
+  nextMissed: number
   isNew: number
   newComment: number
   /** Decided 27/11/2026: leads back in the pool (director and Admin). */
@@ -1322,6 +1326,35 @@ export interface ChatMessage {
   deletedAt: string | null
   createdAt: string
 }
+
+/** Decided 22/12/2026 (owner): a customer tagged in a message; the message keeps no more than this. */
+export interface CustomerRef {
+  kind: 'LEAD' | 'CLIENT'
+  id: string
+}
+export interface TaggedCustomer extends CustomerRef {
+  name: string
+}
+
+/** The card of a customer, as the person looking may see it: `phone` is masked unless `phoneShown`. */
+interface CustomerCardBase extends TaggedCustomer {
+  phone: string | null
+  phoneShown: boolean
+  /** Who looks after them; empty for a lead nobody holds. */
+  agents: string[]
+}
+export interface LeadCard extends CustomerCardBase {
+  kind: 'LEAD'
+  stage: LeadStage
+  careStatus: string | null
+  interest: string | null
+}
+export interface ClientCard extends CustomerCardBase {
+  kind: 'CLIENT'
+  tier: string | null
+  activePolicies: number
+}
+export type CustomerCard = LeadCard | ClientCard
 
 export interface ChatMessagePage {
   items: ChatMessage[]

@@ -8,7 +8,7 @@
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:14`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-comments.service.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/CommentThread.tsx`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/clients/care/care.queries.ts`, `backend/src/modules/clients/care/client-insights.service.ts`, `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-comments.service.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/CommentThread.tsx`, `frontend/src/components/LeadPeek.tsx`, `frontend/src/lib/types.ts`, `frontend/src/pages/LeadDetailPage.tsx`
 
 - **CMT-1** Ai thấy lead thì được góp ý (thường là quản lý tuyến kèm cặp FC; cả người quản lý lead và FC trả lời). Góp ý là luồng trao đổi trên lead, cũ nhất ở trên, 1-2000 ký tự, có tác giả và thời điểm.
 

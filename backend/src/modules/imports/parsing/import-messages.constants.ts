@@ -56,6 +56,12 @@ const MESSAGES: Record<string, string> = {
   end_before_start:
     'Ngày chấm dứt hoạt động "{v}" phải từ ngày bắt đầu hoạt động trở đi.',
   invalid_list: 'Giá trị "{v}" không có trong danh mục (xem sheet 12_Lookups).',
+  unlisted_value:
+    'Giá trị "{v}" không có trong danh sách của GA nên lead mới ghi là "Chưa xác định", lead đã có giữ giá trị cũ. Giám đốc GA hoặc Quản trị viên thêm giá trị này ở Danh mục nếu cần dùng.',
+  unlisted_care:
+    'Kết quả "{v}" không có trong danh sách của GA nên lead mới chưa có kết quả chăm sóc, lead đã có giữ kết quả cũ. Giám đốc GA hoặc Quản trị viên thêm giá trị này ở Danh mục nếu cần dùng.',
+  unlisted_campaign:
+    'GA chưa có chiến dịch "{v}" nên lead mới chưa gắn chiến dịch, lead đã có giữ chiến dịch cũ. Tạo chiến dịch ở mục Chiến dịch rồi gắn cho lead nếu cần.',
   duplicate_key:
     'Trùng khóa với một dòng phía trên trong cùng sheet. Chỉ dòng đầu tiên được nhập.',
   out_of_scope:

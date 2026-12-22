@@ -205,7 +205,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:47`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:48`
 
-Đã trích dẫn trong: `backend/src/migrations/1767542400000-default-sources.ts`, `backend/src/modules/imports/parsing/import-row.rules.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/sources-default.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/pages/CatalogPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1767542400000-default-sources.ts`, `backend/src/modules/imports/parsing/import-row.rules.ts`, `backend/src/modules/imports/parsing/lead-cells.rules.ts`, `backend/src/modules/imports/sessions/import-rows.service.ts`, `backend/src/modules/leads/import/lead-import.service.ts`, `backend/src/modules/leads/options/lead-options.service.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.rules.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/sources-default.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `backend/src/modules/leads/test/unit/lead-rules.spec.ts`, `frontend/src/pages/CatalogPage.tsx`
 
 - **IMP-25** Khớp theo số điện thoại đã chuẩn hóa. Nhãn trạng thái nhận theo cách GA viết: từ đồng nghĩa của giá trị hệ thống (LEAD-10, LEAD-11) **và nhãn trong Danh mục lead của GA** (giá trị đã đổi tên hoặc GA tự thêm) [Cooked]; ngoài ra bị từ chối và liệt kê. Nguồn mới trong file được ghi nhận (thêm vào Danh mục Nguồn).
 
@@ -213,7 +213,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:48`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:49`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1769054400000-care-potential-levels.ts`, `backend/src/migrations/1769140800000-converted-policy-status.ts`, `backend/src/modules/imports/commit/import-commit.service.ts`, `backend/src/modules/imports/review/import-review.service.ts`, `backend/src/modules/imports/test/e2e/review.e2e-spec.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/import/lead-import-plan.types.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/pages/ImportDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/migrations/1769054400000-care-potential-levels.ts`, `backend/src/migrations/1769140800000-converted-policy-status.ts`, `backend/src/migrations/1769313600000-undetermined-source.ts`, `backend/src/modules/imports/commit/import-commit.service.ts`, `backend/src/modules/imports/review/import-review.service.ts`, `backend/src/modules/imports/test/e2e/review.e2e-spec.ts`, `backend/src/modules/leads/import/lead-import-plan.rules.ts`, `backend/src/modules/leads/import/lead-import-plan.types.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/unit/lead-import-plan.spec.ts`, `frontend/src/pages/ImportDetailPage.tsx`
 
 - **IMP-26** **Bản ghi mới hơn thắng**: `updatedAt` của lead là thời điểm thay đổi dữ liệu gần nhất (thay đổi trên CRM đóng dấu giờ chính xác; nhập file đóng dấu "NGÀY CẬP NHẬT LEAD" của dòng lúc 00:00 giờ Việt Nam). Dòng file chỉ cập nhật lead đã có khi ngày của dòng sau `updatedAt`; nếu không, hoặc dòng không có ngày, giữ dữ liệu CRM và liệt kê dòng là để riêng (`lead_not_newer`, tính vào bỏ qua). Cùng ngày → CRM thắng.
 
@@ -261,7 +261,7 @@ Nguồn: `requirement/12-nhap-du-lieu.md:56`
 
 Nguồn: `requirement/12-nhap-du-lieu.md:57`
 
-Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/activity-plan.rules.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/unit/activity-plan.spec.ts`, `backend/src/modules/imports/parsing/success-cells.rules.ts`, `backend/src/modules/leads/shared/lead.rules.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763222400000-imports.ts`, `backend/src/migrations/1769400000000-stop-using-unused-columns.ts`, `backend/src/modules/clients/shared/client.entities.ts`, `backend/src/modules/clients/success-import/activity-plan.rules.ts`, `backend/src/modules/clients/test/e2e/assignment.e2e-spec.ts`, `backend/src/modules/clients/test/unit/activity-plan.spec.ts`, `backend/src/modules/imports/parsing/success-cells.rules.ts`, `backend/src/modules/leads/shared/lead.rules.ts`
 
 - **IMP-32** `activityDate` = ngày Việt Nam của `started_at`; `phoneKey` = số khách đã che (4 số đầu + `***` + 3 số cuối) từ `customer_phone` (cột mới tùy chọn đã đề nghị Success / IT), nếu không có thì `call_phone_hash`, nếu không thì `customer_id` khi là số điện thoại.
 

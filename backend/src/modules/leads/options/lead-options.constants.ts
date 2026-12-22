@@ -3,7 +3,6 @@ export interface DefaultOption {
   code: string;
   label: string;
   isOpportunity?: boolean;
-  isFinal?: boolean;
   /** Kept for old history only, hidden from the start. */
   hidden?: boolean;
   /** Decided 22/12/2026 (owner): care is logged at least this often, in days. */
@@ -18,18 +17,16 @@ export const DEFAULTS: Record<
   interest: [
     { code: 'NOT_REACHED', label: 'Chưa nghe máy' },
     { code: 'UNDETERMINED', label: 'Chưa xác định' },
-    { code: 'NOT_INTERESTED', label: 'Không quan tâm', isFinal: true },
+    { code: 'NOT_INTERESTED', label: 'Không quan tâm' },
     {
       code: 'LIFE',
       label: 'Quan tâm nhân thọ',
       isOpportunity: true,
-      isFinal: true,
     },
     {
       code: 'HEALTH_CARD',
       label: 'Quan tâm thẻ rời',
       isOpportunity: true,
-      isFinal: true,
     },
   ],
   // Decided 20/12/2026 (owner): in this order; "Đang chăm sóc" gave way to its two levels
@@ -55,11 +52,14 @@ export const DEFAULTS: Record<
  */
 export const DEFAULT_SOURCES = ['KH hội thảo', 'KH thị trường'] as const;
 
+/**
+ * Decided 22/12/2026 (owner), replacing "Chưa rõ nguồn" of 25/11/2026: the source of a lead whose
+ * file gives none, or one the GA does not list.
+ */
+export const UNDETERMINED_SOURCE = 'Chưa xác định';
+
 /** Open question D: at most this many values in one "add many". */
 export const MAX_BULK_OPTIONS = 200;
 
 /** Decided 22/12/2026 (owner): the longest care cadence, in days. */
 export const CARE_EVERY_MAX_DAYS = 365;
-
-/** OPT-3: the longest label a catalogue value may have. */
-export const SOURCE_LABEL_MAX = 60;

@@ -13,6 +13,7 @@ describe('notifications about the team (decided 09/12/2026)', () => {
     expect(notificationText(item('TEAM_LEAD', { kind: 'LEAD_STAGE', stage: 'MET', count: 2 }))).toBe('Phạm Thu Hà đã chuyển 2 lead sang giai đoạn Đã gặp.')
     expect(notificationText(item('TEAM_LEAD', { kind: 'LEAD_DROPPED', count: 1 }))).toBe('Phạm Thu Hà đã đánh dấu 1 lead là Chốt xịt hoặc Không quan tâm.')
     expect(notificationText(item('TEAM_CLIENT', { kind: 'CLIENT_NEW', count: 1 }))).toBe('Phạm Thu Hà đã thêm 1 khách hàng mới.')
+    expect(notificationText(item('TEAM_CLIENT', { kind: 'CLIENT_CONTACT', count: 2 }))).toBe('Phạm Thu Hà đã ghi nhận 2 lần liên hệ khách hàng.')
     expect(notificationText(item('TEAM_CLIENT', { kind: 'POLICY_NEW', count: 3 }))).toBe('Phạm Thu Hà đã thêm 3 hợp đồng mới.')
   })
 

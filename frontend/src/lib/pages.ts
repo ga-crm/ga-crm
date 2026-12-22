@@ -29,6 +29,7 @@ export const pages = {
   productDetail: () => import('../pages/ProductDetailPage').then((module) => module.ProductDetailPage),
   settings: () => import('../pages/SettingsPage').then((module) => module.SettingsPage),
   appearance: () => import('../pages/AppearancePage').then((module) => module.AppearancePage),
+  hubConnect: () => import('../pages/HubConnectPage').then((module) => module.HubConnectPage),
   mfaSetup: () => import('../pages/MfaSetupPage').then((module) => module.MfaSetupPage),
   security: () => import('../pages/SecurityPage').then((module) => module.SecurityPage),
   password: () => import('../pages/PasswordPage').then((module) => module.PasswordPage),

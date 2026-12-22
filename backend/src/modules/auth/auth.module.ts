@@ -4,6 +4,8 @@ import { NotificationsModule } from '../notifications/notifications.api.js';
 import { UsersModule } from '../users/users.api.js';
 import { DevSwitchController } from './dev-switch/dev-switch.controller.js';
 import { DevSwitchService } from './dev-switch/dev-switch.service.js';
+import { HubSignInController } from './hub-sign-in/hub-sign-in.controller.js';
+import { HubSignInService } from './hub-sign-in/hub-sign-in.service.js';
 import { InvitesController } from './invitations/invitations.controller.js';
 import { InvitationsService } from './invitations/invitations.service.js';
 import { MeController } from './me/me.controller.js';
@@ -30,6 +32,7 @@ import { SocketSessionService } from './sign-in/socket-session.service.js';
     MfaController,
     DevSwitchController,
     MfaAdminController,
+    HubSignInController,
   ],
   providers: [
     SessionsService,
@@ -43,6 +46,7 @@ import { SocketSessionService } from './sign-in/socket-session.service.js';
     SocketSessionService,
     AuthAccountLinksService,
     MfaSwitchService,
+    HubSignInService,
   ],
   exports: [SessionsService, MfaService, MfaSwitchService],
 })

@@ -465,12 +465,13 @@ describe('Client assignment, history and Success activities (e2e)', () => {
         agentCode: FC,
         activityType: 'CALL',
         status: 'approved',
-        customerPhone: '0912345678',
         callType: 'zalo',
         // 23:30 in Vietnam is 16:30 UTC, still the 9th
         activityDate: '2026-11-09',
         phoneKey: '0912***678',
       });
+      // Decided 22/12/2026: the raw number only makes the key and is not stored
+      expect(stored).not.toHaveProperty('customerPhone');
       expect(stored?.startedAt).toEqual(new Date('2026-11-09T16:30:00.000Z'));
 
       // The same row again changes nothing; a new status updates it

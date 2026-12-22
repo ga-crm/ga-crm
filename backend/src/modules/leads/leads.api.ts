@@ -56,10 +56,7 @@ export { LeadUpdateService } from './pipeline/lead-update.service.js';
 export { handoverHistory } from './pipeline/lead-handover.rules.js';
 export { LeadRemovalService } from './removal/lead-removal.service.js';
 export { CampaignStoreService } from './shared/campaign-store.service.js';
-export type {
-  CampaignStore,
-  FormCampaign,
-} from './shared/campaign-store.service.js';
+export type { CampaignStore, FormCampaign } from './shared/campaign-store.service.js';
 export { LeadAccess } from './shared/lead.access.js';
 export { LeadDeadlineService } from './shared/lead-deadline.service.js';
 export { LeadReassignService } from './shared/lead-reassign.service.js';
@@ -94,6 +91,7 @@ export {
   taskLeads,
 } from './shared/lead-lookups.queries.js';
 export { insertHistory, updateLead } from './shared/lead.queries.js';
+export { LeadTagService } from './tag/lead-tag.service.js';
 export { LeadsModule } from './leads.module.js';
 // Decided 17/12/2026: platform feedback re-encodes its screenshots the same way, under the same gates
 export { processImage, reserveUpload } from './note-images/image-processing.util.js';

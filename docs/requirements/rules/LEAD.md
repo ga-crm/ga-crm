@@ -53,7 +53,7 @@ Nguồn: `requirement/08-lead-pipeline.md:13`
 
 Nguồn: `requirement/08-lead-pipeline.md:16`
 
-Đã trích dẫn trong: `backend/src/migrations/1766332800000-ai-reader-role.ts`, `backend/src/modules/access/reach/access.service.ts`, `backend/src/modules/ai/crm-context/ai-db.service.ts`, `backend/src/modules/ai/test/e2e/crm-context-reader-role.e2e-spec.ts`, `backend/src/modules/campaigns/management/campaign-detail.service.ts`, `backend/src/modules/campaigns/management/campaigns.controller.ts`, `backend/src/modules/campaigns/management/campaigns.service.ts`, `backend/src/modules/campaigns/members/seminar-leads.queries.ts`, `backend/src/modules/campaigns/test/e2e/management.e2e-spec.ts`, `backend/src/modules/leads/assignment/lead-assignment.service.ts`, `backend/src/modules/leads/campaign/campaign-leads.queries.ts`, `backend/src/modules/leads/list/lead-agent-overview.service.ts`, `backend/src/modules/leads/list/lead-list.controller.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/shared/lead.queries.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/test/e2e/assignment-line.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/by-agent.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/supporters.e2e-spec.ts`, `backend/src/modules/work/test/e2e/tasks.e2e-spec.ts`, `frontend/src/lib/nav.ts`
+Đã trích dẫn trong: `backend/src/migrations/1766332800000-ai-reader-role.ts`, `backend/src/modules/access/reach/access.service.ts`, `backend/src/modules/ai/crm-context/ai-db.service.ts`, `backend/src/modules/ai/test/e2e/crm-context-reader-role.e2e-spec.ts`, `backend/src/modules/campaigns/management/campaign-detail.service.ts`, `backend/src/modules/campaigns/management/campaigns.controller.ts`, `backend/src/modules/campaigns/management/campaigns.service.ts`, `backend/src/modules/campaigns/members/seminar-leads.queries.ts`, `backend/src/modules/campaigns/test/e2e/management.e2e-spec.ts`, `backend/src/modules/chat/test/e2e/customers.e2e-spec.ts`, `backend/src/modules/leads/assignment/lead-assignment.service.ts`, `backend/src/modules/leads/campaign/campaign-leads.queries.ts`, `backend/src/modules/leads/list/lead-agent-overview.service.ts`, `backend/src/modules/leads/list/lead-list.controller.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/shared/lead.queries.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/tag/lead-tag.service.ts`, `backend/src/modules/leads/test/e2e/assignment-line.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/by-agent.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/import.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/supporters.e2e-spec.ts`, `backend/src/modules/work/test/e2e/tasks.e2e-spec.ts`, `frontend/src/lib/nav.ts`
 
 - **LEAD-6** Thấy: `leads.manage` → mọi lead của tenant; còn lại → lead có người được giao thuộc scope của mình.
 
@@ -132,7 +132,7 @@ Nguồn: `requirement/08-lead-pipeline.md:41`
 
 Nguồn: `requirement/08-lead-pipeline.md:42`
 
-Đã trích dẫn trong: `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/LeadStatusDialog.tsx`
+Đã trích dẫn trong: `backend/src/migrations/1769400000000-stop-using-unused-columns.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/test/e2e/options.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/LeadStatusDialog.tsx`
 
 - **LEAD-14** Khóa Nhu cầu: khi lead mang giá trị Nhu cầu có cờ "Khóa sau khi chọn" (`isFinal`; mặc định `LIFE`, `HEALTH_CARD`, `NOT_INTERESTED`), đại lý không đổi được → `409 interest_locked`; người quản lý lead sửa được.
 
@@ -224,7 +224,7 @@ Nguồn: `requirement/08-lead-pipeline.md:60`
 
 Nguồn: `requirement/08-lead-pipeline.md:61`
 
-Đã trích dẫn trong: `backend/src/modules/leads/import/lead-import-rows.rules.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/pipeline/lead-pipeline.queries.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `frontend/src/lib/queries.ts`
+Đã trích dẫn trong: `backend/src/migrations/1769400000000-stop-using-unused-columns.ts`, `backend/src/modules/leads/import/lead-import-rows.rules.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/pipeline/lead-pipeline.queries.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `frontend/src/lib/queries.ts`
 
 - **LEAD-25** Lần mở đầu tiên của người được giao đặt `assigneeSeenAt` (hết "Mới được giao"); mỗi lần mở đặt `assigneeViewedAt` (đánh dấu đã đọc góp ý).
 
@@ -264,7 +264,7 @@ Nguồn: `requirement/08-lead-pipeline.md:73`
 
 Nguồn: `requirement/08-lead-pipeline.md:74`
 
-Đã trích dẫn trong: `backend/src/modules/leads/activity/task-store.service.ts`, `backend/src/modules/leads/care/care-log.service.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead-lookups.queries.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/work/reminders/lead-reminders.service.ts`, `backend/src/modules/work/shared/task-store.queries.ts`, `frontend/src/pages/CalendarPage.tsx`
+Đã trích dẫn trong: `backend/src/modules/leads/activity/task-store.service.ts`, `backend/src/modules/leads/care/care-log.service.ts`, `backend/src/modules/leads/care/lead-next-missed.rules.ts`, `backend/src/modules/leads/pipeline/lead-update.service.ts`, `backend/src/modules/leads/shared/lead-lookups.queries.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/work/reminders/lead-reminders.service.ts`, `backend/src/modules/work/shared/task-store.queries.ts`, `frontend/src/pages/CalendarPage.tsx`
 
 - **LEAD-31** "Hẹn liên hệ tiếp" (`nextActionAt`, ngày + giờ): đặt thì tạo việc nhắc theo hạn đó (thay việc nhắc cũ đang mở); xóa thì hủy việc đó.
 
@@ -300,7 +300,7 @@ Nguồn: `requirement/08-lead-pipeline.md:83`
 
 Nguồn: `requirement/08-lead-pipeline.md:86`
 
-Đã trích dẫn trong: `backend/src/modules/leads/list/lead-list.dto.ts`, `backend/src/modules/leads/list/lead-list.queries.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/list/lead-list.dto.ts`, `backend/src/modules/leads/list/lead-list.queries.ts`, `backend/src/modules/leads/list/lead-list.service.ts`, `backend/src/modules/leads/shared/lead-search.queries.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`
 
 - **LEAD-35** Bộ lọc: tìm (tên; số điện thoại chỉ người quản lý lead), Nhu cầu (kể cả "chưa có"), Trạng thái (kể cả "chưa có"), nguồn, chiến dịch, người được giao (kể cả "Chưa phân công"), khoảng ngày lead, quá hạn, mới, có góp ý chưa đọc, nguồn gốc, giai đoạn. Nút "Xóa bộ lọc" [Cooked].
 

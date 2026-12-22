@@ -16,7 +16,7 @@ Nguồn: `requirement/03-quy-tac-chung.md:39`
 
 Nguồn: `requirement/03-quy-tac-chung.md:40`
 
-Đã trích dẫn trong: `backend/src/modules/audit/shared/audit.entities.ts`
+Đã trích dẫn trong: `backend/src/modules/audit/shared/audit.entities.ts`, `backend/src/modules/auth/test/e2e/hub-sign-in.e2e-spec.ts`
 
 - **AUD-2** Hành động: `LOGIN`, `LOGOUT`, `LOGIN_FAILED`, `CREATE`, `UPDATE`, `DELETE`, `ARCHIVE`, `ASSIGN`, `LINK`, `UNLINK`, `IMPORT`, `EXPORT`, `VIEW_CLIENT`, `CROSS_TENANT_READ`, `AI_READ`, `PERMISSION_CHANGE`, `SETTINGS_CHANGE`, `DSR`.
 

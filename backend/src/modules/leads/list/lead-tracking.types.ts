@@ -10,6 +10,8 @@ export interface TrackingTally {
   newThisMonth: number;
   contacted: number;
   lateContact: number;
+  /** Decided 22/12/2026 (owner): past the promised day with no care logged since. */
+  nextMissed: number;
   interests: Map<string, number>;
   careStatuses: Map<string, number>;
   sources: Map<string, number>;
@@ -29,6 +31,8 @@ export interface LeadTrackingRow {
   newThisMonth: number;
   contacted: number;
   lateContact: number;
+  /** Decided 22/12/2026 (owner): past the promised day with no care logged since. */
+  nextMissed: number;
   interests: Record<string, number>;
   careStatuses: Record<string, number>;
   sources: Record<string, number>;

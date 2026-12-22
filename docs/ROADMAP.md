@@ -17,7 +17,7 @@ Việc chưa làm, xếp theo thứ tự ưu tiên: [viec-con-lai.md](viec-con-l
 | 5 | Liên kết lead - khách hàng, tự chuyển giai đoạn từ dữ liệu nhập, chiến dịch, hội thảo, form công khai | Xong (5a-5c). Còn tự phân công lead từ form (LEAD-27) |
 | 6 | Báo cáo R1-R7 và xuất, "Hôm nay", lịch, thông báo | Xong phần lõi (6a-6d). R4, R6 chờ cột sheet; web push và email tóm tắt chờ PWA / dịch vụ email |
 | 7 | AI: provider, khóa, router, trợ lý, kho kiến thức, luyện tập | Một phần: xong 7a, 7b |
-| 8 | Gói dịch vụ / giới hạn, console nền tảng, yêu cầu chủ thể dữ liệu, gia cố, kiểm thử tải, ra mắt | Một phần: xong 8a |
+| 8 | Gói dịch vụ / giới hạn, console nền tảng, yêu cầu chủ thể dữ liệu, gia cố, kiểm thử tải, ra mắt | Một phần: xong 8a. Kiểm thử tải lần đầu 22/12/2026 trên dữ liệu giả, việc cần làm ở [toi-uu-truy-van.md](toi-uu-truy-van.md) |
 
 ## Duyệt file nhập và xóa dữ liệu lần nhập (11/12/2026)
 
@@ -304,6 +304,15 @@ Thiết kế ở [thiet-ke-he-thong.md](thiet-ke-he-thong.md), cách chuyển �
 | 18, 35, 37-41, 43 | Danh mục chương trình; file không ghi đè trường GA giữ; thêm / sửa khách và hợp đồng tay; số điện thoại khách; Chủ GA sửa mọi khách | Xong |
 | 44 | Gia đình: quan hệ ngược, gắn nhãn người chỉ có trên hợp đồng, ngày sinh một phần, tạo lead, `already_client`, `same_client`, sở hữu | Xong (`test/client-care.e2e-spec.ts`) |
 | 45 | Nhóm quyền lợi và lỗ hổng chỉ khi có chi tiết sản phẩm; tín hiệu và đếm tab (0 khi trống) | Xong |
+
+## Kết nối Hub marketing (từ 22/12/2026)
+
+Hub là project riêng; ở đây chỉ có phần CRM mở ra: [ket-noi-hub.md](ket-noi-hub.md).
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Đăng nhập Hub bằng tài khoản CRM | Xong 22/12/2026, tắt đến khi cấu hình |
+| Nhận lead từ Hub, danh sách nhân viên và tuyến, thông báo từ Hub | Chưa mở, chờ chủ dự án chọn |
 
 ## Tái cấu trúc backend (G0-G7)
 

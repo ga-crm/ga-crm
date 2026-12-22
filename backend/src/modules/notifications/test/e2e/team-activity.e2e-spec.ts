@@ -141,6 +141,23 @@ describe('Team activity for managers (e2e)', () => {
     ]);
   });
 
+  it('decided 22/12/2026: a care entry ("Ghi nhận chăm sóc") is told to every manager above, the director and Admin', async () => {
+    for (const key of ['um', 'bm', 'head', 'admin']) await readAll(people[key]);
+    await people.fc
+      .post(`${API}/leads/${leadId}/care`)
+      .send({ kind: 'ZALO', result: 'TALKED', next: 'TOMORROW' })
+      .expect(201);
+    for (const key of ['um', 'bm', 'head', 'admin'])
+      expect((await team(people[key])).filter((item) => !item.read)).toMatchObject([
+        {
+          type: 'TEAM_CONTACT',
+          data: { kind: 'CONTACT', userId: fcId, count: 1 },
+          records: { total: 1 },
+        },
+      ]);
+    expect(await team(people.fc)).toHaveLength(0);
+  });
+
   it('two jobs at once still make one notice', async () => {
     const bm = (await connection.collection('users').findOne({ email: demoEmail(1, 'bm') }))!;
     const notice = {
@@ -219,6 +236,40 @@ describe('Team activity for managers (e2e)', () => {
       .send({ policyNo: '950000002', status: 'Đang hiệu lực' })
       .expect(201);
     expect((await kinds()).map(String).toSorted((a, b) => a.localeCompare(b))).toEqual(['CLIENT_NEW', 'POLICY_NEW']);
+  });
+
+  it('decided 22/12/2026: a contact recorded on a client is told to every manager above, the director and Admin; a note is not', async () => {
+    const clientId = (
+      await people.fc
+        .post(`${API}/clients`)
+        .send({ successCode: newClientCode(), policyNo: '950000003', role: 'PO', name: 'Khách Liên Hệ' })
+        .expect(201)
+    ).body.id as string;
+    await drainOutbox(app);
+    const above = ['um', 'bm', 'head', 'admin'];
+    for (const key of above) await readAll(people[key]);
+    const written = (path: string, body: object) =>
+      people.fc.post(`${API}/clients/${clientId}/${path}`).send(body).expect(201);
+    await written('notes', { body: 'Chuyện riêng của khách' });
+    for (const key of above)
+      expect((await team(people[key])).filter((item) => !item.read)).toHaveLength(0);
+    for (const type of ['CALL', 'ZALO'])
+      await written('activities', { type, note: 'Chuyện riêng của khách' });
+    for (const key of above) {
+      const unread = (await team(people[key])).filter((item) => !item.read);
+      expect(unread).toMatchObject([
+        {
+          type: 'TEAM_CLIENT',
+          data: { kind: 'CLIENT_CONTACT', userId: fcId, count: 2 },
+          records: { names: ['Khách Liên Hệ'], total: 1 },
+          link: `/clients?scope=all&notice=${unread[0].id}`,
+        },
+      ]);
+      // NTF-4: what was written stays on the client
+      expect(JSON.stringify(unread)).not.toContain('Chuyện riêng');
+    }
+    expect(await team(people.fc)).toHaveLength(0);
+    expect(await team(otherHead)).toHaveLength(0);
   });
 
   it('a change that is refused tells nobody', async () => {

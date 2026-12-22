@@ -85,7 +85,6 @@ export class LeadReleaseService {
           assignedAgentCode: null,
           assignedBy: null,
           assignedAt: null,
-          assigneeSeenAt: null,
           assigneeViewedAt: null,
           releasedAt: now,
           releasedFrom: lead.assignedAgentCode,

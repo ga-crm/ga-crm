@@ -69,4 +69,5 @@ export type {
   SheetResult,
   SuccessPlan,
 } from './success-import/success-plan.types.js';
+export { ClientTagService } from './tag/client-tag.service.js';
 export { ClientsModule } from './clients.module.js';

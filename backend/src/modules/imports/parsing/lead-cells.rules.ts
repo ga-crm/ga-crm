@@ -1,8 +1,6 @@
-import { parsePhone } from '../../../common/normalize.js';
+import { normalizeName, parsePhone } from '../../../common/normalize.js';
 import {
   type ImportLabels,
-  type LeadCareStatus,
-  type LeadInterest,
   parseCareStatus,
   parseInterest,
 } from '../../leads/leads.api.js';
@@ -23,16 +21,28 @@ import type { Cell, RowIssue } from './cells.rules.js';
 /** 13_Leads TUỔI: a person's age in years, 0 to 120. */
 export const MAX_AGE = 120;
 
+/** What the GA lists, for the columns that only take its values. */
+export interface LeadLabels {
+  interest: ImportLabels;
+  care_status: ImportLabels;
+  /** The value each label stands for, by the column's field; labels without case or marks. */
+  lists: Partial<Record<string, ReadonlyMap<string, string>>>;
+}
+
 /** Section 19.7. Blank cells stay absent, because a blank never overwrites the CRM (IMP-27). */
 export function parseLeadRow(
   template: SheetTemplate,
   fields: readonly string[],
   cells: readonly Cell[],
-  catalogue?: { interest: ImportLabels; care_status: ImportLabels },
+  catalogue?: LeadLabels,
 ): { data: ParsedLeadRow | null; key: string; issues: RowIssue[] } {
   const issues: RowIssue[] = [];
   const fail = (column: TemplateColumn, code: string, value?: string) =>
     issues.push({ column: column.header, code, value, severity: 'error' });
+  // IMP-25, changed 22/12/2026 (owner): a value the GA does not list no longer refuses the row and
+  // is never added to the list; the cell counts as blank, which makes a new lead "Chưa xác định"
+  const unlisted = (column: TemplateColumn, code: string, value: string) =>
+    issues.push({ column: column.header, code, value, severity: 'warning' });
   const values: Record<string, unknown> = {};
   let key = '';
 
@@ -94,29 +104,40 @@ export function parseLeadRow(
         break;
       }
       case 'interest': {
-        const parsed: LeadInterest | null = parseInterest(
-          text,
-          catalogue?.interest,
-        );
+        const parsed = parseInterest(text, catalogue?.interest);
         if (parsed) values[column.field] = parsed;
-        else fail(column, 'invalid_list', text);
+        else unlisted(column, 'unlisted_value', text);
         break;
       }
       case 'care': {
-        const parsed: LeadCareStatus | null = parseCareStatus(
-          text,
-          catalogue?.care_status,
-        );
+        const parsed = parseCareStatus(text, catalogue?.care_status);
         if (parsed) values[column.field] = parsed;
-        else fail(column, 'invalid_list', text);
+        else unlisted(column, 'unlisted_care', text);
         break;
       }
-      default:
-        values[column.field] = text;
+      default: {
+        const read = listedText(column.field, text, catalogue);
+        if ('code' in read) unlisted(column, read.code, text);
+        else values[column.field] = read.value;
+      }
     }
   }
 
   return issues.some((issue) => issue.severity === 'error')
     ? { data: null, key, issues }
     : { data: values as unknown as ParsedLeadRow, key, issues };
+}
+
+/** A text cell: the GA's own value for a column that only takes listed ones, else as written. */
+function listedText(
+  field: string,
+  text: string,
+  catalogue?: LeadLabels,
+): { value: string } | { code: string } {
+  const list = catalogue?.lists[field];
+  const value = list ? list.get(normalizeName(text)) : text;
+  if (value !== undefined) return { value };
+  return {
+    code: field === 'campaignName' ? 'unlisted_campaign' : 'unlisted_value',
+  };
 }

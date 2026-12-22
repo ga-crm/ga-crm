@@ -60,7 +60,8 @@ export class LeadCreateService {
   async create(
     actor: Actor,
     dto: CreateLeadDto,
-    options: { ownerAgentCode?: string } = {},
+    // `systemSource`: the system names the source, not the person (a relative of a client)
+    options: { ownerAgentCode?: string; systemSource?: boolean } = {},
   ) {
     const scope = this.leadAccess.scopeOf(actor);
     const manages = this.leadAccess.manages(actor);
@@ -99,12 +100,14 @@ export class LeadCreateService {
         }
         const now = new Date();
         // OPT-13: the source as the catalogue knows it
-        const source = await this.leadOptions.resolveSource(
-          scope,
-          actor,
-          dto.source,
-          db,
-        );
+        const source = options.systemSource
+          ? await this.leadOptions.sourceOrUndetermined(
+              scope,
+              actor.id,
+              dto.source,
+              db,
+            )
+          : await this.leadOptions.resolveSource(scope, dto.source, db);
         await this.checkChoices(scope, dto, db);
         const lead = await insertLead(
           db,
@@ -197,7 +200,7 @@ export class LeadCreateService {
       createdAt: now,
       updatedAt: now,
       // Their own lead is not news to them
-      ...(!manages && { assigneeSeenAt: now, assigneeViewedAt: now }),
+      ...(!manages && { assigneeViewedAt: now }),
     };
   }
 
@@ -269,11 +272,12 @@ export class LeadCreateService {
           );
       } else {
         leadId = newId();
-        // CMP-4: the source is the campaign's channel, as the GA's catalogue knows it (OPT-13)
-        const [source] = await this.leadOptions.registerSources(
+        // CMP-4: the source is the campaign's channel when the GA lists it; the channel is free
+        // text, so it no longer adds a source (decided 22/12/2026, owner)
+        const source = await this.leadOptions.sourceOrUndetermined(
           scope,
           null,
-          [campaign.channel?.trim() || 'Form công khai'],
+          campaign.channel,
           db,
         );
         await insertLeadRow(db, {

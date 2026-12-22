@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { SendHorizontal } from 'lucide-react'
+import { Check, SendHorizontal } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useMe } from '../auth/useMe'
 import { initials } from '../lib/initials'
@@ -57,6 +57,107 @@ function ClampedComment({ comment, userNames }: { comment: ThreadComment; userNa
 }
 
 /**
+ * The one-line box that writes a comment naming nobody, growing with the text. `draft` / `onDraft`
+ * let the caller keep what is typed while the person looks at another record.
+ */
+export function CommentBox({ path, sentDetail, onSaved, compact = false, draft = '', onDraft }: { path: string; sentDetail: string; onSaved: () => Promise<unknown>; /** A narrow panel: no avatar, the send button is its icon, and it confirms in place, as a toast would cover the box. */ compact?: boolean; draft?: string; onDraft?: (body: string) => void }) {
+  const [body, setBody] = useState(draft)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const { data: me } = useMe()
+  const [sent, setSent] = useState(false)
+  const write = (text: string) => {
+    setBody(text)
+    setSent(false)
+    onDraft?.(text)
+  }
+  const add = useMutation({
+    mutationFn: () => api.post(`${path}/comments`, { body: body.trim(), mentions: [] }),
+    onSuccess: async () => {
+      await onSaved()
+      if (!compact) toast.success(t('toast.commentSent'), sentDetail)
+      write('')
+      setSent(true)
+      // The box grew with the text: back to one line
+      if (box.current) box.current.style.height = ''
+    },
+  })
+  const send = () => {
+    if (body.trim() && !add.isPending) add.mutate()
+  }
+  return (
+    <div>
+      <div className="flex items-end gap-2">
+        {me && !compact && (
+          <span aria-hidden className="mb-1.5 hidden size-8 flex-none items-center justify-center rounded-full bg-primary text-[11px] font-medium text-on-primary sm:flex">
+            {initials(me.user.name)}
+          </span>
+        )}
+        <textarea
+          ref={box}
+          data-own-focus
+          aria-label={t('comments.box')}
+          rows={1}
+          maxLength={2000}
+          placeholder={t(compact && sent ? 'comments.sentPlaceholder' : 'comments.placeholderPlain')}
+          value={body}
+          onChange={(event) => {
+            write(event.target.value)
+            // One line that grows with what is typed, up to about six lines
+            const element = event.target
+            element.style.height = 'auto'
+            element.style.height = `${Math.min(element.scrollHeight, 160)}px`
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault()
+              send()
+            }
+          }}
+          className="block min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-ink/15 bg-canvas px-3 py-2.5 text-link text-ink-body outline-none transition-colors duration-200 ease-out placeholder:text-ink/25 hover:not-focus:border-primary/70 focus:border-primary motion-reduce:transition-none md:min-h-10 md:py-2 md:text-caption"
+        />
+        <Button className="flex-none" aria-label={t('leads.addComment')} disabled={!body.trim() || add.isPending} onClick={send}>
+          {compact && sent ? <Check aria-hidden size={16} className="text-success" /> : <SendHorizontal aria-hidden size={16} />}
+          {!compact && <span className="hidden sm:inline">{t('comments.send')}</span>}
+        </Button>
+      </div>
+      {compact && (
+        <p role="status" className="sr-only">
+          {sent ? `${t('toast.commentSent')} ${sentDetail}` : ''}
+        </p>
+      )}
+      {add.isError && <FormError message={errorMessage(add.error)} />}
+    </div>
+  )
+}
+
+/** Comments newest first, under the box that writes one, like the lead's notes. */
+export function CommentFeed({ comments, userNames, className }: { comments: ThreadComment[]; userNames: Record<string, string>; className?: string }) {
+  const newest = [...comments].reverse()
+  if (newest.length === 0) return <p className="px-4 py-6 text-center text-caption text-ink-meta sm:px-5">{t('comments.empty')}</p>
+  return (
+    <ol className={cn('divide-y divide-band', className)}>
+      {newest.map((comment) => {
+        const author = userNames[comment.authorUserId] ?? '-'
+        return (
+          <li key={comment.id} className="flex gap-3 px-4 py-3 sm:px-5">
+            <span aria-hidden className="mt-0.5 flex size-7 flex-none items-center justify-center rounded-full bg-chrome text-[11px] font-medium text-ink-meta">
+              {initials(author)}
+            </span>
+            <div className="min-w-0 flex-1 text-caption">
+              <p className="flex flex-wrap items-center gap-x-2">
+                <span className="font-medium text-ink">{author}</span>
+                <span className="text-ink-meta tabular-nums">{formatDateTime(comment.createdAt)}</span>
+              </p>
+              <ClampedComment comment={comment} userNames={userNames} />
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/**
  * CMT-1 + CMT-5: a thread of comments, oldest first, and a box to add one. Typing "@" offers the
  * people who see the lead or client (`path` is `/leads/{id}` or `/clients/{id}`).
  */
@@ -84,7 +185,6 @@ export function CommentThread({
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
   const [active, setActive] = useState(0)
   const box = useRef<HTMLTextAreaElement>(null)
-  const { data: me } = useMe()
   const listId = useId()
   const candidates = useQuery({ ...queries.mentionable(path, mention?.query ?? ''), enabled: mentions && mention !== null })
   const options = mention ? (candidates.data?.items ?? []) : []
@@ -120,77 +220,15 @@ export function CommentThread({
     })
   }
 
-  const send = () => {
-    if (body.trim() && !add.isPending) add.mutate()
-  }
-  if (feed) {
-    // Newest first, under the box that writes one, like the lead's notes
-    const newest = [...comments].reverse()
+  if (feed)
     return (
       <>
         <div className="border-b border-band bg-chrome p-3">
-          <div className="flex items-end gap-2">
-            {me && (
-              <span aria-hidden className="mb-1.5 hidden size-8 flex-none items-center justify-center rounded-full bg-primary text-[11px] font-medium text-on-primary sm:flex">
-                {initials(me.user.name)}
-              </span>
-            )}
-            <textarea
-              ref={box}
-              data-own-focus
-              aria-label={t('comments.box')}
-              rows={1}
-              maxLength={2000}
-              placeholder={t(mentions ? 'comments.placeholder' : 'comments.placeholderPlain')}
-              value={body}
-              onChange={(event) => {
-                setBody(event.target.value)
-                // One line that grows with what is typed, up to about six lines
-                const element = event.target
-                element.style.height = 'auto'
-                element.style.height = `${Math.min(element.scrollHeight, 160)}px`
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                  event.preventDefault()
-                  send()
-                }
-              }}
-              className="block min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-ink/15 bg-canvas px-3 py-2.5 text-link text-ink-body outline-none transition-colors duration-200 ease-out placeholder:text-ink/25 hover:not-focus:border-primary/70 focus:border-primary motion-reduce:transition-none md:min-h-10 md:py-2 md:text-caption"
-            />
-            <Button className="flex-none" aria-label={t('leads.addComment')} disabled={!body.trim() || add.isPending} onClick={send}>
-              <SendHorizontal aria-hidden size={16} />
-              <span className="hidden sm:inline">{t('comments.send')}</span>
-            </Button>
-          </div>
-          {add.isError && <FormError message={errorMessage(add.error)} />}
+          <CommentBox path={path} sentDetail={sentDetail} onSaved={onSaved} />
         </div>
-        {newest.length === 0 ? (
-          <p className="px-4 py-6 text-center text-caption text-ink-meta sm:px-5">{t('comments.empty')}</p>
-        ) : (
-          <ol className="max-h-[32rem] divide-y divide-band overflow-y-auto">
-            {newest.map((comment) => {
-              const author = userNames[comment.authorUserId] ?? '-'
-              return (
-                <li key={comment.id} className="flex gap-3 px-4 py-3 sm:px-5">
-                  <span aria-hidden className="mt-0.5 flex size-7 flex-none items-center justify-center rounded-full bg-chrome text-[11px] font-medium text-ink-meta">
-                    {initials(author)}
-                  </span>
-                  <div className="min-w-0 flex-1 text-caption">
-                    <p className="flex flex-wrap items-center gap-x-2">
-                      <span className="font-medium text-ink">{author}</span>
-                      <span className="text-ink-meta tabular-nums">{formatDateTime(comment.createdAt)}</span>
-                    </p>
-                    <ClampedComment comment={comment} userNames={userNames} />
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        )}
+        <CommentFeed comments={comments} userNames={userNames} className="max-h-[32rem] overflow-y-auto" />
       </>
     )
-  }
   return (
     <>
       {comments.length === 0 ? (

@@ -17,7 +17,6 @@ interface Option {
   code: string;
   label: string;
   isOpportunity: boolean;
-  isFinal: boolean;
   active: boolean;
   sortOrder: number;
   builtIn: boolean;
@@ -117,13 +116,11 @@ describe('Lead catalogue (e2e)', () => {
     expect(items.find((item) => item.code === 'LIFE')).toMatchObject({
       label: 'Quan tâm nhân thọ',
       isOpportunity: true,
-      isFinal: true,
       builtIn: true,
       active: true,
     });
     expect(items.find((item) => item.code === 'UNDETERMINED')).toMatchObject({
       isOpportunity: false,
-      isFinal: false,
     });
     // Concurrent first reads in another GA create each value once
     const other = await as('fc', 2);
@@ -178,7 +175,6 @@ describe('Lead catalogue (e2e)', () => {
       code: 'QUAN_TAM_HUU_TRI',
       label: 'Quan tâm hưu trí',
       isOpportunity: true,
-      isFinal: false,
       builtIn: false,
       active: true,
       sortOrder: 6,
@@ -209,10 +205,10 @@ describe('Lead catalogue (e2e)', () => {
       await add(head, {
         kind: 'care_status',
         label: 'Hẹn gọi lại',
-        isFinal: true,
+        isOpportunity: true,
       }).expect(201)
     ).body;
-    expect(care).toMatchObject({ code: 'HEN_GOI_LAI', isFinal: false });
+    expect(care).toMatchObject({ code: 'HEN_GOI_LAI', isOpportunity: false });
   });
 
   it('OPT-4: labels that differ only in case or marks are the same value', async () => {
@@ -365,13 +361,16 @@ describe('Lead catalogue (e2e)', () => {
     expect(lead?.careStatus).toBe('HEN_GOI_LAI');
   });
 
-  it('decided 20/12/2026 (LEAD-14 dropped): a flagged interest no longer locks the agent', async () => {
+  it('decided 20/12/2026 (LEAD-14 dropped): an interest no longer locks the agent, and the flag is gone (22/12/2026)', async () => {
+    await add(head, {
+      kind: 'interest',
+      label: 'Đã mua nơi khác',
+      isFinal: true,
+    }).expect(400);
     const flagged = (
-      await add(head, {
-        kind: 'interest',
-        label: 'Đã mua nơi khác',
-        isFinal: true,
-      }).expect(201)
+      await add(head, { kind: 'interest', label: 'Đã mua nơi khác' }).expect(
+        201,
+      )
     ).body;
     const id = await newLead(fc);
     await updateLead(fc, id, { interest: flagged.code }).expect(200);
@@ -445,7 +444,8 @@ describe('Lead catalogue (e2e)', () => {
     ).toBe(before);
   });
 
-  it('test 17 + IMP-25 + OPT-10: a lead file may use labels the GA renamed or added; its new sources join the catalogue', async () => {
+  it('test 17 + IMP-25 + OPT-10: a lead file may use labels the GA renamed or added', async () => {
+    await add(head, { kind: 'source', label: 'Triển lãm' }).expect(201);
     const HEADERS = [
       'SỐ ĐIỆN THOẠI',
       'TÊN KHÁCH HÀNG',
@@ -503,7 +503,11 @@ describe('Lead catalogue (e2e)', () => {
       careStatus: 'DROPPED',
       source: 'Facebook',
     });
-    expect(await byPhone(unknown)).toBeNull();
+    // Decided 22/12/2026 (owner): a value the GA does not list keeps the row, as "Chưa xác định"
+    expect(await byPhone(unknown)).toMatchObject({
+      interest: 'UNDETERMINED',
+      stage: 'NEW',
+    });
     const problems = (
       await marketing
         .get(`${API}/imports/${id}/errors`)
@@ -511,10 +515,191 @@ describe('Lead catalogue (e2e)', () => {
         .expect(200)
     ).body.items as { row: number; code: string }[];
     expect(problems).toContainEqual(
-      expect.objectContaining({ row: 5, code: 'invalid_list' }),
+      expect.objectContaining({
+        row: 5,
+        code: 'unlisted_value',
+        severity: 'warning',
+      }),
     );
-    expect(await find(head, 'source', 'Triển lãm')).toMatchObject({
-      active: true,
+  });
+
+  describe('IMP-25, decided 22/12/2026 (owner): only the GA director and Admin add values to the lists', () => {
+    const HEADERS = [
+      'SỐ ĐIỆN THOẠI',
+      'TÊN KHÁCH HÀNG',
+      'Nguồn',
+      'NGUỒN SĐT',
+      'Chiến Dịch',
+      'NGÀY CẬP NHẬT LEAD',
+    ];
+    const importRows = async (by: Agent, rows: (string | null)[][]) => {
+      const { id } = (
+        await by
+          .post(`${API}/imports`)
+          .send({
+            fileName: 'gia-tri-la.xlsx',
+            snapshotDate: '2026-11-09',
+            kind: 'LEADS',
+            sheets: [{ name: 'Lead', headers: HEADERS }],
+          })
+          .expect(201)
+      ).body as { id: string };
+      await by
+        .post(`${API}/imports/${id}/rows`)
+        .send({ sheet: 'Lead', rows: rows.map((c, i) => ({ r: i + 2, c })) })
+        .expect(200);
+      const preview = (
+        await by.post(`${API}/imports/${id}/validate`).expect(200)
+      ).body as { sheets: { inserted: number; updated: number }[] };
+      await by.post(`${API}/imports/${id}/commit`).expect(200);
+      const warnings = (
+        await by
+          .get(`${API}/imports/${id}/errors`)
+          .query({ pageSize: 50 })
+          .expect(200)
+      ).body.items as { row: number; code: string; column: string }[];
+      return { sheet: preview.sheets[0], warnings };
+    };
+    const byPhone = (phone: string) =>
+      connection.collection('leads').findOne({ phone });
+    const labels = async (kind: string, by: Agent = head) =>
+      (await options(by))
+        .filter((item) => item.kind === kind)
+        .map((item) => item.label);
+    const campaignNames = async () =>
+      (
+        await connection.collection('campaigns').find({}).toArray()
+      ).map((item) => item.name as string);
+
+    beforeAll(async () => {
+      await add(head, { kind: 'phone_source', label: 'Xin số' }).expect(201);
+    });
+
+    it('PERM-3: an agent adds no value to any list', async () => {
+      for (const kind of ['interest', 'care_status', 'source', 'phone_source']) {
+        await add(fc, { kind, label: 'Tự thêm' }).expect(403);
+        await fc
+          .post(`${API}/lead-options/bulk`)
+          .send({ kind, labels: ['Tự thêm'] })
+          .expect(403);
+        expect(await labels(kind)).not.toContain('Tự thêm');
+      }
+    });
+
+    it('OPT-8: a lead takes only a listed phone source, whoever edits it; the one it carries stays valid', async () => {
+      const id = await newLead(fc);
+      const refused = await updateLead(fc, id, { phoneSource: 'Tự gõ' });
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        error: 'unknown_option',
+        issues: [{ path: 'phoneSource' }],
+      });
+      await updateLead(fc, id, { phoneSource: 'xin so' }).expect(200);
+      expect(await rawLead(id)).toMatchObject({ phoneSource: 'Xin số' });
+
+      const option = await find(head, 'phone_source', 'Xin số');
+      await edit(head, option.id, { active: false }).expect(200);
+      await updateLead(fc, id, {
+        phoneSource: 'Xin số',
+        fullName: 'Tên Mới',
+      }).expect(200);
+      const other = await newLead(fc);
+      await updateLead(fc, other, { phoneSource: 'Xin số' }).expect(400);
+      await edit(head, option.id, { active: true }).expect(200);
+      await updateLead(fc, id, { phoneSource: null }).expect(200);
+      expect((await rawLead(id))?.phoneSource ?? null).toBeNull();
+      expect(await labels('phone_source')).toEqual(['Xin số']);
+    });
+
+    it('a file adds no source, phone source or campaign: a new lead is "Chưa xác định", even from the director', async () => {
+      for (const by of [marketing, head]) {
+        const phone = nextPhone();
+        const blank = nextPhone();
+        const listed = nextPhone();
+        const before = [
+          (await labels('source')).filter((item) => item !== 'Chưa xác định'),
+          await labels('phone_source'),
+          await campaignNames(),
+        ];
+        const { sheet, warnings } = await importRows(by, [
+          [phone, 'Khách Lệch', 'Tik Tok', 'Tự gõ', 'Không có', null],
+          [blank, 'Khách Trống', null, null, null, null],
+          [listed, 'Khách Khớp', 'FACEBOOK', 'xin số', null, null],
+        ]);
+        expect(sheet.inserted).toBe(3);
+        expect(warnings.map((item) => [item.row, item.code])).toEqual([
+          [2, 'unlisted_value'],
+          [2, 'unlisted_value'],
+          [2, 'unlisted_campaign'],
+        ]);
+        for (const number of [phone, blank]) {
+          const lead = await byPhone(number);
+          expect(lead?.source).toBe('Chưa xác định');
+          expect(lead?.phoneSource ?? null).toBeNull();
+          expect(lead?.campaignId ?? null).toBeNull();
+        }
+        expect(await byPhone(listed)).toMatchObject({
+          source: 'Facebook',
+          phoneSource: 'Xin số',
+        });
+        expect([
+          (await labels('source')).filter((item) => item !== 'Chưa xác định'),
+          await labels('phone_source'),
+          await campaignNames(),
+        ]).toEqual(before);
+      }
+      // The system's own value, once, which nobody deletes (OPT-5)
+      const own = await find(head, 'source', 'Chưa xác định');
+      await head.delete(`${API}/lead-options/${own.id}`).expect(409);
+    });
+
+    it('a lead already in the CRM keeps its values when the file names one the GA does not list', async () => {
+      const phone = nextPhone();
+      const id = await newLead(marketing, { phone, source: 'Zalo' });
+      await updateLead(head, id, { phoneSource: 'Xin số' });
+      await connection
+        .collection('leads')
+        .updateOne(
+          { _id: id },
+          { $set: { updatedAt: new Date('2026-01-01'), phoneSource: 'Xin số' } },
+        );
+      const { sheet } = await importRows(marketing, [
+        [phone, 'Khách Cũ', 'Tik Tok', 'Tự gõ', null, '02/11/2026'],
+      ]);
+      expect(sheet.updated).toBe(1);
+      expect(await rawLead(id)).toMatchObject({
+        fullName: 'Khách Cũ',
+        source: 'Zalo',
+        phoneSource: 'Xin số',
+      });
+    });
+
+    it('OPT-8: a source hidden while the file waits is no longer given to a new lead', async () => {
+      const option = (
+        await add(head, { kind: 'source', label: 'Sắp ẩn' }).expect(201)
+      ).body as Option;
+      await edit(head, option.id, { active: false }).expect(200);
+      const phone = nextPhone();
+      await importRows(marketing, [
+        [phone, 'Khách Ẩn', 'Sắp ẩn', null, null, null],
+      ]);
+      expect((await byPhone(phone))?.source).toBe('Chưa xác định');
+    });
+
+    it('TEN-7: a value only GA-1 lists is not one of GA-2', async () => {
+      const head2 = await as('head', 2);
+      expect(await labels('phone_source', head2)).toEqual([]);
+      const id = await newLead(await as('fc', 2));
+      await updateLead(head2, id, { phoneSource: 'Xin số' }).then((res) =>
+        expect([400, 403]).toContain(res.status),
+      );
+      const phone = nextPhone();
+      await importRows(await as('admin', 2), [
+        [phone, 'Khách GA-2', 'Triển lãm', 'Xin số', null, null],
+      ]);
+      const lead = await byPhone(phone);
+      expect(lead?.source).toBe('Chưa xác định');
+      expect(lead?.phoneSource ?? null).toBeNull();
     });
   });
 

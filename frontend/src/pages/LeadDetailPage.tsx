@@ -27,6 +27,7 @@ import { Alert, Badge, Button, ChoiceChips, ConfirmDialog, Container, Dialog, Em
 import { formatDate, formatDateTime, t, tDynamic } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { api, errorMessage } from '../lib/api'
+import { useLeadHome } from '../lib/leadHome'
 import { fromLocalInput, historyValue, showDate, toLocalInput } from '../lib/leadLabels'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
@@ -49,13 +50,13 @@ function useRefresh(id: string) {
 /**
  * CMT-1, CMT-4, CMT-5. Decided 29/11/2026: the lead belongs to the agent it is given to, so a
  * comment names nobody else (no @); it reaches the people who already see the lead. Decided
- * 09/12/2026 (owner): the comments sit under the lead's information rather than in a tab of their
- * own, so what the GA director says about the customer is in front of the agent.
+ * 09/12/2026 (owner): the comments sit on the overview tab rather than in a tab of their own.
  */
 function CommentsPanel({ detail }: { detail: LeadDetail }) {
   const refresh = useRefresh(detail.lead.id)
   return (
-    <div id="lead-comments" className="mb-6 scroll-mt-4">
+    // Room below, so the utility button never covers "Gửi" at the end of the column
+    <div id="lead-comments" className="mt-6 scroll-mt-4 pb-6 @3xl:pb-32">
       <DetailPanel title={`${t('leads.comments')} (${detail.comments.length})`}>
         <CommentThread comments={detail.comments} userNames={detail.userNames} path={`/leads/${detail.lead.id}`} sentDetail={t('toast.commentSentDetail')} onSaved={refresh} mentions={false} feed />
       </DetailPanel>
@@ -252,8 +253,8 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
       {/* Decided 17/12/2026 (owner, overview layout A, replacing the equal halves of 16/12/2026): the care
           log is the agent's daily work and what the GA director reads, so it takes the wide column; the
           comments and the lead's facts share the narrow one. Decided 20/12/2026 (owner): the facts on the
-          left, wider (60 : 40); the comments and the care log on the right. One column on a phone:
-          comments, care, facts */}
+          left, wider (60 : 40); the care log and, since 22/12/2026, the comments under it on the right.
+          One column on a phone: care, comments, facts */}
       <div className="grid gap-6 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @3xl:grid-rows-[minmax(0,1fr)] [&>*]:min-w-0">
       <div className={cn(COLUMN, '@3xl:order-last')}>
         {!canWork && (
@@ -261,9 +262,9 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
             <Notice>{t(detail.supporting ? 'leads.supportingNotice' : 'leads.viewOnly', { name: detail.assignee?.name ?? '-' })}</Notice>
           </div>
         )}
-        {/* Decided 09/12/2026 (owner): the comments in front of the agent on opening the lead */}
-        <CommentsPanel detail={detail} />
         <Timeline detail={detail} />
+        {/* Decided 22/12/2026 (owner, replacing 09/12/2026): read how the customer was cared for, then comment */}
+        <CommentsPanel detail={detail} />
       </div>
       <div className={cn('@container/work', COLUMN)}>
         <DetailPanel title={t('leads.info')}>
@@ -282,7 +283,7 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
           </FactGroup>
           <FactGroup title={t('leads.infoOrigin')}>
             <Fact label={t('leads.source')} value={<OptionLabel label={lead.source} icon={catalogue.icon('source', lead.source)} />} />
-            <Fact label={t('leads.file.phoneSource')} value={lead.phoneSource} />
+            <Fact label={t('leads.file.phoneSource')} value={lead.phoneSource ? catalogue.label('phone_source', lead.phoneSource) : t('leads.noPhoneSource')} />
             <Fact label={t('leads.campaign')} value={campaign?.name} />
             <Fact label={t('leads.leadDate')} value={showDate(lead.leadDate)} />
             {/* Decided 17/12/2026 (owner): "Ghi chú tư vấn" leaves the page, the description below takes its place */}
@@ -583,6 +584,8 @@ export function LeadDetailPage() {
   const [assigning, setAssigning] = useState(false)
   const navigate = useNavigate()
   const { data: me } = useMe()
+  // Decided 22/12/2026 (owner): back to the list the lead was opened from, or the one that holds it
+  const home = useLeadHome(me) ?? { to: '/leads', pool: false }
   // Who sees the pool keeps the lead on screen after dropping it
   const seesPool = hasRole(me, 'GAD') || hasPermission(me, 'leads.manage')
   const tab = url.oneOf('tab', ['tasks', 'support', 'history', 'link']) || 'info'
@@ -601,8 +604,8 @@ export function LeadDetailPage() {
     return (
       <Container className="py-6">
         <Alert>{errorMessage(lead.error)}</Alert>
-        <Link to="/leads" className="mt-4 inline-block text-link text-primary hover:underline">
-          {t('leads.back')}
+        <Link to={home.to} className="mt-4 inline-block text-link text-primary hover:underline">
+          {t(home.pool ? 'leads.backToPool' : 'leads.back')}
         </Link>
       </Container>
     )
@@ -615,9 +618,9 @@ export function LeadDetailPage() {
   return (
     <>
       <Container className="flex-none pt-2 pb-4">
-        <Link to="/leads" className="inline-flex items-center gap-1 text-caption text-primary hover:underline">
+        <Link to={home.to} className="inline-flex items-center gap-1 text-caption text-primary hover:underline">
           <ArrowLeft aria-hidden size={14} />
-          {t('leads.back')}
+          {t(home.pool ? 'leads.backToPool' : 'leads.back')}
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -715,7 +718,7 @@ export function LeadDetailPage() {
           onClose={() => url.set({ status: null })}
           onWon={(id) => url.set({ status: null, convert: id })}
           onCare={(id) => url.set({ status: null, care: id })}
-          onReleased={seesPool ? undefined : () => navigate('/leads')}
+          onReleased={seesPool ? undefined : () => navigate(home.to)}
         />
       )}
       <LeadConvertDialog leadId={url.get('convert') || null} onClose={() => url.set({ convert: null })} />

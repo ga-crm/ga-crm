@@ -204,7 +204,6 @@ export class LeadAssignmentService implements OnModuleInit {
         releaseReason: null,
       }),
       ...(!options.keepSeen && {
-        assigneeSeenAt: null,
         assigneeViewedAt: null,
       }),
     });

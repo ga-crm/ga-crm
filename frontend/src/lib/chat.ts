@@ -1,7 +1,7 @@
 import type { InfiniteData } from '@tanstack/react-query'
 import { t } from '../i18n'
 import { stickerLabel, stickerOf } from './stickers'
-import type { ChatConversationItem, ChatFile, ChatMessage, ChatMessagePage } from './types'
+import type { ChatConversationItem, ChatFile, ChatMember, ChatMessage, ChatMessagePage } from './types'
 
 /** C2, C3: the pure parts of chat in the browser. */
 
@@ -141,6 +141,29 @@ export function fileSize(bytes: number): string {
 /** The files a message carries (`data.files`), if any. */
 export const filesOf = (message: { data: Record<string, unknown> | null }): ChatFile[] =>
   Array.isArray(message.data?.files) ? (message.data.files as ChatFile[]) : []
+
+/** An image of a conversation, with who sent it and when. */
+export interface ChatImage {
+  file: ChatFile
+  senderName: string | null
+  createdAt: string
+}
+
+/** Decided 22/12/2026: every image of these messages, in their order; a recalled message has none. */
+export const imagesOf = (messages: ChatMessage[]): ChatImage[] =>
+  messages.flatMap((message) =>
+    message.deletedAt
+      ? []
+      : filesOf(message)
+          .filter((file) => file.kind === 'IMAGE')
+          .map((file) => ({ file, senderName: message.senderName, createdAt: message.createdAt })),
+  )
+
+/** Who of the others has read up to this message; `all` counts the ones who still have an account. */
+export function seenSummary(others: ChatMember[], seq: number): { seen: ChatMember[]; all: boolean } {
+  const seen = others.filter((member) => member.lastReadSeq >= seq)
+  return { seen, all: seen.length > 0 && others.every((member) => !member.active || member.lastReadSeq >= seq) }
+}
 
 /** The line under a conversation's name: who said what last. */
 export function chatPreview(item: ChatConversationItem, meId: string): string {

@@ -20,6 +20,7 @@ export function trackingSortOptions(columns: LeadTracking['columns']): { group: 
         { key: 'newThisMonth', label: t('leads.tracking.newThisMonth') },
         { key: 'contacted', label: t('leads.tracking.contacted') },
         { key: 'lateContact', label: t('leads.tracking.lateContact') },
+        { key: 'nextMissed', label: t('leads.tracking.nextMissed') },
       ],
     },
     { group: t('leads.tracking.interests'), options: columns.interests.map((item) => ({ key: `interest:${item.code}`, label: item.label })) },
@@ -49,7 +50,7 @@ export const trackingColumnLabel = (columns: LeadTracking['columns'], key: strin
     .find((option) => option.key === key)?.label ?? key
 
 /** The sheet's columns the API counts itself (`metric` of the lead list), apart from the catalogue's. */
-const METRICS = new Set(['newToday', 'newThisWeek', 'newThisMonth', 'contacted', 'lateContact', 'otherSource'])
+const METRICS = new Set(['newToday', 'newThisWeek', 'newThisMonth', 'contacted', 'lateContact', 'nextMissed', 'otherSource'])
 
 /**
  * Decided 17/12/2026 (owner): the lead list's filter behind one count of the sheet: the agent (none

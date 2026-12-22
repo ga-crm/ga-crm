@@ -99,7 +99,6 @@ export interface LeadWrite {
 export interface LeadPlan {
   writes: LeadWrite[];
   issues: PlanIssue[];
-  campaignNames: string[];
   counts: {
     inserted: number;
     updated: number;

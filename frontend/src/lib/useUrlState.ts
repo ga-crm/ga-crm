@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 
 const DEFAULT_PAGE_SIZE = 25
 const PAGE_SIZES = [10, 25, 50]
@@ -12,6 +12,8 @@ type Patch = Record<string, string | number | null>
  */
 export function useUrlState() {
   const [params, setParams] = useSearchParams()
+  // What the previous screen handed over (`fromList`) stays when a tab or a dialog changes the URL
+  const { state } = useLocation()
 
   const set = (patch: Patch, options?: { push?: boolean }) => {
     setParams(
@@ -23,7 +25,7 @@ export function useUrlState() {
         }
         return next
       },
-      { replace: !options?.push },
+      { replace: !options?.push, state },
     )
   }
 

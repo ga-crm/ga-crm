@@ -1,8 +1,9 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from './api'
+import { loadCustomerCard } from './customerTags'
 import type { LeadColumn } from './leadImport'
 import type { Monitoring, MonitoringRange } from './monitoring'
-import type { ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, FeedbackItem, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformDisk, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, QuickNote, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
+import type { CustomerCard, CustomerRef, ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, FeedbackItem, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformDisk, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, QuickNote, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
 import { pollInterval } from './realtimeStatus'
 
 /** Every query key and request of the app, so invalidating a group cannot miss a screen. */
@@ -343,6 +344,23 @@ export const queries = {
       initialPageParam: undefined as number | undefined,
       getNextPageParam: (last) => (last.hasMore ? last.items[0]?.seq : undefined),
       staleTime: 5 * 60_000,
+    }),
+
+  /** Decided 22/12/2026: the customers this person may tag, by name or by a phone they see. */
+  chatCustomers: (q: string) =>
+    queryOptions({
+      queryKey: [...keys.chat, 'customers', q],
+      queryFn: ({ signal }) => api.get<{ items: CustomerCard[] }>('/chat/customers', { q }, { signal }),
+      placeholderData: keepPreviousData,
+      staleTime: 30_000,
+    }),
+
+  /** The card of a tagged customer, null when it is not theirs to see. */
+  customerCard: (ref: CustomerRef) =>
+    queryOptions({
+      queryKey: [...keys.chat, 'customerCard', ref.kind, ref.id],
+      queryFn: () => loadCustomerCard(ref),
+      staleTime: 60_000,
     }),
 
   /** C4: one's messages containing `q`, without diacritics, newest first. */

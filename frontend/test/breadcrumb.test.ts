@@ -49,6 +49,12 @@ describe('breadcrumb', () => {
       ['nav.leads', '/leads'],
       ['breadcrumb.leadDetail', null],
     ])
+    // Decided 22/12/2026: a lead nobody has reads as under "Lead chưa phân công" (`useNavPath`)
+    expect(trail('/leads/pool/abc').slice(1)).toEqual([
+      ['nav.leadPool', '/leads/pool'],
+      ['breadcrumb.leadDetail', null],
+    ])
+    expect(trail('/leads/pool').at(-1)).toEqual(['nav.leadPool', null])
     // TENANT-5: a product code keeps its own shape in the path
     expect(trail('/products/DEMO-ULP-01')).toEqual([
       ['nav.groupSales', null],

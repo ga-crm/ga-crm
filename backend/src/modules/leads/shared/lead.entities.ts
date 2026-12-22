@@ -77,7 +77,6 @@ export class Lead {
   @text() releaseReason: LeadReleaseReason | null;
   /** Decided 20/12/2026 (owner): the last time the lead was marked "Chốt xịt"; kept for good. */
   @time() droppedAt: Date | null;
-  @time() assigneeSeenAt: Date | null;
   @time() assigneeViewedAt: Date | null;
   @time() lastCommentAt: Date | null;
   @ref() lastCommentBy: string | null;
@@ -224,7 +223,6 @@ export class LeadOption {
   @Column({ type: 'text' }) label: string;
   @Column({ type: 'text' }) labelNorm: string;
   @Column({ type: 'boolean', default: false }) isOpportunity: boolean;
-  @Column({ type: 'boolean', default: false }) isFinal: boolean;
   @Column({ type: 'boolean', default: true }) active: boolean;
   @Column({ type: 'integer' }) sortOrder: number;
   @Column({ type: 'boolean', default: false }) builtIn: boolean;

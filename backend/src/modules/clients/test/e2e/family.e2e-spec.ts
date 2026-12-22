@@ -366,6 +366,7 @@ describe('Family, coverage and care opportunities (e2e)', () => {
         assignedAgentCode: FC,
         origin: 'FC_OWN',
         phone: '0912000111',
+        source: 'Giới thiệu',
       });
       expect(String(lead?._id)).toBe(body.leadId);
       expect((await entry(HOLDER, 'name:TRAN BE AN'))?.leadId).toBe(

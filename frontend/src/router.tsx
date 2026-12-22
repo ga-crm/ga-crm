@@ -41,6 +41,8 @@ export const router = createBrowserRouter([
         children: [
           // USER-16: outside the shell, which would call APIs the account cannot use yet
           { path: '/mfa/setup', lazy: screen(pages.mfaSetup) },
+          // Decided 22/12/2026 (owner): the marketing hub sends people here to sign in with the CRM
+          { path: '/connect/hub', lazy: screen(pages.hubConnect) },
           {
             element: <AppShell />,
             children: [

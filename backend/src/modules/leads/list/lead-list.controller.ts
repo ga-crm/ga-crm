@@ -79,7 +79,7 @@ export class LeadListController {
   @ApiOperation({
     summary: 'Theo dõi lead theo nhân viên (theo mẫu bảng tính của GA)',
     description:
-      'Người quản lý lead, hoặc quản lý tuyến (UM, BM) với các đại lý trong tuyến (15/12/2026). Dòng tổng (của GA, hoặc của tuyến), dòng lead chưa giao và mỗi đại lý đang làm việc một dòng: tổng, mới trong ngày / tuần / tháng (tính theo `to`, mặc định hôm nay), đã liên hệ, chưa liên hệ sau 12 giờ, số theo phân loại quan tâm, trạng thái chăm sóc và nguồn (cột theo danh mục của GA, `columns`). Chỉ số lượng. Lọc theo ngày nhận lead với `from` / `to` (15/12/2026).',
+      'Người quản lý lead, hoặc quản lý tuyến (UM, BM) với các đại lý trong tuyến (15/12/2026). Dòng tổng (của GA, hoặc của tuyến), dòng lead chưa giao và mỗi đại lý đang làm việc một dòng: tổng, mới trong ngày / tuần / tháng (tính theo `to`, mặc định hôm nay), đã liên hệ, chưa liên hệ sau 12 giờ, quá hẹn chưa cập nhật, số theo phân loại quan tâm, trạng thái chăm sóc và nguồn (cột theo danh mục của GA, `columns`). Chỉ số lượng. Lọc theo ngày nhận lead với `from` / `to` (15/12/2026).',
   })
   trackingSheet(
     @CurrentActor() actor: Actor,

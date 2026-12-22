@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ApiException, ErrorCode } from '../../../common/errors.js';
 import { normalizeName } from '../../../common/normalize.js';
-import type { Actor, Scope } from '../../../common/rbac.js';
+import type { Scope } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import type { LeadOption, LeadOptionKind } from '../shared/lead.entities.js';
@@ -10,19 +10,17 @@ import {
   DEFAULT_SOURCES,
   DEFAULTS,
   type DefaultOption,
-  SOURCE_LABEL_MAX,
+  UNDETERMINED_SOURCE,
 } from './lead-options.constants.js';
 import {
   catalogue,
   findOption,
   insertOptionsOnce,
   isShown,
-  labelNorms,
   lastSortOrder,
-  saveOptions,
-  sourceOptions,
   usedSources,
 } from './lead-options.queries.js';
+import { shownByLabel, type TextKind } from './lead-options.rules.js';
 
 /**
  * Section 5.3: the GA's lead catalogue as the rest of the CRM reads it: the lists, whether a value
@@ -103,7 +101,6 @@ export class LeadOptionsService {
         label: row.label,
         labelNorm: normalizeName(row.label),
         isOpportunity: row.isOpportunity ?? false,
-        isFinal: row.isFinal ?? false,
         active: !('hidden' in row && row.hidden),
         sortOrder: row.sortOrder,
         builtIn: row.builtIn,
@@ -143,183 +140,169 @@ export class LeadOptionsService {
 
   /**
    * The source to store for a label chosen by hand. A known source keeps its code (found by label
-   * or code, OPT-3); a hidden one is refused (OPT-8). Decided 29/11/2026, replacing OPT-13 of
-   * 24/11/2026: a lead form only picks from the list, and only the GA director adds sources (on
-   * "Nguồn gốc lead", PERM-3), so a label the GA does not have is refused too. Files and the
-   * public form still bring new sources (IMP-25, CMP-4).
+   * or code, OPT-3); one the GA does not have, or has hidden (OPT-8), is refused. Decided
+   * 22/12/2026 (owner), for every list of the GA: only the GA director and Admin add values, on
+   * "Danh mục" and "Nguồn gốc lead" (PERM-3); a form, a file or a public form never does.
    */
   async resolveSource(
     scope: Scope,
-    actor: Actor,
     label: string,
     db: EntityManager,
   ): Promise<string> {
-    const [code] = await this.registerSources(
-      scope,
-      actor.id,
-      [label],
-      db,
-      true,
-      false,
-    );
-    return code;
+    const found = await this.matchLabels(scope, 'source', [label], db);
+    return this.required(found.get(label), 'source');
   }
 
   /**
-   * IMP-25: sources from a file. Each label maps to the catalogue value with the same label (any
-   * case or marks); labels the GA does not have yet are added. Returns codes in the same order.
+   * The source and phone source an edit names, as the lists have them; the ones it leaves out stay
+   * out. The phone source the lead already carries stays valid (OPT-8), and null clears it.
    */
-  async registerSources(
+  async resolveOrigins(
     scope: Scope,
-    userId: string | null,
+    dto: { source?: string; phoneSource?: string | null },
+    lead: { phoneSource: string | null },
+    db: EntityManager,
+  ): Promise<{ source?: string; phoneSource?: string | null }> {
+    const { source, phoneSource } = dto;
+    const kept = !phoneSource?.trim() || phoneSource === lead.phoneSource;
+    const found =
+      phoneSource && !kept
+        ? await this.matchLabels(scope, 'phone_source', [phoneSource], db)
+        : undefined;
+    return {
+      ...(source !== undefined && {
+        source: await this.resolveSource(scope, source, db),
+      }),
+      ...(phoneSource !== undefined && {
+        phoneSource: kept
+          ? phoneSource?.trim() || null
+          : this.required(found?.get(phoneSource!), 'phoneSource'),
+      }),
+    };
+  }
+
+  private required(code: string | undefined, path: string): string {
+    if (code !== undefined) return code;
+    throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.UnknownOption, {
+      issues: [{ path, message: `${path} is not in the GA's list` }],
+    });
+  }
+
+  /**
+   * IMP-25, changed 22/12/2026 (owner): the shown value each label stands for, in any case or
+   * marks. A label the GA does not list, or has hidden, is left out and never added.
+   */
+  async matchLabels(
+    scope: Scope,
+    kind: TextKind,
     labels: readonly string[],
     db: EntityManager,
-    refuseHidden = false,
-    addNew = true,
-  ): Promise<string[]> {
-    await this.list(scope, db);
-    const known = await sourceOptions(db, scope);
-    // By label first; a renamed source is still found by its code (OPT-3: renaming keeps the code)
-    // Decided 10/12/2026: a source moved into another one is read as that one
-    const byCode = new Map(known.map((item) => [item.code, item]));
-    const target = (item: LeadOption) =>
-      (item.mergedInto && byCode.get(item.mergedInto)) || item;
-    const byNorm = new Map(
-      [
-        ...known.map((item) => [normalizeName(item.code), item] as const),
-        ...known.map((item) => [item.labelNorm, item] as const),
-      ].map(([norm, item]) => {
-        const kept = target(item);
-        return [norm, { code: kept.code, active: kept.active }];
+  ): Promise<Map<string, string>> {
+    const known = shownByLabel(await this.list(scope, db), kind);
+    return new Map(
+      labels.flatMap((label) => {
+        const code = known.get(normalizeName(label));
+        return code === undefined ? [] : [[label, code] as const];
       }),
     );
-    let sortOrder = Math.max(0, ...known.map((item) => item.sortOrder));
-    const added: Partial<LeadOption>[] = [];
-    const codes = labels.map((raw) => {
-      const label = raw.trim();
-      const norm = normalizeName(label);
-      const existing = byNorm.get(norm);
-      if (existing) {
-        if (refuseHidden && !existing.active)
-          throw new ApiException(
-            HttpStatus.BAD_REQUEST,
-            ErrorCode.UnknownOption,
-          );
-        return existing.code;
-      }
-      if (!addNew)
-        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.UnknownOption);
-      // OPT-3: a value added by hand is a catalogue label; files keep whatever they carry (IMP-25)
-      if (refuseHidden && label.length > SOURCE_LABEL_MAX)
-        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput, {
-          issues: [
-            {
-              path: 'source',
-              message: `source must be shorter than or equal to ${SOURCE_LABEL_MAX} characters`,
-            },
-          ],
-        });
-      byNorm.set(norm, { code: label, active: true });
-      added.push({
-        tenantId: scope.tenantId,
-        kind: 'source',
-        code: label,
-        label,
-        labelNorm: norm,
-        isOpportunity: false,
-        isFinal: false,
-        active: true,
-        sortOrder: ++sortOrder,
-        builtIn: false,
-      });
-      return label;
-    });
-    if (added.length > 0) {
-      const created = await saveOptions(db, added);
-      for (const option of created)
-        await this.audit.record(
-          {
-            tenantId: scope.tenantId,
-            userId,
-            action: AuditAction.Create,
-            entity: 'lead_option',
-            entityId: option.id,
-            meta: { kind: 'source', code: option.code, label: option.label },
-          },
-          db,
-        );
-    }
-    return codes;
   }
 
   /**
-   * Decided 03/12/2026: the phone sources ("NGUỒN SĐT") a file carries join the GA's list, so the
-   * lead form and the list filter offer them. The lead keeps the text as written; a label the GA
-   * already has (any case or marks) is not added twice.
+   * The source of a lead the system makes (a public form's channel, a relative of a client): the
+   * GA's value with that name, or "Chưa xác định".
    */
-  async registerPhoneSources(
+  async sourceOrUndetermined(
     scope: Scope,
     userId: string | null,
-    labels: readonly string[],
+    label: string | null | undefined,
     db: EntityManager,
-  ): Promise<void> {
-    const known = new Set(await labelNorms(db, scope, 'phone_source'));
-    let sortOrder = (await lastSortOrder(db, scope, 'phone_source')) ?? 0;
-    const added: Partial<LeadOption>[] = [];
-    for (const raw of labels) {
-      const label = raw.trim();
-      const norm = normalizeName(label);
-      if (!label || known.has(norm)) continue;
-      known.add(norm);
-      added.push({
+  ): Promise<string> {
+    const found = label
+      ? await this.matchLabels(scope, 'source', [label], db)
+      : undefined;
+    return (
+      found?.get(label!) ?? (await this.undeterminedSource(scope, userId, db))
+    );
+  }
+
+  /**
+   * Decided 22/12/2026 (owner): a lead always carries a source, so one that came without a listed
+   * value carries the system's "Chưa xác định". A GA gets that value the first time it is needed.
+   */
+  async undeterminedSource(
+    scope: Scope,
+    userId: string | null,
+    db: EntityManager,
+  ): Promise<string> {
+    const norm = normalizeName(UNDETERMINED_SOURCE);
+    const find = async () => {
+      const sources = (await this.list(scope, db)).filter(
+        (item) => item.kind === 'source',
+      );
+      const found =
+        sources.find((item) => item.code === UNDETERMINED_SOURCE) ??
+        sources.find((item) => item.labelNorm === norm);
+      return found && (found.mergedInto ?? found.code);
+    };
+    const known = await find();
+    if (known !== undefined) return known;
+    await insertOptionsOnce(db, [
+      {
         tenantId: scope.tenantId,
-        kind: 'phone_source',
-        code: label,
-        label,
+        kind: 'source',
+        code: UNDETERMINED_SOURCE,
+        label: UNDETERMINED_SOURCE,
         labelNorm: norm,
-        isOpportunity: false,
-        isFinal: false,
         active: true,
-        sortOrder: ++sortOrder,
-        builtIn: false,
-      });
-    }
-    if (added.length === 0) return;
-    for (const option of await saveOptions(db, added))
+        sortOrder: ((await lastSortOrder(db, scope, 'source')) ?? 0) + 1,
+        builtIn: true,
+        isDefault: true,
+      },
+    ]);
+    const added = await findOption(db, {
+      tenantId: scope.tenantId,
+      kind: 'source',
+      code: UNDETERMINED_SOURCE,
+    });
+    // OPT-12
+    if (added)
       await this.audit.record(
         {
           tenantId: scope.tenantId,
           userId,
           action: AuditAction.Create,
           entity: 'lead_option',
-          entityId: option.id,
-          meta: {
-            kind: 'phone_source',
-            code: option.code,
-            label: option.label,
-          },
+          entityId: added.id,
+          meta: { kind: 'source', code: added.code, label: added.label },
         },
         db,
       );
+    return UNDETERMINED_SOURCE;
   }
 
-  /** IMP-25 + OPT-10: the active interest and care labels a GA writes in its files, by code. */
+  /**
+   * IMP-25 + OPT-10: the shown values a GA writes in its files, by label: interest and care status,
+   * and since 22/12/2026 its sources and phone sources.
+   */
   async importLabels(scope: Scope): Promise<{
     interest: Map<string, string>;
     care_status: Map<string, string>;
+    source: Map<string, string>;
+    phone_source: Map<string, string>;
     hidden: { interest: Set<string>; care_status: Set<string> };
   }> {
     const items = await this.list(scope);
     const lists = {
       interest: new Map<string, string>(),
       care_status: new Map<string, string>(),
+      source: shownByLabel(items, 'source'),
+      phone_source: shownByLabel(items, 'phone_source'),
       hidden: {
         interest: new Set<string>(),
         care_status: new Set<string>(),
       },
     };
     for (const item of items) {
-      // Only interest and care status are matched by label in files
       if (item.kind !== 'interest' && item.kind !== 'care_status') continue;
       if (item.active) lists[item.kind].set(item.labelNorm, item.code);
       else lists.hidden[item.kind].add(item.code);

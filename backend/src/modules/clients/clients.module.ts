@@ -44,6 +44,7 @@ import { ClientRecordsController } from './records/client-records.controller.js'
 import { ClientRecordsService } from './records/client-records.service.js';
 import { ClientAccess } from './shared/client.access.js';
 import { ClientHooksService } from './shared/client-hooks.service.js';
+import { ClientTagService } from './tag/client-tag.service.js';
 import { ClientLinksService } from './shared/client-links.service.js';
 import { ActivityImportService } from './success-import/activity-import.service.js';
 import { SuccessImportService } from './success-import/success-import.service.js';
@@ -89,11 +90,11 @@ import { SuccessImportService } from './success-import/success-import.service.js
     LeadLinkService, LeadLinkSuggestionsService, LeadConvertService,
     SuccessImportService,
     ActivityImportService,
-    ProgramsService,
+    ProgramsService, ClientTagService,
   ],
   exports: [
     ClientAccess, ClientLinksService, ClientListService, ClientDetailService,
-    SuccessImportService, LeadLinkService, ActivityImportService, ImportFilesService,
+    SuccessImportService, LeadLinkService, ActivityImportService, ImportFilesService, ClientTagService,
   ],
 })
 export class ClientsModule {}

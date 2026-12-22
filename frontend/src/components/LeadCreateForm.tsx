@@ -72,8 +72,7 @@ export function LeadCreateForm({ manages, onClose, onCreated }: { manages: boole
         interest: interest || undefined,
       }),
     onSuccess: async ({ id }, { fullName }) => {
-      // OPT-13: a typed source has joined the GA's list, so the pickers and filters need it
-      await Promise.all([queryClient.invalidateQueries({ queryKey: keys.leads }), queryClient.invalidateQueries({ queryKey: keys.leadOptions })])
+      await queryClient.invalidateQueries({ queryKey: keys.leads })
       toast.success(t('toast.leadCreated', { name: fullName }))
       onCreated(id)
     },
@@ -118,12 +117,12 @@ export function LeadCreateForm({ manages, onClose, onCreated }: { manages: boole
           </Field>
         </div>
         <Field label={t('leads.source')} htmlFor="lead-source" required error={errors.source?.message}>
-          {/* OPT-13 (24/11/2026): pick one of the GA's shown sources or type a new one, which joins the list */}
+          {/* OPT-13: one of the GA's shown sources; only the GA director and Admin add one */}
           <Controller
             control={form.control}
             name="source"
             render={({ field, fieldState }) => (
-              <OptionPicker ref={field.ref} kind="source" pickOnly id="lead-source" label={t('leads.source')} maxLength={60} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={fieldState.invalid} />
+              <OptionPicker ref={field.ref} kind="source" id="lead-source" label={t('leads.source')} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={fieldState.invalid} />
             )}
           />
         </Field>

@@ -85,10 +85,6 @@ export class User {
   @Column({ type: 'integer', default: 0 })
   authVersion: number;
 
-  /** Optimistic concurrency for edits. */
-  @Column({ type: 'integer', default: 0 })
-  version: number;
-
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

@@ -1,15 +1,12 @@
 import type { SelectQueryBuilder } from 'typeorm';
-import { escapeLike } from '../../../common/pagination.js';
-import { normalizeName } from '../../../common/normalize.js';
 import type { Actor } from '../../../common/rbac.js';
-import {
-  departedCodesSql,
-  seesEveryContact,
-} from '../../access/access.api.js';
+import { departedCodesSql } from '../../access/access.api.js';
 import { STOPPED_AGENT_STATUS } from '../../agents/agents.api.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { SUPPORTED_BY_VIEWER } from '../shared/lead.queries.js';
+import { searchLeads } from '../shared/lead-search.queries.js';
 import { careDueLeads } from '../shared/lead-care-due.queries.js';
+import { nextMissedLeads } from '../care/lead-next-missed.queries.js';
 import { UNLOGGED_STAGES } from '../shared/lead.rules.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
 import { heldLeads, poolLeads } from './lead-pool.queries.js';
@@ -33,28 +30,7 @@ export function filterLeads(
     noticeIds?: readonly string[];
   } = {},
 ): SelectQueryBuilder<Lead> {
-  if (query.q) {
-    const name = `%${escapeLike(normalizeName(query.q))}%`;
-    const digits = query.q.replace(/\D/g, '');
-    // PDP-3: searching by phone would let others confirm a number they only see masked, so a
-    // number finds only the leads whose phone the person sees: their own (03/12/2026), any lead
-    // for the GA director (09/12/2026), their line's for a line manager (15/12/2026)
-    if (digits.length >= 3 && seesEveryContact(actor))
-      builder.andWhere('(lead.nameNorm LIKE :name OR lead.phone LIKE :digits)', {
-        name,
-        digits: `%${digits}%`,
-      });
-    else if (digits.length >= 3 && actor.agentCode)
-      builder.andWhere(
-        '(lead.nameNorm LIKE :name OR (lead.phone LIKE :digits AND lead.assignedAgentCode IN (:...ownCodes)))',
-        {
-          name,
-          digits: `%${digits}%`,
-          ownCodes: options.line?.length ? options.line : [actor.agentCode],
-        },
-      );
-    else builder.andWhere('lead.nameNorm LIKE :name', { name });
-  }
+  if (query.q) searchLeads(builder, actor, query.q, options.line);
   if (query.interest)
     builder.andWhere(
       query.interest === 'NONE'
@@ -135,6 +111,7 @@ function viewLeads(
   if (query.overdue) overdueLeads(builder, now, deadline);
   if (query.unlogged) unloggedLeads(builder);
   if (query.careDue) careDueLeads(builder, now);
+  if (query.nextMissed) nextMissedLeads(builder, now);
   if (query.isNew) newlyAssignedLeads(builder, actor);
   if (query.newComment) newCommentLeads(builder, actor);
   if (query.mine) assignedTo(builder, actor);
@@ -215,8 +192,8 @@ export function newlyAssignedLeads(
 ): SelectQueryBuilder<Lead> {
   return builder.andWhere(
     actor.agentCode
-      ? 'lead.assignedAgentCode = :ownCode AND lead.assigneeSeenAt IS NULL'
-      : 'lead.assignedAgentCode IS NOT NULL AND lead.assigneeSeenAt IS NULL',
+      ? 'lead.assignedAgentCode = :ownCode AND lead.assigneeViewedAt IS NULL'
+      : 'lead.assignedAgentCode IS NOT NULL AND lead.assigneeViewedAt IS NULL',
     { ownCode: actor.agentCode },
   );
 }
@@ -339,7 +316,7 @@ export async function tallyByAgent(
       'overdue',
     )
     .addSelect(
-      'COUNT(*) FILTER (WHERE lead.assignedAgentCode IS NOT NULL AND lead.assigneeSeenAt IS NULL)',
+      'COUNT(*) FILTER (WHERE lead.assignedAgentCode IS NOT NULL AND lead.assigneeViewedAt IS NULL)',
       'unseen',
     )
     // Decided 10/12/2026 (owner): received this month, open and interested, contacted, reported

@@ -7,7 +7,6 @@ import {
   matchAgent,
   planLeads,
   rowInstant,
-  UNKNOWN_SOURCE,
 } from '../../import/lead-import-plan.rules.js';
 import type {
   ExistingLead,
@@ -68,10 +67,10 @@ describe('matchAgent', () => {
 });
 
 describe('planLeads: new leads', () => {
-  it('decided 25/11/2026: a row without a source makes a lead "Chưa rõ nguồn"; an existing lead keeps its own', () => {
+  it('decided 25/11/2026 and 22/12/2026: a row without a source makes a lead "Chưa xác định"; an existing lead keeps its own', () => {
     // A newer row date, so the existing lead is updated (IMP-26)
     const blank = row(2, { source: undefined, rowDate: '2026-11-05' });
-    expect(plan([blank]).writes[0].values.source).toBe(UNKNOWN_SOURCE);
+    expect(plan([blank]).writes[0].values.source).toBe('Chưa xác định');
     expect(plan([blank], existing()).writes[0].values).not.toHaveProperty(
       'source',
     );
@@ -98,12 +97,12 @@ describe('planLeads: new leads', () => {
       }),
     ]);
     expect(result.counts).toMatchObject({ inserted: 1, updated: 0 });
-    expect(result.campaignNames).toEqual(['CD1']);
     expect(result.writes[0]).toMatchObject({
       assignTo: '00100001',
       createTask: true,
       note: 'Đã gọi',
       rowDate: '2026-11-02',
+      campaignName: 'CD1',
       values: { consentMarketing: true, stage: 'NEW' },
     });
   });
@@ -511,8 +510,6 @@ describe('parseLeadRow', () => {
       codes(
         parse({
           rowDate: '31/02/2026',
-          interest: 'Có thể',
-          careStatus: 'Chưa rõ',
           age: '-1',
           valueVnd: 'nhiều',
           consent: 'Có lẽ',
@@ -520,12 +517,60 @@ describe('parseLeadRow', () => {
       ),
     ).toEqual([
       'invalid_date',
-      'invalid_list',
-      'invalid_list',
       'invalid_number',
       'invalid_number',
       'invalid_yes_no',
     ]);
+  });
+
+  it('IMP-25, decided 22/12/2026: a value the GA does not list leaves the cell blank with a warning, and the row is kept', () => {
+    const lists = {
+      source: new Map([['ZALO', 'Zalo']]),
+      phoneSource: new Map([['XIN SO', 'Xin số']]),
+      campaignName: new Map([['TET 2027', 'Tết 2027']]),
+    };
+    const labels = { labels: new Map<string, string>(), hidden: new Set('') };
+    const read = (patch: Record<string, string>) => {
+      const fields = [...FIELDS, 'phoneSource', 'campaignName'];
+      const cells: Record<string, string> = {
+        phone: '0912345678',
+        fullName: 'A',
+        ...patch,
+      };
+      return parseLeadRow(
+        LEADS_SHEET,
+        fields,
+        fields.map((field) => cells[field] ?? null),
+        { interest: labels, care_status: labels, lists },
+      );
+    };
+    expect(
+      read({
+        source: 'ZALO ',
+        phoneSource: 'xin so',
+        campaignName: 'tết 2027',
+      }).data,
+    ).toMatchObject({
+      source: 'Zalo',
+      phoneSource: 'Xin số',
+      campaignName: 'Tết 2027',
+    });
+
+    const wrong = read({
+      source: 'Tik Tok',
+      phoneSource: 'Tự gõ',
+      campaignName: 'Không có',
+      interest: 'Có thể',
+      careStatus: 'Chưa rõ',
+    });
+    expect(wrong.data).toEqual({ phone: '0912345678', fullName: 'A' });
+    expect(wrong.issues).toHaveLength(5);
+    expect(wrong.issues.every((issue) => issue.severity === 'warning')).toBe(
+      true,
+    );
+    expect(new Set(wrong.issues.map((issue) => issue.code))).toEqual(
+      new Set(['unlisted_value', 'unlisted_care', 'unlisted_campaign']),
+    );
   });
 
   it('section 19.7: long text limits differ by column', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { addMessage, attachmentProblem, fileSize, flattenPages, noteTyping, sensitiveNumbers, stopTyping, systemText, typingIn } from '../src/lib/chat'
+import { addMessage, attachmentProblem, fileSize, flattenPages, imagesOf, noteTyping, seenSummary, sensitiveNumbers, stopTyping, systemText, typingIn } from '../src/lib/chat'
 import type { MessagePages } from '../src/lib/chat'
-import type { ChatMessage } from '../src/lib/types'
+import type { ChatMember, ChatMessage } from '../src/lib/types'
 
 const message = (seq: number, body = `tin ${seq}`): ChatMessage => ({
   conversationId: 'c',
@@ -33,6 +33,27 @@ describe('chat', () => {
     const edited = addMessage(data, message(2, 'đã sửa')).data
     expect(flattenPages(edited)[1].body).toBe('đã sửa')
     expect(addMessage(data, message(5)).gap).toBe(true)
+  })
+
+  it('decided 22/12/2026: the image preview steps through the images of the messages, not files nor recalled ones', () => {
+    const file = (id: string, kind: 'IMAGE' | 'FILE' = 'IMAGE') => ({ id, name: `${id}.png`, size: 1, contentType: 'image/png', kind })
+    const list = [
+      { ...message(1), data: { files: [file('a'), file('b')] } },
+      { ...message(2), data: { files: [file('doc', 'FILE')] } },
+      { ...message(3), data: { files: [file('gone')] }, deletedAt: '2026-11-14T03:05:00Z' },
+      { ...message(4), data: { files: [file('c')] } },
+    ]
+    expect(imagesOf(list).map((image) => image.file.id)).toEqual(['a', 'b', 'c'])
+    expect(imagesOf(list)[0]).toMatchObject({ senderName: 'Lan', createdAt: '2026-11-14T03:00:00Z' })
+  })
+
+  it('decided 22/12/2026: a message is seen by whoever read up to it, by all once every active member has', () => {
+    const member = (id: string, lastReadSeq: number, active = true) => ({ id, name: id, lastReadSeq, active }) as ChatMember
+    expect(seenSummary([member('a', 4)], 5)).toEqual({ seen: [], all: false })
+    expect(seenSummary([member('a', 5), member('b', 2)], 5)).toMatchObject({ seen: [{ id: 'a' }], all: false })
+    // Someone whose account is closed cannot read any more
+    expect(seenSummary([member('a', 5), member('b', 2, false)], 5).all).toBe(true)
+    expect(seenSummary([], 5).all).toBe(false)
   })
 
   it('words system messages with the names stored at the time', () => {
