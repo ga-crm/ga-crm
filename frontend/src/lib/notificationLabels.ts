@@ -15,6 +15,7 @@ export const NOTIFICATION_TYPES = [
   'MENTION',
   'LEAD_DEADLINE_SOON',
   'LEAD_CARE_DUE',
+  'LEAD_NEXT_MISSED',
   'APPOINTMENT_SOON',
   'TASK_DUE',
   'TASKS_OVERDUE',
@@ -23,6 +24,7 @@ export const NOTIFICATION_TYPES = [
   'CLIENT_SIGNALS',
   'TEAM_OVERDUE',
   'TEAM_CARE_DUE',
+  'TEAM_NEXT_MISSED',
   'TEAM_CONTACT',
   'TEAM_LEAD',
   'TEAM_CLIENT',
@@ -86,6 +88,9 @@ export function notificationText(item: NotificationItem): string {
     // Decided 22/12/2026 (owner): leads past the care cadence of their care result
     case 'LEAD_CARE_DUE':
       return count === 1 ? t('notification.careDueOne', { name }) : t('notification.careDueMany', { count })
+    // Decided 22/12/2026 (owner): leads past their promised day with no care logged since
+    case 'LEAD_NEXT_MISSED':
+      return count === 1 ? t('notification.nextMissedOne', { name }) : t('notification.nextMissedMany', { count })
     case 'APPOINTMENT_SOON':
       return t('notification.appointment', { name, time: item.data.at ? time(item.data.at) : '' })
     case 'TASK_DUE':
@@ -96,6 +101,8 @@ export function notificationText(item: NotificationItem): string {
       return t('notification.teamOverdue', { count })
     case 'TEAM_CARE_DUE':
       return t('notification.teamCareDue', { count })
+    case 'TEAM_NEXT_MISSED':
+      return t('notification.teamNextMissed', { count })
     // Decided 09/12/2026: what an agent did, for their direct manager; never the customer's name
     case 'TEAM_CONTACT':
       return t('notification.teamContact', { name, count })
@@ -104,6 +111,8 @@ export function notificationText(item: NotificationItem): string {
       if (item.data.kind === 'LEAD_DROPPED') return t('notification.teamLeadDropped', { name, count })
       return t('notification.teamLeadStage', { name, count, stage: tDynamic(`stage.${item.data.stage}`, String(item.data.stage)) })
     case 'TEAM_CLIENT':
+      // Decided 22/12/2026 (owner): a contact recorded on a client
+      if (item.data.kind === 'CLIENT_CONTACT') return t('notification.teamClientContact', { name, count })
       return t(item.data.kind === 'POLICY_NEW' ? 'notification.teamPolicyNew' : 'notification.teamClientNew', { name, count })
     // Decided 15/12/2026: an agent's comment, for the GA director, Admin and the agent's manager
     case 'TEAM_COMMENT':

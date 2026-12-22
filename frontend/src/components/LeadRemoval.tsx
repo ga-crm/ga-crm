@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useMe } from '../auth/useMe'
 import { t } from '../i18n'
 import { api, ApiError, errorMessage } from '../lib/api'
+import { useLeadHome } from '../lib/leadHome'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { LeadDetail, LeadRow } from '../lib/types'
@@ -32,18 +34,22 @@ export function LeadDeleteDialog({ leadId, onClose }: { leadId: string | null; o
 export function DeleteLeadForm({ lead, onClose, onDone }: { lead: Lead; onClose: () => void; /** After the delete; back to the list by default. */ onDone?: () => void }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const { data: me } = useMe()
+  const home = useLeadHome(me)
   const [mode, setMode] = useState<'SOFT' | 'PDP'>('SOFT')
   const [reason, setReason] = useState('')
   const [understood, setUnderstood] = useState(false)
   const remove = useMutation({
     mutationFn: () => api.delete(`/leads/${lead.id}`, { reason: reason.trim(), mode }),
     onSuccess: async () => {
+      // Read before the lead leaves the cache, which says which list holds it
+      const back = home?.to ?? '/leads'
       queryClient.removeQueries({ queryKey: [...keys.leads, 'detail', lead.id] })
       await queryClient.invalidateQueries({ queryKey: keys.leads })
       if (mode === 'SOFT') toast.info(t('toast.leadDeleted', { name: lead.fullName }), t('toast.leadDeletedDetail'))
       else toast.info(t('toast.leadErased', { name: lead.fullName }))
       if (onDone) onDone()
-      else navigate('/leads', { replace: true })
+      else navigate(back, { replace: true })
     },
   })
   const ready = reason.trim().length > 0 && (mode === 'SOFT' || understood)

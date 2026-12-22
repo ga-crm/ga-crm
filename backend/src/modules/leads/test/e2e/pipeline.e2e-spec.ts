@@ -1100,7 +1100,7 @@ describe('Leads (e2e)', () => {
     it('LEAD-22 + test 21: reassigning cancels the old automatic task and opens a new one', async () => {
       const { id } = await newLead(marketing, { assignedAgentCode: FC });
       expect((await open(fc, id)).lead.isNew).toBe(true);
-      expect((await rawLead(id))?.assigneeSeenAt).toBeInstanceOf(Date);
+      expect((await rawLead(id))?.assigneeViewedAt).toBeInstanceOf(Date);
 
       const res = await head
         .post(`${API}/leads/assign`)
@@ -1108,7 +1108,7 @@ describe('Leads (e2e)', () => {
         .expect(201);
       expect(res.body.assigned).toBe(1);
       const raw = await rawLead(id);
-      expect(raw?.assigneeSeenAt).toBeUndefined();
+      expect(raw?.assigneeViewedAt).toBeUndefined();
       expect(raw?.assignedAgentCode).toBe(OTHER_FC);
 
       const tasks = await connection
@@ -1542,6 +1542,19 @@ describe('Leads (e2e)', () => {
       return open(head, found[0]._id as string);
     };
 
+    // Decided 22/12/2026 (owner): a file only names sources and campaigns the GA already has
+    beforeAll(async () => {
+      await head
+        .post(`${API}/lead-options`)
+        .send({ kind: 'source', label: 'Quảng cáo' })
+        .expect(201);
+      const campaign = (by: Agent, name: string) =>
+        by.post(`${API}/campaigns`).send({ name, type: 'ADS' }).expect(201);
+      await campaign(marketing, 'Chiến dịch file');
+      await campaign(marketing, 'Giữ');
+      await campaign(await as('admin', 2), 'Chiến dịch mẫu');
+    });
+
     it('IMP-11: the template downloads and imports with no errors', async () => {
       const res = await marketing
         .get(`${API}/imports/templates/LEADS.xlsx`)
@@ -1661,7 +1674,7 @@ describe('Leads (e2e)', () => {
         .expect(403);
     });
 
-    it('IMP-28: creates leads, campaigns, the first note, assignment and the 48-hour task', async () => {
+    it('IMP-28: creates leads with their campaign, the first note, assignment and the 48-hour task', async () => {
       const phone = nextPhone();
       const { sheet } = await commit(marketing, [
         fileRow(phone, {
@@ -1888,17 +1901,18 @@ describe('Leads (e2e)', () => {
       ]);
       expect(sheet).toMatchObject({
         found: 10,
-        inserted: 2,
-        rejected: 8,
-        warnings: 1,
+        inserted: 4,
+        rejected: 6,
+        warnings: 3,
       });
-      expect(preview.errorsTotal).toBe(8);
+      expect(preview.errorsTotal).toBe(6);
       const listed = await problems(marketing, id);
       expect(listed.map((item) => [item.row, item.code])).toEqual([
         [3, 'invalid_phone'],
         [4, 'invalid_date'],
-        [5, 'invalid_list'],
-        [6, 'invalid_list'],
+        // Decided 22/12/2026 (owner): a value the GA does not list no longer refuses the row
+        [5, 'unlisted_value'],
+        [6, 'unlisted_care'],
         [7, 'invalid_yes_no'],
         [8, 'duplicate_key'],
         [9, 'agent_not_found'],

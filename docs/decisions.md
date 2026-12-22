@@ -909,7 +909,7 @@ Chủ dự án trả lời ngày 14/11/2026: câu A, D, F, I trả lời riêng;
 |---|---|---|
 | Màu | Mỗi giai đoạn một màu: Mới xám xanh, Đã liên hệ xanh dương, Đã hẹn gặp tím, Đã gặp xanh ngọc, Đã tư vấn / báo giá vàng, Đã nộp HSYCBH cam, Đã phát hành HĐ xanh lá, Thất bại đỏ. Token `--color-stage-*` có trong mọi theme (bản sáng và bản tối riêng), test bảo đảm tương phản ≥ 3:1 trên nền `canvas` và `chrome` | Chủ dự án muốn phân biệt giai đoạn bằng màu, nhạt, không đậm |
 | Dùng thế nào | Cột: nền pha 9 % màu giai đoạn vào `chrome`, vạch 3 px phía trên, chấm màu trước tên, số đếm trên nền pha 16 %. Thẻ: vẫn nền `canvas`, chỉ có sọc trái 3 px pha 75 %. Chữ giữ màu chữ thường | Màu chỉ để nhận diện, tên giai đoạn vẫn là chữ; không dùng cho nút (xanh vẫn chỉ cho hành động) |
-| Xem chi tiết từ Kanban | Kéo thả chỉ để chuyển giai đoạn. Xem chi tiết bằng nhấp đúp vào thẻ, Enter khi thẻ đang được chọn, hoặc "Xem chi tiết" (mục cuối menu "⋯"). Chi tiết mở trong panel bên phải (`LeadPeek`): giai đoạn theo màu Kanban, trạng thái, nhu cầu, người được giao, nguồn, chiến dịch, các mốc liên hệ, 3 ghi chú gần nhất, nút "Mở trang chi tiết". Mã lead nằm trên URL (`peek`). Tên trên thẻ không còn là link, để nhấp đúp không chuyển trang | Chủ dự án yêu cầu tách kéo thả và xem |
+| Xem chi tiết từ Kanban | (Đổi ngày 22/12/2026: bấm một lần, xem mục "Góp ý và sang lead kế tiếp ngay trên Kanban".) Kéo thả chỉ để chuyển giai đoạn. Xem chi tiết bằng nhấp đúp vào thẻ, Enter khi thẻ đang được chọn, hoặc "Xem chi tiết" (mục cuối menu "⋯"). Chi tiết mở trong panel bên phải (`LeadPeek`): giai đoạn theo màu Kanban, trạng thái, nhu cầu, người được giao, nguồn, chiến dịch, các mốc liên hệ, 3 ghi chú gần nhất, nút "Mở trang chi tiết". Mã lead nằm trên URL (`peek`). Tên trên thẻ không còn là link, để nhấp đúp không chuyển trang | Chủ dự án yêu cầu tách kéo thả và xem |
 
 ## 2026-11-14: Trang đăng nhập: minh họa động, bỏ header
 
@@ -3068,9 +3068,195 @@ Chủ dự án yêu cầu: mỗi Kết quả chăm sóc có một khoảng thờ
 | Thế nào là "cập nhật" | Chỉ một lần Ghi nhận chăm sóc (`last_contact_at`); trước lần đầu thì đếm từ lúc lead được giao. Đổi kết quả, giai đoạn hay lịch hẹn không tính | Mục đích là buộc nhân viên liên lạc với khách |
 | Lead chưa có kết quả | Theo chu kỳ của "Đang chăm sóc" (giá trị này ẩn khỏi ô chọn nhưng vẫn có cột chu kỳ, ghi chú "Áp cho cả lead chưa có kết quả") | Lead mới giao cũng cần được liên lạc |
 | Lead tính là quá hạn | Có người giữ, chưa Thất bại, và lần ghi nhận chăm sóc gần nhất (hoặc lúc giao) cũ hơn chu kỳ của kết quả hiện tại | |
-| Ai được nhắc | Danh sách lead có tab "Quá hạn cập nhật" (số đếm như các tab khác), dòng tô đỏ, nhãn "Quá hạn cập nhật" ở cột tín hiệu. Mỗi sáng (vòng nhắc buổi sáng), FC nhận một thông báo gộp `LEAD_CARE_DUE` (một lead thì mở lead đó, nhiều lead thì mở tab); trưởng nhóm, trưởng ban nhận `TEAM_CARE_DUE` với số lead quá hạn của tuyến mình trên cây đại lý. Người dùng tắt được hai loại này trong Cài đặt thông báo | FC + quản lý trực tiếp |
+| Ai được nhắc | Danh sách lead có tab "Quá hạn cập nhật" (số đếm như các tab khác), dòng tô đỏ, nhãn "Quá hạn cập nhật" ở cột tín hiệu. Mỗi sáng (vòng nhắc buổi sáng), FC nhận một thông báo gộp `LEAD_CARE_DUE` (một lead thì mở lead đó, nhiều lead thì mở tab); trưởng nhóm, trưởng ban nhận `TEAM_CARE_DUE` với số lead quá hạn của tuyến mình trên cây đại lý. Người dùng tắt được hai loại này trong Cài đặt thông báo. Cùng ngày: Giám đốc GA và Quản trị viên cũng nhận `TEAM_CARE_DUE`, với số của cả GA (mục "Quá hẹn chưa cập nhật") | FC + quản lý trực tiếp, sau đó thêm Quản trị viên và Giám đốc GA |
 | Thu hồi về kho | Vòng quét buổi sáng chỉ thu hồi lead sau chu kỳ của kết quả cộng số ngày thu hồi của GA (mặc định 30). Ví dụ: Tiềm năng thấp thu hồi sau 60 ngày không chăm sóc, lead chưa có kết quả sau 33 ngày. Kết quả không có chu kỳ giữ như cũ (30 ngày). Thay mục 27/11/2026 phần 3 ("30 ngày không liên hệ") | Chủ dự án chọn "Thu hồi sau chu kỳ + 30 ngày" |
 
 - API: `PATCH /lead-options/:id` nhận `careEveryDays` (số nguyên 1-365 hoặc `null`; chỉ lưu cho kết quả chăm sóc, danh mục khác bỏ qua; sai thì `invalid_input`). `GET /leads?careDue=1`, cờ `careDue` trên từng dòng, `counts.careDue`.
 - Migration `LeadCareEvery1769227200000`: cột `lead_options.care_every_days` (kiểm tra 1-365) và ba giá trị mặc định cho mọi GA đã có. Đã chạy trên DB dev.
 - Code: `isCareDue` ở `leads/shared/lead.rules.ts`; `leads/shared/lead-care-due.queries.ts`; `idleLeads` ở `leads/assignment/lead-assignment.queries.ts`; `LeadRemindersService.careDue`; `frontend/src/components/CareCadenceInput.tsx`, `lib/careCadence.ts`.
+
+## 2026-12-22: Một khách hàng giữ nhiều người phụ trách
+
+Khi rà nghiệp vụ quản lý khách hàng (`docs/de-xuat-siet-quan-ly-khach-hang.md`), đề xuất ban đầu là mỗi khách có đúng một người phụ trách chính. Chủ dự án chọn ngày 22/12/2026: **giữ nhiều người**. Quyết định 06/12/2026 "cả hai cùng sở hữu" giữ nguyên, `owner_agent_codes` vẫn là danh sách và không ai trong đó là chính.
+
+Chưa đổi code. Cách những người cùng phụ trách phối hợp (nhận xử lý, một người liên hệ thì tính cho cả nhóm) mới là đề xuất F1 trong tài liệu trên, chưa được duyệt.
+
+## 2026-12-22: Giao khách kèm hợp đồng, FC nghỉ thì khách về mục "Phân công lại khách hàng"
+
+Chủ dự án quyết định ngày 22/12/2026. **Chưa làm trong code.**
+
+| Điểm | Quyết định | Thay cho |
+|---|---|---|
+| Người nhận | Được giao khách trong CRM thì thấy hợp đồng của khách ngay, không chờ Success đổi đại lý | Trước đây chỉ đại lý có tên trên hợp đồng mới thấy (CUS-8, ASG-3) |
+| FC đang phụ trách | Vẫn quản lý khách đó. Hiểu là giao **thêm** người, không thay người | ASG-2: lần phân công tay sau thay lần trước |
+| Giám đốc GA, Quản trị viên | Thấy mọi khách của GA và điều phối | Không đổi |
+| FC nghỉ | Khách về mục "Phân công lại khách hàng", Giám đốc và Quản trị viên giao cho người khác chăm sóc | Phần khách hàng của quyết định 09/12/2026 (xóa khỏi cây thì khách thành của Giám đốc) và của câu 12e (chỉ có dải nhắc) |
+
+Chưa quyết: lead và việc đang mở khi xóa đại lý khỏi cây (phần còn lại của câu N6). Đề xuất chi tiết ở `docs/de-xuat-siet-quan-ly-khach-hang.md`, mục F1.
+
+## 2026-12-22: Một nút tiện ích thay bốn nút nổi
+
+Chủ dự án yêu cầu gộp bốn nút tròn ở góc dưới bên phải (trò chuyện, thêm lead nhanh, ghi chú nhanh, trợ lý AI) thành một nút, bấm vào mở các lựa chọn xung quanh, và số thông báo vẫn hiện ở nút chung. Thay vị trí các nút ở mục 30/11/2026 (bong bóng trợ lý AI) và các mục 18/12/2026 (sổ tay, thêm lead nhanh, cửa sổ trò chuyện nổi).
+
+| Điểm | Quyết định |
+|---|---|
+| Nút | Một nút tròn 56 px màu chính, biểu tượng lưới, ở chỗ nút trợ lý AI trước đây; đang mở thì thành dấu × |
+| Mở ra | Các công cụ xòe thành một phần tư vòng tròn, từ thẳng lên tới ngang trái: Trò chuyện, Thêm lead nhanh, Ghi chú nhanh, Trợ lý AI. Mỗi công cụ luôn có tên bên cạnh (màn hình cảm ứng không có chú thích khi rê chuột); nền trang mờ đi. Bấm ra ngoài, Escape hoặc × để đóng; dùng được bằng phím mũi tên và Enter |
+| Ai thấy gì | Như trước: Thêm lead nhanh cần trang lead, Trợ lý AI cần `ai.use`; ở màn hình Trò chuyện không có mục Trò chuyện. Ít công cụ hơn thì chia đều trên cùng cung tròn |
+| Số thông báo | Nút chung hiện tổng số của các công cụ bên trong; mở ra thì số nằm ở đúng công cụ. Hiện chỉ trò chuyện có số (tin chưa đọc); ghi chú chưa có gì để báo. Số thông báo của chuông vẫn ở chuông trên đầu trang, không cộng vào |
+| Bong bóng chat | Giữ nguyên, xếp ngay trên nút tiện ích; tạm ẩn khi đang mở các lựa chọn |
+
+- Code: `components/FloatingTools.tsx` (nút và cả bốn công cụ), `lib/floatingButtons.ts` (vị trí), `components/CountBadge.tsx`.
+
+## 2026-12-22: Chỉ Giám đốc GA và Quản trị viên thêm giá trị vào danh mục; file lệch thì ghi "Chưa xác định"
+
+Chủ dự án yêu cầu khi thấy FC gõ được giá trị mới ở ô "Nguồn SĐT": trường dữ liệu do Chủ GA tạo thì nhân viên không được tạo giá trị mới, file tải lên có giá trị lệch với ứng dụng thì để "Chưa xác định". Áp dụng cho mọi danh sách của GA. Thay phần nhập file của OPT-13, IMP-25, IMP-28, dòng "Vẫn tự thêm" ngày 29/11/2026, và dòng "NGUỒN SĐT mới được thêm vào danh sách" ngày 03/12/2026.
+
+| Điểm | Quyết định |
+|---|---|
+| Ai thêm giá trị | Chỉ Giám đốc GA và Quản trị viên, ở "Danh mục" và "Nguồn gốc lead" (PERM-3). Form, file nhập, form đăng ký công khai không thêm giá trị nào, kể cả khi người làm là Giám đốc |
+| Ô "Nguồn SĐT" của lead | Chỉ chọn trong danh sách, gõ là để tìm. API từ chối giá trị không có hoặc đã ẩn (`400 unknown_option`); giá trị lead đang mang vẫn giữ được (OPT-8) |
+| File lead: Nguồn, Nguồn SĐT, Nhu cầu không có trong danh sách | Dòng vẫn được nhập, lead mới ghi "Chưa xác định", bản xem trước có cảnh báo nêu đúng giá trị lệch (`unlisted_value`). Trước đây Nguồn và Nguồn SĐT tự thêm vào danh sách, còn Nhu cầu lạ thì cả dòng bị từ chối |
+| File lead: Kết quả chăm sóc không có trong danh sách | Dòng vẫn được nhập, lead chưa có kết quả chăm sóc, có cảnh báo (`unlisted_care`). Danh sách này không có giá trị "Chưa xác định" và kết quả điều khiển giai đoạn, nên để trống |
+| File lead: Chiến dịch chưa có | Không tạo chiến dịch mới; lead không gắn chiến dịch, có cảnh báo (`unlisted_campaign`). Tên khớp không phân biệt hoa thường, dấu |
+| Lead đã có trên CRM | Giá trị lệch được coi như ô trống: lead giữ giá trị cũ, không bị đổi thành "Chưa xác định" (như IMP-27) |
+| Giá trị đã ẩn | Trong file cũng tính là lệch. Nguồn đã chuyển sang nguồn khác vẫn được đọc là nguồn nhận |
+| "Chưa xác định" của Nguồn | Giá trị hệ thống, tạo khi GA cần lần đầu, không xóa được. Thay "Chưa rõ nguồn" (25/11/2026): migration `UndeterminedSource1769313600000` đổi tên trong danh sách và trên các lead đang mang nó. Nguồn SĐT để trống thì hiện "Chưa xác định" |
+| Form đăng ký công khai, lead từ người thân | Kênh của chiến dịch, hoặc "Giới thiệu", nếu GA có trong danh sách; không có thì "Chưa xác định". Trước đây kênh tự thêm thành nguồn; lead từ người thân bị báo lỗi khi GA chưa có "Giới thiệu" |
+
+Giá trị đã được thêm trước ngày này (kể cả "Nguồn từ file") giữ nguyên, Giám đốc GA rà soát và chuyển ở "Nguồn gốc lead". Lead cũ đang mang nguồn SĐT không có trong danh sách cũng giữ nguyên chữ.
+
+- Code: `leads/options/lead-options.rules.ts` (`shownByLabel`), `matchLabels` / `resolveOrigins` / `undeterminedSource` trong `lead-options.service.ts`, `matchSources` trong `lead-import.service.ts`, `parseLeadRow`, `OptionPicker.tsx`.
+
+## 2026-12-22: Tin nhắn: dòng "Đã xem" và xem ảnh ngay trong cuộc trò chuyện
+
+Chủ dự án yêu cầu: tin nhắn cần có phần đã xem; ảnh bấm vào phải mở xem trước, không mở sang trang khác.
+
+| Điểm | Quyết định |
+|---|---|
+| Đã xem, trò chuyện hai người | Dưới tin cuối cùng của mình: "Đã gửi" khi người kia chưa đọc, rồi ảnh đại diện của họ và "Đã xem". Trước đây chưa đọc thì không hiện gì |
+| Đã xem, nhóm | Ảnh đại diện (tối đa 5) và "N người đã xem", hoặc "Mọi người đã xem"; bấm vào thì hiện tên từng người |
+| Luôn nhìn thấy | Cuộc trò chuyện giữ ở cuối khi ảnh tải xong, và tin của mình không nằm dưới nút tiện ích |
+| Ảnh trong cuộc trò chuyện | Chủ dự án yêu cầu cùng ngày: ảnh đứng riêng, ngoài bong bóng, hiện nguyên vẹn, không khung, không bo góc, không cắt. Tin có chữ thì chữ là bong bóng riêng ngay dưới ảnh. File khác ảnh vẫn nằm trong bong bóng |
+| Bấm vào ảnh | Mở hộp xem ảnh ngay trên màn hình, có người gửi, giờ gửi, nút tải về; mũi tên hoặc phím ← → chuyển qua các ảnh của cuộc trò chuyện đã tải. File khác vẫn tải về như trước |
+
+- Code: `components/chat/SeenLine.tsx`, `ChatImagePreview.tsx`, `imagesOf` / `seenSummary` trong `lib/chat.ts`. API không đổi.
+
+## 2026-12-22: Tag khách hàng trong tin nhắn, hiện thẻ khách
+
+Chủ dự án yêu cầu: thêm phần tag tên khách hàng, thiết kế thẻ khi tag bằng số điện thoại hoặc tên. Các điểm về quyền xem dưới đây là cách làm theo PDP-3 và quy tắc 3 của `CLAUDE.md`.
+
+| Điểm | Quyết định |
+|---|---|
+| Cách tag | Gõ `@` trong ô tin nhắn (chat 1:1 và nhóm), rồi gõ từ 2 ký tự: tên (không cần dấu) hoặc số điện thoại; khách hàng còn tìm được theo số hợp đồng. Gợi ý chia ba nhóm: thành viên nhóm, khách hàng, lead |
+| Tag được ai | Lead và khách hàng người gửi được xem; mỗi tin tối đa 5. Số điện thoại chỉ tìm ra khách mà người gửi được xem số |
+| Chữ trong tin | Luôn là `@Tên khách`, kể cả khi tìm bằng số: ghi số vào tin là đưa số cho mọi người trong cuộc trò chuyện (PDP-3) |
+| Thẻ | Tên, loại (Lead / Khách hàng), số điện thoại, người phụ trách; lead thêm giai đoạn, kết quả chăm sóc, nhu cầu; khách hàng thêm hạng, số HĐ hiệu lực. Nút "Gọi" (khi được xem số) và "Mở hồ sơ" |
+| Chỗ đứng của thẻ | Chủ dự án yêu cầu cùng ngày: thẻ là khối riêng ngay dưới bong bóng tin, không nằm trong bong bóng |
+| Mỗi người thấy theo quyền của mình | Tin chỉ lưu loại, id và tên; thẻ đọc lại theo người đang xem, số được che khi họ không có quyền. Không có quyền xem hồ sơ, hoặc hồ sơ đã xóa: chỉ thấy tên và một câu chung, không nói rõ là trường hợp nào |
+| Sửa, thu hồi | Xóa `@Tên` khỏi tin thì bỏ tag; thu hồi tin thì xóa luôn tag |
+| Nhật ký | Không ghi theo từng tin, như chat (14/11/2026) |
+
+- Code: `chat/customers/`, `leads/tag/`, `clients/tag/`; `CustomerCard.tsx`, `TagOptions.tsx`, `lib/customerTags.ts`.
+
+## 2026-12-22: Trợ lý AI đứng mở như khung trò chuyện; Góp ý của lead xuống dưới Quá trình chăm sóc
+
+Chủ dự án yêu cầu hai việc: khung chat AI phải giữ trạng thái đang mở như chat trong CRM, người dùng tắt thì mới về ban đầu; mục Góp ý chuyển xuống dưới Quá trình chăm sóc để đọc và góp ý theo một chiều cuộn. Thay ngăn kéo phủ màn hình của AI-3 (30/11/2026, 01/12/2026) và vị trí Góp ý ngày 09/12/2026, 20/12/2026.
+
+| Điểm | Quyết định |
+|---|---|
+| Khung trợ lý | Cửa sổ neo ở đáy, cạnh nút tiện ích. Trang phía sau vẫn bấm, cuộn được; bấm ra ngoài, chuyển trang, tải lại trang thì khung vẫn mở. Tắt bằng "×", hoặc Esc khi con trỏ đang ở trong khung |
+| Lưu ở đâu | Trên thiết bị, theo từng người (`lib/aiDock.ts`), chỉ giữ mã cuộc trò chuyện. Link có `?ai=` vẫn mở được |
+| Mở cùng cửa sổ chat | Cửa sổ chat dời sang trái khung trợ lý: hai cửa sổ từ 1440 px, một từ 900 px. Hẹp hơn thì chat che trợ lý, đóng hoặc thu nhỏ chat thì trợ lý hiện lại. Cửa sổ không còn chỗ thành bong bóng |
+| Điện thoại | Trợ lý chiếm cả màn hình như trước |
+| Trợ lý đang xem gì | Cuộc trò chuyện gắn với lead, khách lúc bắt đầu. Khi sang lead, khách khác, khung ghi rõ điều đó và có nút "Hỏi về lead này" / "Hỏi về khách này" để mở cuộc mới |
+| Góp ý của lead | Cột phải: Quá trình chăm sóc trên, Góp ý dưới. Trên điện thoại: chăm sóc, góp ý, thông tin. Bấm thông báo góp ý vẫn tới đúng mục. Trang khách hàng không đổi |
+
+- Code: `AiAssistant.tsx`, `FloatingTools.tsx`, `dockLayout` / `fitWindows` trong `lib/chatDock.ts`, `LeadDetailPage.tsx`.
+
+## 2026-12-22: Góp ý và sang lead kế tiếp ngay trên Kanban
+
+Chủ dự án yêu cầu theo ý kiến khách hàng: trưởng nhóm phải mở trang chi tiết mới góp ý được, rồi quay lại chọn lại danh sách lead của FC để xem lead sau, mất nhiều thao tác. Thay phần "nhấp đúp" và "3 ghi chú" của mục 2026-11-14 "Màu giai đoạn trên Kanban lead".
+
+| Điểm | Quyết định |
+|---|---|
+| Mở khung xem nhanh | Bấm một lần vào thẻ (trước là nhấp đúp); Enter và "Xem chi tiết" trong menu vẫn dùng được. Kéo thả vẫn chỉ để chuyển giai đoạn |
+| Góp ý | Ô góp ý luôn nằm ở cuối khung, các góp ý đã có hiện dưới Quá trình chăm sóc, mới nhất trên cùng. Quyền và thông báo như góp ý ở trang chi tiết (CMT-1) |
+| Báo đã gửi | Ngay tại ô: nút gửi thành dấu tích, góp ý mới hiện trong khung. Không dùng thông báo nổi vì nó che đúng ô nhập, cản góp ý liên tiếp |
+| Lead trước, kế tiếp | Hai nút trên đầu khung kèm vị trí, ví dụ "3 / 13", theo thứ tự đang hiện trên màn hình: hết cột này sang cột sau, giữ nguyên bộ lọc FC. Chỉ tính các thẻ đã tải (tối đa 50 mỗi cột) |
+| Chữ gõ dở | Giữ theo từng lead khi chuyển qua lại; đóng trang danh sách hoặc tải lại thì mất |
+| Kanban phía sau | Vẫn bấm, cuộn, kéo thẻ được khi khung mở: bấm thẻ khác là khung đổi sang lead đó. Thẻ đang xem được viền xanh và tự cuộn vào tầm nhìn. Đóng bằng "×", Esc hoặc nút quay lại |
+| Quá trình chăm sóc | Ba lần gần nhất kèm kết quả, "Xem tất cả" mở hết tại chỗ. Trước đây khung lấy nhầm ba lần cũ nhất |
+| Dạng bảng | Khung xem nhanh mở từ bảng có cùng ô góp ý và nút chuyển lead (trong trang đang xem), nhưng vẫn làm mờ nền như trước |
+
+- Code: `LeadPeek.tsx`, `LeadBoard.tsx`, `SidePanel` (`beside`), `CommentBox` / `CommentFeed` trong `CommentThread.tsx`, `lib/neighbours.ts`.
+
+## 2026-12-22: Bỏ các cột không nghiệp vụ nào dùng
+
+Chủ dự án duyệt làm nhóm "Bỏ được ngay" trong bản rà soát field ERD ([danh-gia-field-erd.md](danh-gia-field-erd.md)). Người dùng không thấy gì thay đổi.
+
+Làm theo 2 bước (expand và contract, [thiet-ke-he-thong.md](thiet-ke-he-thong.md) mục Migration), để không bản nào đang chạy bị hỏng:
+
+1. **Bước 1, migration `StopUsingUnusedColumns1769400000000` (bản này):** code thôi đọc và ghi các cột dưới đây; DB vẫn giữ nguyên chúng. Migration chỉ:
+   - chép `assignee_seen_at` sang `assignee_viewed_at` cho lead đã thấy mà chưa có ngày xem;
+   - cho `applications.holder_name_norm` được để trống, vì code mới không ghi cột này nữa.
+2. **Bước 2, xóa hẳn (bản sau):** chỉ làm khi bản bước 1 đã chạy ổn trên staging và production. SQL soạn sẵn ở [backlog-schema.md](backlog-schema.md).
+
+Lý do không xóa ngay: `deploy/remote-deploy.sh` chạy migration trước khi khởi động lại API, và tự quay về bản trước nếu bản mới không qua health check. Bản trước vẫn đọc các cột này. Ví dụ, entity `User` chọn `users.version`, nên nếu cột đã mất thì mọi lần đăng nhập đều lỗi, cả trong vài giây giữa migration và lúc khởi động lại.
+
+Đã thử trên bản sao DB demo (máy dev, 61 bảng): bước 1, `down` của bước 1 và bước 2 đều không đổi số dòng hay giá trị nào của các cột còn lại. Dữ liệu demo mất đi khi xóa: 2 lựa chọn lead còn cờ `is_final` (cờ đã vô hiệu); bảng `idempotency_keys`, `success_activities` và cột `applications.holder_name_norm` trống; mọi `users.version` bằng 0; không lead nào có "đã thấy" mà chưa "đã xem". Không view, function hay index nào phụ thuộc các cột này.
+
+| Thôi dùng (xóa ở bước 2) | Vì sao | Thay bằng |
+|---|---|---|
+| Bảng `idempotency_keys` | Không code nào đọc hay ghi. §17.1 đặt khoá chống gửi lặp trong Redis | Làm bằng Redis khi cần |
+| `users.version` | Không code nào tăng hay kiểm tra | Không cần |
+| `lead_options.is_final` | Khoá Nhu cầu (LEAD-14) đã bỏ ngày 20/12/2026. API danh mục không nhận `isFinal` nữa | Không cần |
+| `applications.holder_name_norm` | Có ghi nhưng không ai tìm theo cột này; ô tìm theo tên đọc `policies.holder_name_norm` | Không cần |
+| `leads.assignee_seen_at` | Luôn ghi và xoá cùng lúc với `assignee_viewed_at` | `assignee_viewed_at` trả lời "lead mới với FC" (LEAD-25) |
+| `success_activities.customer_phone` | Số thô của khách chỉ để tạo `phone_key`, nằm ngoài cơ chế che số (CLAUDE.md quy tắc 3) | File vẫn đọc ô này để tạo `phone_key` (IMP-32), không lưu |
+| `success_activities.duration_seconds` | Bằng giờ kết thúc trừ giờ bắt đầu, không ai đọc | `ended_at - started_at` |
+
+- Không bỏ `leads.age` dù bản rà soát xếp vào nhóm này: file lead có cột TUỔI, và một lead có thể chỉ có tuổi mà không có ngày sinh. Chuyển sang câu hỏi cho chủ dự án.
+- `down` của bước 1 điền lại `holder_name_norm` (gần đúng, chữ hoa của tên) cho dòng còn trống rồi bắt buộc lại cột.
+
+## 22/12/2026: Hub marketing là project riêng, CRM chỉ mở API kết nối
+
+Chủ dự án quyết định:
+
+| Điểm | Quyết định |
+|---|---|
+| Chỗ của Hub | Project riêng, database riêng, không chung source code với CRM. Module `social` viết cùng ngày đã chuyển khỏi repo này, chưa từng commit |
+| Kết nối đợt đầu | Chỉ đăng nhập Hub bằng tài khoản CRM. Gửi lead, danh sách nhân viên và thông báo chưa mở |
+| "GA trả" tiền quảng cáo | Cần Giám đốc GA duyệt (làm ở phía Hub) |
+
+Cách làm đăng nhập (Claude chọn): mã dùng một lần sống 60 giây, có PKCE và khóa riêng của máy chủ Hub; địa chỉ quay về lấy từ cấu hình, không nhận từ trình duyệt; Hub nhận tên, vai trò, mã đại lý và GA, không nhận email, số điện thoại hay mật khẩu. Chi tiết: `docs/ket-noi-hub.md`.
+
+## 2026-12-22: Lead "Quá hẹn chưa cập nhật"; thông báo về nhân viên đến trưởng nhóm, trưởng ban, Quản trị viên và Giám đốc GA
+
+Khách yêu cầu: lead đang chăm mà đến hẹn nhưng chưa cập nhật thì phải báo cáo. Chủ dự án duyệt đề xuất ngày 22/12/2026, và yêu cầu thêm: thông báo về tương tác của nhân viên phải đến trưởng nhóm / trưởng ban, Quản trị viên và Giám đốc GA.
+
+| Điểm | Quyết định |
+|---|---|
+| Lead bị tính khi nào | Đã hết ngày hẹn ("Hẹn liên hệ tiếp", theo ngày Việt Nam) mà chưa có lần Ghi nhận chăm sóc nào từ ngày hẹn trở đi. Trong chính ngày hẹn thì chưa tính. Đánh dấu xong việc nhắc không làm mất cảnh báo |
+| Lead không tính | Chưa có người giữ; giai đoạn Đã phát hành HĐ hoặc Thất bại; kết quả Đã chốt, Chốt xịt hoặc Không quan tâm; lead được giao cho người hiện tại sau ngày hẹn (lịch hẹn của người trước) |
+| Hiện ở đâu | Cột "Quá hẹn chưa cập nhật" ở Báo cáo lead (bấm số mở đúng các lead đó); tab cùng tên ở danh sách lead; nhãn "Quá hẹn" và dòng tô đỏ; ngày hẹn màu đỏ trên Kanban |
+| Báo mỗi sáng | FC nhận `LEAD_NEXT_MISSED`. Trưởng nhóm, trưởng ban nhận `TEAM_NEXT_MISSED` với số của tuyến mình; Quản trị viên và Giám đốc GA nhận với số của cả GA |
+| Ghi nhận chăm sóc báo cho quản lý | Mỗi lần Ghi nhận chăm sóc gửi `TEAM_CONTACT` đến mọi cấp trên trên cây, Quản trị viên và Giám đốc GA. Từ 17/12/2026 form này thay các nút gọi / Zalo / gặp nhưng không gửi thông báo nào, trái quyết định 09/12/2026 |
+| Liên hệ ghi trên trang khách hàng | Gọi, Zalo, gặp ghi trên khách hàng cũng báo cho cùng những người đó (chủ dự án đồng ý 22/12/2026; quyết định 09/12/2026 chỉ có lead). Thông báo thuộc loại `TEAM_CLIENT`, ghi tên khách và số lần, không có nội dung ghi nhận. Ghi chú thường không báo, như trên lead |
+| Khách từ chối | Ghi nhận kết quả "Từ chối" xóa lịch hẹn cũ và hủy việc nhắc của nó, để lead không bị tính quá hẹn |
+
+- Dời ngày hẹn mà không ghi nhận chăm sóc vẫn đưa lead ra khỏi danh sách. Đề xuất được duyệt không nói đến trường hợp này.
+- Kết quả "Hẹn gặp" cho lead chưa tới bước Hẹn gặp gửi hai thông báo: liên hệ khách và chuyển giai đoạn. Hai loại có công tắc riêng, nên giữ cả hai.
+- Người nhận vẫn tắt được các loại này trong Cài đặt thông báo, trừ góp ý (`TEAM_COMMENT`).
+- API: `GET /leads?nextMissed=1`, `metric=nextMissed`, cờ `nextMissed` trên từng dòng, `counts.nextMissed`, cột `nextMissed` của `GET /leads/tracking`. Không có migration.
+- Code: `leads/care/lead-next-missed.rules.ts` và `.queries.ts` (cùng một quy tắc), `LeadRemindersService.nextMissed` và `tellManagers` (người nhận chung cho quá hạn liên hệ, quá hạn cập nhật, quá hẹn), `CareLogService.add`, `ClientNotesService` (`CLIENT_CONTACT`). Test: `lead-next-missed.rules.spec.ts`, `next-missed.e2e-spec.ts`, `care-due.e2e-spec.ts`, `team-activity.e2e-spec.ts`.
+
+## 2026-12-22: Trang chi tiết lead quay về đúng danh sách đã mở
+
+Chủ dự án báo: mở một lead từ "Lead chưa phân công" thì nút quay lại và thanh vị trí lại chỉ về "Lead hoạt động".
+
+- Lead mở từ danh sách nào thì nút quay lại, thanh vị trí và mục sáng ở menu trái theo danh sách đó; nút quay lại giữ cả tab, bộ lọc và số trang. Sau khi giao lead cho nhân viên vẫn quay về "Lead chưa phân công" để giao lead kế tiếp.
+- Mở bằng đường dẫn, thông báo hay ô tìm kiếm: lead chưa có người giữ thuộc "Lead chưa phân công" (chỉ với người xem được màn hình đó), còn lại thuộc "Lead hoạt động".
+- Xóa lead từ trang chi tiết cũng về đúng danh sách đó.
+- Dữ liệu hai danh sách không đổi (tách từ 17/12/2026). Lead của người đã nghỉ vẫn có ở cả hai.
+- Code: `frontend/src/lib/leadHome.ts` (`fromList`, `leadHome`, `useNavPath`); `useUrlState` giữ `location.state` khi đổi tab. Test: `lead-home.test.ts`, `breadcrumb.test.ts`.

@@ -8,6 +8,7 @@ import { NotificationsService } from '../../notifications/notifications.api.js';
 import { ProductsService } from '../../products/products.api.js';
 import { assignedNotice } from '../assignment/lead-assignment.rules.js';
 import { LeadReleaseService } from '../assignment/lead-release.service.js';
+import type { TextKind } from '../options/lead-options.rules.js';
 import { LeadOptionsService } from '../options/lead-options.service.js';
 import type { Lead } from '../shared/lead.entities.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
@@ -59,7 +60,7 @@ export class LeadImportService {
   ): Promise<void> {
     const { tenantId } = scope;
     const deadline = await this.deadlines.deadline(scope, db);
-    await this.registerSources(plan, scope, userId, db);
+    await this.matchSources(plan, scope, userId, db);
     // What the file's updates are compared with: the links its texts may change, and the agent a
     // file note on an unmoved lead belongs to (NOTE-7)
     const updatedIds = plan.writes.flatMap((write) => write.leadId ?? []);
@@ -72,10 +73,12 @@ export class LeadImportService {
     await this.linkProducts(plan, stored, db);
     const droppedWard = this.linkProvinces(plan, stored);
 
-    // IMP-28: campaigns named in the file are created when missing
-    const campaignIds = await this.campaignStore
-      .get()
-      .campaignIdsByName(db, tenantId, plan.campaignNames);
+    // IMP-28: a campaign the GA does not have leaves the lead's own (decided 22/12/2026, owner)
+    const campaignIds = new Map(
+      [...(await this.campaignStore.get().campaignsByName(db, scope))].map(
+        ([name, campaign]) => [name, campaign.id],
+      ),
+    );
 
     const context: ImportContext = {
       tenantId,
@@ -144,37 +147,41 @@ export class LeadImportService {
     );
   }
 
-  /** IMP-25: a file's sources map onto the catalogue, and new ones join it. */
-  private async registerSources(
+  /**
+   * IMP-25, changed 22/12/2026 (owner): a file's sources and phone sources are read from the GA's
+   * lists and never added to them. The rows were read against the lists when the file was uploaded
+   * (`parseLeadRow`); this reads them again, since a value may have been hidden or moved while the
+   * file waited. One the GA does not list is "Chưa xác định" on a new lead; an existing lead keeps
+   * its own.
+   */
+  private async matchSources(
     plan: LeadPlan,
     scope: Scope,
     userId: string,
     db: EntityManager,
   ): Promise<void> {
-    const labels = [
-      ...new Set(plan.writes.flatMap((write) => write.values.source || [])),
-    ];
-    const codes = await this.leadOptions.registerSources(
-      scope,
-      userId,
-      labels,
-      db,
-    );
-    const sourceCode = new Map(labels.map((label, i) => [label, codes[i]]));
-    for (const write of plan.writes)
-      if (write.values.source)
-        write.values.source = sourceCode.get(write.values.source)!;
-    // Decided 03/12/2026: so do its phone sources ("NGUỒN SĐT"), which stay as written on the lead
-    await this.leadOptions.registerPhoneSources(
-      scope,
-      userId,
-      [
-        ...new Set(
-          plan.writes.flatMap((write) => write.values.phoneSource || []),
-        ),
-      ],
-      db,
-    );
+    const read = (kind: TextKind, field: 'source' | 'phoneSource') =>
+      this.leadOptions.matchLabels(
+        scope,
+        kind,
+        [...new Set(plan.writes.flatMap((write) => write.values[field] || []))],
+        db,
+      );
+    const sources = await read('source', 'source');
+    const phoneSources = await read('phone_source', 'phoneSource');
+    let undetermined: string | undefined;
+    for (const { leadId, values } of plan.writes) {
+      const source = values.source && sources.get(values.source);
+      if (source) values.source = source;
+      else if (leadId) delete values.source;
+      else
+        values.source = undetermined ??=
+          await this.leadOptions.undeterminedSource(scope, userId, db);
+      const phoneSource =
+        values.phoneSource && phoneSources.get(values.phoneSource);
+      if (phoneSource) values.phoneSource = phoneSource;
+      else delete values.phoneSource;
+    }
   }
 
   /**

@@ -13,6 +13,7 @@ export const TABLE_OWNERS: Record<string, string | readonly string[]> = {
   login_attempts: 'auth',
   invitations: 'auth',
   password_resets: 'auth',
+  hub_sign_in_codes: 'auth',
 
   audit_events: 'audit',
   audit_chains: 'audit',

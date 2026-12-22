@@ -2,10 +2,19 @@
 
 Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, không ghi nhật ký.
 
-**Cập nhật lần cuối:** 21/12/2026
+**Cập nhật lần cuối:** 22/12/2026
 
 ## Trạng thái hiện tại
 
+- **Hub marketing là project riêng (22/12/2026):** code, thiết kế và bộ chạy thử Facebook đã chuyển sang `/Users/ray/ga-marketing-hub`, CRM không còn module `social`. CRM chỉ mở đăng nhập Hub bằng tài khoản CRM: `docs/ket-noi-hub.md` (`modules/auth/hub-sign-in`, bảng `hub_sign_in_codes`, màn hình `/connect/hub`). Tắt cho đến khi điền `HUB_CALLBACK_URL` và `HUB_CLIENT_SECRET`. Database dev cần `npm run db:migrate`. Gửi lead, danh sách nhân viên và thông báo giữa hai bên chưa mở.
+- **Trang chi tiết lead quay về đúng danh sách đã mở (22/12/2026):** xem `decisions.md` mục cùng tên. Màn hình mới mở lead từ một danh sách thì truyền `state={fromList(location)}`.
+- **Lead "Quá hẹn chưa cập nhật", thông báo nhân viên đến UM / BM, Admin, Giám đốc GA (22/12/2026):** xem `decisions.md` mục cùng tên. Không có migration. Ghi nhận chăm sóc nay gửi `TEAM_CONTACT` (trước đó bị sót từ 17/12); liên hệ ghi trên khách hàng gửi `TEAM_CLIENT`. Còn để ngỏ: dời ngày hẹn mà không ghi nhận chăm sóc thì lead hết bị tính.
+- **Góp ý và sang lead kế tiếp ngay trên Kanban (22/12/2026):** xem `decisions.md` mục cùng tên. `SidePanel` có `beside` cho khung không khóa trang phía sau (Radix, vì vaul khóa trang khi trang tự mở nó).
+- **Danh mục chỉ Giám đốc GA, Quản trị viên thêm giá trị; file lệch thì "Chưa xác định" (22/12/2026):** xem `decisions.md` mục cùng tên. Migration `UndeterminedSource1769313600000` đã chạy trên DB dev. Nhập file không còn tạo nguồn, nguồn SĐT, chiến dịch; test nào cần thì tạo trước qua API.
+- **Trợ lý AI đứng mở như khung trò chuyện; Góp ý của lead xuống dưới Quá trình chăm sóc (22/12/2026):** xem `decisions.md` mục cùng tên. Trạng thái mở ở `lib/aiDock.ts`, chỗ đứng các cửa sổ ở `dockLayout`.
+- **Tag khách hàng trong tin nhắn, thẻ khách (22/12/2026):** xem `decisions.md` mục cùng tên. `GET /chat/customers?q=` tìm, `GET /chat/customers/cards` đọc thẻ theo quyền người xem; tin chỉ lưu loại, id, tên.
+- **Tin nhắn: "Đã xem" và xem ảnh tại chỗ (22/12/2026):** xem `decisions.md` mục cùng tên.
+- **Một nút tiện ích thay bốn nút nổi (22/12/2026):** xem `decisions.md` mục cùng tên. `components/FloatingTools.tsx`; số trên nút là tổng `count` của các công cụ, thêm công cụ mới thì thêm vào danh sách `tools`.
 - **Chu kỳ cập nhật lead theo Kết quả chăm sóc (22/12/2026, nhánh `feature/lead-care-cadence`, tách từ `fix/converted-policy-status`):** xem `decisions.md` mục cùng tên. Cột "Cập nhật tối thiểu" ở Danh mục › Trạng thái hiện tại; tab "Quá hạn cập nhật" ở danh sách lead; thông báo buổi sáng `LEAD_CARE_DUE` (FC) và `TEAM_CARE_DUE` (UM/BM); thu hồi về kho sau chu kỳ + số ngày thu hồi. Migration `LeadCareEvery1769227200000` đã chạy trên DB dev.
 - **Trạng thái hợp đồng khi chốt lead (21/12/2026, nhánh `fix/converted-policy-status`):** xem `decisions.md` mục 21/12/2026. Chốt lead bắt buộc chọn "Đang hiệu lực" (lead tự sang Đã phát hành HĐ) hoặc "Chờ phát hành"; chỉ trạng thái thật sự mất / chấm dứt mới vào tab "Có HĐ mất hiệu lực". Migration `ConvertedPolicyStatus1769140800000` (đã chạy trên DB dev, không có dòng nào khớp) sửa trạng thái gõ tay cũ trên production. Cùng nhánh: hộp "Cập nhật lead" cho giai đoạn đổi theo lựa chọn và hỏi số hồ sơ khi "Đã nộp HSYCBH" (mục 21/12/2026 thứ hai).
 - **Kết quả chăm sóc hai mức, bắt buộc ghi nhận liên hệ, trang lead (19-20/12/2026, nhánh `feature/lead-care-log`):** xem các mục 20/12/2026 trong `decisions.md`. "Đang chăm sóc" (CARING, nay ẩn) tách thành `LOW_POTENTIAL` "Tiềm năng thấp" và `HIGH_POTENTIAL` "Tiềm năng cao"; migration `CarePotentialLevels1769054400000` (đã chạy trên DB dev, nhãn hai mức trên dev đã đổi tay sang tên ngắn) đưa lead "Đang chăm sóc" về Tiềm năng thấp. Lead chỉ qua bước Mới khi đã có liên hệ được ghi nhận: chọn giai đoạn bằng tay bị từ chối `contact_first` (`loggedStage` ở `pipeline/lead-update.rules.ts`), lead đã qua Mới mà chưa ghi nhận liên hệ có cảnh báo (`isUnlogged`, tab `unlogged=1`); test e2e dùng `test/support/contact.ts` (`logContact`) thay cho một lần ghi nhận chăm sóc. Trên production khi xem 20/12/2026: 156/182 lead đã qua Mới chưa có liên hệ ghi nhận (9 FC). Báo cáo lead có thêm "Hôm qua", "Tới nay" (`PAST_PRESETS`). DB dev có lead thử nội dung dài "[Thử] Nguyễn Thị Hoàng Phương Thảo Nguyên..." (0900990299) để xem bố cục.
@@ -140,6 +149,15 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 - "Người hỗ trợ" của lead (26/11/2026, nhánh `feature/products`, chưa commit): bảng `lead_supporters` (migration `LeadSupporters1764777600000`), `lead-supporters.service.ts`, thẻ "Người hỗ trợ" trên trang lead (`LeadSupporters.tsx`). Người hỗ trợ thấy lead qua `LeadsService.visible` nhưng không làm việc được trên lead nên số điện thoại luôn bị che ở API (PDP-3). Người hỗ trợ cùng làm với người được giao: ghi chú, việc cần làm, góp ý (`requireContributor`, `canContribute`); không sửa lead, không ghi liên hệ. Chủ dự án đã chốt: người hỗ trợ không ghi liên hệ. Cũng trong ngày: huy hiệu hạng khách hàng (`TierBadge.tsx`, token `tier-*`).
 
 ## Việc kế tiếp
+
+**Schema và hiệu năng (22/12/2026):**
+
+1. Bỏ 7 cột không ai dùng, làm theo 2 bước. Bước 1 (migration `StopUsingUnusedColumns1769400000000`) đã xong: code thôi đọc và ghi, DB vẫn giữ cột. Bước 2 xóa hẳn khi bản bước 1 đã chạy ổn trên production; SQL ở [backlog-schema.md](backlog-schema.md) mục 1. DB demo `ga_crm` chưa chạy bước 1. Trước khi chạy, nhập hồ sơ (applications) trên demo sẽ lỗi, vì `holder_name_norm` còn NOT NULL.
+2. Phần còn lại của bản rà soát field (gộp cột, cột chờ chủ dự án quyết, trường còn thiếu, PDP, 11 câu hỏi) nằm ở [backlog-schema.md](backlog-schema.md).
+3. Tối ưu truy vấn: [toi-uu-truy-van.md](toi-uu-truy-van.md), đo trên DB giả 200 nghìn lead / 500 nghìn hợp đồng.
+   - Vượt mục tiêu §22: tìm khách theo tên (quá 30 s, lỗi 500), số đếm tab hợp đồng (1,1–2 s), số đếm tab khách và lead, Kanban.
+   - Làm trước các mục S: 1, 4, 7, 8, 10.
+   - Script tạo dữ liệu giả chưa có trong repo; đưa vào repo nằm trong việc "test hiệu năng tự động" của tài liệu đó.
 
 **Làm trước (04/12/2026):**
 

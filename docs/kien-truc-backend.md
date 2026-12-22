@@ -362,7 +362,7 @@ Trước G3: 12 file nằm ngang hàng (6.199 dòng), `leads.service.ts` 2.789 d
 | `list/` | Danh sách, kanban, chọn tất cả theo bộ lọc, số trên tab, giá trị bộ lọc | LEAD-19, LEAD-24, LEAD-29, LEAD-35 đến LEAD-38 |
 | `assignment/` | Phân công, trả lead về kho, lead của người đã nghỉ | LEAD-9, LEAD-21 đến LEAD-23, AGT-7, câu 12e |
 | `activity/` | Ghi chú, liên hệ, góp ý (@nhắc tên), việc cần làm trên lead | NOTE-2, NOTE-4, NOTE-8, CMT-1, CMT-2, CMT-5, LEAD-18, TASK-2 |
-| `care/` | Ghi nhận chăm sóc: loại, kết quả, ngày hẹn lại, đúng hẹn / trễ; cập nhật lead và việc hẹn trong cùng giao dịch (quyết định 17/12/2026) | NOTE-2, LEAD-18, TASK-2 |
+| `care/` | Ghi nhận chăm sóc: loại, kết quả, ngày hẹn lại, đúng hẹn / trễ; lead quá hẹn chưa cập nhật (22/12/2026); cập nhật lead và việc hẹn trong cùng giao dịch (quyết định 17/12/2026) | NOTE-2, LEAD-18, TASK-2 |
 | `supporters/` | Người hỗ trợ và yêu cầu hỗ trợ / xin rời | Quyết định 26/11 và 29/11/2026 |
 | `removal/` | Thùng rác, xóa theo PDP-6, khôi phục, gộp lead, dọn sau 30 ngày | LEAD-40, LEAD-41, PDP-6 |
 | `options/` | Danh mục lead (nhu cầu, trạng thái, nguồn...) | OPT-2 đến OPT-5, OPT-8 đến OPT-10, OPT-12, OPT-13 |
@@ -491,9 +491,10 @@ Khác với bản thiết kế trước của mục này:
 - **G5 (02/12/2026): bốn hàm dài đã tách thành từng bước có tên**, không đổi hành vi (cùng câu lệnh, cùng thứ tự, cùng SQL, cùng transaction và audit):
   - `update` 310 → 49 dòng: `applyContact` (tên, số điện thoại, tỉnh / xã), `applyOrigin` (sản phẩm, đồng ý, nguồn, chiến dịch), `checkStageTarget`, `applyClassification` (nhu cầu, trạng thái), `applyNumbers` (số hồ sơ, số hợp đồng, LEAD-11), `applyStage`, `applyNextAction`, `saveChanges`; phần thuần (`editLead`, `stageAfter`, `releaseReasonOf`) ở `lead-update.rules.ts` mới.
   - `detail` 232 → 57 dòng: `loadActivity`, `loadPeople`, `leadFields`, `activityView`, `handovers`, `permissions`, cùng file.
-  - `applyImportPlan` 249 → 64 dòng: `registerSources`, `linkProducts`, `linkProvinces`, `writeRows` cùng file; dựng dòng lead và dòng đi kèm (`addLeadRow`, `addFollowUpRows`) ở `lead-import-rows.rules.ts` mới.
+  - `applyImportPlan` 249 → 64 dòng: `matchSources` (trước 22/12/2026 là `registerSources`), `linkProducts`, `linkProvinces`, `writeRows` cùng file; dựng dòng lead và dòng đi kèm (`addLeadRow`, `addFollowUpRows`) ở `lead-import-rows.rules.ts` mới.
   - `planLeads` 181 → 58 dòng: `resolveAssignee`, `planUpdate`, `planInsert` cùng file; `copied` và `classificationChange` ở `lead-import-values.rules.ts` mới (để file kế hoạch dưới 400 dòng).
 - Còn lại cho bước sau: cạnh leads → assignments (`assignment-requests.ts`), leads → clients (`PRODUCT_KEY`) và leads → products vẫn nằm trên vòng (2) của mục 12.1.
+- **Bổ sung 22/12/2026 (tag khách trong tin nhắn):** thư mục `tag/` (`lead-tag.service.ts`, `lead-tag.queries.ts`): tìm lead để tag và đọc thẻ lead theo quyền người xem, `chat` gọi qua `leads.api.ts`. Phần tìm theo tên, số điện thoại của danh sách tách sang `shared/lead-search.queries.ts` để hai nơi dùng chung một điều kiện PDP-3.
 
 ### 9.2 `clients` (đã chuyển, G3 ngày 02/12/2026)
 
@@ -663,6 +664,7 @@ Khác với bản thiết kế trước của mục này:
   - `signals` 101 → 52 dòng: tín hiệu của một hợp đồng ra `policySignals`, cùng file.
 - Còn lại cho bước sau: cạnh clients ↔ leads, clients ↔ assignments, clients ↔ products vẫn trên vòng (2) của mục 12.1 nên import giữa chúng vẫn đi thẳng vào file. SQL trên bảng của module khác (`leads`, `lead_history`, `campaigns`, `imports`, `users`) gom trong `lead-link.queries.ts`, `care.queries.ts`, `client-links.queries.ts`, chờ G6. Nợ của bước này: tổng 462 → 394 mục; `cross-module` 97 → 83, `data-access-outside-queries` 32 → 26, `max-function-lines` 25 → 18, `max-lines` 23 → 17, `root-file` 106 → 85, `module-cycle` 40 → 37, `layer` 3 → 2, `kind-import` 3 → 1.
 - **Bổ sung khi chuyển `imports` (mục 9.3, 02/12/2026):** bảng `success_activities` về hẳn `clients`. Entity `SuccessActivity` vào `shared/client.entities.ts` (313 dòng), `SUCCESS_ACTIVITY_TYPES` / `SUCCESS_ACTIVITY_STATUSES` vào `shared/client.constants.ts`; `success-import/` thêm `activity-plan.rules.ts` (146 dòng, từ `imports/activity-plan.ts`), `activity-import.service.ts` (56: đọc hoạt động đang lưu, ghi hoạt động trong transaction của lần nhập) và `activity-import.queries.ts` (37). `ActivityImportService` được `ClientsModule` xuất và có trong `clients.api.ts` cùng `planActivities`; `activity-plan.spec.ts` sang `clients/test/unit`. `activity-plan.rules.ts` import thẳng `leads/shared/lead.rules.ts` (`phoneMatchKey`) vì clients và leads cùng trên vòng (2).
+- **Bổ sung 22/12/2026 (tag khách trong tin nhắn):** thư mục `tag/` (`client-tag.service.ts`, `client-tag.queries.ts`): tìm khách hàng để tag và đọc thẻ theo quyền người xem, `chat` gọi qua `clients.api.ts`.
 
 ### 9.3 `imports` (đã chuyển, G3 ngày 02/12/2026)
 
@@ -918,6 +920,7 @@ modules/auth/
     login-attempts.queries.ts   69   SQL trên `login_attempts`
     socket-session.service.ts   61   đăng ký điểm móc bắt tay socket của realtime (từ đợt 1)
 
+  hub-sign-in/                       ĐĂNG NHẬP HUB MARKETING BẰNG TÀI KHOẢN CRM (22/12/2026, ket-noi-hub.md)
   passwords/                         ĐỔI VÀ ĐẶT LẠI MẬT KHẨU
     passwords.controller.ts     96   PasswordsController: /auth/password/change, /auth/password/reset(/:token)
     passwords.dto.ts            34   ChangePasswordDto, ResetPasswordDto, PasswordResetInfoDto
@@ -1120,6 +1123,7 @@ Khác với bản thiết kế trước của mục này:
 - **`chat-files.ts` thành `files/chat-files.rules.ts`** (K8 là quy tắc nhận file); phần đọc multipart ra khỏi controller thành `files/chat-upload.util.ts`. Hàm `send` (87 dòng) tách phần chạy trong transaction thành `sendOnce` để vòng thử lại dễ đọc.
 - **E2e**: `chat.e2e-spec.ts` và `chat-files.e2e-spec.ts` tách theo khối `describe`, không đổi kỳ vọng: `conversations` (ba ca đầu của "one-to-one": K1, TEN-7, người ngoài 404), `messages` (sáu ca còn lại của "one-to-one" và khối "search"), `members` (khối "groups"), `review` (khối K3), `files` (khối "files (K8)"), `notices` (khối "unread notices (K6)"). Mỗi file dựng app và dữ liệu riêng, nên thêm khoảng 4 lần khởi động khi chạy test tích hợp.
 - Còn lại cho G6: đọc `users`, `tenants` (hai file `.queries.ts` nêu trên). Không có hàm nào cho G5.
+- **Bổ sung 22/12/2026:** thư mục `customers/` (`GET /chat/customers`, `GET /chat/customers/cards`; `ChatCustomersService.tagged` kiểm các khách được tag khi gửi, sửa tin) và `shared/chat-customers.rules.ts`. `chat` nay import `LeadsModule`, `ClientsModule` (cùng tầng 2, hai module đó không import `chat`).
 
 ### 9.11 `presence` (đã chuyển, G4 ngày 02/12/2026)
 
@@ -1755,7 +1759,7 @@ Ngoài công cụ:
 |---|---|
 | `tenants` | `tenants`, `tenant_settings` |
 | `users` | `users` |
-| `auth` | `sessions`, `login_attempts`, `invitations`, `password_resets` (hai bảng sau hiện do cả `users` và `auth` ghi: chốt khi chuyển hai module này) |
+| `auth` | `sessions`, `login_attempts`, `hub_sign_in_codes`, `invitations`, `password_resets` (hai bảng sau hiện do cả `users` và `auth` ghi: chốt khi chuyển hai module này) |
 | `audit` | `audit_events`, `audit_chains` |
 | `agents` | `agents` |
 | `leads` | `leads`, `lead_options`, `lead_history`, `lead_supporters` |
@@ -1772,7 +1776,7 @@ Ngoài công cụ:
 | `products` | `products` |
 | `geo` | `provinces`, `wards` |
 | `platform` | `platform_settings` |
-| `core/persistence` | `outbox`, `idempotency_keys`, `job_locks` |
+| `core/persistence` | `outbox`, `job_locks`; `idempotency_keys` không code nào dùng, bỏ ở bước 2 (`docs/backlog-schema.md`) |
 | `core/queue` | `job_failures` (job hỏng ở lần thử cuối, mọi queue; G7 bước 5) |
 | **Chưa có chủ rõ** | `interactions` (ghi chú, liên hệ) và `comments` (góp ý): `leads` và `clients` cùng ghi. Xem câu C2 ở mục 14 |
 

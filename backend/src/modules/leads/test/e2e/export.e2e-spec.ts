@@ -73,6 +73,10 @@ describe('Lead file download (e2e)', () => {
       await head.get(`${API}/leads`).query({ q: 'Khách Của Giám Đốc' }).expect(200)
     ).body.items[0] as { id: string };
     await head
+      .post(`${API}/lead-options`)
+      .send({ kind: 'phone_source', label: 'Xin số' })
+      .expect(201);
+    await head
       .patch(`${API}/leads/${lead.id}`)
       .send({ phoneSource: 'Xin số', description: '11/05 đang tư vấn' })
       .expect(200);

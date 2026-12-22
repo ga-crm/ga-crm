@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { rowsOf } from '../../../core/persistence/sql.js';
+import type { TaggedCustomer } from '../shared/chat-customers.rules.js';
 
 /** K8: files uploaded to this conversation by the sender and not sent yet, among `fileIds`. */
 export function unsentFiles(
@@ -49,16 +50,24 @@ export async function readOwnMessage(
   );
 }
 
+export interface OwnMessageRow {
+  created_at: Date;
+  sticker: string | null;
+  customers: TaggedCustomer[];
+}
+
 /** A text message of `userId` that is not recalled, if any. */
 export async function ownMessageRow(
   db: EntityManager,
   id: string,
   seq: number,
   userId: string,
-): Promise<{ created_at: Date; sticker: string | null } | undefined> {
-  const [row] = await rowsOf<{ created_at: Date; sticker: string | null }>(
+): Promise<OwnMessageRow | undefined> {
+  const [row] = await rowsOf<OwnMessageRow>(
     db,
-    `SELECT created_at, data->>'sticker' AS sticker FROM messages
+    `SELECT created_at, data->>'sticker' AS sticker,
+            coalesce(data->'customers', '[]'::jsonb) AS customers
+       FROM messages
       WHERE conversation_id = $1 AND seq = $2 AND sender_id = $3 AND kind = 'TEXT' AND deleted_at IS NULL`,
     [id, seq, userId],
   );
@@ -70,21 +79,25 @@ export async function editBody(
   id: string,
   seq: number,
   body: string,
+  customers: readonly TaggedCustomer[],
 ): Promise<void> {
   await db.query(
-    `UPDATE messages SET body = $3, edited_at = now() WHERE conversation_id = $1 AND seq = $2`,
-    [id, seq, body],
+    `UPDATE messages
+        SET body = $3, edited_at = now(),
+            data = (data - 'customers') || $4::jsonb
+      WHERE conversation_id = $1 AND seq = $2`,
+    [id, seq, body, JSON.stringify(customers.length ? { customers } : {})],
   );
 }
 
-/** Wipes a recalled message's text, mentions and files. */
+/** Wipes a recalled message's text, mentions, tagged customers and files. */
 export async function wipeMessage(
   db: EntityManager,
   id: string,
   seq: number,
 ): Promise<void> {
   await db.query(
-    `UPDATE messages SET body = NULL, mentions = '{}', data = data - 'files' - 'sticker', deleted_at = now()
+    `UPDATE messages SET body = NULL, mentions = '{}', data = data - 'files' - 'sticker' - 'customers', deleted_at = now()
       WHERE conversation_id = $1 AND seq = $2`,
     [id, seq],
   );

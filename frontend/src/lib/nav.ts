@@ -227,6 +227,8 @@ export const PERMISSION_FEATURES: Partial<Record<string, string>> = {
 const CHILD_SCREENS: { under: string; match: RegExp; label: MessageKey }[] = [
   { under: '/leads', match: /^\/leads\/deleted$/, label: 'leads.deletedTitle' },
   { under: '/leads', match: /^\/leads\/[^/]+$/, label: 'breadcrumb.leadDetail' },
+  // Decided 22/12/2026 (owner): not a route; a lead nobody has reads as under its own list (`useNavPath`)
+  { under: '/leads/pool', match: /^\/leads\/pool\/[^/]+$/, label: 'breadcrumb.leadDetail' },
   { under: '/campaigns', match: /^\/campaigns\/[^/]+$/, label: 'breadcrumb.campaignDetail' },
   { under: '/clients', match: /^\/clients\/[^/]+$/, label: 'breadcrumb.clientDetail' },
   { under: '/products', match: /^\/products\/[^/]+$/, label: 'breadcrumb.productDetail' },

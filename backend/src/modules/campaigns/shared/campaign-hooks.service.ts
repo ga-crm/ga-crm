@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
 import { CampaignStoreService } from '../../leads/leads.api.js';
 import {
-  campaignIdsByName,
+  campaignsByName,
   campaignNames,
   moveMemberships,
   registerMember,
@@ -22,7 +22,7 @@ export class CampaignHooksService implements OnModuleInit {
     this.store.register({
       requireCampaign,
       campaignNames,
-      campaignIdsByName,
+      campaignsByName,
       registerMember,
       moveMemberships,
     });

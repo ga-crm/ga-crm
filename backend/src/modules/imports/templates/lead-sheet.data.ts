@@ -57,7 +57,7 @@ export const LEADS_SHEET: SheetTemplate = {
       type: 'text',
       requiredColumn: false,
       maxLength: 200,
-      note: 'Ví dụ Xin số, Khách để lại. Không bắt buộc; giá trị mới được thêm vào danh sách Nguồn SĐT của GA.',
+      note: 'Ví dụ Xin số, Khách để lại. Không bắt buộc. Chỉ nhận giá trị trong danh sách Nguồn SĐT của GA; giá trị khác được bỏ qua (Chưa xác định).',
     },
     {
       header: 'KHU VỰC\nKHÁCH HÀNG',
@@ -74,7 +74,7 @@ export const LEADS_SHEET: SheetTemplate = {
       type: 'text',
       requiredColumn: false,
       aliases: ['Kênh'],
-      note: 'Ví dụ Page BHN, Facebook, Giới thiệu. Không bắt buộc; để trống thì ghi "Chưa rõ nguồn".',
+      note: 'Ví dụ Page BHN, Facebook, Giới thiệu. Không bắt buộc. Chỉ nhận nguồn trong danh sách của GA; để trống hoặc giá trị khác thì ghi "Chưa xác định".',
     },
     {
       header: 'Tình Trạng\nTVV',
@@ -101,7 +101,7 @@ export const LEADS_SHEET: SheetTemplate = {
       type: 'text',
       requiredColumn: false,
       maxLength: 200,
-      note: 'Chiến dịch chưa có sẽ được tạo mới theo tên.',
+      note: 'Tên một chiến dịch đã có trên CRM. Chiến dịch chưa có thì lead không gắn chiến dịch.',
     },
     {
       header: 'TIẾN ĐỘ TƯ VẤN\nTVV',

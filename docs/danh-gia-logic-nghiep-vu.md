@@ -86,6 +86,8 @@ Báo cáo lead, R1, R2 và chỉ tiêu "dưới 24 giờ từ phân công đến
 
 ### 4. Đổi trạng thái thay cho liên hệ (Cao)
 
+> **Cập nhật 22/12/2026:** quyết định "Chu kỳ cập nhật lead" đã giải một phần. Nhắc "Quá hạn cập nhật" chỉ tính lần ghi nhận chăm sóc. Vòng thu hồi về kho và cột "chậm liên hệ" thì vẫn như mô tả dưới đây.
+
 - **Hiện tại:**
   - Lead tự về kho khi không được chăm sóc quá `abandonDays` ngày. Mốc tính là thời điểm muộn nhất trong ba mốc: liên hệ gần nhất, `cared_at`, lúc được giao (`leads/assignment/lead-assignment.queries.ts:63-70`). `cared_at` được ghi mỗi khi người phụ trách đổi kết quả chăm sóc, nhu cầu, giai đoạn hoặc lịch hẹn (17/12/2026).
   - Báo cáo lead đếm "chưa liên hệ sau 12 giờ" là lead có `firstContactAt IS NULL AND interest IS NULL` (`leads/list/lead-tracking.queries.ts:10`).
@@ -196,6 +198,8 @@ Báo cáo lead, R1, R2 và chỉ tiêu "dưới 24 giờ từ phân công đến
 - **Đề xuất:** PO xác nhận có cho ai đứng dưới AD không. Nếu không, chặn bằng một mã lỗi riêng.
 
 ### 22. Quản trị viên và AI (Thấp)
+
+> **Đính chính 22/12/2026:** phần đọc dữ liệu CRM không mâu thuẫn. Quyết định 04/12/2026 đã cho Quản trị viên đọc như Giám đốc, thay quyết định cũ. Chỉ còn cần rà việc AI tự làm.
 
 - **Mâu thuẫn:** `readsCrm` trong `ai/shared/ai.access.ts` (code 04/12/2026) cho Quản trị viên đọc dữ liệu CRM qua AI. Nhưng quyết định 7f lại ghi Quản trị viên bị từ chối việc AI tự làm (`ai_agent_unavailable`).
 - **Đề xuất:** sửa cho khớp một bên.

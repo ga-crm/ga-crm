@@ -41,7 +41,7 @@ type SourceView = (typeof SOURCE_VIEWS)[number];
 type Row = LeadOption & { leads?: number };
 
 type Patch = Partial<
-  Pick<LeadOption, "label" | "isOpportunity" | "isFinal" | "active" | "icon" | "careEveryDays">
+  Pick<LeadOption, "label" | "isOpportunity" | "active" | "icon" | "careEveryDays">
 >;
 
 /** The toast that says what a change did (UI rules: name the thing, never a bare "saved"). */

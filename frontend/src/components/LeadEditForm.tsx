@@ -25,7 +25,7 @@ const editSchema = z.object({
   wardCode: z.string(),
   addressLine: optionalText(300),
   email: optionalEmail.or(z.literal(CONTACT_HIDDEN)),
-  // OPT-3: a typed value may become a catalogue label; an older, longer one is only sent back unchanged
+  // An older, longer value is only shown, never sent back unchanged
   source: requiredText(200),
   campaignId: z.string(),
   // TENANT-5: a shown product of the catalogue, or the one the lead already has
@@ -36,6 +36,9 @@ const editSchema = z.object({
 })
 type EditValues = z.infer<typeof editSchema>
 const EDIT_ERRORS = { invalid_phone: 'phone', phone_exists: 'phone', unknown_option: 'source', unknown_product: 'productCode', unknown_place: 'wardCode' } as const
+
+/** The API names the list a refused value is of; only a lead manager sees the source. */
+const editErrorField = (error: unknown) => (error instanceof ApiError && error.issues?.[0]?.path === 'phoneSource' ? 'phoneSource' : errorField(error, EDIT_ERRORS))
 
 /** LEAD-8: source and campaign are shown for lead managers only. */
 export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose: () => void }) {
@@ -58,7 +61,7 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
       source: catalogue.label('source', lead.source),
       campaignId: lead.campaignId ?? '',
       productCode: lead.productCode ?? '',
-      phoneSource: lead.phoneSource ?? '',
+      phoneSource: lead.phoneSource ? catalogue.label('phone_source', lead.phoneSource) : '',
       description: lead.description ?? '',
     },
   })
@@ -85,18 +88,17 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
         ...(canManage && { ...(sourceChanged && { source }), campaignId: campaignId || null }),
       }),
     onSuccess: async () => {
-      // OPT-13: a typed source has joined the GA's list
-      await Promise.all([queryClient.invalidateQueries({ queryKey: keys.leads }), queryClient.invalidateQueries({ queryKey: keys.leadOptions })])
+      await queryClient.invalidateQueries({ queryKey: keys.leads })
       toast.success(t('toast.leadUpdated', { name: lead.fullName }))
       onClose()
     },
     onError: (error) => {
-      const field = errorField(error, EDIT_ERRORS)
+      const field = editErrorField(error)
       if (field) form.setError(field, { message: errorMessage(error) })
     },
   })
   return (
-    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !errorField(save.error, EDIT_ERRORS) ? errorMessage(save.error) : undefined}>
+    <DialogForm onSubmit={form.handleSubmit((values) => save.mutate(values))} onCancel={onClose} submitLabel={t('common.save')} pending={save.isPending} error={save.isError && !editErrorField(save.error) ? errorMessage(save.error) : undefined}>
       {/* Decided 16/12/2026 (owner, form layout B): the fields in titled groups */}
       <FormSection title={t('form.section.contact')} icon={ContactRound}>
         <Field label={t('leads.fullName')} htmlFor="edit-name" required error={errors.fullName?.message}>
@@ -138,7 +140,7 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
             control={form.control}
             name="phoneSource"
             render={({ field, fieldState }) => (
-              <OptionPicker ref={field.ref} kind="phone_source" id="edit-phone-source" label={t('leads.file.phoneSource')} maxLength={200} placeholder={t('placeholder.phoneSource')} emptyLabel={t('leads.noPhoneSource')} value={field.value ?? ''} onChange={(next) => field.onChange(next)} onBlur={field.onBlur} invalid={fieldState.invalid} />
+              <OptionPicker ref={field.ref} kind="phone_source" id="edit-phone-source" label={t('leads.file.phoneSource')} placeholder={t('placeholder.phoneSource')} emptyLabel={t('leads.noPhoneSource')} value={field.value ?? ''} onChange={(next) => field.onChange(next)} onBlur={field.onBlur} invalid={fieldState.invalid} />
             )}
           />
         </Field>
@@ -149,7 +151,7 @@ export function EditLeadForm({ detail, onClose }: { detail: LeadDetail; onClose:
                 control={form.control}
                 name="source"
                 render={({ field, fieldState }) => (
-                  <OptionPicker ref={field.ref} kind="source" pickOnly id="edit-source" label={t('leads.source')} maxLength={60} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={(next) => field.onChange(next)} onBlur={field.onBlur} invalid={fieldState.invalid} />
+                  <OptionPicker ref={field.ref} kind="source" id="edit-source" label={t('leads.source')} placeholder={t('leads.sourcePlaceholder')} value={field.value} onChange={(next) => field.onChange(next)} onBlur={field.onBlur} invalid={fieldState.invalid} />
                 )}
               />
             </Field>

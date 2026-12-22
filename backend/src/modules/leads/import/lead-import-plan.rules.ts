@@ -1,4 +1,5 @@
 import { normalizeName } from '../../../common/normalize.js';
+import { UNDETERMINED_SOURCE } from '../options/lead-options.constants.js';
 import { stageFor } from '../shared/lead.rules.js';
 import { classificationChange, copied } from './lead-import-values.rules.js';
 import type {
@@ -44,16 +45,12 @@ export function matchAgent(
 export const rowInstant = (date: string): Date =>
   new Date(`${date}T00:00:00+07:00`);
 
-/** The source a new lead gets when its file row leaves "Nguồn" blank (decided 25/11/2026). */
-export const UNKNOWN_SOURCE = 'Chưa rõ nguồn';
-
 /** What planLeads builds up while it walks the rows. */
 interface PlanState {
   issues: PlanIssue[];
   writes: LeadWrite[];
   counts: LeadPlan['counts'];
   seen: Set<string>;
-  campaignNames: Set<string>;
   codes: Set<string>;
 }
 
@@ -81,7 +78,6 @@ export function planLeads(
       managersCreated: 0,
     },
     seen: new Set<string>(),
-    campaignNames: new Set<string>(),
     codes: new Set(agents.map((agent) => agent.agentCode)),
   };
 
@@ -125,7 +121,6 @@ export function planLeads(
   return {
     writes: state.writes,
     issues: state.issues,
-    campaignNames: [...state.campaignNames],
     counts: state.counts,
   };
 }
@@ -227,7 +222,6 @@ function planUpdate(
   state.counts.updated++;
 
   const { history, careStatus, stage } = classificationChange(data, current);
-  if (data.campaignName) state.campaignNames.add(data.campaignName);
 
   state.writes.push({
     rowNo,
@@ -305,14 +299,13 @@ function planInsert(
   assignTo: string | undefined,
 ) {
   state.counts.inserted++;
-  if (data.campaignName) state.campaignNames.add(data.campaignName);
   state.writes.push({
     rowNo,
     values: {
       phone: key,
       fullName: data.fullName,
       // Decided 25/11/2026: only the name and phone are required in a GA's file
-      source: data.source ?? UNKNOWN_SOURCE,
+      source: data.source ?? UNDETERMINED_SOURCE,
       ...copied(data),
       // Decided 20/12/2026 (owner): a row with no interest gives "Chưa xác định", and the lead
       // stays "Mới" as the stage only follows what the file says

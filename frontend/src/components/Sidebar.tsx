@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronLeft, PanelLeftClose, X } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
 import {
@@ -22,6 +22,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/shadcn/tooltip'
 import { t } from '../i18n'
 import type { MessageKey } from '../i18n'
+import { useNavPath } from '../lib/leadHome'
 import { activeNavItem, groupHue, NAV_ITEMS } from '../lib/nav'
 import type { NavItem } from '../lib/nav'
 import type { Me } from '../lib/types'
@@ -80,7 +81,7 @@ const tip = (label: string) => ({ children: label, className: TOOLTIP_CLASS, sid
  */
 export function AppSidebar({ me }: { me: Me }) {
   const queryClient = useQueryClient()
-  const { pathname } = useLocation()
+  const pathname = useNavPath(me)
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar()
   const collapsed = state === 'collapsed' && !isMobile
   const toggleLabel = collapsed ? t('nav.expand') : t('nav.collapse')

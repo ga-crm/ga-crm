@@ -83,7 +83,7 @@ export class LeadDetailService {
     return this.tenantDb.run(scope, async (db) => {
       const lead = await this.leadAccess.requireVisible(actor, id, db);
       const newComment = hasNewComment(actor, lead);
-      const wasNew = !!lead.assignedAgentCode && !lead.assigneeSeenAt;
+      const wasNew = !!lead.assignedAgentCode && !lead.assigneeViewedAt;
       if (
         options.markSeen !== false &&
         actor.agentCode &&

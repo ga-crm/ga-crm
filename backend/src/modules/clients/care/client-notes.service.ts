@@ -4,6 +4,7 @@ import type { Actor } from '../../../common/rbac.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import type { AddActivityDto, AddNoteDto } from '../../leads/leads.api.js';
+import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { ClientAccess } from '../shared/client.access.js';
 import { saveInteraction } from './care.queries.js';
 
@@ -14,6 +15,7 @@ export class ClientNotesService {
     private readonly tenantDb: TenantDb,
     private readonly access: ClientAccess,
     private readonly audit: AuditService,
+    private readonly team: TeamActivityService,
   ) {}
 
   private async addInteraction(
@@ -52,6 +54,10 @@ export class ClientNotesService {
         },
         db,
       );
+      // Decided 22/12/2026 (owner): a contact (not a note) reaches the managers above, the GA
+      // director and Admin; the notice never carries what was written (NTF-4)
+      if (entry.type !== 'NOTE')
+        await this.team.tell(actor, { kind: 'CLIENT_CONTACT' }, clientId, db);
       return { id: created.id };
     });
   }

@@ -1,16 +1,15 @@
-import { AiAssistant } from './AiAssistant'
 import { GlobalSearch } from './GlobalSearch'
 import { Menu } from 'lucide-react'
 import { Fragment, useMemo } from 'react'
 import type { CSSProperties } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet } from 'react-router-dom'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/shadcn/breadcrumb'
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/shadcn/sidebar'
 import { useMe } from '../auth/useMe'
 import { t } from '../i18n'
 import { DialogAccentContext } from '../lib/dialogAccent'
-import { activeNavItem, breadcrumbTrail, canUseLeads, groupHue } from '../lib/nav'
-import { hasPermission } from '../auth/access'
+import { useNavPath } from '../lib/leadHome'
+import { activeNavItem, breadcrumbTrail, groupHue } from '../lib/nav'
 import type { Crumb } from '../lib/nav'
 import type { Me } from '../lib/types'
 import { useUnreadBadge } from '../lib/unreadBadge'
@@ -19,11 +18,9 @@ import { useRealtime } from '../lib/realtime'
 import { useSidebarCollapsed } from '../lib/useSidebarCollapsed'
 import { AccountMenu } from './AccountMenu'
 import { ChatButton } from './chat/ChatButton'
-import { FloatingChat } from './chat/FloatingChat'
 import { DevAccountSwitcher } from './DevAccountSwitcher'
+import { FloatingTools } from './FloatingTools'
 import { NotificationBell } from './NotificationBell'
-import { QuickAddLead } from './QuickAddLead'
-import { QuickNotes } from './QuickNotes'
 import { AppSidebar } from './Sidebar'
 import { CONTAINER, IconButton, Logo } from './ui'
 import { WorkSignalLinks } from './WorkSignalLinks'
@@ -76,7 +73,7 @@ function Trail({ trail, className }: { trail: Crumb[]; className: string }) {
  */
 export function AppShell() {
   const { data: me } = useMe()
-  const { pathname } = useLocation()
+  const pathname = useNavPath(me)
   const [collapsed, setCollapsed] = useSidebarCollapsed()
   useRealtime(me?.user.id)
   return me ? <Frame me={me} pathname={pathname} collapsed={collapsed} setCollapsed={setCollapsed} /> : null
@@ -140,14 +137,8 @@ function Frame({ me, pathname, collapsed, setCollapsed }: { me: Me; pathname: st
             <Outlet />
           </main>
         </SidebarInset>
-        {/* AI-3: the assistant's bubble on every page, for people with ai.use in a GA */}
-        {me.tenant && me.permissions.includes('ai.use') && <AiAssistant me={me} />}
-        {/* Decided 18/12/2026 (owner): "Sổ tay của tôi", a pen button above the assistant's */}
-        {me.tenant && <QuickNotes aboveAssistant={me.permissions.includes('ai.use')} />}
-        {/* Decided 18/12/2026 (owner): add a lead from any screen, above the notebook's button */}
-        {me.tenant && canUseLeads(me) && <QuickAddLead manages={hasPermission(me, 'leads.manage')} aboveAssistant={me.permissions.includes('ai.use')} />}
-        {/* Decided 18/12/2026 (owner): chat in a small window, from a button above "add a lead" */}
-        {me.tenant && <FloatingChat meId={me.user.id} slot={canUseLeads(me) ? 2 : 1} aboveAssistant={me.permissions.includes('ai.use')} />}
+        {/* Decided 22/12/2026 (owner): the chat, "add a lead", the notebook and the AI assistant behind one button */}
+        {me.tenant && <FloatingTools me={me} chatUnread={signals.chatUnread} />}
       </SidebarProvider>
     </DialogAccentContext>
   )

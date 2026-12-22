@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { stageHue } from '../lib/stage'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, errorField, errorMessage } from '../lib/api'
 import { APPLICATION_NO, POLICY_NO, canMove } from '../lib/leadStages'
@@ -85,18 +85,27 @@ function MoveForm({ lead, to, onClose }: { lead: Card; to: LeadStage; onClose: (
   )
 }
 
-function LeadCard({ lead, manages, onMove, onDrag, onPeek }: { lead: Card; manages: boolean; onMove: (to: LeadStage) => void; onDrag: (lead: Card) => void; onPeek: () => void }) {
+function LeadCard({ lead, manages, open, onMove, onDrag, onPeek }: { lead: Card; manages: boolean; /** Shown in the panel beside the board. */ open: boolean; onMove: (to: LeadStage) => void; onDrag: (lead: Card) => void; onPeek: () => void }) {
   const targets = lead.canWork ? LEAD_STAGES.filter((stage) => canMove(lead.stage, stage, manages)) : []
+  const card = useRef<HTMLLIElement>(null)
+  // Stepping through the leads in the panel brings each card into view
+  useEffect(() => {
+    if (open) card.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [open])
   return (
     <li
+      ref={card}
+      aria-current={open || undefined}
       draggable={lead.canWork}
       onDragStart={(event) => {
         event.dataTransfer.setData('text/plain', lead.id)
         onDrag(lead)
       }}
-      // Dragging moves a card; a double click (or Enter, or "Xem chi tiết" in its menu) opens it beside the board
-      onDoubleClick={(event) => {
-        if (!(event.target as HTMLElement).closest('button, a')) onPeek()
+      // Dragging moves a card; a click (decided 22/12/2026, owner), Enter, or "Xem chi tiết" in its menu opens it
+      // beside the board. The menu's own clicks bubble here through React from outside the card
+      onClick={(event) => {
+        const target = event.target as HTMLElement
+        if (event.currentTarget.contains(target) && !target.closest('button, a')) onPeek()
       }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && event.target === event.currentTarget) onPeek()
@@ -105,7 +114,7 @@ function LeadCard({ lead, manages, onMove, onDrag, onPeek }: { lead: Card; manag
       aria-label={t('leads.cardLabel', { name: lead.fullName })}
       style={stageHue(lead.stage)}
       // A soft stripe in the stage's hue on the left; the card itself stays on the canvas, so text reads as anywhere else
-      className={`rounded-md border border-band border-l-[3px] border-l-[color-mix(in_srgb,var(--stage)_75%,var(--color-canvas))] bg-canvas p-2.5 text-caption select-none hover:border-y-hairline hover:border-r-hairline ${lead.canWork ? 'cursor-grab' : 'cursor-pointer'}`}
+      className={`rounded-md border border-band border-l-[3px] border-l-[color-mix(in_srgb,var(--stage)_75%,var(--color-canvas))] cursor-pointer p-2.5 text-caption select-none active:cursor-grabbing md:scroll-mr-[424px] ${open ? 'bg-band-blue outline-2 -outline-offset-1 outline-primary' : 'bg-canvas hover:border-y-hairline hover:border-r-hairline'}`}
     >
       <div className="flex items-start gap-1">
         <span className="min-w-0 flex-1 truncate font-medium text-ink" title={lead.fullName}>
@@ -122,7 +131,7 @@ function LeadCard({ lead, manages, onMove, onDrag, onPeek }: { lead: Card; manag
         <p className="mt-1 flex flex-wrap gap-1">
           {lead.overdue && <Badge tone="danger">{t('leads.badgeOverdue')}</Badge>}
           {lead.isNew && <Badge tone="info">{t('leads.badgeNew')}</Badge>}
-          {lead.nextActionAt && <Badge tone="muted">{formatDateTime(lead.nextActionAt)}</Badge>}
+          {lead.nextActionAt && <Badge tone={lead.nextMissed ? 'danger' : 'muted'}>{formatDateTime(lead.nextActionAt)}</Badge>}
         </p>
       )}
     </li>
@@ -139,6 +148,12 @@ export function LeadBoard({ params, manages }: { params: Record<string, string |
   const [dragged, setDragged] = useState<Card | null>(null)
   const column = url.oneOf('col', LEAD_STAGES) || 'NEW'
   const cards = board.data?.columns.flatMap((item) => item.items) ?? []
+  const peek = url.get('peek')
+  // Opening pushes, so Back closes the panel; going on to another lead replaces. Phones show its stage behind it
+  const show = (id: string) => {
+    const stage = cards.find((card) => card.id === id)?.stage
+    url.set({ peek: id, ...(stage && { col: stage === 'NEW' ? null : stage }) }, { push: !peek })
+  }
   const [moveId, moveTo] = url.get('move').split('.')
   const moving = cards.find((card) => card.id === moveId)
   const target = LEAD_STAGES.find((stage) => stage === moveTo)
@@ -160,7 +175,8 @@ export function LeadBoard({ params, manages }: { params: Record<string, string |
           items={columns.map((item) => ({ value: item.stage, label: `${tDynamic(`stage.${item.stage}`, item.stage)} (${item.total})` }))}
         />
       </div>
-      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
+      {/* Room at the end while the panel is open, so the last stages can be scrolled out from under it */}
+      <div className={`flex min-h-0 flex-1 gap-3 overflow-x-auto p-4 ${peek ? 'md:pr-[424px]' : ''}`}>
         {columns.map((item) => {
           const droppable = !!dragged && dragged.canWork && canMove(dragged.stage, item.stage, manages)
           return (
@@ -184,7 +200,7 @@ export function LeadBoard({ params, manages }: { params: Record<string, string |
               </h3>
               <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-2">
                 {item.items.map((lead) => (
-                  <LeadCard key={lead.id} lead={lead} manages={manages} onDrag={setDragged} onMove={(to) => open(lead, to)} onPeek={() => url.set({ peek: lead.id }, { push: true })} />
+                  <LeadCard key={lead.id} lead={lead} manages={manages} onDrag={setDragged} onMove={(to) => open(lead, to)} open={lead.id === peek} onPeek={() => show(lead.id)} />
                 ))}
                 {item.total > item.items.length && <li className="px-1 py-1 text-caption text-ink-meta">{t('leads.boardMore', { count: item.total - item.items.length })}</li>}
               </ul>
@@ -192,7 +208,7 @@ export function LeadBoard({ params, manages }: { params: Record<string, string |
           )
         })}
       </div>
-      <LeadPeek id={url.get('peek') || null} onClose={() => url.set({ peek: null })} />
+      <LeadPeek beside id={peek || null} ids={cards.map((card) => card.id)} onStep={show} onClose={() => url.set({ peek: null })} />
       <Dialog title={moving && target ? t('leads.moveTitle', { name: moving.fullName }) : ''} open={!!moving && !!target} onClose={() => url.set({ move: null })}>
         {moving && target && <MoveForm key={`${moving.id}.${target}`} lead={moving} to={target} onClose={() => url.set({ move: null })} />}
       </Dialog>

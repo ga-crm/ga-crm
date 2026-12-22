@@ -183,7 +183,7 @@ describe('Care cadence of the care results (e2e)', () => {
     expect(await dueIds(head2)).not.toContain(none);
   });
 
-  it('each morning the agent and their line manager are told, and the list opens', async () => {
+  it('each morning the agent, their line manager, the GA director and Admin are told, and the list opens', async () => {
     await lead('HIGH_POTENTIAL', 5);
     const morning = new Date(Date.now() + 3 * DAY).toISOString().slice(0, 10);
     await app.get(RemindersJob).tick(new Date(`${morning}T08:00:00+07:00`));
@@ -203,8 +203,12 @@ describe('Care cadence of the care results (e2e)', () => {
     const team = await notices(um, 'TEAM_CARE_DUE');
     expect(team).toHaveLength(1);
     expect(team[0].data.count).toBeGreaterThan(1);
-    // The GA director is not a line manager here
-    expect(await notices(head, 'TEAM_CARE_DUE')).toHaveLength(0);
+    // Decided 22/12/2026 (owner): the GA director and Admin are told of the whole GA too
+    for (const agent of [head, await as('admin')])
+      expect(await notices(agent, 'TEAM_CARE_DUE')).toMatchObject([
+        { link: '/leads?tab=careDue' },
+      ]);
+    expect(await notices(head2, 'TEAM_CARE_DUE')).toHaveLength(0);
   });
 
   it('a lead with a cadence goes back to the pool only that many days after the idle days', async () => {

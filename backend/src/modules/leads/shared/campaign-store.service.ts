@@ -21,12 +21,14 @@ export interface CampaignStore {
     scope: Scope,
     ids: string[],
   ): Promise<Map<string, string>>;
-  /** IMP-28: the ids of the campaigns a file names, creating the ones the GA does not have. */
-  campaignIdsByName(
+  /**
+   * IMP-28, changed 22/12/2026 (owner): the GA's campaigns a file may name, by name without case or
+   * marks. A file never creates one.
+   */
+  campaignsByName(
     db: EntityManager,
-    tenantId: string,
-    names: string[],
-  ): Promise<Map<string, string>>;
+    scope: Scope,
+  ): Promise<Map<string, { id: string; name: string }>>;
   /** CMP-2: registering on a seminar's form makes the person a registered member. */
   registerMember(
     db: EntityManager,

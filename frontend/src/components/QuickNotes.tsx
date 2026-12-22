@@ -7,7 +7,6 @@ import { api, errorMessage } from '../lib/api'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { QuickNote } from '../lib/types'
-import { FAB_CLASS, fabBottom } from '../lib/floatingButtons'
 import { useUrlState } from '../lib/useUrlState'
 import { SidePanel } from './SidePanel'
 import { Alert, Button, ConfirmDialog, IconButton, Spinner, Textarea } from './ui'
@@ -15,30 +14,15 @@ import { Alert, Button, ConfirmDialog, IconButton, Spinner, Textarea } from './u
 const MAX = 2000
 
 /**
- * Decided 18/12/2026 (owner): "Sổ tay của tôi", quick notes from any screen behind a pen button
- * above the assistant's. Only their writer reads them; they belong to no lead and count in no report.
+ * Decided 18/12/2026 (owner): "Sổ tay của tôi", quick notes from any screen, opened
+ * from the utility button (`FloatingTools`). Only their writer reads them; they belong to no lead and count in no report.
  * Whether it is open lives in the URL (`?notes=1`); what is typed does not.
  */
-export function QuickNotes({ aboveAssistant }: { aboveAssistant: boolean }) {
+export function QuickNotes() {
   const url = useUrlState()
   const open = url.get('notes') === '1'
-  const assistantOpen = url.get('ai') !== ''
   return (
     <>
-      {/* A smaller, quieter round button over the assistant's, same edge; hidden while either is open */}
-      <button
-        type="button"
-        onClick={() => url.set({ notes: '1' }, { push: true })}
-        aria-label={t('notebook.open')}
-        title={t('notebook.open')}
-        style={{ bottom: fabBottom(0, aboveAssistant) }}
-        className={cn(
-          FAB_CLASS,
-          (open || assistantOpen) && 'pointer-events-none opacity-0',
-        )}
-      >
-        <NotebookPen aria-hidden size={22} />
-      </button>
       <SidePanel open={open} onOpenChange={(next) => !next && url.set({ notes: null })} title={t('notebook.title')} description={t('notebook.description')}>
         {open && <Notebook />}
       </SidePanel>

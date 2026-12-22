@@ -21,6 +21,10 @@ import {
   careDueByAgent,
   careDueLeads,
 } from '../shared/lead-care-due.queries.js';
+import {
+  nextMissedByAgent,
+  nextMissedLeads,
+} from '../care/lead-next-missed.queries.js';
 import { LEAD_POOLS } from './lead-pool.constants.js';
 import type { LeadPool } from './lead-pool.constants.js';
 import { heldLeads, poolLeads } from './lead-pool.queries.js';
@@ -54,8 +58,8 @@ export class LeadCountsService {
   }
 
   /**
-   * Decided 22/12/2026 (owner): the leads of a line manager's line past their care cadence, for the
-   * morning notice (the leads they only support left out).
+   * Decided 22/12/2026 (owner): the leads past their care cadence of a line manager's line, or of
+   * the GA for the director and Admin, for the morning notice (those they only support left out).
    */
   async careDueCount(actor: Actor, now = new Date()): Promise<number> {
     const scope = this.leadAccess.scopeOf(actor);
@@ -76,6 +80,26 @@ export class LeadCountsService {
     );
   }
 
+  /** Decided 22/12/2026 (owner): as `careDueCount`, the leads past their promised day. */
+  async nextMissedCount(actor: Actor, now = new Date()): Promise<number> {
+    const scope = this.leadAccess.scopeOf(actor);
+    return this.tenantDb.run(scope, async (db) =>
+      countLeads(
+        nextMissedLeads(
+          await this.leadAccess.visibleLeads(actor, db, { reachOnly: true }),
+          now,
+        ),
+      ),
+    );
+  }
+
+  /** Decided 22/12/2026 (owner): a GA's leads past their promised day, by the agent holding them. */
+  nextMissedByAgent(scope: Scope, now: Date) {
+    return this.tenantDb.run(scope, (db) =>
+      nextMissedByAgent(db, scope.tenantId, now),
+    );
+  }
+
   async counts(actor: Actor) {
     const scope = this.leadAccess.scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
@@ -93,6 +117,9 @@ export class LeadCountsService {
       );
       const unlogged = await countLeads(unloggedLeads(await base()));
       const careDue = await countLeads(careDueLeads(await base(), new Date()));
+      const nextMissed = await countLeads(
+        nextMissedLeads(await base(), new Date()),
+      );
       const isNew = await countLeads(newlyAssignedLeads(await base(), actor));
       const newComment = await countLeads(newCommentLeads(await base(), actor));
       const supporting = await countLeads(supportedLeads(await base(), actor));
@@ -115,6 +142,7 @@ export class LeadCountsService {
         overdue,
         unlogged,
         careDue,
+        nextMissed,
         isNew,
         newComment,
         released,

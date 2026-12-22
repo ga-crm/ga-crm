@@ -70,6 +70,9 @@ import { LeadNotInterestedBack1768968000000 } from './1768968000000-lead-not-int
 import { CarePotentialLevels1769054400000 } from './1769054400000-care-potential-levels.js';
 import { ConvertedPolicyStatus1769140800000 } from './1769140800000-converted-policy-status.js';
 import { LeadCareEvery1769227200000 } from './1769227200000-lead-care-every.js';
+import { UndeterminedSource1769313600000 } from './1769313600000-undetermined-source.js';
+import { StopUsingUnusedColumns1769400000000 } from './1769400000000-stop-using-unused-columns.js';
+import { HubSignIn1769572800000 } from './1769572800000-hub-sign-in.js';
 import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { AdminRunsGa1767024000000 } from './1767024000000-admin-runs-ga.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
@@ -151,4 +154,7 @@ export const MIGRATIONS = [
   CarePotentialLevels1769054400000,
   ConvertedPolicyStatus1769140800000,
   LeadCareEvery1769227200000,
+  UndeterminedSource1769313600000,
+  StopUsingUnusedColumns1769400000000,
+  HubSignIn1769572800000,
 ];

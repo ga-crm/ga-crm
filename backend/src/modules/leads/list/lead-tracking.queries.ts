@@ -1,5 +1,9 @@
 import type { SelectQueryBuilder } from 'typeorm';
 import type { Lead } from '../shared/lead.entities.js';
+import {
+  nextMissedLeads,
+  nextMissedSql,
+} from '../care/lead-next-missed.queries.js';
 import type { TrackingMetric } from './lead-pool.constants.js';
 import type { TrackingPeriods, TrackingTally } from './lead-tracking.types.js';
 
@@ -45,6 +49,8 @@ export function trackingLeads(
       return builder.andWhere(LATE_CONTACT, {
         lateAfter: new Date(now.getTime() - LATE_CONTACT_MS),
       });
+    case 'nextMissed':
+      return nextMissedLeads(builder, now);
     case 'otherSource':
       return builder.andWhere(OTHER_SOURCE);
   }
@@ -95,9 +101,14 @@ export async function trackingByAgent(
       'contacted',
     )
     .addSelect(`COUNT(*) FILTER (WHERE ${LATE_CONTACT})`, 'lateContact')
+    .addSelect(
+      `COUNT(*) FILTER (WHERE ${nextMissedSql('lead', ':missedAt')})`,
+      'nextMissed',
+    )
     .setParameter('today', periods.today)
     .setParameter('weekStart', periods.weekStart)
     .setParameter('monthStart', periods.monthStart)
+    .setParameter('missedAt', now)
     .setParameter('lateAfter', new Date(now.getTime() - LATE_CONTACT_MS))
     .groupBy('lead.assignedAgentCode')
     .getRawMany<Record<string, string | null>>();
@@ -112,6 +123,7 @@ export async function trackingByAgent(
         newThisMonth: Number(row.newThisMonth),
         contacted: Number(row.contacted),
         lateContact: Number(row.lateContact),
+        nextMissed: Number(row.nextMissed),
         interests: new Map(),
         careStatuses: new Map(),
         sources: new Map(),

@@ -13,9 +13,12 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { CustomerRefDto } from '../customers/customers.dto.js';
 import { MAX_FILES } from '../files/chat-files.rules.js';
 import { BODY_MAX } from '../shared/chat.rules.js';
+import { MAX_CUSTOMERS } from '../shared/chat-customers.rules.js';
 import { STICKERS } from '../shared/chat-stickers.rules.js';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -67,6 +70,19 @@ export class SendMessageDto {
   @ArrayMaxSize(20)
   @IsUUID(undefined, { each: true })
   mentions?: string[];
+
+  // Decided 22/12/2026 (owner): `@Tên khách` in the text, with a card under the message
+  @ApiPropertyOptional({
+    type: [CustomerRefDto],
+    description:
+      'Lead, khách hàng được tag bằng "@Tên" trong nội dung; người gửi phải xem được',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_CUSTOMERS)
+  @ValidateNested({ each: true })
+  @Type(() => CustomerRefDto)
+  customers?: CustomerRefDto[];
 }
 
 export class EditMessageDto {
@@ -76,6 +92,19 @@ export class EditMessageDto {
   @IsNotEmpty()
   @MaxLength(BODY_MAX)
   body: string;
+
+  // Decided 22/12/2026 (owner): `@Tên khách` in the text, with a card under the message
+  @ApiPropertyOptional({
+    type: [CustomerRefDto],
+    description:
+      'Lead, khách hàng được tag bằng "@Tên" trong nội dung; bỏ trống thì giữ các tag còn tên trong nội dung',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_CUSTOMERS)
+  @ValidateNested({ each: true })
+  @Type(() => CustomerRefDto)
+  customers?: CustomerRefDto[];
 }
 
 export class MarkReadDto {

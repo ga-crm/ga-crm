@@ -146,14 +146,6 @@ export function saveOption(
   return repo.save(repo.create(values));
 }
 
-export function saveOptions(
-  db: EntityManager,
-  values: DeepPartial<LeadOption>[],
-): Promise<LeadOption[]> {
-  const repo = db.getRepository(LeadOption);
-  return repo.save(values.map((item) => repo.create(item)));
-}
-
 export async function updateOption(
   db: EntityManager,
   id: string,
@@ -209,15 +201,4 @@ export function findOption(
   },
 ): Promise<LeadOption | null> {
   return db.getRepository(LeadOption).findOneBy(where);
-}
-
-/** OPT-3: the GA's sources, shown or hidden. */
-export function sourceOptions(
-  db: EntityManager,
-  scope: Scope,
-): Promise<LeadOption[]> {
-  return db.getRepository(LeadOption).findBy({
-    tenantId: scope.tenantId,
-    kind: 'source',
-  });
 }

@@ -15,6 +15,7 @@ export type {
   NotificationUsers,
   PrefsRow,
 } from './shared/notification-users.service.js';
+export type { NotificationType } from './shared/notification.rules.js';
 export {
   APPOINTMENT_NOTICE_MS,
   BIRTHDAY_DAYS,

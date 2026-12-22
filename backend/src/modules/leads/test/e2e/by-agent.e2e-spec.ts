@@ -366,6 +366,7 @@ describe('Lead overview by agent (e2e)', () => {
       'newThisMonth',
       'contacted',
       'lateContact',
+      'nextMissed',
       'otherSource',
     ];
     const groups = [

@@ -21,6 +21,24 @@ export const MAX_BUBBLES = 4
 /** How many windows fit beside each other: two on wide screens, one below 1280 px (decided 18/12/2026). */
 export const maxWindows = (width: number): number => (width >= 1280 ? 2 : 1)
 
+/** The AI assistant's window and the gap between docked windows, in px. */
+export const AI_WIDTH = 420
+export const DOCK_GAP = 12
+
+/** How many conversations fit to the left of the AI assistant while it is open; 0: it needs the place itself. */
+export const windowsBesideAi = (width: number): number => (width >= 1440 ? 2 : width >= 900 ? 1 : 0)
+
+/**
+ * Decided 22/12/2026 (owner): the assistant is docked like the conversations, next to the utility
+ * button, and they move to its left. Where only one of them fits, a conversation opened later covers
+ * the assistant, which is there again once that conversation is closed or minimised.
+ */
+export function dockLayout(width: number, aiOpen: boolean, windows: number): { max: number; shift: number; aiCovered: boolean } {
+  if (!aiOpen) return { max: maxWindows(width), shift: 0, aiCovered: false }
+  const beside = windowsBesideAi(width)
+  return beside > 0 ? { max: beside, shift: AI_WIDTH + DOCK_GAP, aiCovered: false } : { max: 1, shift: 0, aiCovered: windows > 0 }
+}
+
 const without = (list: string[], id: string) => list.filter((item) => item !== id)
 
 /** Opens a conversation in a window; the oldest window past `max` becomes a bubble. */
@@ -32,6 +50,13 @@ export function openWindow(state: DockState, id: string, max: number): DockState
     bubbles: [...overflow, ...without(state.bubbles, id).filter((item) => !overflow.includes(item))],
     dismissed: state.dismissed,
   }
+}
+
+/** Fewer windows fit than are open: the oldest become bubbles. */
+export function fitWindows(state: DockState, max: number): DockState {
+  if (state.windows.length <= max) return state
+  const overflow = state.windows.slice(max)
+  return { ...state, windows: state.windows.slice(0, max), bubbles: [...overflow, ...state.bubbles.filter((id) => !overflow.includes(id))] }
 }
 
 /** "—": the window becomes a bubble. */

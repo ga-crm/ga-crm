@@ -68,6 +68,10 @@ describe('Public lead form (e2e)', () => {
       as('head', 2),
     ]);
     anonymous = request(app.getHttpServer());
+    await head
+      .post(`${API}/lead-options`)
+      .send({ kind: 'source', label: 'Facebook Ads' })
+      .expect(201);
     campaignId = (
       await marketing
         .post(`${API}/campaigns`)
@@ -244,6 +248,8 @@ describe('Public lead form (e2e)', () => {
     ).body.slug;
     await submit({ phone: '0938000002' }, seminarSlug).expect(201);
     const [lead] = await leadsByPhone('0938000002');
+    // Decided 22/12/2026 (owner): a channel the GA does not list adds no source
+    expect(lead.source).toBe('Chưa xác định');
     expect(
       await connection
         .collection('campaignMembers')

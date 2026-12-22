@@ -207,6 +207,10 @@ export const ErrorCode = {
   JobNotRetryable: 'job_not_retryable',
   /** Section 8.2: a retry is waiting for the worker, or the job ran again and has not failed since. */
   JobAlreadyRetried: 'job_already_retried',
+  /** Decided 22/12/2026: the marketing hub is not set up on this server. */
+  HubNotReady: 'hub_not_ready',
+  /** The code of a hub sign-in is wrong, spent or older than a minute. */
+  HubCodeInvalid: 'hub_code_invalid',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

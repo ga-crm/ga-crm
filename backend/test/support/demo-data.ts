@@ -4,6 +4,7 @@ import { normalizeName } from '../../src/common/normalize.js';
 import { PlatformDb } from '../../src/core/tenancy/platform-db.js';
 import { TenantDb } from '../../src/core/tenancy/tenant-db.js';
 import { LeadOptionsService } from '../../src/modules/leads/options/lead-options.service.js';
+import { LeadOption } from '../../src/modules/leads/shared/lead.entities.js';
 import { Product } from '../../src/modules/products/shared/product.entities.js';
 import { AgentTreeService } from '../../src/modules/agents/tree/agent-tree.service.js';
 import {
@@ -253,14 +254,26 @@ export async function seedDemoData(
     });
     // Decided 29/11/2026: lead forms only pick sources the GA director added, so a demo GA starts
     // with a few (as a director would add them on "Nguồn gốc lead"). Known ones are left alone.
-    await tenantDb.run({ tenantId: tenant.id }, (db) =>
-      leadOptions.registerSources(
-        { tenantId: tenant.id },
-        null,
-        DEMO_SOURCES,
-        db,
-      ),
-    );
+    // Not default ones, as the values older lead files added are.
+    await tenantDb.run({ tenantId: tenant.id }, async (db) => {
+      const known = await leadOptions.list({ tenantId: tenant.id }, db);
+      await db
+        .getRepository(LeadOption)
+        .createQueryBuilder()
+        .insert()
+        .values(
+          DEMO_SOURCES.map((label, index) => ({
+            tenantId: tenant.id,
+            kind: 'source' as const,
+            code: label,
+            label,
+            labelNorm: normalizeName(label),
+            sortOrder: known.length + index + 1,
+          })),
+        )
+        .orIgnore()
+        .execute();
+    });
     for (const { key, name: userName, roles, agentSuffix } of HIERARCHY) {
       const email = emailFor(key);
       // An existing GA keeps the accounts it has (its director, a code already in use)

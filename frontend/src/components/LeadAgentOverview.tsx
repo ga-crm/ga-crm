@@ -196,6 +196,7 @@ function AgentLeads({
               {figure('newThisMonth', row.newThisMonth)}
               {figure('contacted', row.contacted)}
               {figure('lateContact', row.lateContact, { warn: true })}
+              {figure('nextMissed', row.nextMissed, { warn: true })}
             </div>
           </section>
           {group(
