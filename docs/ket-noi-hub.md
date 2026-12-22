@@ -8,7 +8,7 @@ Chủ dự án quyết định 22/12/2026: Hub marketing (Facebook, Trang, chi p
 
 | Biến | Giá trị |
 |---|---|
-| `HUB_CALLBACK_URL` | Địa chỉ Hub nhận người dùng quay về, ví dụ `https://hub.example.vn/auth/callback`. Dùng `https` khi chạy thật |
+| `HUB_CALLBACK_URL` | Địa chỉ Hub nhận người dùng quay về, ví dụ `https://hub.example.vn/api/v1/auth/callback` (trên máy mình: `http://localhost:5273/api/v1/auth/callback`). Dùng `https` khi chạy thật |
 | `HUB_CLIENT_SECRET` | Khóa chung của hai máy chủ, ít nhất 32 ký tự. Tạo bằng `openssl rand -hex 32`. Không đưa vào trình duyệt, không gửi qua chat |
 
 Để trống thì API trả `hub_not_ready`, phần còn lại của CRM chạy bình thường. Đổi khóa thì phải đổi ở cả hai bên.
