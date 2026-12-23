@@ -6,6 +6,7 @@ import type {
   PolicyClient,
   PolicyProduct,
 } from '../shared/client.entities.js';
+import type { Handover, WantedHandover } from '../sheet-sync/handover.rules.js';
 import type { SUCCESS_SHEETS } from './success-plan.rules.js';
 
 /**
@@ -18,6 +19,8 @@ export interface PlanIssue {
   code: string;
   key: string;
   severity: 'error' | 'warning' | 'skipped';
+  /** What the message quotes. */
+  value?: string;
 }
 
 export type SheetName = (typeof SUCCESS_SHEETS)[keyof typeof SUCCESS_SHEETS];
@@ -177,6 +180,13 @@ export interface SuccessPlanInput {
    * share of a policy, so IMP-16 reads it as an agent's own file, whoever uploads it.
    */
   agentFile?: string;
+  /**
+   * Decided 24/12/2026 (owner): the GA's Google Sheet of clients. Each row belongs to the agent it
+   * names; a client or policy another agent holds in the CRM waits for the GA director.
+   */
+  byRow?: boolean;
+  /** The handovers of the sheet the GA director confirmed. */
+  handovers?: readonly Handover[];
   now: Date;
 }
 
@@ -227,6 +237,10 @@ export interface SuccessPlan {
   changes: FieldChange[];
   /** Clients whose agent links must be worked out again after the write. */
   touchedClients: string[];
+  /** Handovers of a Google Sheet still waiting for the GA director. */
+  handovers: WantedHandover[];
+  /** People of a policy handed over, and the agents who gave it up. */
+  released: { clientCode: string; agentCodes: string[] }[];
   /**
    * Decided 25/11/2026: a client added by hand has no Success code. When the file names a new code
    * as the holder or main insured of a policy that person is on, the code becomes theirs, so the

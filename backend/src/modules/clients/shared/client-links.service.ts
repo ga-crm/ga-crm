@@ -7,6 +7,7 @@ import {
   applicationLinks,
   clientLinks,
   policyLinks,
+  saveAgentLinks,
   saveClientLinks,
 } from './client-links.queries.js';
 
@@ -17,6 +18,44 @@ import {
  */
 @Injectable()
 export class ClientLinksService {
+  /**
+   * Decided 24/12/2026 (owner): agents who gave up a policy of these clients stop seeing them, unless
+   * they still have another policy of theirs. Their stored links go (a client file they uploaded, an
+   * assignment by hand); those of applications and leads follow the data. Before `recomputeLinks`.
+   */
+  async release(
+    scope: Scope,
+    released: readonly { clientId: string; agentCodes: readonly string[] }[],
+    db: EntityManager,
+  ): Promise<void> {
+    if (released.length === 0) return;
+    const gone = new Map<string, Set<string>>();
+    for (const { clientId, agentCodes } of released)
+      gone.set(
+        clientId,
+        new Set([...(gone.get(clientId) ?? []), ...agentCodes]),
+      );
+    const policies = await policyLinks(db, scope, [...gone.keys()]);
+    for (const client of await clientLinks(db, scope, [...gone.keys()])) {
+      const still = new Set(
+        policies
+          .filter((policy) =>
+            policy.clients.some(
+              (link) => link.clientId === client.id && !link.endedAt,
+            ),
+          )
+          .flatMap((policy) => policy.currentAgentCodes),
+      );
+      const links = client.agentLinks ?? [];
+      const kept = links.filter(
+        ({ agentCode }) =>
+          still.has(agentCode) || !gone.get(client.id)!.has(agentCode),
+      );
+      if (kept.length < links.length)
+        await saveAgentLinks(db, client.id, kept);
+    }
+  }
+
   /** CUS-4: links from policies, applications and linked leads follow the data; stored links stay. */
   async recomputeLinks(
     scope: Scope,

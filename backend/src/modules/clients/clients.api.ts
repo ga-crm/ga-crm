@@ -46,6 +46,11 @@ export {
   storedPolicies,
   successCodesOf,
 } from './success-import/success-stored.queries.js';
+export { handoverId } from './sheet-sync/handover.rules.js';
+export type {
+  Handover,
+  WantedHandover,
+} from './sheet-sync/handover.rules.js';
 export { SuccessImportService } from './success-import/success-import.service.js';
 export { planActivities } from './success-import/activity-plan.rules.js';
 export type {
@@ -66,8 +71,10 @@ export type {
   ParsedClientRow,
   ParsedPolicyRow,
   ParsedProductRow,
+  PlanIssue,
   SheetResult,
   SuccessPlan,
+  SuccessPlanInput,
 } from './success-import/success-plan.types.js';
 export { ClientTagService } from './tag/client-tag.service.js';
 export { ClientsModule } from './clients.module.js';

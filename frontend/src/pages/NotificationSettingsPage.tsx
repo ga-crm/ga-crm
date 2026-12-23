@@ -31,12 +31,13 @@ export function NotificationSettingsPage() {
         {prefs.data && (
           <Card>
             <ul className="divide-y divide-band px-4 md:px-6">
-              {NOTIFICATION_TYPES.map((type) => (
+              {/* Decided 23/12/2026: only the events this person's role is told of */}
+              {NOTIFICATION_TYPES.filter((type) => on.has(type)).map((type) => (
                 <li key={type}>
                   <label className="flex cursor-pointer items-start gap-3 py-3">
                     <Checkbox className="mt-1"
                       // Decided 15/12/2026: some events cannot be turned off
-                      checked={ALWAYS_ON.includes(type) || (on.get(type) ?? true)}
+                      checked={ALWAYS_ON.includes(type) || on.get(type) === true}
                       disabled={save.isPending || ALWAYS_ON.includes(type)}
                       onChange={(checked) => save.mutate({ type, inApp: checked })}
                     />

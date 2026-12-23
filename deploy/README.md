@@ -94,7 +94,7 @@ ssh root@221.132.21.32 'grep ^PLATFORM_ADMIN_PASSWORD= /opt/ga-crm/.env'
 
 **Sao lưu `.env` ở nơi an toàn.** Mất `MFA_KEYS_SECRET` thì mọi người phải cài lại MFA; mất `AI_KEYS_SECRET` thì khóa AI đã lưu không đọc được.
 
-Tùy chọn, sửa thẳng trong `/opt/ga-crm/.env` rồi deploy lại: `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (thiếu thì form lead công khai đóng), `AI_PLATFORM_KEY_*`.
+Tùy chọn, sửa thẳng trong `/opt/ga-crm/.env` rồi deploy lại: `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (thiếu thì form lead công khai đóng), `AI_PLATFORM_KEY_*`, `GOOGLE_SHEETS_KEY_FILE` (đồng bộ lead và khách hàng từ Google Sheet, file khóa ở `/opt/ga-crm/google-sheets.json`: [docs/ket-noi-google-sheet.md](../docs/ket-noi-google-sheet.md)).
 
 ## Bước 3. Secret trên GitHub
 

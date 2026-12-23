@@ -24,12 +24,12 @@ export interface NotificationUsers {
     tenantId: string,
     options: { ids?: string[]; q?: string; except?: string; limit?: number },
   ): Promise<ActiveUserRow[]>;
-  /** NTF-5: the active users among these ids, with their preferences. */
+  /** NTF-5: the active users among these ids, with their roles and preferences. */
   recipients(
     db: EntityManager,
     tenantId: string,
     ids: string[],
-  ): Promise<({ id: string } & PrefsRow)[]>;
+  ): Promise<({ id: string; roles: string[] } & PrefsRow)[]>;
   /** The active users holding these agent codes (ROLE-2: one per code). */
   activeByAgent(
     db: EntityManager,

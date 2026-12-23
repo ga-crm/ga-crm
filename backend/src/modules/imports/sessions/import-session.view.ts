@@ -12,6 +12,7 @@ export function toSummary(item: Import, userNames: Map<string, string>) {
     kind: item.kind,
     scope: item.scope,
     fileName: item.fileName,
+    source: item.source,
     snapshotDate: item.snapshotDate,
     status: item.status,
     sheets: item.sheets,
@@ -36,6 +37,11 @@ export function toSummary(item: Import, userNames: Map<string, string>) {
   };
 }
 
+type QuotedProblem = Pick<
+  ImportError,
+  'sheet' | 'code' | 'recordKey' | 'messageVi'
+>;
+
 /**
  * CLAUDE.md rule 3 (changed 03/12/2026): a lead file's rows are keyed by the customer's phone, and
  * an error can quote a phone it refused. Only the uploader, who holds the file anyway, and the GA
@@ -46,11 +52,11 @@ export function problemView(actor: Actor, found: Import) {
   const sees = found.userId === actor.id || seesEveryContact(actor);
   // The messages that quote a customer's phone: a lead's, or the customer of an activity (an
   // agent's own phone on 01_Agents is not one)
-  const quotesPhone = (item: ImportError) =>
+  const quotesPhone = (item: QuotedProblem) =>
     found.kind === 'LEADS'
       ? item.code === 'invalid_phone' || item.code === 'padded_key'
       : item.code === 'invalid_phone' && item.sheet !== AGENTS_SHEET.name;
-  return (item: ImportError) => {
+  return (item: QuotedProblem) => {
     if (sees) return { recordKey: item.recordKey, messageVi: item.messageVi };
     return {
       recordKey:

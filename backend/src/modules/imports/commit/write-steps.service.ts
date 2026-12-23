@@ -163,6 +163,8 @@ export class WriteStepsService {
       changes: [],
       productCodes: [],
       touchedClients: [],
+      handovers: [],
+      released: [],
       adoptions: [],
     };
     const apply = (part: Partial<SuccessPlan>) => (db: EntityManager) =>
@@ -248,6 +250,7 @@ export class WriteStepsService {
       scope,
       [
         ...plan.touchedClients,
+        ...plan.released.map((item) => item.clientCode),
         ...written.flatMap((item) =>
           item.entity === 'client'
             ? [item.entityKey]
@@ -277,6 +280,14 @@ export class WriteStepsService {
         changedBy: actor.id,
         changedAt: now,
       })),
+    );
+    await this.clientLinks.release(
+      scope,
+      plan.released.flatMap(({ clientCode, agentCodes }) => {
+        const clientId = idOf.get(clientCode);
+        return clientId ? [{ clientId, agentCodes }] : [];
+      }),
+      db,
     );
     // CUS-4: agent links follow the data, once every batch is in
     await this.clientLinks.recomputeLinks(

@@ -5,6 +5,15 @@ import { ClientsModule } from '../clients/clients.api.js';
 import { ProductsModule } from '../products/products.api.js';
 import { LeadsModule } from '../leads/leads.api.js';
 import { NotificationsModule } from '../notifications/notifications.api.js';
+import { GoogleSheetsAdapter } from './adapters/google-sheets.adapter.js';
+import { GoogleSheets } from './adapters/google-sheets.port.js';
+import { GoogleSheetController } from './google-sheet/google-sheet.controller.js';
+import { GoogleSheetHandoverService } from './google-sheet/google-sheet-handover.service.js';
+import { GoogleSheetImportService } from './google-sheet/google-sheet-import.service.js';
+import { GoogleSheetJob } from './google-sheet/google-sheet.job.js';
+import { GoogleSheetLinkService } from './google-sheet/google-sheet-link.service.js';
+import { GoogleSheetReaderService } from './google-sheet-reading/google-sheet-reader.service.js';
+import { GoogleSheetSyncService } from './google-sheet/google-sheet-sync.service.js';
 import { ImportBatchesService } from './commit/import-batches.service.js';
 import { ImportCommitController } from './commit/import-commit.controller.js';
 import { ImportCommitJob } from './commit/import-commit.job.js';
@@ -38,8 +47,10 @@ import { ImportTemplatesService } from './templates/import-templates.service.js'
     ProductsModule,
     NotificationsModule,
   ],
-  // Express matches routes in this order: `imports/lead-setup` comes before `imports/:id`
+  // Express matches routes in this order: `imports/lead-setup` and `imports/google-sheet` come
+  // before `imports/:id`
   controllers: [
+    GoogleSheetController,
     ImportTemplatesController,
     ImportSessionsController,
     ImportValidationController,
@@ -64,6 +75,13 @@ import { ImportTemplatesService } from './templates/import-templates.service.js'
     ImportRowReviewService,
     ImportCommitJob,
     StalledImportsJob,
+    { provide: GoogleSheets, useClass: GoogleSheetsAdapter },
+    GoogleSheetReaderService,
+    GoogleSheetLinkService,
+    GoogleSheetHandoverService,
+    GoogleSheetImportService,
+    GoogleSheetSyncService,
+    GoogleSheetJob,
   ],
 })
 export class ImportsModule {}

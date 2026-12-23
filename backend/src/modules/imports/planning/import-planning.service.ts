@@ -112,7 +112,11 @@ export class ImportPlanningService {
         },
         new Set(planned.agents?.seen ?? []),
         db,
-        current.agentFile ?? undefined,
+        {
+          agentFile: current.agentFile ?? undefined,
+          byRow: current.source === 'GOOGLE_SHEET',
+          handovers: current.handovers?.confirmed,
+        },
       );
       for (const [sheet, result] of Object.entries(planned.success.sheets))
         planned.results.set(sheet, result);
@@ -227,6 +231,8 @@ export class ImportPlanningService {
       // Decided 10/12/2026 (owner): an agent who uploads leads receives them; a lead manager
       // (leads.manage: GA director, Admin) still hands them out through the agent column (IMP-24)
       manages ? undefined : (actor.agentCode ?? undefined),
+      // Decided 24/12/2026 (owner): nobody is there to see a name of the sheet go unmatched
+      current.source === 'GOOGLE_SHEET',
     );
   }
 

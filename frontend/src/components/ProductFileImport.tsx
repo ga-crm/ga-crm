@@ -1,4 +1,4 @@
-import { Download, FileSpreadsheet, FileUp, List, Plus } from 'lucide-react'
+import { Download, FileSpreadsheet, FileUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -154,7 +154,7 @@ export function ProductTypeImport() {
   }
 
   return (
-    <Container className="grid gap-6 pb-8 lg:grid-cols-2">
+    <Container className="grid gap-6 pb-8">
       <section className="min-w-0 rounded-lg border border-band bg-canvas p-5">
         <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
         <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
@@ -201,29 +201,14 @@ export function ProductTypeImport() {
         </Button>
       </section>
 
-      <section className="min-w-0 rounded-lg border border-band bg-canvas p-5">
-        <h2 className="text-subhead text-ink">{t('imports.typesManual')}</h2>
-        <p className="mt-3 mb-4 text-caption text-ink-list">{t('imports.typesManualHint')}</p>
-        <span className="flex flex-col gap-2 sm:flex-row">
-          <LinkButton to="/products?view=catalogue&create=1" variant="secondary">
-            <Plus aria-hidden size={16} />
-            {t('platformProducts.add')}
-          </LinkButton>
-          <LinkButton to="/products?view=catalogue" variant="secondary">
-            <List aria-hidden size={16} />
-            {t('imports.openCatalogue')}
-          </LinkButton>
-        </span>
-      </section>
-
       {preview && preview.problems.length > 0 && (
-        <section className="min-w-0 rounded-lg border border-band bg-canvas p-5 lg:col-span-2">
+        <section className="min-w-0 rounded-lg border border-band bg-canvas p-5">
           <h2 className="mb-3 text-subhead text-ink">{t('platformProducts.problemsTitle')}</h2>
           <Problems problems={preview.problems} />
         </section>
       )}
       {rows.length > 0 && (
-        <section className="min-w-0 rounded-lg border border-band bg-canvas p-5 lg:col-span-2">
+        <section className="min-w-0 rounded-lg border border-band bg-canvas p-5">
           <h2 className="mb-3 text-subhead text-ink">{t('imports.typesPreview', { count: rows.length })}</h2>
           <DataTable<ProductFileRow>
             rows={rows}

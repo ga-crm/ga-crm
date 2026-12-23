@@ -23,7 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/shadcn/too
 import { t } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { useNavPath } from '../lib/leadHome'
-import { activeNavItem, groupHue, NAV_ITEMS } from '../lib/nav'
+import { activeNavItem, groupHue, sidebarItems } from '../lib/nav'
 import type { NavItem } from '../lib/nav'
 import type { Me } from '../lib/types'
 import { useNavGroups } from '../lib/useNavGroups'
@@ -86,7 +86,7 @@ export function AppSidebar({ me }: { me: Me }) {
   const collapsed = state === 'collapsed' && !isMobile
   const toggleLabel = collapsed ? t('nav.expand') : t('nav.collapse')
 
-  const items = NAV_ITEMS.filter((item) => item.visible(me) && !item.parent)
+  const items = sidebarItems(me)
   const groups = [...new Set(items.filter((item) => !item.bottom).map((item) => item.group))]
   const current = activeNavItem(me, pathname)
   // A screen opened from a button lights the row it belongs to

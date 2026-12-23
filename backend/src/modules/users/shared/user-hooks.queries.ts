@@ -119,15 +119,15 @@ export function activeUsersFor(
   );
 }
 
-/** NTF-5: the active users among these ids, with their preferences. */
+/** NTF-5: the active users among these ids, with their roles and preferences. */
 export function activeRecipients(
   db: EntityManager,
   tenantId: string,
   ids: string[],
-): Promise<({ id: string } & PrefsRow)[]> {
-  return rowsOf<{ id: string } & PrefsRow>(
+): Promise<({ id: string; roles: string[] } & PrefsRow)[]> {
+  return rowsOf<{ id: string; roles: string[] } & PrefsRow>(
     db,
-    `SELECT id, notification_prefs FROM users
+    `SELECT id, roles, notification_prefs FROM users
       WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND status = 'ACTIVE'`,
     [tenantId, ids],
   );

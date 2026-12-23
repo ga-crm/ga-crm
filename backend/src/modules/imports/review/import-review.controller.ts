@@ -123,7 +123,7 @@ export class ImportReviewController {
     Permission.ImportsViewAll,
   )
   @ApiOperation({
-    summary: 'Các dòng của một sheet trong file chờ duyệt, kèm lỗi',
+    summary: 'Các dòng của một sheet đã kiểm tra, chưa ghi, kèm lỗi từng ô',
     description:
       'Ô liên lạc (số điện thoại, email, địa chỉ, ghi chú chăm sóc) bị che với người không phải người nhập hoặc Giám đốc GA.',
   })

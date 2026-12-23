@@ -1,9 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileInput, FileSpreadsheet, PencilLine, Table2 } from 'lucide-react'
+import { Download, FileInput, FileSpreadsheet, Table2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { hasPermission } from '../auth/access'
 import { useMe } from '../auth/useMe'
 import { ProductTypeImport } from '../components/ProductFileImport'
 import { Alert, Button, Container, Notice, PageHeader, LinkButton, TabBar } from '../components/ui'
@@ -229,7 +228,7 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
     <>
       <PageHeader title={t(config.title)} subtitle={t(config.hint)} />
       {tabs}
-      <Container className="grid gap-6 pb-8 lg:grid-cols-2">
+      <Container className={`grid gap-6 pb-8 ${forProducts ? 'lg:grid-cols-2' : ''}`}>
         <section className="rounded-lg border border-band bg-canvas p-5">
           <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
           <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
@@ -304,7 +303,7 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
           </div>
         </section>
 
-        {forProducts ? (
+        {forProducts && (
           <section className="rounded-lg border border-band bg-canvas p-5">
             <h2 className="text-subhead text-ink">{t('imports.noClientsYet')}</h2>
             <p className="mt-3 mb-4 text-caption text-ink-list">{t('imports.noClientsYetHint')}</p>
@@ -313,27 +312,7 @@ export function ImportNewPage({ screen, tabs }: { screen: ImportScreen; /** The 
               {t('imports.openClientImport')}
             </LinkButton>
           </section>
-        ) : scope === 'CLIENTS' ? (
-          <section className="rounded-lg border border-band bg-canvas p-5">
-            <h2 className="text-subhead text-ink">{t('imports.optionManualClient')}</h2>
-            <p className="mt-3 mb-4 text-caption text-ink-list">{t('imports.manualClientHint')}</p>
-            <LinkButton to="/clients?create=1" variant="secondary">
-              <PencilLine aria-hidden size={16} />
-              {t('clients.add')}
-            </LinkButton>
-          </section>
-        ) : scope === 'AGENTS' ? (
-          <section className="rounded-lg border border-band bg-canvas p-5">
-            <h2 className="text-subhead text-ink">{t('imports.optionManual')}</h2>
-            <p className="mt-3 mb-4 text-caption text-ink-list">{t(hasPermission(me, 'agents.edit_tree') ? 'imports.manualHint' : 'imports.manualNotAllowed')}</p>
-            {hasPermission(me, 'agents.edit_tree') && (
-              <LinkButton to="/agents?create=1" variant="secondary">
-                <PencilLine aria-hidden size={16} />
-                {t('agents.add')}
-              </LinkButton>
-            )}
-          </section>
-        ) : null}
+        )}
       </Container>
     </>
   )

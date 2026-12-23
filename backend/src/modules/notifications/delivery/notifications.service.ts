@@ -10,6 +10,7 @@ import { actorOf } from '../../access/access.api.js';
 import { RealtimeEvent, RealtimeService } from '../../realtime/realtime.api.js';
 import { TenantSettingsService } from '../../tenants/tenants.api.js';
 import { NotificationUsersService } from '../shared/notification-users.service.js';
+import { hearsType } from '../shared/notice-roles.rules.js';
 import { wantsInApp } from '../shared/notification.rules.js';
 import type {
   NoticeData,
@@ -85,7 +86,8 @@ export class NotificationsService {
 
   /**
    * Sends one notification to each user, inside the caller's transaction when there is one.
-   * NTF-5: only active users of the tenant receive; NTF-3: a user who turned the event off does not.
+   * NTF-5: only active users of the tenant receive; NTF-3: a user who turned the event off does
+   * not, nor does one whose role is not told of it (decided 23/12/2026).
    */
   async notify(
     scope: Scope,
@@ -101,8 +103,10 @@ export class NotificationsService {
         const recipients = await this.users
           .get()
           .recipients(db, scope.tenantId, ids);
-        const wanted = recipients.filter((user) =>
-          wantsInApp(user.notification_prefs ?? undefined, input.type),
+        const wanted = recipients.filter(
+          (user) =>
+            hearsType(user.roles, input.type) &&
+            wantsInApp(user.notification_prefs ?? undefined, input.type),
         );
         if (wanted.length === 0) return 0;
         const fresh = [];

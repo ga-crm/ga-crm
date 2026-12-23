@@ -220,6 +220,7 @@ function Actions({ detail }: { detail: ImportDetail }) {
       {open && own && detail.status === 'PARSING' && <Notice>{t('imports.incomplete')}</Notice>}
       {/* Decided 10/12/2026: a file sent again the same day changes nothing, and says why (IMP-26) */}
       {own && detail.status === 'VALIDATED' && counts === 0 && skipped > 0 && importKind(detail) === 'LEADS' && <Notice>{t('imports.allSkippedLeads', { count: skipped })}</Notice>}
+      {detail.source === 'GOOGLE_SHEET' && detail.status === 'VALIDATED' && <Notice>{t('imports.fromGoogleSheet')}</Notice>}
       <ReviewNotice detail={detail} />
       {((open && own) || reviewing || reverting) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -293,11 +294,17 @@ export function ImportDetailPage() {
   const { page } = url
   const severity = url.oneOf('severity', SEVERITIES)
   const detail = useQuery({ ...queries.importDetail(id), refetchInterval: (query) => pollWhileCommitting(query.state.data?.status) })
+  // Decided 23/12/2026 (owner): a checked file opens on its rows as a spreadsheet, wrong cells marked;
+  // the rows are kept until the file is written, refused or cancelled
+  const hasSheet = !!detail.data?.hasRows && detail.data.sheets.some((sheet) => sheet.status === 'READY')
+  const rowsView = hasSheet && url.get('view') !== 'problems'
   const errors = useQuery({
     ...queries.importErrors(id, { page, pageSize: url.pageSize, severity }),
+    // Both views page through the same URL, so only the one shown asks
+    enabled: !!detail.data && !rowsView,
     refetchInterval: pollWhileCommitting(detail.data?.status),
   })
-  useLeaveEmptyPage(url, errors.data?.items.length)
+  useLeaveEmptyPage(url, rowsView ? undefined : errors.data?.items.length)
   // Decided 06/12/2026: the file this import came from, if this browser keeps it, as a spreadsheet
   // with the refused cells marked; once the import is written, the copy is no longer needed
   const [sheetKey, setSheetKey] = useState<string | null>(null)
@@ -324,8 +331,6 @@ export function ImportDetailPage() {
   }
   const { data } = detail
   const problems = data.errorsTotal + data.warningsTotal + data.skippedTotal
-  // Decided 11/12/2026 (owner): the reviewer corrects the rows of a file waiting for review
-  const rowsView = data.canEditRows && url.get('view') === 'rows'
 
   return (
     <>
@@ -360,21 +365,26 @@ export function ImportDetailPage() {
         <Actions detail={data} />
       </Container>
 
-      {data.canEditRows && (
+      {hasSheet && (
         <Container className="flex-none">
           <TabBar
             label={t('imports.viewRows')}
             value={rowsView ? 'rows' : 'problems'}
-            onValueChange={(value) => url.set({ view: value === 'rows' ? 'rows' : null, page: null, severity: null, sheet: null, bad: null })}
+            onValueChange={(value) => url.set({ view: value === 'problems' ? 'problems' : null, page: null, severity: null, sheet: null, bad: null })}
             items={[
-              { value: 'problems', label: t('imports.viewProblems') },
               { value: 'rows', label: t('imports.viewRows') },
+              { value: 'problems', label: t('imports.viewProblems', { count: problems }) },
             ]}
           />
         </Container>
       )}
       {rowsView && <ImportRowsReview detail={data} />}
 
+      {!rowsView && hasSheet && problems === 0 && (
+        <Card>
+          <EmptyState>{t('imports.fileClean')}</EmptyState>
+        </Card>
+      )}
       {!rowsView && problems > 0 && (
         <>
           <FilterBand className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

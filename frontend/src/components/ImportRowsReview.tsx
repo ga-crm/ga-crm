@@ -1,12 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CircleAlert, CircleX } from 'lucide-react'
 import { useState } from 'react'
 import { Alert, Button, Card, Checkbox, ConfirmDialog, Dialog, DialogForm, EmptyState, Field, FilterBand, FilterField, Input, Pagination, RowMenu, Select, Spinner, WIDE_FORM_GRID } from './ui'
 import { DataTable } from './DataTable'
 import type { DataColumns } from './DataTable'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
+import { CELL_FRAME, fitColumn, titleWidth } from '../lib/columnWidth'
 import { sheetLabel } from '../lib/importLabels'
+import { problemsOfCells, worstOf } from '../lib/importRows'
+import type { RowProblem, RowState } from '../lib/importRows'
 import { keys, queries } from '../lib/queries'
+import { badgeStatus, statusCell } from '../lib/statusCell'
+import type { CellStatus } from '../lib/statusCell'
 import { toast } from '../lib/toast'
 import type { ImportDetail, ImportRowView, ImportRowsPage } from '../lib/types'
 import { useLeaveEmptyPage, useUrlState } from '../lib/useUrlState'
@@ -69,9 +75,47 @@ function RowForm({ detail, row, columns, onClose }: { detail: ImportDetail; row:
   )
 }
 
+const ROW_WIDTH = 72
+const STATE_WIDTH = 132
+const PROBLEMS_WIDTH = 360
+const ACTIONS_WIDTH = 130
+
+const ROW_STATUS: Record<RowState, () => CellStatus> = {
+  error: () => badgeStatus('danger', t('imports.error')),
+  warning: () => badgeStatus('warning', t('imports.warning')),
+  skipped: () => badgeStatus('muted', t('imports.skippedLabel')),
+  ok: () => ({ tone: 'ok', label: t('imports.rowOk') }),
+}
+
+/** What a coloured cell of the sheet means. */
+function Legend({ className, label }: { className: string; label: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span aria-hidden className={`size-3.5 rounded-sm border ${className}`} />
+      {label}
+    </span>
+  )
+}
+
+/** A cell of the file; a wrong one carries a mark too, so the colour is not the only sign. */
+function SheetCell({ value, problems }: { value: string; problems: RowProblem[] }) {
+  const worst = worstOf(problems)
+  if (worst !== 'error' && worst !== 'warning') return value || '-'
+  const Icon = worst === 'error' ? CircleX : CircleAlert
+  return (
+    <span className={`flex min-w-0 items-center gap-1.5 ${worst === 'error' ? 'font-medium text-alert' : 'text-ink'}`}>
+      <Icon aria-hidden size={14} className="flex-none" />
+      <span className="truncate">{value || t('imports.cellEmpty')}</span>
+      <span className="sr-only">{problems.map((problem) => problem.message).join(' ')}</span>
+    </span>
+  )
+}
+
 /**
- * Decided 11/12/2026 (owner): while a staff file waits for review, the GA director or Admin sees its
- * rows, corrects cells or leaves rows out, and the file is checked again as its uploader.
+ * Decided 23/12/2026 (owner): the rows of a checked file as a spreadsheet, for whoever may read the
+ * import, with the wrong cells marked. Decided 11/12/2026: while a staff file waits for review, the
+ * GA director or Admin also corrects cells or leaves rows out here, and the file is checked again as
+ * its uploader.
  */
 export function ImportRowsReview({ detail }: { detail: ImportDetail }) {
   const client = useQueryClient()
@@ -96,50 +140,77 @@ export function ImportRowsReview({ detail }: { detail: ImportDetail }) {
     },
   })
 
+  const fields = rows.data?.columns ?? []
+  const items = rows.data?.items ?? []
+  const cellProblems = new Map(items.map((row) => [row.id, problemsOfCells(row, fields)]))
+  const widths = fields.map((column, index) =>
+    fitColumn(
+      items.map((row) => row.cells?.[index]),
+      // Room for the mark before a wrong value
+      { min: Math.max(112, titleWidth(column.header.replace(/\s+/g, ' ')) + CELL_FRAME), max: 260, extra: 20 },
+    ),
+  )
   const columns: DataColumns<ImportRowView> = [
-    { key: 'row', title: t('imports.row'), width: 70, fixed: 'left', className: 'col-first tabular-nums', render: (_value, row) => row.rowNo },
-    ...(rows.data?.columns ?? []).map((column, index): DataColumns<ImportRowView>[number] => ({
+    { key: 'row', title: t('imports.row'), width: ROW_WIDTH, fixed: 'left', className: 'col-first tabular-nums', render: (_value, row) => row.rowNo },
+    {
+      key: 'state',
+      title: t('imports.rowState'),
+      width: STATE_WIDTH,
+      fixed: 'left',
+      ...statusCell<ImportRowView>((row) => ROW_STATUS[worstOf(row.problems)]()),
+    },
+    ...fields.map((column, index): DataColumns<ImportRowView>[number] => ({
       key: column.field,
-      title: column.header,
-      width: 160,
-      ellipsis: true,
-      render: (_value, row) => {
+      title: column.header.replace(/\s+/g, ' '),
+      width: widths[index],
+      ellipsis: { showTitle: false },
+      onCell: (row) => {
+        const found = cellProblems.get(row.id)?.get(index) ?? []
+        const worst = worstOf(found)
         const value = row.cells?.[index] ?? ''
-        const wrong = row.problems.some((problem) => problem.column === column.header && problem.severity === 'error')
-        return (
-          <span title={value || undefined} className={wrong ? 'font-medium text-alert' : undefined}>
-            {value || '-'}
-          </span>
-        )
+        return {
+          className: worst === 'error' ? 'sheet-error' : worst === 'warning' ? 'sheet-warning' : undefined,
+          title: [value, ...found.map((problem) => problem.message)].filter(Boolean).join('\n') || undefined,
+        }
       },
+      render: (_value, row) => <SheetCell value={row.cells?.[index] ?? ''} problems={cellProblems.get(row.id)?.get(index) ?? []} />,
     })),
     {
       key: 'problems',
       title: t('imports.rowProblems'),
-      width: 320,
+      width: PROBLEMS_WIDTH,
       className: 'whitespace-normal',
       render: (_value, row) =>
-        row.problems.length === 0 ? (
-          <span className="text-ink-meta">{t('imports.rowOk')}</span>
-        ) : (
-          <span className={row.read ? 'text-ink-body' : 'text-alert'}>{row.problems.map((problem) => problem.message).join(' ')}</span>
+        row.problems.length === 0 ? null : (
+          <ul className="space-y-1">
+            {row.problems.map((problem, index) => (
+              <li key={index}>
+                {problem.column && <span className="font-medium text-ink">{problem.column.replace(/\s+/g, ' ')}: </span>}
+                {problem.message}
+              </li>
+            ))}
+          </ul>
         ),
     },
-    {
-      key: 'actions',
-      title: '',
-      width: 130,
-      fixed: 'right',
-      className: 'col-actions',
-      render: (_value, row) => (
-        <span className="flex items-center justify-end gap-1">
-          <Button variant="ghost" disabled={!row.cells} onClick={() => url.set({ editRow: row.id }, { push: true })}>
-            {t('imports.editRow')}
-          </Button>
-          <RowMenu label={t('common.more')} items={[{ label: t('imports.removeRow'), danger: true, onSelect: () => setRemoving(row) }]} />
-        </span>
-      ),
-    },
+    ...(detail.canEditRows
+      ? [
+          {
+            key: 'actions',
+            title: '',
+            width: ACTIONS_WIDTH,
+            fixed: 'right',
+            className: 'col-actions',
+            render: (_value: unknown, row: ImportRowView) => (
+              <span className="flex items-center justify-end gap-1">
+                <Button variant="ghost" disabled={!row.cells} onClick={() => url.set({ editRow: row.id }, { push: true })}>
+                  {t('imports.editRow')}
+                </Button>
+                <RowMenu label={t('common.more')} items={[{ label: t('imports.removeRow'), danger: true, onSelect: () => setRemoving(row) }]} />
+              </span>
+            ),
+          } satisfies DataColumns<ImportRowView>[number],
+        ]
+      : []),
   ]
 
   return (
@@ -150,7 +221,7 @@ export function ImportRowsReview({ detail }: { detail: ImportDetail }) {
             <Select value={sheet} onChange={(event) => url.set({ sheet: event.target.value, page: null })}>
               {sheets.map((item) => (
                 <option key={item.name} value={item.name}>
-                  {sheetLabel(item.name)}
+                  {item.rejected > 0 ? t('imports.sheetWithRejected', { sheet: sheetLabel(item.name), count: item.rejected }) : sheetLabel(item.name)}
                 </option>
               ))}
             </Select>
@@ -158,10 +229,15 @@ export function ImportRowsReview({ detail }: { detail: ImportDetail }) {
         )}
         <label className="flex min-h-11 items-center gap-2 text-link text-ink-body md:min-h-9">
           <Checkbox checked={problemsOnly} onChange={(checked) => url.set({ bad: checked ? '1' : null, page: null })} />
-          {t('imports.onlyRowsWithProblems')}
+          {t('imports.onlyRowsWithProblems', { count: rows.data?.problemRows ?? 0 })}
         </label>
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-meta sm:ml-auto sm:min-h-9">
+          <Legend className="border-alert bg-alert-band" label={t('imports.legendError')} />
+          <Legend className="border-warning bg-warning-band" label={t('imports.legendWarning')} />
+        </span>
       </FilterBand>
-      <Card>
+      {/* Tall enough to look rows over; the content pane scrolls when the screen is short */}
+      <Card className="md:min-h-[32rem]">
         {rows.isPending && <Spinner />}
         {rows.isError && <Alert className="m-4">{errorMessage(rows.error)}</Alert>}
         {rows.data && rows.data.items.length === 0 && <EmptyState>{t(problemsOnly ? 'imports.noRowsWithProblems' : 'imports.noRows')}</EmptyState>}
@@ -171,7 +247,7 @@ export function ImportRowsReview({ detail }: { detail: ImportDetail }) {
               rows={rows.data.items}
               rowKey="id"
               loading={rows.isPlaceholderData}
-              minWidth={70 + rows.data.columns.length * 160 + 320 + 130}
+              minWidth={ROW_WIDTH + STATE_WIDTH + widths.reduce((sum, width) => sum + width, 0) + PROBLEMS_WIDTH + (detail.canEditRows ? ACTIONS_WIDTH : 0)}
               columns={columns}
             />
             <Pagination page={rows.data.page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={url.setPage} onPageSize={url.setPageSize} />

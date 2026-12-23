@@ -30,6 +30,13 @@ export class ImportValidationService {
       await updateImport(db, scope.tenantId, current.id, {
         status: ImportStatus.Validated,
         sheets,
+        ...(current.handovers &&
+          planned.success && {
+            handovers: {
+              ...current.handovers,
+              wanted: planned.success.handovers,
+            },
+          }),
       });
       await insertImportErrors(db, crossRowErrors(planned, current));
     });

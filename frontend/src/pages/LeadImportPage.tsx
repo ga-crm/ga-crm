@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, FileSpreadsheet, PencilLine } from 'lucide-react'
+import { Download, FileSpreadsheet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -157,45 +157,35 @@ export function LeadImportPage() {
     <>
       <PageHeader title={t('leadImport.title')} subtitle={t('leadImport.hint')} />
       <Container className="space-y-6 pb-8">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-lg border border-band bg-canvas p-5">
-            <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
-            <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
-              <li>{t('leadImport.step1')}</li>
-              <li>{t(ownCode ? 'leadImport.step2Own' : 'leadImport.step2')}</li>
-              <li>{t('imports.step3')}</li>
-            </ol>
-            <span className="flex flex-col gap-2 sm:flex-row">
-              <LinkButton href={TEMPLATE_URL} download variant="secondary">
-                <Download aria-hidden size={16} />
-                {t('imports.downloadTemplate')}
-              </LinkButton>
-              <TemplatePreview url={TEMPLATE_URL} />
-            </span>
-            <label
-              onDragOver={(event) => {
-                event.preventDefault()
-                setDragging(true)
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              className={`mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-center ${dragging ? 'border-primary bg-band-blue' : 'border-hairline bg-canvas'}`}
-            >
-              <FileSpreadsheet aria-hidden size={28} className="text-ink-meta" />
-              <span className="max-w-full truncate text-link text-ink-body">{fileName ?? t('imports.dropHint')}</span>
-              <span className="text-caption text-ink-meta">{t('imports.fileRules')}</span>
-              <input type="file" accept=".xlsx" className="sr-only" disabled={running || !setup.data} aria-label={t('imports.chooseFile')} onChange={(event) => void choose(event.target.files?.[0])} />
-            </label>
-          </section>
-          <section className="rounded-lg border border-band bg-canvas p-5">
-            <h2 className="text-subhead text-ink">{t('leadImport.optionManual')}</h2>
-            <p className="mt-3 mb-4 text-caption text-ink-list">{t('leadImport.manualHint')}</p>
-            <LinkButton to="/leads?create=1" variant="secondary">
-              <PencilLine aria-hidden size={16} />
-              {t('leads.add')}
+        <section className="rounded-lg border border-band bg-canvas p-5">
+          <h2 className="text-subhead text-ink">{t('imports.optionFile')}</h2>
+          <ol className="mt-3 mb-4 list-decimal space-y-1 pl-5 text-caption text-ink-list">
+            <li>{t('leadImport.step1')}</li>
+            <li>{t(ownCode ? 'leadImport.step2Own' : 'leadImport.step2')}</li>
+            <li>{t('imports.step3')}</li>
+          </ol>
+          <span className="flex flex-col gap-2 sm:flex-row">
+            <LinkButton href={TEMPLATE_URL} download variant="secondary">
+              <Download aria-hidden size={16} />
+              {t('imports.downloadTemplate')}
             </LinkButton>
-          </section>
-        </div>
+            <TemplatePreview url={TEMPLATE_URL} />
+          </span>
+          <label
+            onDragOver={(event) => {
+              event.preventDefault()
+              setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            className={`mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-center ${dragging ? 'border-primary bg-band-blue' : 'border-hairline bg-canvas'}`}
+          >
+            <FileSpreadsheet aria-hidden size={28} className="text-ink-meta" />
+            <span className="max-w-full truncate text-link text-ink-body">{fileName ?? t('imports.dropHint')}</span>
+            <span className="text-caption text-ink-meta">{t('imports.fileRules')}</span>
+            <input type="file" accept=".xlsx" className="sr-only" disabled={running || !setup.data} aria-label={t('imports.chooseFile')} onChange={(event) => void choose(event.target.files?.[0])} />
+          </label>
+        </section>
 
         {setup.isPending && <Spinner />}
         {setup.isError && <Alert>{errorMessage(setup.error)}</Alert>}

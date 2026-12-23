@@ -168,6 +168,14 @@ export class Env {
   HUB_CLIENT_SECRET?: string;
 
   /**
+   * Decided 23/12/2026: the JSON key of the Google service account that reads the GAs' lead sheets
+   * (docs/ket-noi-google-sheet.md), as a path outside the project. Empty: no Google Sheet.
+   */
+  @IsOptional()
+  @IsString()
+  GOOGLE_SHEETS_KEY_FILE?: string;
+
+  /**
    * Redis / Valkey: carries realtime events between the processes (Socket.IO adapter: API, realtime
    * process, workers). Empty keeps them inside one process, which is enough for a single API that
    * holds the sockets. Required in production.
