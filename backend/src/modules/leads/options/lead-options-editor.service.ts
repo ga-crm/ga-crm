@@ -59,7 +59,6 @@ export class LeadOptionsEditorService {
           label,
           labelNorm: normalizeName(label),
           isOpportunity: interest && !!dto.isOpportunity,
-          isFinal: interest && !!dto.isFinal,
           active: true,
           sortOrder: (last ?? 0) + 1,
           builtIn: false,
@@ -122,7 +121,6 @@ export class LeadOptionsEditorService {
           label,
           labelNorm,
           isOpportunity: false,
-          isFinal: false,
           active: true,
           sortOrder: ++sortOrder,
           builtIn: false,
@@ -163,7 +161,6 @@ export class LeadOptionsEditorService {
         if (option.kind === 'interest') {
           if (dto.isOpportunity !== undefined)
             option.isOpportunity = dto.isOpportunity;
-          if (dto.isFinal !== undefined) option.isFinal = dto.isFinal;
         }
         if (dto.active !== undefined) option.active = dto.active;
         if (dto.sortOrder !== undefined) option.sortOrder = dto.sortOrder;
@@ -175,7 +172,6 @@ export class LeadOptionsEditorService {
           label: option.label,
           labelNorm: option.labelNorm,
           isOpportunity: option.isOpportunity,
-          isFinal: option.isFinal,
           active: option.active,
           sortOrder: option.sortOrder,
           icon: option.icon,
@@ -262,7 +258,7 @@ export class LeadOptionsEditorService {
   /**
    * Decided 10/12/2026 (owner): a source a file added moves into another source. Its leads take
    * that source (each with a history line), and a later file naming it is read as that source
-   * (`registerSources`). The value stays, hidden, so old history still shows its name.
+   * (`shownByLabel`). The value stays, hidden, so old history still shows its name.
    */
   async merge(
     scope: Scope,
@@ -342,7 +338,6 @@ export class LeadOptionsEditorService {
       code: option.code,
       label: option.label,
       isOpportunity: option.isOpportunity,
-      isFinal: option.isFinal,
       active: option.active,
       sortOrder: option.sortOrder,
       icon: option.icon,

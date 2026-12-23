@@ -1,9 +1,9 @@
 import { HttpStatus } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ApiException, ErrorCode } from '../../../common/errors.js';
+import { normalizeName } from '../../../common/normalize.js';
 import type { Scope } from '../../../common/rbac.js';
 import { rowsOf } from '../../../core/persistence/sql.js';
-import { Campaign } from './campaign.entities.js';
 
 /**
  * The campaigns a lead names and its campaign memberships, as the leads module needs them. leads
@@ -40,26 +40,20 @@ export async function campaignNames(
   return new Map(found.map((item) => [item.id, item.name]));
 }
 
-/** IMP-28: the ids of the campaigns a file names, creating the ones the GA does not have. */
-export async function campaignIdsByName(
+/**
+ * IMP-28, changed 22/12/2026 (owner): the GA's campaigns by name, without case or marks. Of two with
+ * the same name, the newest.
+ */
+export async function campaignsByName(
   db: EntityManager,
-  tenantId: string,
-  names: string[],
-): Promise<Map<string, string>> {
-  const campaigns = db.getRepository(Campaign);
-  const known = await campaigns
-    .createQueryBuilder('campaign')
-    .where('campaign.tenantId = :tenantId AND campaign.name = ANY(:names)', {
-      tenantId,
-      names,
-    })
-    .getMany();
-  const campaignIds = new Map(known.map((item) => [item.name, item.id]));
-  for (const name of names.filter((item) => !campaignIds.has(item))) {
-    const created = await campaigns.save(campaigns.create({ tenantId, name }));
-    campaignIds.set(name, created.id);
-  }
-  return campaignIds;
+  scope: Scope,
+): Promise<Map<string, { id: string; name: string }>> {
+  const found = await rowsOf<{ id: string; name: string }>(
+    db,
+    `SELECT id, name FROM campaigns WHERE tenant_id = $1 ORDER BY id`,
+    [scope.tenantId],
+  );
+  return new Map(found.map((item) => [normalizeName(item.name), item]));
 }
 
 /** CMP-2: registering on a seminar's form makes the person a registered member. */

@@ -43,6 +43,7 @@ import { LeadReassignService } from './shared/lead-reassign.service.js';
 import { LeadSupportersController } from './supporters/lead-supporters.controller.js';
 import { LeadSupportersService } from './supporters/lead-supporters.service.js';
 import { SupportRequestsService } from './supporters/support-requests.service.js';
+import { LeadTagService } from './tag/lead-tag.service.js';
 import { TaskStoreService } from './activity/task-store.service.js';
 import { ClientNamesService } from './pipeline/client-names.service.js';
 import { CampaignStoreService } from './shared/campaign-store.service.js';
@@ -65,6 +66,7 @@ const EXPORTED = [
   LeadOptionsService,
   LeadImportService,
   LeadUpdateService,
+  LeadTagService,
 ];
 
 @Module({

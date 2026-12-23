@@ -1,31 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, BookOpen, ChartColumn, ChevronRight, CornerDownRight, Eye, History, ListChecks, LoaderCircle, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { KeyboardEvent, ReactNode } from 'react'
 import Markdown from 'react-markdown'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/shadcn/sheet'
 import { formatDateTime, t, tDynamic } from '../i18n'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { screenContext, streamAiAnswer, withNames } from '../lib/aiStream'
 import type { AiContext, AiSuggestion } from '../lib/aiStream'
+import { AI_WIDTH } from '../lib/chatDock'
+import { ASSISTANT_ID, isConversationId } from '../lib/aiDock'
 import { quickPrompts } from '../lib/aiQuickPrompts'
 import { keys, queries } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { AiConversationDetail, AiConversationItem, AiMessage, Me } from '../lib/types'
-import { useUrlState } from '../lib/useUrlState'
 import { cn } from '../lib/utils'
 import { Alert, Button, ConfirmDialog, IconButton, Spinner, Switch, Textarea } from './ui'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Section 17.13: a question is 1-4000 characters. */
 const MAX_QUESTION = 4000
 
 /** Short markdown only (section 14.5 rule 1); no links, images or raw HTML. */
 const ALLOWED = ['p', 'strong', 'em', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'code', 'pre', 'blockquote', 'br', 'hr']
 
-/** Fades and colour changes everywhere in the drawer (design rules: 200 ms ease-out). */
+/** Fades and colour changes everywhere in the window (design rules: 200 ms ease-out). */
 const MOTION = 'transition-colors duration-200 ease-out motion-reduce:transition-none'
 
 /** The assistant's face: the header and every answer wear it. On the brand band it is a pale ring. */
@@ -221,7 +220,7 @@ function Welcome({ quick, onAsk }: { quick: Question[]; onAsk: (text: string, ta
  * the question (up to about six lines), and inside it what the assistant is looking at (AI-8) and
  * the send / stop button. Decided 30/11/2026 (owner): no note lines above or below it.
  */
-function Composer({ draft, onDraft, onKeyDown, onSubmit, onStop, streaming, disabled, context }: { draft: string; onDraft: (value: string) => void; onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void; onSubmit: () => void; onStop: () => void; streaming: boolean; disabled: boolean; context: AiContext }) {
+function Composer({ draft, onDraft, onKeyDown, onSubmit, onStop, streaming, disabled, viewing, onAskHere }: { draft: string; onDraft: (value: string) => void; onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void; onSubmit: () => void; onStop: () => void; streaming: boolean; disabled: boolean; viewing: string; /** Starts a conversation about the lead or client on screen. */ onAskHere?: { label: string; run: () => void } }) {
   const box = useRef<HTMLTextAreaElement>(null)
   // Grow with the question, and shrink back once it is sent
   const fit = () => {
@@ -233,7 +232,7 @@ function Composer({ draft, onDraft, onKeyDown, onSubmit, onStop, streaming, disa
   useEffect(() => {
     fit()
   }, [draft])
-  // A narrower drawer (phone turned, window resized) wraps the question onto more lines
+  // A narrower window (phone turned, window resized) wraps the question onto more lines
   useEffect(() => {
     const element = box.current
     if (!element) return
@@ -248,7 +247,6 @@ function Composer({ draft, onDraft, onKeyDown, onSubmit, onStop, streaming, disa
       observer.disconnect()
     }
   }, [])
-  const viewing = t('assistant.viewing', { screen: t(`assistant.context.${context}`) })
   // The count only shows near the limit, where it helps
   const nearLimit = draft.length > MAX_QUESTION - 400
   return (
@@ -285,11 +283,16 @@ function Composer({ draft, onDraft, onKeyDown, onSubmit, onStop, streaming, disa
         />
         <div className="flex items-center gap-2 pt-1 pr-2 pb-2 pl-3.5">
           {/* AI-8: what the assistant is looking at, attached to the question */}
-          <span title={viewing} className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-meta">
+          <span title={t('assistant.viewing', { screen: viewing })} className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-meta">
             <Eye aria-hidden size={14} className="flex-none" />
-            <span className="sr-only">{viewing}</span>
-            <span aria-hidden className="truncate first-letter:uppercase">{t(`assistant.context.${context}`)}</span>
+            <span className="sr-only">{t('assistant.viewing', { screen: viewing })}</span>
+            <span aria-hidden className="truncate first-letter:uppercase">{viewing}</span>
           </span>
+          {onAskHere && (
+            <button type="button" onClick={onAskHere.run} className="min-h-8 flex-none cursor-pointer text-[12px] leading-4 font-medium text-primary hover:underline">
+              {onAskHere.label}
+            </button>
+          )}
           <span className="flex-1" />
           {nearLimit && <span className="flex-none text-[12px] leading-4 text-ink-meta tabular-nums">{draft.length}/{MAX_QUESTION}</span>}
           {streaming ? (
@@ -318,7 +321,7 @@ interface Turn {
   model: string | null
 }
 
-/** The drawer's content: one conversation, or the list of earlier ones. */
+/** The window's content: one conversation, or the list of earlier ones. */
 function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, onClose }: { conversationId: string | null; context: AiContext; contextRef: string | null; roles: readonly string[]; onOpen: (id: string | null) => void; onClose: () => void }) {
   const queryClient = useQueryClient()
   const agents = useQuery(queries.aiAgents())
@@ -345,7 +348,7 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
     bottom.current?.scrollIntoView({ block: 'end' })
   }, [answerLength, messageCount, showHistory])
 
-  // Stop the answer when the drawer closes
+  // Stop the answer when the window closes
   useEffect(
     () => () => {
       stopper.current?.abort()
@@ -416,6 +419,17 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
   // AI-8: while a question is being answered it shows once, from this screen, not the saved copy
   const saved = turn ? messages.filter((message, index) => !(index >= messages.length - 1 && message.role === 'USER' && message.content === turn.question)) : messages
   const disabled = agents.data?.enabled === false
+  // AI-4: a conversation keeps the lead or client it was started on. The window now stays open from
+  // screen to screen, so it says when that is not the one on screen, and offers to ask about this one
+  const started = detail.data?.conversation
+  const elsewhere = !!started && (started.context !== context || started.contextRef !== contextRef)
+  const viewing = !started ? t(`assistant.context.${context}`) : elsewhere && started.contextRef ? tDynamic(`assistant.contextStarted.${started.context}`, '') : tDynamic(`assistant.context.${started.context}`, '')
+  const startNew = () => {
+    setTurn(null)
+    setSuggestions([])
+    setShowHistory(false)
+    onOpen(null)
+  }
   const empty = !conversationId && !turn
   // AI-1: the GA's own quick questions when it wrote some, the defaults for the role and screen otherwise
   const own = agents.data?.items[0]?.quickPrompts ?? []
@@ -433,7 +447,7 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
         {!(empty && !showHistory) && <HeroRings />}
         <AssistantAvatar size="md" onHero />
         <div className="relative min-w-0 flex-1">
-          <SheetTitle className="truncate text-link font-semibold text-on-hero">{t('assistant.title')}</SheetTitle>
+          <h2 className="truncate text-link font-semibold text-on-hero">{t('assistant.title')}</h2>
           <p className="truncate text-caption text-on-hero/80">{subtitle}</p>
         </div>
         <div className="relative flex flex-none items-center">
@@ -445,12 +459,7 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
             tone="neutral"
             disabled={turn?.streaming}
             className="text-on-hero/85 hover:bg-on-hero/15 hover:text-on-hero"
-            onClick={() => {
-              setTurn(null)
-              setSuggestions([])
-              setShowHistory(false)
-              onOpen(null)
-            }}
+            onClick={startNew}
           >
             <MessageSquarePlus aria-hidden size={18} />
           </IconButton>
@@ -459,7 +468,7 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
           </IconButton>
         </div>
       </header>
-      <SheetDescription className="sr-only">{t('assistant.description')}</SheetDescription>
+      <p id={`${ASSISTANT_ID}-about`} className="sr-only">{t('assistant.description')}</p>
 
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-chrome px-4 py-5">
         {showHistory ? (
@@ -512,7 +521,9 @@ function AssistantPanel({ conversationId, context, contextRef, roles, onOpen, on
         onStop={() => stopper.current?.abort()}
         streaming={!!turn?.streaming}
         disabled={disabled}
-        context={context}
+        viewing={viewing}
+        // Only a lead or client is worth a conversation of its own; the draft stays
+        onAskHere={elsewhere && contextRef && !turn?.streaming ? { label: t(context === 'LEAD' ? 'assistant.askHereLead' : 'assistant.askHereClient'), run: startNew } : undefined}
       />
 
       <ConfirmDialog
@@ -607,56 +618,34 @@ function ConversationList({ items: all, current, onPick, onDelete, onDeleteAll }
 }
 
 /**
- * AI-3, AI-8: the assistant, opened from the header on every page for people with `ai.use`.
- * Which conversation is open lives in the URL (`?ai=new` or `?ai=<id>`), so a reload keeps it.
+ * AI-3, AI-8: the assistant, opened from the utility button for people with `ai.use`. Decided
+ * 22/12/2026 (owner): a window docked at the bottom like the conversations of the chat, so the page
+ * behind it stays usable; it stays open across clicks, screens and reloads until "×" (`lib/aiDock`).
+ * On phones it takes the whole screen.
  */
-export function AiAssistant({ me }: { me: Me }) {
-  const url = useUrlState()
+export function AiAssistant({ me, value, phone, covered, onChange, onClose }: { me: Me; value: string; phone: boolean; /** A conversation has its place for now: kept as it is, out of sight. */ covered: boolean; onChange: (value: string) => void; onClose: () => void }) {
   const { pathname } = useLocation()
   // AI-4: the screen decides what the assistant looks at
   const screen = screenContext(pathname, me.roles)
-  const value = url.get('ai')
-  const open = value !== ''
-  const conversationId = UUID.test(value) ? value : null
-
+  const onOpen = useCallback((id: string | null) => onChange(id ?? 'new'), [onChange])
   return (
-    <>
-      {/* Decided 30/11/2026 (owner): a round chat bubble fixed at the bottom right of every page;
-          a flat fill with a border, no shadow (design rules). It sits above the pagination row of the
-          lists, whose last button would be under it otherwise. Hidden while the drawer is open. */}
-      <button
-        type="button"
-        onClick={() => url.set({ ai: 'new' }, { push: true })}
-        aria-label={t('assistant.open')}
-        title={t('assistant.open')}
-        className={cn(
-          'fixed right-4 bottom-20 z-40 flex size-14 cursor-pointer items-center justify-center rounded-full border-2 border-canvas bg-primary text-on-primary transition-[transform,background-color,opacity] duration-200 ease-out hover:scale-105 hover:bg-primary-deep focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none md:right-6',
-          open && 'pointer-events-none opacity-0',
-        )}
-      >
-        <Sparkles aria-hidden size={24} />
-      </button>
-      <Sheet open={open} onOpenChange={(next) => !next && url.set({ ai: null })}>
-        <SheetContent
-          side="right"
-          showCloseButton={false}
-          // Decided 01/12/2026 (owner): from 640 px it is a chat window anchored 16 px from the bottom right,
-          // rounded and framed like the notification panel (SidePanel), at most 720 px high so it does not
-          // run the full height of the screen; phones keep the whole screen
-          className="w-full gap-0 overflow-hidden border-band bg-canvas p-0 data-[state=closed]:duration-200 data-[state=open]:duration-200 data-[state=open]:ease-out motion-reduce:animate-none sm:top-auto sm:right-4 sm:bottom-4 sm:h-[min(720px,calc(100dvh-2rem))] sm:max-w-[480px] sm:rounded-lg sm:border"
-          // With a mouse the question box takes the focus, so typing starts at once. On a touch screen the
-          // drawer itself does (the field would pop the keyboard); never a header button, whose tooltip would show
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            const drawer = event.currentTarget
-            if (!(drawer instanceof HTMLElement)) return
-            const field = window.matchMedia('(pointer: fine)').matches ? drawer.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)') : null
-            ;(field ?? drawer).focus()
-          }}
-        >
-          {open && <AssistantPanel conversationId={conversationId} context={screen.context} contextRef={screen.ref} roles={me.roles} onOpen={(id) => url.set({ ai: id ?? 'new' })} onClose={() => url.set({ ai: null })} />}
-        </SheetContent>
-      </Sheet>
-    </>
+    <section
+      id={ASSISTANT_ID}
+      tabIndex={-1}
+      aria-label={t('assistant.title')}
+      aria-describedby={`${ASSISTANT_ID}-about`}
+      // Escape closes it only from inside, so work on the page never closes it by accident
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing && event.currentTarget.contains(event.target as Node)) onClose()
+      }}
+      style={phone ? undefined : { width: AI_WIDTH }}
+      className={cn(
+        'fixed z-40 flex animate-in flex-col overflow-hidden bg-canvas text-ink-body outline-none duration-200 ease-out fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none',
+        phone ? 'inset-0' : 'right-20 bottom-0 h-[min(640px,calc(100dvh-5rem))] rounded-t-lg border border-b-0 border-band md:right-[5.5rem]',
+        covered && 'hidden',
+      )}
+    >
+      <AssistantPanel conversationId={isConversationId(value) ? value : null} context={screen.context} contextRef={screen.ref} roles={me.roles} onOpen={onOpen} onClose={onClose} />
+    </section>
   )
 }

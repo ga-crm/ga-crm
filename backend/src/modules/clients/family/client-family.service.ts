@@ -294,7 +294,7 @@ export class ClientFamilyService {
             consent: dto.create!.consent,
             note: `Người thân của khách hàng ${client.name}`,
           },
-          { ownerAgentCode: client.ownerAgentCodes[0] },
+          { ownerAgentCode: client.ownerAgentCodes[0], systemSource: true },
         )
       ).id;
     await this.tenantDb.run(scope, async (db) => {

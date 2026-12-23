@@ -17,6 +17,7 @@ import {
   LEAD_STAGES,
 } from '../shared/lead.rules.js';
 import { careCadences } from '../shared/lead-care-due.queries.js';
+import { isNextMissed } from '../care/lead-next-missed.rules.js';
 import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
 import type { LatestNote } from './lead-latest-note.queries.js';
@@ -268,7 +269,7 @@ export class LeadListService {
   }
 }
 
-/** The flags of a row: new to its agent, a new comment, overdue (LEAD-29), unlogged, care due. */
+/** The flags of a row: new to its agent, a new comment, overdue (LEAD-29), unlogged, care due, a promise missed. */
 const flagsOf = (
   actor: Actor,
   lead: Lead,
@@ -276,12 +277,14 @@ const flagsOf = (
   deadline: number,
   cadences: ReadonlyMap<string, number>,
 ) => ({
-  isNew: !!lead.assignedAgentCode && !lead.assigneeSeenAt,
+  isNew: !!lead.assignedAgentCode && !lead.assigneeViewedAt,
   newComment: hasNewComment(actor, lead),
   overdue: isOverdue(lead, now, deadline),
   unlogged: isUnlogged(lead),
   // Decided 22/12/2026 (owner): past the care cadence of its care result
   careDue: isCareDue(lead, cadences, now),
+  // Decided 22/12/2026 (owner): past its promised day with no care logged since
+  nextMissed: isNextMissed(lead, now),
 });
 
 const latestNoteOf = (note: LatestNote | undefined) =>

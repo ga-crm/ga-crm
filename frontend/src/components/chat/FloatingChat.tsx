@@ -1,55 +1,44 @@
 import { useQuery } from '@tanstack/react-query'
-import { Maximize2, MessageCircle, MessageSquarePlus, X } from 'lucide-react'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Maximize2, MessageSquarePlus, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { t } from '../../i18n'
 import { errorMessage } from '../../lib/api'
 import { chatPreview, messageTime } from '../../lib/chat'
-import { closeWindow, dismissBubble, keepKnown, MAX_BUBBLES, maxWindows, minimise, openWindow, useChatDock, withUnread } from '../../lib/chatDock'
-import { FAB_CLASS, fabBottom } from '../../lib/floatingButtons'
+import { closeWindow, dismissBubble, keepKnown, MAX_BUBBLES, minimise, openWindow, useChatDock, withUnread } from '../../lib/chatDock'
+import { bubbleBottom } from '../../lib/floatingButtons'
 import { usePresence } from '../../lib/presence'
 import { queries } from '../../lib/queries'
 import type { ChatConversation, ChatConversationItem } from '../../lib/types'
 import { useUrlState } from '../../lib/useUrlState'
+import { PHONE_WIDTH, useWindowWidth } from '../../lib/useWindowWidth'
+import { CountBadge } from '../CountBadge'
 import { Alert, IconButton, PresenceDot, Spinner } from '../ui'
 import { ChatFace } from './ChatFace'
 import { ClearChatDialog, NewChatDialog } from './ChatDialogs'
 import { ChatThread } from './ChatThread'
 
-/** The window's width, kept current as it is resized. */
-const subscribeWidth = (listener: () => void) => {
-  window.addEventListener('resize', listener)
-  return () => {
-    window.removeEventListener('resize', listener)
-  }
-}
-const useWidth = () => useSyncExternalStore(subscribeWidth, () => window.innerWidth)
-/** Below this width a conversation takes the whole screen, as Facebook does on phones. */
-const PHONE = 640
-
 /**
- * Decided 18/12/2026 (owner): chat inside the GA (C2, C3) as Facebook does it. The round chat button
- * above "add a lead" opens the list of conversations (`?chat=list`). A conversation opens in a window
- * docked at the bottom, left of the round buttons: two side by side from 1280 px, one below. "—"
- * turns it into a round bubble above the chat button, "×" closes it. A new message adds a bubble with
+ * Decided 18/12/2026 (owner): chat inside the GA (C2, C3) as Facebook does it. The utility
+ * button (`FloatingTools`) opens the list of conversations (`?chat=list`). A conversation opens in a
+ * window docked at the bottom, left of that button: two side by side from 1280 px, one below. "—"
+ * turns it into a round bubble above the button, "×" closes it. A new message adds a bubble with
  * its count and never opens a window by itself. What is open is kept on this device (`lib/chatDock`).
+ * The AI assistant, while open, is docked nearest the button and the windows move left (22/12/2026).
  * On phones a conversation takes the whole screen. Hidden on the chat screen, the full version.
  */
-export function FloatingChat({ meId, slot, aboveAssistant }: { meId: string; slot: number; aboveAssistant: boolean }) {
+export function FloatingChat({ meId, hideBubbles, max, shift }: { meId: string; hideBubbles: boolean; /** How many windows fit now (`dockLayout`). */ max: number; /** Px the open AI assistant takes on their right. */ shift: number }) {
   const url = useUrlState()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const width = useWidth()
-  const phone = width < PHONE
+  const width = useWindowWidth()
+  const phone = width < PHONE_WIDTH
   const [dock, change] = useChatDock(meId)
   const [clearing, setClearing] = useState<ChatConversation | null>(null)
   const listOpen = url.get('chat') === 'list'
-  const unread = useQuery(queries.chatUnread())
   const conversations = useQuery(queries.chatConversations())
-  const count = unread.data?.unread ?? 0
   const onChatScreen = pathname.startsWith('/chat')
-  const max = phone ? 1 : maxWindows(width)
   const closeList = () => url.set({ chat: null })
 
   // A new message adds a bubble; a conversation the person left goes from the dock
@@ -83,29 +72,17 @@ export function FloatingChat({ meId, slot, aboveAssistant }: { meId: string; slo
     navigate(`/chat${query}`)
   }
   const windows = dock.windows.slice(0, max)
-  const busy = listOpen || (phone && windows.length > 0) || url.get('ai') !== '' || url.get('notes') === '1' || url.get('addLead') === '1'
+  const busy = hideBubbles || listOpen || (phone && windows.length > 0) || url.get('notes') === '1' || url.get('addLead') === '1'
   // Short screens keep fewer bubbles, so the column never reaches the header
-  const room = Math.max(0, Math.floor((window.innerHeight - 96 - fabBottom(slot + 1, aboveAssistant)) / 60))
+  const room = Math.max(0, Math.floor((window.innerHeight - 96 - bubbleBottom(0)) / 60))
   const shown = dock.bubbles.slice(0, Math.min(MAX_BUBBLES, room))
   const hidden = dock.bubbles.length - shown.length
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => url.set({ chat: 'list' }, { push: true })}
-        aria-label={count > 0 ? t('chat.iconUnread', { count }) : t('chat.icon')}
-        title={t('chat.icon')}
-        style={{ bottom: fabBottom(slot, aboveAssistant) }}
-        className={cn(FAB_CLASS, busy && 'pointer-events-none opacity-0')}
-      >
-        <MessageCircle aria-hidden size={22} />
-        {count > 0 && <Count value={count} />}
-      </button>
-
-      {/* The bubbles: conversations minimised or with new messages, newest nearest the chat button */}
+      {/* The bubbles: conversations minimised or with new messages, newest nearest the utility button */}
       {[...shown, ...(hidden > 0 ? ['more'] : [])].map((id, index) => (
-        <div key={id} style={{ bottom: fabBottom(slot + 1 + index, aboveAssistant) }} className={cn('group fixed right-5 z-40 md:right-7', busy && 'pointer-events-none opacity-0')}>
+        <div key={id} style={{ bottom: bubbleBottom(index) }} className={cn('group fixed right-5 z-40 md:right-7', busy && 'pointer-events-none opacity-0')}>
           {id === 'more' ? (
             <button
               type="button"
@@ -126,9 +103,9 @@ export function FloatingChat({ meId, slot, aboveAssistant }: { meId: string; slo
         </div>
       ))}
 
-      {/* The docked windows, newest nearest the round buttons; on phones one window, full screen */}
+      {/* The docked windows, newest nearest the utility button; on phones one window, full screen */}
       {windows.length > 0 && (
-        <div className={cn('fixed z-40 flex items-end gap-3', phone ? 'inset-0' : 'right-20 bottom-0 flex-row-reverse md:right-[5.5rem]')}>
+        <div className={cn('fixed z-40 flex items-end gap-3', phone ? 'inset-0' : 'right-20 bottom-0 flex-row-reverse md:right-[5.5rem]')} style={shift > 0 ? { marginRight: shift } : undefined}>
           {windows.map((id) => (
             <section
               key={id}
@@ -173,15 +150,6 @@ export function FloatingChat({ meId, slot, aboveAssistant }: { meId: string; slo
   )
 }
 
-/** The red count on a round button or bubble. */
-function Count({ value }: { value: number }) {
-  return (
-    <span aria-hidden className="absolute -top-1 -right-1 min-w-5 rounded-sm bg-alert px-1 text-center text-xs leading-5 font-medium text-canvas tabular-nums">
-      {value > 99 ? '99+' : value}
-    </span>
-  )
-}
-
 /** One minimised conversation: its initials or the group mark, who is online, its unread count. */
 function Bubble({ item, onOpen, onDismiss }: { item?: ChatConversationItem; onOpen: () => void; onDismiss: () => void }) {
   const statusOf = usePresence()
@@ -198,7 +166,7 @@ function Bubble({ item, onOpen, onDismiss }: { item?: ChatConversationItem; onOp
       >
         <ChatFace group={item?.kind === 'GROUP'} person={item?.other ?? { id: '', name }} className="size-full text-caption" />
         {item?.other && <PresenceDot status={statusOf(item.other.id)} className="absolute right-0 bottom-0 ring-2 ring-canvas" />}
-        {unread > 0 && !item?.muted && <Count value={unread} />}
+        {unread > 0 && !item?.muted && <CountBadge value={unread} />}
       </button>
       {/* Facebook shows the × on hover; here it also shows on focus, and always on touch screens */}
       <button

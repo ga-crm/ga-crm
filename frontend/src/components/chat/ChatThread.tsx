@@ -6,18 +6,26 @@ import { t } from '../../i18n'
 import { api, errorMessage } from '../../lib/api'
 import { ACCEPT, addMessage, attachmentProblem, fileSize, flattenPages, MAX_FILES, sensitiveNumbers, stillEditable, subscribeTyping, typingIn } from '../../lib/chat'
 import type { MessagePages } from '../../lib/chat'
+import { alreadyTagged, customersOf, keptCustomers, MAX_CUSTOMERS, sameCustomer } from '../../lib/customerTags'
 import { activeMention, insertMention, keptMentions } from '../../lib/mentions'
 import { presenceText, usePresenceInfo, useNow } from '../../lib/presence'
 import { keys, queries } from '../../lib/queries'
 import { sendTyping } from '../../lib/realtime'
+import { useDebounced } from '../../lib/useListSearch'
 import { toast } from '../../lib/toast'
-import type { ChatConversation, ChatFile, ChatMember, ChatMessage } from '../../lib/types'
+import type { ChatConversation, ChatFile, ChatMember, ChatMessage, CustomerRef, TaggedCustomer } from '../../lib/types'
 import { Alert, Button, ConfirmDialog, IconButton, PresenceDot, RowMenu, Spinner, Textarea } from '../ui'
 import { stickerLabel, stickerOf, stickerUrl } from '../../lib/stickers'
 import type { Sticker } from '../../lib/stickers'
 import { ChatFace } from './ChatFace'
 import { StickerPicker } from './StickerPicker'
 import { MessageList } from './MessageList'
+import { SeenLine } from './SeenLine'
+import { TagOptions } from './TagOptions'
+import type { TagOption } from './TagOptions'
+
+/** A customer search starts at this many characters, as the API asks. */
+const CUSTOMER_QUERY_MIN = 2
 
 /** Typing events go out at most this often; the server drops extras. */
 const TYPING_EVERY_MS = 3_000
@@ -26,6 +34,8 @@ interface Pending {
   clientMsgId: string
   body: string
   mentions: string[]
+  /** Decided 22/12/2026: the leads and clients tagged in the text. */
+  customers: CustomerRef[]
   /** Files still to upload; once uploaded their ids are kept, so a retry does not upload twice. */
   files: File[]
   fileIds?: string[]
@@ -106,6 +116,20 @@ export function ChatThread({
     else if (anchor.current.atBottom) box.scrollTop = box.scrollHeight
     anchor.current = { ...anchor.current, height: box.scrollHeight, firstSeq }
   }, [list.length, pending.length, typing.length, list])
+  // An image grows the conversation once it has loaded; the end, with its "seen" line, stays in view
+  const content = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = scroller.current
+    if (!box || !content.current) return
+    const observer = new ResizeObserver(() => {
+      if (anchor.current.atBottom) box.scrollTop = box.scrollHeight
+      anchor.current.height = box.scrollHeight
+    })
+    observer.observe(content.current)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
 
   // Load older pages until the wanted message is there, then bring it into view
   const [outlined, setOutlined] = useState<number | null>(null)
@@ -162,7 +186,7 @@ export function ChatThread({
         setPending((list) => list.map((entry) => (entry.clientMsgId === item.clientMsgId ? { ...entry, fileIds } : entry)))
       }
       if (item.sticker) return api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { clientMsgId: item.clientMsgId, sticker: item.sticker })
-      return api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { clientMsgId: item.clientMsgId, body: item.body, mentions: item.mentions, fileIds })
+      return api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { clientMsgId: item.clientMsgId, body: item.body, mentions: item.mentions, customers: item.customers, fileIds })
     },
     onSuccess: (message, item) => {
       store(message)
@@ -171,15 +195,15 @@ export function ChatThread({
     },
     onError: (error, item) => setPending((list) => list.map((entry) => (entry.clientMsgId === item.clientMsgId ? { ...entry, error: errorMessage(error) } : entry))),
   })
-  const submit = (body: string, mentions: string[], files: File[], sticker?: Sticker) => {
-    const item: Pending = { clientMsgId: crypto.randomUUID(), body, mentions, files, sticker }
+  const submit = (body: string, mentions: string[], customers: CustomerRef[], files: File[], sticker?: Sticker) => {
+    const item: Pending = { clientMsgId: crypto.randomUUID(), body, mentions, customers, files, sticker }
     anchor.current.atBottom = true
     setPending((list) => [...list, item])
     send.mutate(item)
   }
 
   const edit = useMutation({
-    mutationFn: ({ seq, body }: { seq: number; body: string }) => api.patch(`/chat/conversations/${conversationId}/messages/${seq}`, { body }),
+    mutationFn: ({ seq, body, customers }: { seq: number; body: string; customers: CustomerRef[] }) => api.patch(`/chat/conversations/${conversationId}/messages/${seq}`, { body, customers }),
     onSuccess: () => {
       setEditing(null)
       void queryClient.invalidateQueries({ queryKey: [...keys.chat, 'messages', conversationId] })
@@ -197,7 +221,7 @@ export function ChatThread({
 
   // "Seen" goes under one's last message only
   const lastOwn = [...list].reverse().find((message) => message.kind === 'TEXT' && message.senderId === meId)
-  const seenBy = lastOwn ? members.filter((member) => member.id !== meId && member.lastReadSeq >= lastOwn.seq) : []
+  const others = members.filter((member) => member.id !== meId)
 
   if (detail.isError) return <Alert>{errorMessage(detail.error)}</Alert>
 
@@ -253,10 +277,12 @@ export function ChatThread({
           const box = event.currentTarget
           anchor.current.atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40
         }}
-        className={cn('min-h-0 flex-1 overflow-y-auto px-3 py-3', !compact && 'md:px-6')}
+        // On the chat screen the utility button floats over the end of the thread: own messages stay clear of it
+        className={cn('min-h-0 flex-1 overflow-y-auto px-3 py-3', !compact && 'max-md:pb-20 md:pr-20 md:pl-6')}
         aria-live="polite"
         aria-relevant="additions"
       >
+        <div ref={content}>
         {messages.isPending && <Spinner />}
         {messages.hasNextPage && (
           <div className="mb-2 text-center">
@@ -287,9 +313,7 @@ export function ChatThread({
             )
           }}
           footer={(message) =>
-            message === lastOwn && seenBy.length > 0 ? (
-              <p className="mt-0.5 px-1 text-xs text-ink-meta">{group ? t('chat.seenBy', { count: seenBy.length }) : t('chat.seen')}</p>
-            ) : null
+            message === lastOwn && others.length > 0 ? <SeenLine others={others} group={group} seq={message.seq} /> : null
           }
         />
         {pending.length > 0 && (
@@ -325,6 +349,7 @@ export function ChatThread({
             ))}
           </ol>
         )}
+        </div>
       </div>
 
       {/* Reserved, so the box below does not jump when someone starts typing */}
@@ -344,8 +369,8 @@ export function ChatThread({
             setEditing(null)
             edit.reset()
           }}
-          onSubmit={(body, mentions, files) => (editing ? edit.mutate({ seq: editing.seq, body }) : submit(body, mentions, files))}
-          onSticker={(sticker) => submit('', [], [], sticker)}
+          onSubmit={(body, mentions, customers, files) => (editing ? edit.mutate({ seq: editing.seq, body, customers }) : submit(body, mentions, customers, files))}
+          onSticker={(sticker) => submit('', [], [], [], sticker)}
         />
       )}
 
@@ -365,7 +390,8 @@ export function ChatThread({
 }
 
 /**
- * The box to write in: Enter sends, Shift+Enter breaks the line, @ names a group member. Vietnamese
+ * The box to write in: Enter sends, Shift+Enter breaks the line, @ names a group member
+ * or tags a lead or client by name or phone (decided 22/12/2026, owner). Vietnamese
  * input methods compose with Enter too, so Enter during composition is left to them.
  */
 function Composer({
@@ -384,7 +410,7 @@ function Composer({
   editing: ChatMessage | null
   editError?: string
   onCancelEdit: () => void
-  onSubmit: (body: string, mentions: string[], files: File[]) => void
+  onSubmit: (body: string, mentions: string[], customers: CustomerRef[], files: File[]) => void
   /** Sends a sticker at once: from the picker, or the thumbs-up of an empty box. */
   onSticker: (sticker: Sticker) => void
 }) {
@@ -393,14 +419,28 @@ function Composer({
   const [fileError, setFileError] = useState<string | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [picked, setPicked] = useState<{ id: string; name: string }[]>([])
+  const [tagged, setTagged] = useState<TaggedCustomer[]>(editing ? customersOf(editing) : [])
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
   const [active, setActive] = useState(0)
   const [confirming, setConfirming] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const typedAt = useRef(0)
   const listId = useId()
-  const options = mention ? members.filter((member) => member.name.toLowerCase().includes(mention.query.toLowerCase())).slice(0, 8) : []
+  const wanted = mention?.query.trim() ?? ''
+  const settled = useDebounced(wanted, 200)
+  const searching = wanted.length >= CUSTOMER_QUERY_MIN
+  const found = useQuery({ ...queries.chatCustomers(settled), enabled: searching && settled.length >= CUSTOMER_QUERY_MIN })
+  const options: TagOption[] = mention
+    ? [
+        ...members
+          .filter((member) => member.name.toLowerCase().includes(wanted.toLowerCase()))
+          .slice(0, 8)
+          .map((member) => ({ type: 'member' as const, member })),
+        ...(searching ? (found.data?.items ?? []) : []).map((customer) => ({ type: 'customer' as const, customer })),
+      ]
+    : []
   const open = mention !== null && options.length > 0
+  const hint = mention && !searching ? t('chat.tagHint') : null
 
   useEffect(() => {
     box.current?.focus()
@@ -417,10 +457,11 @@ function Composer({
     setFiles(next)
   }
   const finish = (text: string) => {
-    onSubmit(text, keptMentions(text, picked), files)
+    onSubmit(text, keptMentions(text, picked), keptCustomers(text, tagged), files)
     if (!editing) {
       setBody('')
       setPicked([])
+      setTagged([])
       setFiles([])
       setFileError(null)
     }
@@ -433,11 +474,25 @@ function Composer({
     if (found.length > 0) setConfirming(text)
     else finish(text)
   }
-  const choose = (person: ChatMember) => {
+  const choose = (option: TagOption) => {
     if (!mention || !box.current) return
-    const next = insertMention(body, mention.start, box.current.selectionStart, person.name)
+    const { name } = option.type === 'member' ? option.member : option.customer
+    const next = insertMention(body, mention.start, box.current.selectionStart, name)
+    if (option.type === 'member') {
+      const { id } = option.member
+      setPicked((list) => [...list.filter((item) => item.id !== id), { id, name }])
+    } else {
+      const { kind, id } = option.customer
+      const others = tagged.filter((item) => !sameCustomer(item, option.customer))
+      if (keptCustomers(body, others).length >= MAX_CUSTOMERS) {
+        setMention(null)
+        return setFileError(t('chat.tooManyCustomers', { max: MAX_CUSTOMERS }))
+      }
+      setTagged([...others, { kind, id, name }])
+    }
+    setFileError(null)
+    // The tag shows the name even when it was found by phone: the number never goes into the text (PDP-3)
     setBody(next.text)
-    setPicked((list) => [...list.filter((item) => item.id !== person.id), { id: person.id, name: person.name }])
     setMention(null)
     requestAnimationFrame(() => {
       box.current?.focus()
@@ -508,16 +563,16 @@ function Composer({
           aria-activedescendant={open ? `${listId}-${active}` : undefined}
           rows={1}
           maxLength={4000}
-          placeholder={members.length > 0 ? t('chat.placeholderGroup') : t('chat.placeholder')}
+          placeholder={t(members.length > 0 ? 'chat.placeholderGroup' : 'chat.placeholder')}
           title={t('chat.enterHint')}
           value={body}
-          className="max-h-32 min-h-11 resize-none overflow-y-auto rounded-[22px] border-transparent bg-chrome px-4 py-2.5 leading-6 hover:border-transparent md:min-h-9 md:py-1.5"
+          className="max-h-32 min-h-11 resize-none overflow-y-auto placeholder:truncate rounded-[22px] border-transparent bg-chrome px-4 py-2.5 leading-6 hover:border-transparent md:min-h-9 md:py-1.5"
           onChange={(event) => {
             setBody(event.target.value)
-            if (members.length > 0) {
-              setMention(activeMention(event.target.value, event.target.selectionStart))
-              setActive(0)
-            }
+            const next = activeMention(event.target.value, event.target.selectionStart)
+            // At or past a name already picked nothing is being looked for, so Enter sends
+            setMention(next && alreadyTagged(next.query, [...picked, ...tagged]) ? null : next)
+            setActive(0)
             if (!editing && Date.now() - typedAt.current > TYPING_EVERY_MS) {
               typedAt.current = Date.now()
               sendTyping(conversationId)
@@ -532,7 +587,7 @@ function Composer({
             attach(pasted)
           }}
           onKeyDown={(event) => {
-            if (open) {
+            if (open && !event.nativeEvent.isComposing) {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
                 const step = event.key === 'ArrowDown' ? 1 : -1
@@ -567,23 +622,7 @@ function Composer({
             <SendHorizontal aria-hidden size={20} />
           </IconButton>
         )}
-        {open && (
-          <ul id={listId} role="listbox" aria-label={t('comments.mentionList')} className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-full max-w-sm overflow-y-auto rounded-md border border-hairline bg-canvas py-1">
-            {options.map((person, index) => (
-              <li
-                key={person.id}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === active}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(person)}
-                className={`flex min-h-10 cursor-pointer items-center px-3 text-caption text-ink ${index === active ? 'bg-chrome' : ''}`}
-              >
-                {person.name}
-              </li>
-            ))}
-          </ul>
-        )}
+        {mention && (open || hint) && <TagOptions id={listId} options={options} active={active} hint={hint} onChoose={choose} />}
       </div>
       {/* Not a form: the thread above shrinks for an error, so no line is kept empty for one */}
       <p role="alert" className="px-3 text-caption text-alert empty:hidden">

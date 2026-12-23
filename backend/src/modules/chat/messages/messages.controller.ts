@@ -74,7 +74,7 @@ export class ChatMessagesController {
     @Param('seq', ParseIntPipe) seq: number,
     @Body() dto: EditMessageDto,
   ) {
-    return this.chatMessages.edit(actor, id, seq, dto.body);
+    return this.chatMessages.edit(actor, id, seq, dto);
   }
 
   @Delete('conversations/:id/messages/:seq')

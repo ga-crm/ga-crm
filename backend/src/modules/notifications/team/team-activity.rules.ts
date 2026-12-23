@@ -5,7 +5,16 @@ import type { NotificationType } from '../shared/notification.rules.js';
  * director and Admin hear about. `stage` is the stage a lead was moved to.
  */
 export type TeamActivity =
-  | { kind: 'CONTACT' | 'LEAD_NEW' | 'LEAD_DROPPED' | 'CLIENT_NEW' | 'POLICY_NEW' }
+  | {
+      kind:
+        | 'CONTACT'
+        | 'LEAD_NEW'
+        | 'LEAD_DROPPED'
+        | 'CLIENT_NEW'
+        | 'POLICY_NEW'
+        // Decided 22/12/2026 (owner): a contact recorded on a client, as one on a lead is told
+        | 'CLIENT_CONTACT';
+    }
   | { kind: 'LEAD_STAGE'; stage: string };
 
 /** NTF-3: the manager turns each of the three groups on or off. */
@@ -16,6 +25,7 @@ const TYPE_OF: Record<TeamActivity['kind'], NotificationType> = {
   LEAD_DROPPED: 'TEAM_LEAD',
   CLIENT_NEW: 'TEAM_CLIENT',
   POLICY_NEW: 'TEAM_CLIENT',
+  CLIENT_CONTACT: 'TEAM_CLIENT',
 };
 
 const vietnamDay = (at: Date): string =>
@@ -29,7 +39,7 @@ const vietnamDay = (at: Date): string =>
  * may see.
  */
 export const teamLink = (kind: TeamActivity['kind']): string =>
-  kind === 'CLIENT_NEW' || kind === 'POLICY_NEW'
+  TYPE_OF[kind] === 'TEAM_CLIENT'
     ? '/clients?scope=all'
     : '/leads?tab=all';
 

@@ -8,6 +8,7 @@ import { ObjectStorage } from '../../../core/storage/object-storage.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { NotificationsService } from '../../notifications/notifications.api.js';
 import { RealtimeEvent, RealtimeService } from '../../realtime/realtime.api.js';
+import { ChatCustomersService } from '../customers/customers.service.js';
 import { chatScope, membershipOf } from '../shared/chat.access.js';
 import { canEdit } from '../shared/chat.rules.js';
 import { stickerAlone } from '../shared/chat-stickers.rules.js';
@@ -19,7 +20,11 @@ import {
   messageByClientId,
   searchRows,
 } from '../shared/chat-users.queries.js';
-import type { MessagesQueryDto, SendMessageDto } from './messages.dto.js';
+import type {
+  EditMessageDto,
+  MessagesQueryDto,
+  SendMessageDto,
+} from './messages.dto.js';
 import {
   advanceReadMark,
   attachFiles,
@@ -46,6 +51,7 @@ export class MessagesService {
     private readonly notifications: NotificationsService,
     private readonly storage: ObjectStorage,
     private readonly timeline: ChatTimelineService,
+    private readonly customers: ChatCustomersService,
   ) {}
 
   /** A page of messages, oldest first. A member never sees what was sent before they joined. */
@@ -86,7 +92,7 @@ export class MessagesService {
     actor: Actor,
     id: string,
     seq: number,
-    body: string,
+    dto: EditMessageDto,
   ): Promise<void> {
     const scope = chatScope(actor);
     await this.tenantDb.run(scope, async (db) => {
@@ -100,7 +106,14 @@ export class MessagesService {
           HttpStatus.CONFLICT,
           ErrorCode.ChatEditWindowClosed,
         );
-      await editBody(db, id, seq, body);
+      const customers = await this.customers.tagged(
+        actor,
+        dto.customers ?? row.customers,
+        dto.body,
+        db,
+        row.customers,
+      );
+      await editBody(db, id, seq, dto.body, customers);
       await this.timeline.announceUpdate(db, id, seq);
     });
   }
@@ -190,13 +203,12 @@ export class MessagesService {
       !stickerAlone({ sticker: dto.sticker, body, fileCount: fileIds.length })
     )
       throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
-    // K8: files uploaded to this conversation by the sender and not sent yet
-    const files = fileIds.length
-      ? await unsentFiles(db, id, actor.id, fileIds)
-      : [];
-    if (files.length !== fileIds.length) throw notFound();
-    const ordered = fileIds.map((fileId) =>
-      files.find((file) => file.id === fileId)!,
+    const files = await this.filesToSend(db, id, actor.id, fileIds);
+    const customers = await this.customers.tagged(
+      actor,
+      dto.customers ?? [],
+      body,
+      db,
     );
     const message = await this.timeline.append(db, tenantId, id, {
       senderId: actor.id,
@@ -205,18 +217,11 @@ export class MessagesService {
       body,
       mentions,
       clientMsgId: dto.clientMsgId,
-      ...(dto.sticker && { data: { sticker: dto.sticker } }),
-      ...(ordered.length > 0 && {
-        data: {
-          files: ordered.map((file) => ({
-            id: file.id,
-            name: file.name,
-            size: file.size,
-            contentType: file.content_type,
-            kind: file.kind,
-          })),
-        },
-      }),
+      data: {
+        ...(dto.sticker && { sticker: dto.sticker }),
+        ...(files.length > 0 && { files }),
+        ...(customers.length > 0 && { customers }),
+      },
     });
     if (fileIds.length) await attachFiles(db, fileIds, message.seq);
     // K6: someone named in a group hears about it at once, even with the group muted
@@ -234,6 +239,28 @@ export class MessagesService {
     // Your own message counts as read
     await readOwnMessage(db, id, actor.id, message.seq);
     return message;
+  }
+
+  /** K8: files uploaded to this conversation by the sender and not sent yet, in the order given. */
+  private async filesToSend(
+    db: EntityManager,
+    id: string,
+    senderId: string,
+    fileIds: string[],
+  ) {
+    if (fileIds.length === 0) return [];
+    const files = await unsentFiles(db, id, senderId, fileIds);
+    if (files.length !== fileIds.length) throw notFound();
+    return fileIds.map((fileId) => {
+      const file = files.find((item) => item.id === fileId)!;
+      return {
+        id: file.id,
+        name: file.name,
+        size: file.size,
+        contentType: file.content_type,
+        kind: file.kind,
+      };
+    });
   }
 
   private async ownMessage(

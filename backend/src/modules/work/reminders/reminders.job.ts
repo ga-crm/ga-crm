@@ -101,6 +101,8 @@ export class RemindersJob implements OnModuleInit {
     await this.leadReminders.teamOverdue(scope, settings.grants, now);
     // Decided 22/12/2026 (owner): leads past the care cadence of their care result
     await this.leadReminders.careDue(scope, settings.grants, now);
+    // Decided 22/12/2026 (owner): and those past their promised day with no care logged since
+    await this.leadReminders.nextMissed(scope, settings.grants, now);
     await this.careSignals.careSignals(scope, today);
     // Decided 27/11/2026: leads left without care go back to the GA's pool
     await this.leadReleases.releaseIdle(scope, now);

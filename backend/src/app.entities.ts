@@ -47,7 +47,6 @@ import {
   TenantSettings,
 } from './modules/tenants/shared/tenant.entities.js';
 import { User } from './modules/users/shared/user.entities.js';
-import { IdempotencyKey } from './core/persistence/idempotency-key.entity.js';
 import { OutboxMessage } from './core/persistence/outbox-message.entity.js';
 import { Product } from './modules/products/shared/product.entities.js';
 import { ProductCodeRequest } from './modules/products/shared/product-code-request.entities.js';
@@ -93,5 +92,4 @@ export const ENTITIES = [
   ImportRow,
   SuccessActivity,
   OutboxMessage,
-  IdempotencyKey,
 ];

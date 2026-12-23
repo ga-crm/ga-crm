@@ -1,4 +1,4 @@
-import { AlarmClock, AtSign, Bell, CalendarClock, ClipboardCheck, FileText, FileUp, Gift, Handshake, ListChecks, MessageCircle, MessageSquareHeart, MessageSquareText, Package, PhoneCall, Sparkles, TrendingUp, UserCheck, UserPlus, UserX } from 'lucide-react'
+import { AlarmClock, AtSign, Bell, CalendarClock, CalendarX2, ClipboardCheck, FileText, FileUp, Gift, Handshake, ListChecks, MessageCircle, MessageSquareHeart, MessageSquareText, Package, PhoneCall, Sparkles, TrendingUp, UserCheck, UserPlus, UserX } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { CellTone } from './cellTones'
 import { vietnamToday } from './reportPeriods'
@@ -38,6 +38,8 @@ const ICONS: Record<string, LucideIcon> = {
   TEAM_OVERDUE: AlarmClock,
   LEAD_CARE_DUE: CalendarClock,
   TEAM_CARE_DUE: CalendarClock,
+  LEAD_NEXT_MISSED: CalendarX2,
+  TEAM_NEXT_MISSED: CalendarX2,
   APPOINTMENT_SOON: CalendarClock,
   TASK_DUE: ListChecks,
   TASKS_OVERDUE: ListChecks,

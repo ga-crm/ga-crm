@@ -9,9 +9,9 @@ import { PickField } from './ui'
 import type { PickOption } from './ui'
 
 /**
- * One of the GA's shown values (a lead source or lost reason), picked from the list only
- * (`pickOnly`): decided 29/11/2026, only the GA director adds sources, on "Nguồn gốc lead"; decided
- * 10/12/2026, only the GA director and Admin add lost reasons, on "Danh mục".
+ * One of the GA's shown values, picked from the list only: typing filters it. Decided 22/12/2026
+ * (owner), for every list of the GA: only the GA director and Admin add values, on "Danh mục" and
+ * "Nguồn gốc lead", and the API refuses any other (`unknown_option`).
  * Built on the app's own picker rather than a browser `datalist`, whose arrow and pop-up follow
  * the operating system instead of the theme (26/11/2026).
  */
@@ -24,8 +24,6 @@ export function OptionPicker({
   onBlur,
   invalid,
   placeholder,
-  maxLength,
-  pickOnly = false,
   emptyLabel,
   noneText,
   ref,
@@ -38,9 +36,6 @@ export function OptionPicker({
   onBlur?: () => void
   invalid?: boolean
   placeholder: string
-  maxLength: number
-  /** Only the GA's values: typing filters the list and adds nothing. */
-  pickOnly?: boolean
   /** A first option that clears an optional field. */
   emptyLabel?: string
   /** What the list says when the GA has no value to pick yet. */
@@ -49,12 +44,9 @@ export function OptionPicker({
 }) {
   const catalogue = useLeadOptions()
   const [search, setSearch] = useState('')
-  const typed = search.trim().slice(0, maxLength)
-  const wanted = normalizeName(typed)
+  const wanted = normalizeName(search)
   const shown = catalogue.active(kind)
   const options: PickOption[] = shown.filter((option) => !wanted || normalizeName(option.label).includes(wanted)).map((option) => ({ value: option.label, label: option.label, icon: <OptionIcon name={option.icon} className="text-ink-meta" /> }))
-  // A value the GA does not list yet is offered first, as it was typed
-  if (!pickOnly && typed && !shown.some((option) => normalizeName(option.label) === wanted)) options.unshift({ value: typed, label: t('options.useTyped', { label: typed }) })
   if (emptyLabel !== undefined && !search && value) options.unshift({ value: '', label: emptyLabel })
   return (
     <PickField
@@ -67,8 +59,8 @@ export function OptionPicker({
       options={options}
       search={search}
       onSearchChange={setSearch}
-      searchPlaceholder={t(pickOnly ? 'options.search' : 'options.searchOrType')}
-      empty={shown.length === 0 && noneText ? noneText : t(pickOnly ? 'options.noneToPick' : 'options.typeToAdd')}
+      searchPlaceholder={t('options.search')}
+      empty={shown.length === 0 && noneText ? noneText : t(kind === 'source' ? 'options.noneToPick' : 'options.noneInCatalog')}
       onChange={(next) => {
         setSearch('')
         onChange(next)

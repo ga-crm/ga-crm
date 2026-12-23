@@ -24,6 +24,7 @@ export interface ImportContext {
   stored: Map<string, Lead>;
   /** The commune another province dropped, by lead id. */
   droppedWard: Map<string, string | null>;
+  /** By name, without case or marks. */
   campaignIds: Map<string, string>;
 }
 
@@ -47,7 +48,7 @@ export function addLeadRow(
   { tenantId, importId, userId, now, campaignIds }: ImportContext,
 ): void {
   const campaignId = write.campaignName
-    ? campaignIds.get(write.campaignName)
+    ? campaignIds.get(normalizeName(write.campaignName))
     : undefined;
   const consent = write.values.consentMarketing
     ? { consentAt: now, consentSource: 'IMPORT' }
@@ -68,7 +69,6 @@ export function addLeadRow(
     rows.updates.push({
       id: leadId,
       ...assignment,
-      assigneeSeenAt: null,
       assigneeViewedAt: null,
       updatedAt: stamp,
       lastImportId: importId,
@@ -85,7 +85,6 @@ export function addLeadRow(
       ...assignment,
       // NTF-2 + LEAD-25: a lead the file hands over is news to its new agent
       ...(write.assignTo && {
-        assigneeSeenAt: null,
         assigneeViewedAt: null,
       }),
       updatedAt: stamp,

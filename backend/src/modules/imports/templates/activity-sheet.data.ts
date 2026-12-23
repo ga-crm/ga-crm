@@ -88,7 +88,7 @@ export const ACTIVITIES_SHEET: SheetTemplate = {
       field: 'durationSeconds',
       type: 'int',
       requiredColumn: false,
-      note: 'Số giây. Không bắt buộc.',
+      note: 'Số giây. Không bắt buộc; đọc nhưng không lưu (tính từ giờ bắt đầu và kết thúc).',
     },
     {
       header: 'status',
@@ -117,7 +117,7 @@ export const ACTIVITIES_SHEET: SheetTemplate = {
       field: 'customerPhone',
       type: 'phone',
       requiredColumn: false,
-      note: 'Số điện thoại khách. Cột mới, không bắt buộc.',
+      note: 'Số điện thoại khách. Không bắt buộc; chỉ dùng để đếm mỗi khách một lần, không lưu.',
     },
     {
       header: 'activity_method',

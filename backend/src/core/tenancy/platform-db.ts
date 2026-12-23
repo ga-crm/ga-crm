@@ -26,7 +26,9 @@ export type CrossTenantReason =
   /** Which audit actors are DLVN staff, shown by role and never by name (TEN-3). */
   | 'audit-names'
   /** Decided 10/12/2026: a GA adds or merges a product code its file named into the shared catalogue. */
-  | 'product-review';
+  | 'product-review'
+  /** Decided 22/12/2026: the marketing hub's server asks who a sign-in code belongs to. */
+  | 'hub-sign-in';
 
 /**
  * TEN-6: role crm_platform, which bypasses row-level security. Each use names its reason, so a

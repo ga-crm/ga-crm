@@ -147,6 +147,8 @@ function columnsOf(columns: LeadTracking['columns'], agentColumnWidth: number, c
     counted('newThisMonth', t('leads.tracking.newThisMonth'), (row) => row.newThisMonth),
     counted('contacted', t('leads.tracking.contacted'), (row) => row.contacted),
     counted('lateContact', t('leads.tracking.lateContact'), (row) => row.lateContact, { warn: true }),
+    // Decided 22/12/2026 (owner): past the promised day with no care logged since
+    counted('nextMissed', t('leads.tracking.nextMissed'), (row) => row.nextMissed, { warn: true }),
     {
       key: 'interests',
       title: <span className="whitespace-nowrap">{t('leads.tracking.interests')}</span>,

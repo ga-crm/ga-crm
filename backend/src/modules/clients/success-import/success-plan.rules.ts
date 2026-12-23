@@ -130,10 +130,7 @@ function planApplications(ctx: PlanContext, sheet: SheetResult): void {
     seen.add(applicationNo);
     if (report.rejected) continue;
 
-    const set: Fields = {
-      ...row.data,
-      holderNameNorm: normalizeName(row.data.holderName),
-    };
+    const set: Fields = { ...row.data };
     let changed = !existing;
     if (existing) {
       for (const [field, value] of Object.entries(row.data)) {

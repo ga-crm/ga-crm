@@ -139,6 +139,15 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @IsIn(['1'])
   careDue?: '1';
 
+  /** Decided 22/12/2026 (owner): held leads past their promised day with no care logged since. */
+  @ApiPropertyOptional({
+    enum: ['1'],
+    description: 'Lead đã qua ngày hẹn liên hệ mà chưa ghi nhận chăm sóc',
+  })
+  @IsOptional()
+  @IsIn(['1'])
+  nextMissed?: '1';
+
   /** Decided 16/12/2026 (owner): the leads one of the reader's own notices is about. */
   @ApiPropertyOptional({
     description:

@@ -114,12 +114,13 @@ export function Button({
  */
 export function LinkButton({
   to,
+  state,
   href,
   download,
   variant = 'secondary',
   className,
   children,
-}: { to?: string; href?: string; download?: boolean; variant?: ButtonVariant; className?: string; children: ReactNode }) {
+}: { to?: string; /** Handed to the screen it opens, as `Link` does. */ state?: unknown; href?: string; download?: boolean; variant?: ButtonVariant; className?: string; children: ReactNode }) {
   const navigate = useNavigate()
   const target = useHref(to ?? '.')
   return (
@@ -132,7 +133,7 @@ export function LinkButton({
         // Keep the browser's own handling for a new tab or window
         if (!to || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
         event.preventDefault()
-        navigate(to)
+        navigate(to, { state })
       }}
     >
       {children}

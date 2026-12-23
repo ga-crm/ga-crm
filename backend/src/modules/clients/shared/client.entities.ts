@@ -201,7 +201,6 @@ export class Application {
   @Column({ type: 'text' }) agentCode: string;
   @Column({ type: 'uuid', nullable: true }) clientId: string | null;
   @Column({ type: 'text' }) holderName: string;
-  @Column({ type: 'text' }) holderNameNorm: string;
   @Column({ type: 'date' }) createdDate: string;
   @day() receivedDate: string | null;
   @Column({ type: 'text' }) status: string;
@@ -318,11 +317,9 @@ export class SuccessActivity {
   @text() recordMode: string | null;
   @Column({ type: 'timestamptz' }) startedAt: Date;
   @Column({ type: 'timestamptz', nullable: true }) endedAt: Date | null;
-  @Column({ type: 'integer', nullable: true }) durationSeconds: number | null;
   @Column({ type: 'text' }) status: string;
   @text() customerId: string | null;
   @text() customerName: string | null;
-  @text() customerPhone: string | null;
   @text() activityMethod: string | null;
   @text() callType: string | null;
   @text() callOutcome: string | null;

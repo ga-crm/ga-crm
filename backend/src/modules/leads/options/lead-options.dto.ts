@@ -70,11 +70,6 @@ export class CreateLeadOptionDto {
   @IsOptional()
   @IsBoolean()
   isOpportunity?: boolean;
-
-  @ApiPropertyOptional({ description: 'Chỉ với Nhu cầu: khóa sau khi chọn' })
-  @IsOptional()
-  @IsBoolean()
-  isFinal?: boolean;
 }
 
 /** Open question D: a whole list at once, one label per entry (OPT-3: at most 60 characters each). */
@@ -115,11 +110,6 @@ export class UpdateLeadOptionDto {
   @IsOptional()
   @IsBoolean()
   isOpportunity?: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
-  isFinal?: boolean;
 
   @ApiPropertyOptional({ description: 'Hiện trong ô chọn' })
   @IsOptional()
@@ -172,9 +162,6 @@ export class LeadOptionDto {
 
   @ApiProperty()
   isOpportunity: boolean;
-
-  @ApiProperty()
-  isFinal: boolean;
 
   @ApiProperty()
   active: boolean;
@@ -246,7 +233,6 @@ export const toLeadOptionDto = (option: LeadOption): LeadOptionDto => ({
   code: option.code,
   label: option.label,
   isOpportunity: option.isOpportunity,
-  isFinal: option.isFinal,
   active: option.active,
   sortOrder: option.sortOrder,
   builtIn: option.builtIn,

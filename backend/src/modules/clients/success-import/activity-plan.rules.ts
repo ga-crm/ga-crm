@@ -16,10 +16,12 @@ export interface ParsedActivityRow {
   recordMode?: string;
   startedAt: string;
   endedAt?: string;
+  /** Read from the file, not stored. */
   durationSeconds?: number;
   status: string;
   customerId?: string;
   customerName?: string;
+  /** Only makes `phoneKey`; not stored. */
   customerPhone?: string;
   activityMethod?: string;
   callType?: string;
@@ -128,6 +130,10 @@ export function planActivities(input: ActivityPlanInput): ActivityPlan {
       ...data,
       activityDate: vietnamDate(data.startedAt),
     };
+    // Decided 22/12/2026: the raw number only makes the key (contact data, CLAUDE.md rule 3), and
+    // the duration is the end minus the start; neither is stored
+    delete set.customerPhone;
+    delete set.durationSeconds;
     const phoneKey = phoneKeyOf(data);
     if (phoneKey) set.phoneKey = phoneKey;
 

@@ -182,8 +182,7 @@ export class LeadUpdateService {
       }
     }
     if (dto.addressLine !== undefined) change('addressLine', dto.addressLine);
-    // Decided 03/12/2026: the two columns of the GA's lead file that only an import could set
-    if (dto.phoneSource !== undefined) change('phoneSource', dto.phoneSource);
+    // Decided 03/12/2026: a column of the GA's lead file that only an import could set
     if (dto.description !== undefined) change('description', dto.description);
   }
 
@@ -212,11 +211,11 @@ export class LeadUpdateService {
       set('consentAt', dto.consent ? now : null);
       set('consentSource', dto.consent ? 'CRM_FORM' : null);
     }
-    if (dto.source !== undefined)
-      change(
-        'source',
-        await this.leadOptions.resolveSource(scope, actor, dto.source, db),
-      );
+    // Decided 22/12/2026 (owner): both are picked from the GA's lists, never typed
+    for (const [field, value] of Object.entries(
+      await this.leadOptions.resolveOrigins(scope, dto, lead, db),
+    ))
+      change(field as 'source' | 'phoneSource', value);
     if (dto.campaignId !== undefined) {
       if (dto.campaignId)
         await this.campaignStore

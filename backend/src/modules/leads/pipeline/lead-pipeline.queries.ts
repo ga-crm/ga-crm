@@ -60,8 +60,7 @@ export async function markSeen(
   tenantId: string,
 ): Promise<void> {
   await db.query(
-    `UPDATE leads SET assignee_viewed_at = now(),
-              assignee_seen_at = coalesce(assignee_seen_at, now())
+    `UPDATE leads SET assignee_viewed_at = now()
             WHERE id = $1 AND tenant_id = $2`,
     [leadId, tenantId],
   );

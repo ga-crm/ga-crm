@@ -155,6 +155,19 @@ export class Env {
   TURNSTILE_SECRET_KEY?: string;
 
   /**
+   * Decided 22/12/2026: the marketing hub, a project of its own (docs/ket-noi-hub.md). Where people
+   * return after signing in with the CRM, and the secret its server shows. Empty: no hub.
+   */
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  HUB_CALLBACK_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  HUB_CLIENT_SECRET?: string;
+
+  /**
    * Redis / Valkey: carries realtime events between the processes (Socket.IO adapter: API, realtime
    * process, workers). Empty keeps them inside one process, which is enough for a single API that
    * holds the sockets. Required in production.
@@ -249,6 +262,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
             key.startsWith('DEV_') ||
             key.startsWith('MFA_') ||
             key.startsWith('TURNSTILE_') ||
+            key.startsWith('HUB_') ||
             key.startsWith('REDIS_') ||
             key.startsWith('QUEUE_') ||
             key.startsWith('REALTIME_') ||
