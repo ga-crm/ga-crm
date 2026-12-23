@@ -1,8 +1,9 @@
 import type { NotificationType } from '../shared/notification.rules.js';
 
 /**
- * Decided 09/12/2026 (owner): what an agent does that their direct manager on the agent tree, the GA
- * director and Admin hear about. `stage` is the stage a lead was moved to.
+ * Decided 09/12/2026 (owner): what an agent does that the managers above them on the agent tree (UM,
+ * BM) hear about; the GA director and Admin no longer do (decided 23/12/2026,
+ * `shared/notice-roles.rules.ts`). `stage` is the stage a lead was moved to.
  */
 export type TeamActivity =
   | {

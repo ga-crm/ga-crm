@@ -12,11 +12,13 @@ import {
   storedApplications,
   storedPolicies,
   storedRef,
+  SUCCESS_SHEETS,
   successCodesOf,
 } from '../../clients/clients.api.js';
 import type {
   Application,
   Client,
+  Handover,
   ExistingApplication,
   ExistingClient,
   ExistingPolicy,
@@ -26,9 +28,11 @@ import type {
   ParsedProductRow,
   Policy,
   SuccessPlan,
+  SuccessPlanInput,
 } from '../../clients/clients.api.js';
 import { ProductsService } from '../../products/products.api.js';
 import type { StagedRows } from './import-plan.types.js';
+import { oneRowPerClient } from './client-rows.rules.js';
 import {
   adoptionsFrom,
   codesOfFile,
@@ -48,8 +52,10 @@ interface SuccessInput {
   /** Every stored person's Success code, or `id:<id>` when they have none. */
   codeOf: Map<string, string>;
   knownAgents: Set<string>;
-  uploader: Awaited<ReturnType<SuccessPlanningService['uploader']>>;
+  uploader: SuccessPlanInput['uploader'];
   agentFile?: string;
+  byRow: boolean;
+  handovers: readonly Handover[];
   now: Date;
 }
 
@@ -58,6 +64,13 @@ type SuccessRows = Record<
   'clients' | 'policies' | 'products' | 'applications',
   StagedRows
 >;
+
+/** Whose file it is, and for the GA's Google Sheet what its director confirmed. */
+export interface SuccessFile {
+  agentFile?: string;
+  byRow?: boolean;
+  handovers?: readonly Handover[];
+}
 
 /** The staged rows of 02-05 as the cell checks left them (`parseSuccessRow`). */
 const parsedRows = (rows: SuccessRows) => ({
@@ -69,6 +82,21 @@ const parsedRows = (rows: SuccessRows) => ({
     data: ParsedApplicationRow;
   }[],
 });
+
+/**
+ * Decided 06/12/2026 (owner): whoever imports customer data owns it. Every policy of a file is
+ * written under the uploader's own agent code, whatever agent the file names (its "FC: ..." line or
+ * its "Mã đại lý" column), and the file is theirs, so it never takes other agents off a policy.
+ * Decided 24/12/2026 (owner): a Google Sheet of the GA's clients names the agent of each row, so
+ * its rows keep theirs.
+ */
+const ownedBy = (
+  agentCode: string | undefined,
+  policies: SuccessInput['policies'],
+): SuccessInput['policies'] =>
+  agentCode
+    ? policies.map((row) => ({ ...row, data: { ...row.data, agentCode } }))
+    : policies;
 
 /** Section 12.2 + 12.3: sheets 02-05 of a Success file, planned on what is stored. */
 @Injectable()
@@ -111,28 +139,49 @@ export class SuccessPlanningService {
     };
   }
 
-  /** Section 12.2 + 12.3: loads what sheets 02-05 touch, then runs the pure plan. */
+  /** Section 12.2 + 12.3: what sheets 02-05 would do. */
   async plan(
     actor: Actor,
     scope: Scope,
     rows: SuccessRows,
     fileAgents: ReadonlySet<string>,
     db: EntityManager,
-    agentFile?: string,
+    file: SuccessFile = {},
   ): Promise<SuccessPlan> {
     const parsed = this.officialProvinces(parsedRows(rows));
+    if (!file.byRow)
+      return this.planFile(actor, scope, parsed, fileAgents, db, file);
+    const { clients, issues } = oneRowPerClient(parsed.clients);
+    const plan = await this.planFile(
+      actor,
+      scope,
+      { ...parsed, clients },
+      fileAgents,
+      db,
+      file,
+    );
+    const sheet = plan.sheets[SUCCESS_SHEETS.clients];
+    if (sheet) {
+      sheet.issues.push(...issues);
+      sheet.counts.rejected += new Set(issues.map(({ row }) => row)).size;
+    }
+    return plan;
+  }
+
+  /** Loads what the rows touch, then runs the pure plan. */
+  private async planFile(
+    actor: Actor,
+    scope: Scope,
+    parsed: ReturnType<typeof parsedRows>,
+    fileAgents: ReadonlySet<string>,
+    db: EntityManager,
+    file: SuccessFile,
+  ): Promise<SuccessPlan> {
+    const { byRow = false, handovers = [] } = file;
     const { clients, products, applications } = parsed;
-    // Decided 06/12/2026 (owner): whoever imports customer data owns it. Every policy of the file is
-    // written under the uploader's own agent code, whatever agent the file names (its "FC: ..." line
-    // or its "Mã đại lý" column), and the file is theirs, so it never takes other agents off a policy
-    const mine = actor.agentCode;
-    const policies = mine
-      ? parsed.policies.map((row) => ({
-          ...row,
-          data: { ...row.data, agentCode: mine },
-        }))
-      : parsed.policies;
-    if (mine) agentFile = mine;
+    const mine = byRow ? undefined : actor.agentCode;
+    const policies = ownedBy(mine, parsed.policies);
+    const agentFile = mine ?? file.agentFile;
     const policyNos = [
       ...new Set([
         ...policies.map((row) => row.data.policyNo),
@@ -168,7 +217,9 @@ export class SuccessPlanningService {
       ...(await this.agentImports.codes(scope, db)),
       ...fileAgents,
     ]);
-    const uploader = await this.uploader(actor, db);
+    const uploader = byRow
+      ? { tenantWide: false, reach: actor.reach, scope: knownAgents }
+      : await this.uploader(actor, db);
     const input: SuccessInput = {
       clients,
       policies,
@@ -181,6 +232,8 @@ export class SuccessPlanningService {
       knownAgents,
       uploader,
       agentFile,
+      byRow,
+      handovers,
       now: new Date(),
     };
 
@@ -288,6 +341,8 @@ export class SuccessPlanningService {
       knownAgents: input.knownAgents,
       uploader: input.uploader,
       agentFile: input.agentFile,
+      byRow: input.byRow,
+      handovers: input.handovers,
       now: input.now,
     });
   }

@@ -1,6 +1,8 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 import { loadCustomerCard } from './customerTags'
+import { sheetApi } from './googleSheet'
+import type { SheetKind, SheetProblems, SheetState } from './googleSheet'
 import type { LeadColumn } from './leadImport'
 import type { Monitoring, MonitoringRange } from './monitoring'
 import type { CustomerCard, CustomerRef, ActivityDetails, ActivitySummary, AgentDetail, AgentNode, AgentRemovalPreview, AiAgents, AiAutomations, AiConversationDetail, AiConversationItem, AiMemory, AiSettings, AssignmentRequest, AuditItem, CalendarData, CampaignDetail, CampaignRow, ChatConversation, ChatConversationItem, ChatMember, ChatMessagePage, ChatPerson, ChatReviewItem, ChatSearchHit, ClientCounts, ClientDetail, ClientRemovalImpact, ClientRow, CodeChangeImpact, ContractGroup, Dashboard, DeletedLead, DepartedWork, DevAccount, FeedbackItem, GaSettings, Grants, ImportCreatedPage, ImportDetail, ImportProblem, ImportRowsPage, ImportSummary, JobFailure, LeadBoard, LeadCounts, LeadDetail, LeadOption, LeadRow, LeadTracking, LinkSuggestion, Me, MentionCandidate, NotificationPage, NotificationPref, Page, Place, PlatformDisk, PlatformSettings, Presence, Product, ProductCodeRequest, ProductDetail, ProductLinePage, ProductUsage, ProductView, PublicFormDefinition, QuickNote, ReportData, ReportName, TaskItem, Tenant, TodayData, UploaderHandback, User } from './types'
@@ -19,6 +21,7 @@ export const keys = {
   monitoring: ['monitoring'] as const,
   agents: ['agents'] as const,
   imports: ['imports'] as const,
+  googleSheet: ['googleSheet'] as const,
   leads: ['leads'] as const,
   assignments: ['assignments'] as const,
   leadOptions: ['leadOptions'] as const,
@@ -806,6 +809,28 @@ export const queries = {
     queryOptions({
       queryKey: [...keys.imports, 'lead-setup'],
       queryFn: ({ signal }) => api.get<{ columns: LeadColumn[]; agents: { agentCode: string; name: string }[] }>('/imports/lead-setup', undefined, { signal }),
+    }),
+
+  /** Decided 23/12/2026: the linked Google Sheet; asked again now and then, as the sync runs on its own. */
+  googleSheet: (kind: SheetKind) =>
+    queryOptions({
+      queryKey: [...keys.googleSheet, kind, 'link'],
+      queryFn: ({ signal }) => api.get<SheetState>(sheetApi(kind), undefined, { signal }),
+      staleTime: 60_000,
+      refetchInterval: 5 * 60_000,
+    }),
+
+  googleSheetSetup: (kind: SheetKind) =>
+    queryOptions({
+      queryKey: [...keys.googleSheet, kind, 'setup'],
+      queryFn: ({ signal }) => api.get<{ columns: LeadColumn[]; agents: { agentCode: string; name: string }[] }>(`${sheetApi(kind)}/setup`, undefined, { signal }),
+    }),
+
+  /** One list per checked import, so a new check never shows the cells of the one before. */
+  googleSheetProblems: (kind: SheetKind, importId: string) =>
+    queryOptions({
+      queryKey: [...keys.googleSheet, kind, 'problems', importId],
+      queryFn: ({ signal }) => api.get<SheetProblems>(`${sheetApi(kind)}/problems`, undefined, { signal }),
     }),
 
   /** TENANT-4: each opening must reach the server, because the server writes CROSS_TENANT_READ. */

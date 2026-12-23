@@ -3,13 +3,21 @@ import { isId } from '../../../common/pagination.js';
 import { rowsOf } from '../../../core/persistence/sql.js';
 import { Notification } from '../shared/notification.entities.js';
 import { groupOf, typesOf } from '../shared/notification.rules.js';
-import type { NoticeData, NoticeGroup } from '../shared/notification.rules.js';
+import type {
+  NoticeData,
+  NoticeGroup,
+  NotificationType,
+} from '../shared/notification.rules.js';
 
-/** Section 17.12: one person's notifications, newest first. */
+/**
+ * Section 17.12: one person's notifications, newest first. `hidden` are the events their role is
+ * not told of (decided 23/12/2026), so what was sent before that day leaves the list and the counts.
+ */
 export function notificationPage(
   db: EntityManager,
   tenantId: string,
   userId: string,
+  hidden: readonly NotificationType[],
   query: {
     page: number;
     pageSize: number;
@@ -23,6 +31,10 @@ export function notificationPage(
     .where('item.tenantId = :tenantId AND item.userId = :userId', {
       tenantId,
       userId,
+    });
+  if (hidden.length > 0)
+    builder.andWhere('item.type <> ALL(:hidden::text[])', {
+      hidden: [...hidden],
     });
   if (query.unreadOnly) builder.andWhere('item.readAt IS NULL');
   if (query.group)
@@ -41,12 +53,14 @@ export async function unreadCount(
   db: EntityManager,
   tenantId: string,
   userId: string,
+  hidden: readonly NotificationType[],
 ): Promise<number> {
   const [row] = await rowsOf<{ n: number }>(
     db,
     `SELECT count(*)::int AS n FROM notifications
-      WHERE tenant_id = $1 AND user_id = $2 AND read_at IS NULL`,
-    [tenantId, userId],
+      WHERE tenant_id = $1 AND user_id = $2 AND read_at IS NULL
+        AND type <> ALL($3::text[])`,
+    [tenantId, userId, hidden],
   );
   return row.n;
 }
@@ -56,13 +70,15 @@ export async function unreadByGroup(
   db: EntityManager,
   tenantId: string,
   userId: string,
+  hidden: readonly NotificationType[],
 ): Promise<Record<NoticeGroup, number>> {
   const rows = await rowsOf<{ type: string; n: number }>(
     db,
     `SELECT type, count(*)::int AS n FROM notifications
       WHERE tenant_id = $1 AND user_id = $2 AND read_at IS NULL
+        AND type <> ALL($3::text[])
       GROUP BY type`,
-    [tenantId, userId],
+    [tenantId, userId, hidden],
   );
   const counts: Record<NoticeGroup, number> = {
     sales: 0,

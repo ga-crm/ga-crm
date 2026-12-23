@@ -8,31 +8,41 @@ export interface StagedRowView {
   read: boolean;
 }
 
-/** Decided 11/12/2026: a page of the staged rows of a sheet, or only those with a problem. */
+/**
+ * Decided 11/12/2026: a page of the staged rows of a sheet, or only those with a problem.
+ * `problemRows` counts those either way, for the filter (decided 23/12/2026).
+ */
 export async function stagedRowsPage(
   db: EntityManager,
   tenantId: string,
   importId: string,
   query: { sheet: string; problems: boolean; page: number; pageSize: number },
-): Promise<{ items: StagedRowView[]; total: number }> {
-  const where = `r.tenant_id = $1 AND r.import_id = $2 AND r.sheet = $3
-    AND ($4::boolean IS FALSE OR EXISTS (
+): Promise<{ items: StagedRowView[]; total: number; problemRows: number }> {
+  const staged = `r.tenant_id = $1 AND r.import_id = $2 AND r.sheet = $3`;
+  const hasProblem = `EXISTS (
       SELECT 1 FROM import_errors e
        WHERE e.tenant_id = r.tenant_id AND e.import_id = r.import_id
-         AND e.sheet = r.sheet AND e.row = r.row_no AND e.severity <> 'skipped'))`;
-  const params = [tenantId, importId, query.sheet, query.problems];
-  const [{ total }] = await rowsOf<{ total: number }>(
+         AND e.sheet = r.sheet AND e.row = r.row_no AND e.severity <> 'skipped')`;
+  const params = [tenantId, importId, query.sheet];
+  const [counts] = await rowsOf<{ rows: number; problem_rows: number }>(
     db,
-    `SELECT count(*)::int AS total FROM import_rows r WHERE ${where}`,
+    `SELECT count(*)::int AS rows,
+            count(*) FILTER (WHERE ${hasProblem})::int AS problem_rows
+       FROM import_rows r WHERE ${staged}`,
     params,
   );
   const items = await rowsOf<StagedRowView>(
     db,
     `SELECT r.id, r.row_no, r.cells, r.data IS NOT NULL AS read FROM import_rows r
-      WHERE ${where} ORDER BY r.row_no LIMIT $5 OFFSET $6`,
+      WHERE ${staged}${query.problems ? ` AND ${hasProblem}` : ''}
+      ORDER BY r.row_no LIMIT $4 OFFSET $5`,
     [...params, query.pageSize, (query.page - 1) * query.pageSize],
   );
-  return { items, total };
+  return {
+    items,
+    total: query.problems ? counts.problem_rows : counts.rows,
+    problemRows: counts.problem_rows,
+  };
 }
 
 /** The problems of these rows of a sheet, cell stage and plan alike. */

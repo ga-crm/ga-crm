@@ -117,10 +117,11 @@ export function LinkButton({
   state,
   href,
   download,
+  newTab,
   variant = 'secondary',
   className,
   children,
-}: { to?: string; /** Handed to the screen it opens, as `Link` does. */ state?: unknown; href?: string; download?: boolean; variant?: ButtonVariant; className?: string; children: ReactNode }) {
+}: { to?: string; /** Handed to the screen it opens, as `Link` does. */ state?: unknown; href?: string; download?: boolean; /** For another site, such as Google Sheets. */ newTab?: boolean; variant?: ButtonVariant; className?: string; children: ReactNode }) {
   const navigate = useNavigate()
   const target = useHref(to ?? '.')
   return (
@@ -128,6 +129,7 @@ export function LinkButton({
       {...antdLook(variant)}
       href={to ? target : href}
       download={download || undefined}
+      {...(newTab && { target: '_blank', rel: 'noreferrer' })}
       className={className}
       onClick={(event) => {
         // Keep the browser's own handling for a new tab or window

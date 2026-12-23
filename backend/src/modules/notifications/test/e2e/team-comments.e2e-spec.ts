@@ -19,8 +19,9 @@ type Item = {
 };
 
 /**
- * Decided 15/12/2026 (owner): an agent's comment on a lead or a client reaches the GA director,
- * Admin and the agent's direct manager, one notice per comment, and nobody can turn it off. The demo
+ * Decided 15/12/2026 (owner): an agent's comment on a lead or a client reaches the managers above
+ * the agent, one notice per comment, and nobody can turn it off. Decided 23/12/2026: the GA director
+ * and Admin hear what a UM or BM writes on someone else's customer, not what a FC writes. The demo
  * tree is head > bm > um > fc, with admin right under head.
  */
 describe('Comments told to the director, Admin and the manager (e2e)', () => {
@@ -71,14 +72,14 @@ describe('Comments told to the director, Admin and the manager (e2e)', () => {
     await stopApp(app);
   });
 
-  it("a FC's comment on a lead reaches the director, Admin and every manager above (decided 16/12/2026), naming the author and the lead", async () => {
-    // The director turns the event off: it stays on, since nobody may turn it off
-    await people.head
+  it("a FC's comment on a lead reaches every manager above (decided 16/12/2026), naming the author and the lead, not the director and Admin (23/12/2026)", async () => {
+    // The team leader turns the event off: it stays on, since nobody may turn it off
+    await people.um
       .put(`${API}/notifications/prefs`)
       .send({ items: [{ type: 'TEAM_COMMENT', inApp: false }] })
       .expect((response) => expect([200, 204]).toContain(response.status));
     await people.fc.post(`${API}/leads/${leadId}/comments`).send({ body: 'Khách hẹn gọi lại tuần sau' }).expect(201);
-    for (const key of ['head', 'admin', 'um', 'bm'])
+    for (const key of ['um', 'bm'])
       expect(await comments(people[key])).toMatchObject([
         {
           data: { leadId, authorId: await userId('fc') },
@@ -88,26 +89,55 @@ describe('Comments told to the director, Admin and the manager (e2e)', () => {
         },
       ]);
     // Never the author; TEN-7: never another GA
-    for (const agent of [people.fc, otherHead]) expect(await comments(agent)).toHaveLength(0);
+    for (const agent of [people.fc, people.head, people.admin, otherHead]) expect(await comments(agent)).toHaveLength(0);
   });
 
   it('a comment on a client tells the same people, one notice per comment', async () => {
     await people.fc.post(`${API}/clients/${clientId}/comments`).send({ body: 'Đã gửi bảng minh họa' }).expect(201);
-    for (const key of ['head', 'admin', 'um', 'bm']) {
+    for (const key of ['um', 'bm']) {
       const items = await comments(people[key]);
       expect(items).toHaveLength(2);
       expect(items[0]).toMatchObject({ data: { clientId }, subject: 'Khách Góp Ý', link: `/clients/${clientId}?tab=comments` });
     }
   });
 
+  it("decided 23/12/2026: a team leader's comment on a FC's lead or client reaches the director, Admin and the head of department", async () => {
+    const watching = ['head', 'admin', 'bm'];
+    const before = await Promise.all(watching.map(async (key) => (await comments(people[key])).length));
+    await people.um.post(`${API}/leads/${leadId}/comments`).send({ body: 'Nên hẹn gặp sớm' }).expect(201);
+    await people.um.post(`${API}/clients/${clientId}/comments`).send({ body: 'Nhắc khách đóng phí' }).expect(201);
+    const author = await userId('um');
+    for (const [index, key] of watching.entries()) {
+      const items = await comments(people[key]);
+      expect(items).toHaveLength(before[index] + 2);
+      expect(items.slice(0, 2)).toMatchObject([
+        { data: { clientId, authorId: author }, subject: 'Khách Góp Ý', author: 'Trưởng nhóm 1' },
+        { data: { leadId, authorId: author }, subject: 'Lead Góp Ý', author: 'Trưởng nhóm 1' },
+      ]);
+    }
+  });
+
+  it("a team leader's comment on their own lead reaches the head of department only", async () => {
+    const own = (
+      await people.um
+        .post(`${API}/leads`)
+        .send({ fullName: 'Lead Của Trưởng Nhóm', phone: '0936000002', source: 'Facebook' })
+        .expect(201)
+    ).body.id as string;
+    const [head, bm] = [(await comments(people.head)).length, (await comments(people.bm)).length];
+    await people.um.post(`${API}/leads/${own}/comments`).send({ body: 'Tự nhắc mình' }).expect(201);
+    expect(await comments(people.head)).toHaveLength(head);
+    expect(await comments(people.bm)).toHaveLength(bm + 1);
+  });
+
   it('someone already told by the comment (mentioned) hears it once', async () => {
-    const before = (await comments(people.um)).length;
+    const [before, above] = [(await comments(people.um)).length, (await comments(people.bm)).length];
     await people.fc
       .post(`${API}/leads/${leadId}/comments`)
       .send({ body: 'Nhờ anh xem giúp', mentions: [await userId('um')] })
       .expect(201);
     expect(await comments(people.um)).toHaveLength(before);
-    expect((await comments(people.head)).length).toBe(before + 1);
+    expect(await comments(people.bm)).toHaveLength(above + 1);
   });
 
   it('a comment by the director tells nobody more', async () => {

@@ -156,7 +156,7 @@ export class LeadRemindersService {
 
   /**
    * The number of such leads to everyone who watches agents: line managers (UM, BM) for their line,
-   * the GA director and Admin for the GA (decided 22/12/2026, owner, for every notice about agents).
+   * the GA director and Admin for the GA (decided 22/12/2026, owner; kept 23/12/2026).
    */
   private async tellManagers(
     scope: Scope,

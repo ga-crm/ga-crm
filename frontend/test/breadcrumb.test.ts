@@ -22,18 +22,21 @@ describe('breadcrumb', () => {
     expect(trail('/reports')).toEqual([['nav.reports', null]])
   })
 
-  it('decided 30/11/2026: each import screen is its own row of "Dữ liệu", not under the history', () => {
+  it('decided 24/12/2026: each import screen goes under "Nhập dữ liệu", which links back, not under the history', () => {
     expect(trail('/activities/import')).toEqual([
       ['nav.groupData', null],
+      ['nav.dataImport', '/import-data'],
       ['nav.activityImport', null],
     ])
     // Not a product named "import" (07/12/2026)
     expect(trail('/products/import')).toEqual([
       ['nav.groupData', null],
+      ['nav.dataImport', '/import-data'],
       ['nav.productImport', null],
     ])
     expect(trail('/agents/import')).toEqual([
       ['nav.groupData', null],
+      ['nav.dataImport', '/import-data'],
       ['nav.agentImport', null],
     ])
   })

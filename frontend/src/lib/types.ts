@@ -314,6 +314,8 @@ export interface ImportPlan {
 export interface ImportSummary extends ImportPlan {
   kind: string
   fileName: string
+  /** Decided 23/12/2026: the linked Google Sheet's rows are written by its sync, never by hand */
+  source: 'FILE' | 'GOOGLE_SHEET'
   snapshotDate: string
   userId: string
   userName: string | null
@@ -352,7 +354,7 @@ export interface ImportDetail extends ImportSummary {
   hasRows: boolean
 }
 
-/** Decided 11/12/2026: a staged row of a file waiting for review, with its problems. */
+/** A staged row of a checked file, with its problems (decided 11/12/2026, 23/12/2026). */
 export interface ImportRowView {
   id: string
   rowNo: number
@@ -412,6 +414,8 @@ export interface ImportCreatedPage {
 export interface ImportRowsPage {
   columns: { field: string; header: string; masked: boolean }[]
   items: ImportRowView[]
+  /** Rows of the sheet with an error or a warning (decided 23/12/2026) */
+  problemRows: number
   page: number
   pageSize: number
   total: number

@@ -1,6 +1,11 @@
 import { normalizeName } from '../../../common/normalize.js';
 import type { PolicyAgent } from '../shared/client.entities.js';
-import { recordChange, reporter } from './success-plan-context.rules.js';
+import {
+  currentAgents,
+  rowHandover,
+  sheetSplits,
+} from '../sheet-sync/handover.rules.js';
+import { clientOf, recordChange, reporter } from './success-plan-context.rules.js';
 import type { PlanContext } from './success-plan-context.rules.js';
 import type {
   ExistingPolicy,
@@ -47,14 +52,17 @@ export const agentsText = (agents: readonly PolicyAgent[]): string =>
 
 /** 03_Policies (IMP-15 to IMP-19): each policy of the file, its agents and its holder / insured. */
 export function planPolicies(ctx: PlanContext, sheet: SheetResult): void {
-  const groups = acceptedPolicyRows(ctx, sheet);
-  for (const [policyNo, rows] of groups) planPolicy(ctx, sheet, policyNo, rows);
+  const named = ctx.input.byRow ? agentsByPolicy(ctx.input.policies) : null;
+  const groups = acceptedPolicyRows(ctx, sheet, named);
+  for (const [policyNo, rows] of groups)
+    planPolicy(ctx, sheet, policyNo, rows, named?.get(policyNo));
 }
 
 /** The rows that pass the row checks, grouped by policy in file order. */
 function acceptedPolicyRows(
   ctx: PlanContext,
   sheet: SheetResult,
+  named: ReadonlyMap<string, ReadonlySet<string>> | null,
 ): Map<string, Row<ParsedPolicyRow>[]> {
   const { input } = ctx;
   const seen = new Set<string>();
@@ -71,13 +79,29 @@ function acceptedPolicyRows(
     // (success-planning.service.ts), so the scope only matters for a file without one
     else if (!input.uploader.tenantWide && !input.uploader.scope.has(agentCode))
       report.error('out_of_scope', 'Mã đại lý');
-    else if (heldByOthers(input, policyNo, agentCode))
+    else if (named) {
+      const waits = rowHandover(ctx, row, named.get(policyNo)!);
+      if (waits) report.error(waits.code, waits.column);
+    } else if (heldByOthers(input, policyNo, agentCode))
       report.error('policy_of_other_agent', 'Số HĐBH');
     seen.add(rowKey);
     if (report.rejected) continue;
     groups.set(policyNo, [...(groups.get(policyNo) ?? []), row]);
   }
   return groups;
+}
+
+/** The agents a sheet names on each policy, so one who shares a policy may join its agent there. */
+function agentsByPolicy(
+  rows: readonly Row<ParsedPolicyRow>[],
+): Map<string, Set<string>> {
+  const named = new Map<string, Set<string>>();
+  for (const { data } of rows)
+    named.set(
+      data.policyNo,
+      (named.get(data.policyNo) ?? new Set()).add(data.agentCode),
+    );
+  return named;
 }
 
 /**
@@ -92,13 +116,8 @@ export function heldByOthers(
   agentCode: string,
 ): boolean {
   if (!input.uploader.agentCode) return false;
-  const current = (input.existingPolicies.get(policyNo)?.agents ?? []).filter(
-    (agent) => !agent.endedAt,
-  );
-  return (
-    current.length > 0 &&
-    !current.some((agent) => agent.agentCode === agentCode)
-  );
+  const current = currentAgents(input.existingPolicies.get(policyNo));
+  return current.length > 0 && !current.includes(agentCode);
 }
 
 /**
@@ -112,7 +131,7 @@ function checkSplits(
   agentFile: string | undefined,
   rows: readonly Row<ParsedPolicyRow>[],
   existing: ExistingPolicy | undefined,
-): { complete: boolean; invalid: boolean } {
+): { complete: boolean; code?: string } {
   const wholeGa = uploader.tenantWide && !agentFile;
   const splits = rows.map((row) => row.data.splitPercent);
   const inFile = new Set(rows.map((row) => row.data.agentCode));
@@ -131,7 +150,7 @@ function checkSplits(
     ((allBlank && rows.length === 1) ||
       (!allBlank && Math.abs(total - 100) < 0.01));
   const invalid = total > 100.01 || (wholeGa && !complete);
-  return { complete, invalid };
+  return { complete, code: invalid ? 'split_total' : undefined };
 }
 
 /** One policy of the file: its fields, agents, servicing agent and holder / insured. */
@@ -140,18 +159,16 @@ function planPolicy(
   sheet: SheetResult,
   policyNo: string,
   rows: Row<ParsedPolicyRow>[],
+  named?: ReadonlySet<string>,
 ): void {
   const { input } = ctx;
   const existing = input.existingPolicies.get(policyNo);
-  const { complete, invalid } = checkSplits(
-    input.uploader,
-    input.agentFile,
-    rows,
-    existing,
-  );
-  if (invalid) {
+  const { complete, code } = named
+    ? sheetSplits(ctx, policyNo, rows, named)
+    : checkSplits(input.uploader, input.agentFile, rows, existing);
+  if (code) {
     for (const row of rows)
-      reporter(sheet, row.rowNo, policyNo).error('split_total', 'Tỉ lệ chia');
+      reporter(sheet, row.rowNo, policyNo).error(code, 'Tỉ lệ chia');
     return;
   }
 
@@ -179,15 +196,21 @@ function planPolicy(
       before,
       agentsText(state.agents),
     )
-  )
+  ) {
     changed = true;
+    // CUS-4: everyone on the policy, those the file does not name included
+    const people = state.clients.filter((link) => !link.endedAt);
+    for (const { clientCode } of people) ctx.touched.add(clientCode);
+    if (named) release(ctx, existing, state, people);
+  }
 
   // IMP-19 + CUS-11: the holder and main insured; a new one ends the old link
   setRole(ctx, state, first.holderClientCode, 'PO');
   if (first.insuredClientCode)
     setRole(ctx, state, first.insuredClientCode, 'LI');
-  ctx.clientsOfMine.add(first.holderClientCode);
-  if (first.insuredClientCode) ctx.clientsOfMine.add(first.insuredClientCode);
+  for (const { data } of rows)
+    for (const code of [first.holderClientCode, first.insuredClientCode])
+      if (code) ctx.clientsOfMine.add(clientOf(data.agentCode, code));
 
   ctx.states.set(policyNo, state);
   ctx.fromFile.add(policyNo);
@@ -195,6 +218,21 @@ function planPolicy(
   // Each row is one agent's share of the policy, so every row counts
   const bucket = !existing ? 'inserted' : changed ? 'updated' : 'skipped';
   sheet.counts[bucket] += rows.length;
+}
+
+/** Decided 24/12/2026 (owner): the agents a confirmed handover takes off the policy let its people go. */
+function release(
+  ctx: PlanContext,
+  existing: ExistingPolicy,
+  state: PolicyState,
+  people: readonly { clientCode: string }[],
+): void {
+  const agentCodes = currentAgents(existing).filter(
+    (code) => !state.currentAgentCodes.includes(code),
+  );
+  if (agentCodes.length === 0) return;
+  for (const clientCode of new Set(people.map((link) => link.clientCode)))
+    ctx.plan.released.push({ clientCode, agentCodes });
 }
 
 /** The policy as it will be written: a copy of the stored one, or a new one. */

@@ -3,11 +3,13 @@ import type { EntityManager } from 'typeorm';
 import { ApiException, ErrorCode, forbidden } from '../../../common/errors.js';
 import { Permission } from '../../../common/rbac.js';
 import type { Actor, Scope } from '../../../common/rbac.js';
+import type { Handover } from '../../clients/clients.api.js';
 import { todayInVietnam } from '../../../common/validators.js';
 import { newId } from '../../../core/persistence/ids.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { owned, permissionFor, scopeOf } from '../shared/import.access.js';
 import { ImportStatus } from '../shared/import.entities.js';
+import type { ImportSource } from '../shared/import.entities.js';
 import {
   deleteStagedRows,
   insertImportErrors,
@@ -32,7 +34,12 @@ export class ImportSessionService {
   constructor(private readonly tenantDb: TenantDb) {}
 
   /** IMP-3 step 1: what can be imported from this file, and why the rest cannot. */
-  async create(actor: Actor, dto: CreateImportDto) {
+  async create(
+    actor: Actor,
+    dto: CreateImportDto,
+    source: ImportSource = 'FILE',
+    confirmed: readonly Handover[] = [],
+  ) {
     const scope = scopeOf(actor);
     if (!actor.permissions.includes(permissionFor(dto.kind))) throw forbidden();
     // Decided 11/12/2026 (owner): only the GA director and Admin import the products file
@@ -60,8 +67,9 @@ export class ImportSessionService {
     );
 
     await this.tenantDb.run(scope, async (db) => {
-      // IMP-2: starting a new import cancels this person's unconfirmed one
-      await this.cancelOpen(scope, actor.id, db);
+      // IMP-2: starting a new import cancels this person's unconfirmed one. The Google Sheet runs
+      // on its own (decided 23/12/2026): it cancels nobody's file, nor does a file cancel it
+      if (source === 'FILE') await this.cancelOpen(scope, actor.id, db);
       await insertImport(db, {
         id: importId,
         tenantId,
@@ -72,11 +80,16 @@ export class ImportSessionService {
         // Decided 03/12/2026: only a client import reads a contract list
         agentFile: importScope === 'CLIENTS' ? (dto.agentFile ?? null) : null,
         fileName: dto.fileName,
+        source,
         // Decided 06/12/2026 (owner): the import day in Vietnam time, never the client's choice
         snapshotDate: todayInVietnam(),
         status: ImportStatus.Parsing,
         sheets,
         agentMapping: dto.mapping?.agents ?? [],
+        handovers:
+          source === 'GOOGLE_SHEET'
+            ? { confirmed: [...confirmed], wanted: [] }
+            : null,
       });
       await insertImportErrors(db, sheetErrors);
     });
@@ -107,8 +120,9 @@ export class ImportSessionService {
     await this.tenantDb.run(scope, async (db) => {
       const current = await owned(actor, id, db, true);
       if (
-        current.status !== ImportStatus.Parsing &&
-        current.status !== ImportStatus.Validated
+        current.source !== 'FILE' ||
+        (current.status !== ImportStatus.Parsing &&
+          current.status !== ImportStatus.Validated)
       )
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.ImportNotOpen);
       await updateImport(db, scope.tenantId, current.id, {

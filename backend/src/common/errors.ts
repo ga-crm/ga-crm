@@ -211,6 +211,26 @@ export const ErrorCode = {
   HubNotReady: 'hub_not_ready',
   /** The code of a hub sign-in is wrong, spent or older than a minute. */
   HubCodeInvalid: 'hub_code_invalid',
+  /** Decided 23/12/2026: the GA's Google Sheet of leads. No key on this server, or a refused one */
+  GoogleNotReady: 'google_not_ready',
+  GoogleApiDisabled: 'google_api_disabled',
+  GoogleUnavailable: 'google_unavailable',
+  GoogleSheetLink: 'google_sheet_link',
+  /** Not shared with the service account, or gone */
+  GoogleSheetAccess: 'google_sheet_access',
+  /** An .xlsx opened in Google Sheets, which the Sheets API does not read */
+  GoogleSheetFormat: 'google_sheet_format',
+  GoogleSheetTab: 'google_sheet_tab',
+  GoogleSheetColumns: 'google_sheet_columns',
+  /** Who linked the sheet can no longer import and hand out leads */
+  GoogleSheetOwner: 'google_sheet_owner',
+  GoogleSheetBusy: 'google_sheet_busy',
+  /** Linked by another GA: every GA shares its sheets with the same service account */
+  GoogleSheetTaken: 'google_sheet_taken',
+  /** Its dates may be read month first */
+  GoogleSheetLocale: 'google_sheet_locale',
+  /** Read again since the handovers on screen were listed */
+  GoogleSheetChanged: 'google_sheet_changed',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

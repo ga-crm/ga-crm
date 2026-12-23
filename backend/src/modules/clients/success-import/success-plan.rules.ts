@@ -8,6 +8,7 @@ import { birthDayMonthOf } from '../shared/client.rules.js';
 import { planPolicies } from './policy-plan.rules.js';
 import { planProducts } from '../product-import/product-plan.rules.js';
 import {
+  clientOf,
   writesFor,
   newSheet,
   recordChange,
@@ -65,6 +66,8 @@ export function planSuccess(input: SuccessPlanInput): SuccessPlan {
       changes: [],
       productCodes: [],
       touchedClients: [],
+      handovers: [],
+      released: [],
       adoptions: [],
     },
     touched: new Set<string>(),
@@ -152,7 +155,7 @@ function planApplications(ctx: PlanContext, sheet: SheetResult): void {
     }
     if (row.data.clientCode) {
       touched.add(row.data.clientCode);
-      clientsOfMine.add(row.data.clientCode);
+      clientsOfMine.add(clientOf(agentCode, row.data.clientCode));
     }
     plan.applications.push({ applicationNo, isNew: !existing, set });
     if (!existing) sheet.counts.inserted++;
@@ -172,6 +175,7 @@ function planClients(
 ): void {
   const { input, plan, touched } = ctx;
   const { uploader } = input;
+  // A row of the GA's Google Sheet is its agent's through the policy beside it (POLICY_HOLDER)
   const link = clientsSheetLink(uploader);
   for (const row of input.clients) {
     const { clientCode } = row.data;
@@ -183,7 +187,7 @@ function planClients(
     if (listed.has(clientCode)) report.error('duplicate_key', 'Mã Khách Hàng');
     else if (
       heldByOtherAgent(uploader, existing) &&
-      !ctx.clientsOfMine.has(clientCode)
+      !ctx.clientsOfMine.has(clientOf(uploader.agentCode!, clientCode))
     )
       report.error('client_of_other_agent', 'Mã Khách Hàng');
     listed.add(clientCode);

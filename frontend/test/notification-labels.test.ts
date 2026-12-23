@@ -17,6 +17,12 @@ describe('notifications about the team (decided 09/12/2026)', () => {
     expect(notificationText(item('TEAM_CLIENT', { kind: 'POLICY_NEW', count: 3 }))).toBe('Phạm Thu Hà đã thêm 3 hợp đồng mới.')
   })
 
+  it('say why the Google Sheet stopped (decided 23/12/2026)', () => {
+    expect(notificationText(item('SHEET_SYNC', { kind: 'BLOCKED', count: 3 }))).toBe('Google Sheet còn 3 chỗ lỗi nên chưa đồng bộ lead.')
+    expect(notificationText(item('SHEET_SYNC', { kind: 'BLOCKED', sheet: 'CLIENTS', count: 1 }))).toBe('Google Sheet còn 1 chỗ lỗi nên chưa đồng bộ khách hàng.')
+    expect(notificationText(item('SHEET_SYNC', { kind: 'FAILED', count: 0 }))).toBe('Không đọc được Google Sheet nên chưa đồng bộ lead.')
+  })
+
   it('NTF-3: every event of the settings page has a name and a hint', () => {
     for (const type of NOTIFICATION_TYPES) expect(vi).toMatchObject({ [`notificationType.${type}`]: expect.any(String), [`notificationType.${type}.hint`]: expect.any(String) })
   })

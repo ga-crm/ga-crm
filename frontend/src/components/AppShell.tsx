@@ -21,6 +21,7 @@ import { ChatButton } from './chat/ChatButton'
 import { DevAccountSwitcher } from './DevAccountSwitcher'
 import { FloatingTools } from './FloatingTools'
 import { NotificationBell } from './NotificationBell'
+import { SheetSyncWarning } from './SheetSyncWarning'
 import { AppSidebar } from './Sidebar'
 import { CONTAINER, IconButton, Logo } from './ui'
 import { WorkSignalLinks } from './WorkSignalLinks'
@@ -139,6 +140,7 @@ function Frame({ me, pathname, collapsed, setCollapsed }: { me: Me; pathname: st
         </SidebarInset>
         {/* Decided 22/12/2026 (owner): the chat, "add a lead", the notebook and the AI assistant behind one button */}
         {me.tenant && <FloatingTools me={me} chatUnread={signals.chatUnread} />}
+        <SheetSyncWarning me={me} />
       </SidebarProvider>
     </DialogAccentContext>
   )

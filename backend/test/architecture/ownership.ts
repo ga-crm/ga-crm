@@ -57,6 +57,7 @@ export const TABLE_OWNERS: Record<string, string | readonly string[]> = {
   import_rows: 'imports',
   import_errors: 'imports',
   import_checkpoints: 'imports',
+  google_sheet_links: 'imports',
 
   conversations: 'chat',
   conversation_members: 'chat',

@@ -5,6 +5,7 @@ import { logContact } from '../../../../../test/support/contact.js';
 import { newClientCode } from '../../../../../test/support/clients.js';
 import { connection } from '../../../../../test/support/collections.js';
 import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.js';
+import { ownerDb } from '../../../../../test/support/owner-db.js';
 import { drainOutbox } from '../../../../../test/support/outbox.js';
 import { RemindersJob } from '../../../work/work.api.js';
 import { NotificationsService } from '../../notifications.api.js';
@@ -27,9 +28,9 @@ type Item = {
 
 /**
  * Decided 16/12/2026 (owner, in place of the direct manager only, decided 09/12/2026): an agent's
- * activity reaches every manager above them on the agent tree, and the GA director and Admin, who
- * hear of everyone. The notice names the leads or clients and opens their list. The demo tree is
- * head > bm > um > fc, with admin right under head.
+ * activity reaches every line manager (UM, BM) above them on the agent tree. Decided 23/12/2026: no
+ * longer the GA director and Admin. The notice names the leads or clients and opens their list. The
+ * demo tree is head > bm > um > fc, with admin right under head.
  */
 describe('Team activity for managers (e2e)', () => {
   let app: INestApplication;
@@ -84,7 +85,7 @@ describe('Team activity for managers (e2e)', () => {
     await stopApp(app);
   });
 
-  it('decided 16/12/2026: a new lead of a FC is told to every manager above them (team leader, head of department), the director and Admin, not the FC', async () => {
+  it('decided 16/12/2026: a new lead of a FC is told to every manager above them (team leader, head of department), not the FC; 23/12/2026: nor the director and Admin', async () => {
     leadId = await addLead(people.fc);
     const [notice, ...rest] = await team(people.um);
     expect(rest).toHaveLength(0);
@@ -93,11 +94,11 @@ describe('Team activity for managers (e2e)', () => {
       data: { kind: 'LEAD_NEW', userId: fcId, count: 1 },
       subject: 'Tư vấn viên 1',
     });
-    for (const key of ['bm', 'head', 'admin'])
-      expect(await team(people[key])).toMatchObject([
-        { type: 'TEAM_LEAD', data: { kind: 'LEAD_NEW', userId: fcId, count: 1 } },
-      ]);
-    expect(await team(people.fc)).toHaveLength(0);
+    expect(await team(people.bm)).toMatchObject([
+      { type: 'TEAM_LEAD', data: { kind: 'LEAD_NEW', userId: fcId, count: 1 } },
+    ]);
+    for (const key of ['fc', 'head', 'admin'])
+      expect(await team(people[key])).toHaveLength(0);
   });
 
   it('decided 16/12/2026: the notice names the lead in the app (NTF-4, never the phone) and opens the list of exactly its leads', async () => {
@@ -141,13 +142,13 @@ describe('Team activity for managers (e2e)', () => {
     ]);
   });
 
-  it('decided 22/12/2026: a care entry ("Ghi nhận chăm sóc") is told to every manager above, the director and Admin', async () => {
-    for (const key of ['um', 'bm', 'head', 'admin']) await readAll(people[key]);
+  it('decided 22/12/2026: a care entry ("Ghi nhận chăm sóc") is told to every manager above', async () => {
+    for (const key of ['um', 'bm']) await readAll(people[key]);
     await people.fc
       .post(`${API}/leads/${leadId}/care`)
       .send({ kind: 'ZALO', result: 'TALKED', next: 'TOMORROW' })
       .expect(201);
-    for (const key of ['um', 'bm', 'head', 'admin'])
+    for (const key of ['um', 'bm'])
       expect((await team(people[key])).filter((item) => !item.read)).toMatchObject([
         {
           type: 'TEAM_CONTACT',
@@ -155,7 +156,8 @@ describe('Team activity for managers (e2e)', () => {
           records: { total: 1 },
         },
       ]);
-    expect(await team(people.fc)).toHaveLength(0);
+    for (const key of ['fc', 'head', 'admin'])
+      expect(await team(people[key])).toHaveLength(0);
   });
 
   it('two jobs at once still make one notice', async () => {
@@ -238,7 +240,7 @@ describe('Team activity for managers (e2e)', () => {
     expect((await kinds()).map(String).toSorted((a, b) => a.localeCompare(b))).toEqual(['CLIENT_NEW', 'POLICY_NEW']);
   });
 
-  it('decided 22/12/2026: a contact recorded on a client is told to every manager above, the director and Admin; a note is not', async () => {
+  it('decided 22/12/2026: a contact recorded on a client is told to every manager above; a note is not', async () => {
     const clientId = (
       await people.fc
         .post(`${API}/clients`)
@@ -246,7 +248,7 @@ describe('Team activity for managers (e2e)', () => {
         .expect(201)
     ).body.id as string;
     await drainOutbox(app);
-    const above = ['um', 'bm', 'head', 'admin'];
+    const above = ['um', 'bm'];
     for (const key of above) await readAll(people[key]);
     const written = (path: string, body: object) =>
       people.fc.post(`${API}/clients/${clientId}/${path}`).send(body).expect(201);
@@ -268,8 +270,8 @@ describe('Team activity for managers (e2e)', () => {
       // NTF-4: what was written stays on the client
       expect(JSON.stringify(unread)).not.toContain('Chuyện riêng');
     }
-    expect(await team(people.fc)).toHaveLength(0);
-    expect(await team(otherHead)).toHaveLength(0);
+    for (const agent of [people.fc, people.head, people.admin, otherHead])
+      expect(await team(agent)).toHaveLength(0);
   });
 
   it('a change that is refused tells nobody', async () => {
@@ -280,7 +282,7 @@ describe('Team activity for managers (e2e)', () => {
     expect(await team(people.um)).toEqual(before);
   });
 
-  it('the team leader is told to the head of department; the director and Admin hear of every level, once each, and never of themselves', async () => {
+  it('the team leader is told to the head of department; nobody is told of the director, Admin or a head of department right under the director (23/12/2026)', async () => {
     for (const key of ['head', 'admin', 'bm']) await readAll(people[key]);
     await addLead(people.um);
     await addLead(people.bm);
@@ -292,9 +294,9 @@ describe('Team activity for managers (e2e)', () => {
         .map((item) => `${item.subject}: ${item.data.count}`)
         .toSorted((a, b) => a.localeCompare(b));
     expect(await who('bm')).toEqual(['Trưởng nhóm 1: 1']);
-    // The head is both the direct manager of bm and admin and the director: still one each
-    expect(await who('head')).toEqual(['Quản trị viên 1: 1', 'Trưởng ban 1: 1', 'Trưởng nhóm 1: 1']);
-    expect(await who('admin')).toEqual(['Giám đốc GA 1: 1', 'Trưởng ban 1: 1', 'Trưởng nhóm 1: 1']);
+    // The head is also the direct manager of bm and admin, but watches the GA
+    expect(await who('head')).toEqual([]);
+    expect(await who('admin')).toEqual([]);
   });
 
   it('NTF-3: the manager turns one group off and keeps the others', async () => {
@@ -341,7 +343,7 @@ describe('Team activity for managers (e2e)', () => {
     ]);
   });
 
-  it('NTF-5: a manager whose account is disabled gets nothing; the director still hears', async () => {
+  it('NTF-5: a manager whose account is disabled gets nothing, and nobody hears in their place', async () => {
     const bm = await connection.collection('users').findOne({ email: demoEmail(1, 'bm') });
     await people.head.post(`${API}/users/${bm!._id}/disable`).expect(204);
     await readAll(people.head);
@@ -349,9 +351,7 @@ describe('Team activity for managers (e2e)', () => {
     const before = (await stored()).length;
     await addLead(people.fc);
     expect(await stored()).toHaveLength(before);
-    expect((await team(people.head)).filter((item) => !item.read)).toMatchObject([
-      { subject: 'Tư vấn viên 1', data: { kind: 'LEAD_NEW', count: 1 } },
-    ]);
+    expect(await team(people.head)).toHaveLength(0);
   });
 
   it('decided 16/12/2026: each notice has its group; the list filters by group and counts the unread of each', async () => {
@@ -372,6 +372,29 @@ describe('Team activity for managers (e2e)', () => {
         all.unreadByGroup[group],
       );
     await page({ group: 'everything' }).expect(400);
+  });
+
+  it('decided 23/12/2026: an update sent to the director before that day leaves their list and counts', async () => {
+    const head = (await connection.collection('users').findOne({ email: demoEmail(1, 'head') }))!;
+    const read = async () =>
+      (await people.head.get(`${API}/notifications`).expect(200)).body as {
+        total: number;
+        unread: number;
+        unreadByGroup: Record<string, number>;
+      };
+    const before = await read();
+    await ownerDb().query(
+      `INSERT INTO notifications (id, tenant_id, user_id, type, data, link)
+         VALUES (uuidv7(), $1, $2, 'TEAM_LEAD', '{"kind":"LEAD_NEW","count":1}', '/leads')`,
+      [head.tenantId, head._id],
+    );
+    const after = await read();
+    expect([after.total, after.unread, after.unreadByGroup]).toEqual([
+      before.total,
+      before.unread,
+      before.unreadByGroup,
+    ]);
+    expect((await people.head.get(`${API}/notifications/unread`).expect(200)).body.unread).toBe(before.unread);
   });
 
   it('TEN-7: GA-2 hears nothing of GA-1', async () => {

@@ -512,6 +512,7 @@ Trước bước này: 22 file nằm ngang hàng và một thư mục `infrastru
 | `family/` | Gia đình và người thân, tạo lead từ người thân | FAM-1 đến FAM-8 |
 | `records/` | Sổ chăm sóc và giới thiệu | Quyết định 26/11/2026 |
 | `lead-link/` | Liên kết lead - khách, gợi ý khách, tự chuyển giai đoạn lead sau nhập | LEAD-32 đến LEAD-34 |
+| `sheet-sync/` | Google Sheet giao hợp đồng, khách cho tư vấn viên khác: chờ Giám đốc GA xác nhận (24/12/2026) | IMP-16, CUS-4 |
 | `success-import/` | Kế hoạch các sheet 02-05 của file Success và việc ghi kế hoạch đó | IMP-3, IMP-21, MAN-8, CUS-1, CUS-3, CUS-4 |
 | `programs/` | Danh mục chương trình bảo hiểm của GA | PRG-2 đến PRG-5, PRG-8 |
 
@@ -717,6 +718,7 @@ modules/imports/
                                        chạy lại khi khách nhập tay nhận mã (MAN-8); phạm vi người tải
     success-adoption.rules.ts    107   ai được nhận mã (MAN-8), dòng nào được nói thay hợp đồng (IMP-18)
     agent-import-plan.rules.ts   209   kế hoạch sheet 01 (từ `agent-plan.ts`; planAgents: G4/G5)
+    client-rows.rules.ts          48   các dòng của một khách trong Google Sheet gộp thành một (24/12/2026)
     cross-row.rules.ts            23   lỗi của kế hoạch thành lỗi của dòng
     import-plan.types.ts          19   Planned (kế hoạch của cả lần nhập), StagedRows
     import-planning.queries.ts    82   dòng chờ của một sheet, số dòng bị loại ở bước đọc ô; đọc `agents`
@@ -755,6 +757,24 @@ modules/imports/
     activity-sheet.data.ts       192   07_Activities
     import-sheets.data.ts         76   sheet của từng phạm vi, sheet theo loại, danh mục 12_Lookups
     sheet-classifier.rules.ts     19   sheet nào nhập được, để sau hay bỏ qua
+
+  google-sheet/                        ĐỒNG BỘ GOOGLE SHEET (lead 23/12/2026, khách hàng 24/12/2026)
+    google-sheet.controller.ts         /imports/google-sheet/{leads,clients}: xem, đọc, lưu, bật tắt, chạy, ô lỗi, xác nhận, bỏ
+    google-sheet.access.ts             quyền cần có cho từng loại sheet
+    google-sheet-link.service.ts       liên kết và ghép cột, danh sách ô lỗi
+    google-sheet-sync.service.ts       một lượt: đọc, kiểm tra như file, còn lỗi thì không ghi
+    google-sheet-handover.service.ts   Giám đốc GA xác nhận đổi tư vấn viên
+    google-sheet-import.service.ts     các dòng của lượt thành một lần nhập
+    google-sheet.job.ts                15 phút một lần (queue maintenance)
+    google-sheet.{queries,view,dto,types}.ts
+  google-sheet-reading/                ĐỌC SHEET
+    google-sheet-reader.service.ts     đọc tiêu đề rồi chỉ các cột đã ghép
+    google-sheet-columns.data.ts       cột của từng loại sheet
+    google-sheet-layout.rules.ts       link, dòng tiêu đề, vị trí cột, giá trị ô
+    google-sheet-rows.rules.ts         dòng nào cần kiểm tra, cảnh báo nào không chặn, địa chỉ ô
+    google-sheet-parts.rules.ts        một dòng khách hàng thành 02_Clients và 03_Policies
+
+  adapters/                            google-sheets.{port,adapter,fake}.ts: Google Sheets API, chỉ đọc
 
   parsing/                             ĐỌC Ô
     cells.rules.ts               192   khớp cột, cột bị cấm, ngày, ngày sinh, số, có / không

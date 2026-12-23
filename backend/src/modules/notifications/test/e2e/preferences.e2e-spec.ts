@@ -88,6 +88,14 @@ describe('Notification preferences (e2e)', () => {
       false,
     );
     expect(prefs.find((item) => item.type === 'TASK_DUE')?.inApp).toBe(true);
+    // Decided 23/12/2026: only the events one's role is told of are there to choose
+    const theirs = (await head.get(`${API}/notifications/prefs`).expect(200)).body
+      .items as { type: string }[];
+    const names = (items: { type: string }[]) => items.map((item) => item.type);
+    expect(names(prefs)).not.toContain('TEAM_LEAD');
+    expect(names(prefs)).not.toContain('CLIENT_SIGNALS');
+    expect(names(theirs)).not.toContain('TEAM_LEAD');
+    expect(names(theirs)).toEqual(expect.arrayContaining(['TEAM_COMMENT', 'TEAM_OVERDUE']));
     await head
       .post(`${API}/leads/${leadId}/comments`)
       .send({ body: 'Thêm một góp ý' })

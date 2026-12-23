@@ -33,6 +33,16 @@ const MESSAGES: Record<string, string> = {
     'Hợp đồng này đã thuộc nhân viên khác nên không nhập được vào dữ liệu của bạn. Nếu hợp đồng đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
   client_of_other_agent:
     'Khách hàng này đã thuộc nhân viên khác nên không nhập được vào dữ liệu của bạn. Nếu khách đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
+  policy_agent_differs:
+    'Trên CRM hợp đồng này đang thuộc tư vấn viên khác với tên trong sheet. Đúng là chuyển thì cần Giám đốc GA xác nhận; gõ nhầm thì sửa lại tên trong sheet.',
+  policy_agent_left:
+    'Trên CRM hợp đồng này còn tư vấn viên khác không có trong sheet, nên tổng tỉ lệ chia vượt 100%. Người đó đã rời hợp đồng thì cần Giám đốc GA xác nhận; còn thiếu thì thêm dòng của họ vào sheet.',
+  split_incomplete:
+    'Tỉ lệ chia của các tư vấn viên trên hợp đồng này cộng lại chưa đủ 100%. Hãy kiểm tra các dòng cùng Số HĐBH.',
+  client_agent_differs:
+    'Trên CRM khách hàng này đang do tư vấn viên khác phụ trách. Nếu tư vấn viên trong sheet cũng phục vụ khách này thì cần Giám đốc GA xác nhận; gõ nhầm thì sửa lại tên trong sheet.',
+  client_rows_differ:
+    'Khách hàng này có nhiều dòng, và ô này ghi khác dòng {v}. Hãy sửa cho giống nhau, hoặc để trống ô sai.',
   lead_of_other_agent:
     'Số điện thoại này đang là lead của nhân viên khác nên dòng không được nhập. Nếu lead đã chuyển sang bạn, hãy báo Giám đốc GA hoặc Quản trị viên.',
   product_policy_missing:

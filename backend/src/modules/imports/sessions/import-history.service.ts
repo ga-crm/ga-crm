@@ -92,8 +92,10 @@ export class ImportHistoryService {
         warningsTotal: counts.warnings,
         skippedTotal: counts.skipped,
         // Decided 11/12/2026: a staff member's lead or client file is sent, not written
-        canCommit: own && !needsReview(actor, item),
-        canSubmit: own && needsReview(actor, item),
+        canCommit:
+          own && item.source === 'FILE' && !needsReview(actor, item),
+        canSubmit:
+          own && item.source === 'FILE' && needsReview(actor, item),
         canReview: reviewer && item.status === ImportStatus.PendingReview,
         canRevert: reviewer && revertible(item),
         // Decided 11/12/2026: the reviewer corrects cells or leaves rows out while the file waits

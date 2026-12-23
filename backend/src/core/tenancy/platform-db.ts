@@ -28,7 +28,9 @@ export type CrossTenantReason =
   /** Decided 10/12/2026: a GA adds or merges a product code its file named into the shared catalogue. */
   | 'product-review'
   /** Decided 22/12/2026: the marketing hub's server asks who a sign-in code belongs to. */
-  | 'hub-sign-in';
+  | 'hub-sign-in'
+  /** Decided 24/12/2026: whether another GA already linked a Google Sheet, never whose it is. */
+  | 'google-sheet-owner';
 
 /**
  * TEN-6: role crm_platform, which bypasses row-level security. Each use names its reason, so a
