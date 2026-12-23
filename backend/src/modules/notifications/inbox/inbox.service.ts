@@ -4,6 +4,7 @@ import { afterCommit } from '../../../core/persistence/after-commit.js';
 import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { RealtimeEvent, RealtimeService } from '../../realtime/realtime.api.js';
 import { notificationScope } from '../shared/notification.access.js';
+import { typesNotFor } from '../shared/notice-roles.rules.js';
 import { recordTable } from '../shared/notification.rules.js';
 import { TeamActivityService } from '../team/team-activity.service.js';
 import type { ListNotificationsQueryDto, MarkReadDto } from './inbox.dto.js';
@@ -28,14 +29,21 @@ export class NotificationInboxService {
   /** Section 17.12 GET /notifications: one's own, newest first, with the names they mention. */
   async list(actor: Actor, query: ListNotificationsQueryDto) {
     const scope = notificationScope(actor);
+    const hidden = typesNotFor(actor.roles);
     return this.tenantDb.run(scope, async (db) => {
       const [items, total] = await notificationPage(
         db,
         scope.tenantId,
         actor.id,
+        hidden,
         query,
       );
-      const unread = await unreadCount(db, scope.tenantId, actor.id);
+      const unread = await unreadCount(
+        db,
+        scope.tenantId,
+        actor.id,
+        hidden,
+      );
       const names = await subjectNames(db, scope.tenantId, items);
       // Decided 16/12/2026 (owner): the leads or clients team notices list
       for (const table of ['leads', 'clients'] as const) {
@@ -53,7 +61,12 @@ export class NotificationInboxService {
         pageSize: query.pageSize,
         total,
         unread,
-        unreadByGroup: await unreadByGroup(db, scope.tenantId, actor.id),
+        unreadByGroup: await unreadByGroup(
+          db,
+          scope.tenantId,
+          actor.id,
+          hidden,
+        ),
       };
     });
   }
@@ -63,7 +76,12 @@ export class NotificationInboxService {
     const scope = notificationScope(actor);
     return {
       unread: await this.tenantDb.run(scope, (db) =>
-        unreadCount(db, scope.tenantId, actor.id),
+        unreadCount(
+          db,
+          scope.tenantId,
+          actor.id,
+          typesNotFor(actor.roles),
+        ),
       ),
     };
   }

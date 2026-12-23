@@ -37,7 +37,11 @@ export function useRealtime(userId: string | undefined): void {
 
   useEffect(() => {
     if (!userId) return
-    const refreshNotifications = () => void queryClient.invalidateQueries({ queryKey: keys.notifications })
+    const refreshNotifications = () => {
+      void queryClient.invalidateQueries({ queryKey: keys.notifications })
+      // The Google Sheet's warning pops up with its notice (decided 23/12/2026)
+      void queryClient.invalidateQueries({ queryKey: keys.googleSheet })
+    }
     // Signed out, disabled or suspended elsewhere: /me answers null and the app leaves for sign-in
     const recheckSession = () => void queryClient.invalidateQueries({ queryKey: keys.me })
 

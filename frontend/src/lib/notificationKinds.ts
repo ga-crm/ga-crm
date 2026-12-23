@@ -1,4 +1,4 @@
-import { AlarmClock, AtSign, Bell, CalendarClock, CalendarX2, ClipboardCheck, FileText, FileUp, Gift, Handshake, ListChecks, MessageCircle, MessageSquareHeart, MessageSquareText, Package, PhoneCall, Sparkles, TrendingUp, UserCheck, UserPlus, UserX } from 'lucide-react'
+import { AlarmClock, AtSign, Bell, CalendarClock, CalendarX2, ClipboardCheck, FileText, FileUp, Gift, Handshake, ListChecks, MessageCircle, MessageSquareHeart, MessageSquareText, Package, PhoneCall, Sheet, Sparkles, TrendingUp, UserCheck, UserPlus, UserX } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { CellTone } from './cellTones'
 import { vietnamToday } from './reportPeriods'
@@ -50,6 +50,7 @@ const ICONS: Record<string, LucideIcon> = {
   ASSIGN_REQUESTED: ClipboardCheck,
   ASSIGN_DECIDED: ClipboardCheck,
   IMPORT_REVIEW: FileUp,
+  SHEET_SYNC: Sheet,
   PRODUCT_CODES_PENDING: Package,
   INVITE_ACCEPTED: UserCheck,
   FORM_REREGISTERED: FileText,

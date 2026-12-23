@@ -8,7 +8,8 @@ import { demoEmail, seedDemoData } from '../../../../../test/support/demo-data.j
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
-const FC = '00100004';
+/** A team leader: a FC is not told of a repeated form (decided 23/12/2026). */
+const UM = '00100003';
 type Agent = ReturnType<typeof request.agent>;
 
 /** A Turnstile that accepts the token "ok", so tests never call Cloudflare. */
@@ -194,7 +195,7 @@ describe('Public lead form (e2e)', () => {
     const [lead] = await leadsByPhone('0938000001');
     await head
       .post(`${API}/leads/assign`)
-      .send({ leadIds: [lead._id.toString()], agentCode: FC })
+      .send({ leadIds: [lead._id.toString()], agentCode: UM })
       .expect(201);
     const { body } = await submit({
       fullName: 'Tên Khác',
@@ -212,18 +213,18 @@ describe('Public lead form (e2e)', () => {
     expect(notes[0].note).toBe(
       'Đăng ký lại qua form Form Facebook: Muốn gặp trực tiếp',
     );
-    const fcId = (await connection
+    const umId = (await connection
       .collection('users')
-      .findOne({ email: demoEmail(1, 'fc') }))!._id;
+      .findOne({ email: demoEmail(1, 'um') }))!._id;
     await drainOutbox(app);
     expect(
       await connection
         .collection('notifications')
-        .countDocuments({ userId: fcId, type: 'FORM_REREGISTERED' }),
+        .countDocuments({ userId: umId, type: 'FORM_REREGISTERED' }),
     ).toBe(1);
     // The lead page shows the note without an author
     const detail = (
-      await fc.get(`${API}/leads/${lead._id.toString()}`).expect(200)
+      await head.get(`${API}/leads/${lead._id.toString()}`).expect(200)
     ).body;
     expect(
       detail.interactions.find(

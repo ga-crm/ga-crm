@@ -3260,3 +3260,108 @@ Chủ dự án báo: mở một lead từ "Lead chưa phân công" thì nút qua
 - Xóa lead từ trang chi tiết cũng về đúng danh sách đó.
 - Dữ liệu hai danh sách không đổi (tách từ 17/12/2026). Lead của người đã nghỉ vẫn có ở cả hai.
 - Code: `frontend/src/lib/leadHome.ts` (`fromList`, `leadHome`, `useNavPath`); `useUrlState` giữ `location.state` khi đổi tab. Test: `lead-home.test.ts`, `breadcrumb.test.ts`.
+
+## 2026-12-23: Thông báo theo vai trò: FC, trưởng nhóm / trưởng ban, Giám đốc GA và Quản trị viên
+
+Chủ dự án yêu cầu ngày 23/12/2026: FC thấy nhắc hẹn công việc và lead mới được giao; trưởng nhóm nhận khi FC trong nhánh cập nhật; chủ GA nhận khi trưởng nhóm góp ý vào khách của FC. Thay phần "Giám đốc GA và Quản trị viên nhận mọi thao tác của nhân viên" ở mục 2026-12-22 (và 09/12, 15/12, 16/12/2026). Chủ dự án đã trả lời ba câu hỏi: chủ GA giữ thêm số lead quá hạn mỗi sáng; Quản trị viên như chủ GA; FC vẫn nhận góp ý.
+
+| Vai trò | Nhận | Không nhận nữa |
+|---|---|---|
+| FC | Nhắc việc, lịch hẹn, lead sắp / đã quá hạn hoặc quá hẹn; lead, khách được giao và được thêm làm người hỗ trợ; góp ý trên khách của mình, được nhắc tên; tin nhắn; kết quả duyệt yêu cầu và file nhập của mình | Sinh nhật và phí đến hạn (`CLIENT_SIGNALS`), khách đăng ký lại form hoặc Trang (`FORM_REREGISTERED`, khác CMP-4), trợ lý AI soạn xong (`AI_AUTOMATION`) |
+| Trưởng nhóm, trưởng ban | Như trước: việc của chính họ, mọi cập nhật và góp ý của người trong nhánh, số lead quá hạn của nhánh | Không đổi |
+| Giám đốc GA, Quản trị viên | Góp ý của trưởng nhóm, trưởng ban trên lead hoặc khách do người khác phụ trách; số lead quá hạn liên hệ, quá hạn cập nhật, quá hẹn mỗi sáng; việc của chính họ, Cần duyệt, Trò chuyện như trước | Từng thao tác của nhân viên (`TEAM_CONTACT`, `TEAM_LEAD`, `TEAM_CLIENT`); góp ý do FC viết |
+
+- Người có nhiều vai trò tính theo vai trò cao nhất (UM kiêm FC tính là trưởng nhóm).
+- Đại lý nằm ngay dưới Giám đốc GA hoặc Quản trị viên, không có trưởng nhóm / trưởng ban ở trên, thì cập nhật của họ không báo ai.
+- Thông báo cũ thuộc loại vai trò không còn nhận được ẩn khỏi danh sách và số chưa đọc, không xóa. Góp ý cũ của FC trong hộp thư của Giám đốc GA vẫn còn đó.
+- Cài đặt thông báo chỉ hiện các loại vai trò của người đó nhận được.
+- Không có migration. Code: `notifications/shared/notice-roles.rules.ts` (một quy tắc cho gửi, danh sách, cài đặt), `TeamActivityService.lineManagers` / `watchers`. Test: `notice-roles.rules.spec.ts`, `team-activity.e2e-spec.ts`, `team-comments.e2e-spec.ts`, `preferences.e2e-spec.ts`.
+
+## 2026-12-23: Bước kiểm tra file nhập mở ra bảng dữ liệu, ô lỗi tô đỏ
+
+Chủ dự án yêu cầu ngày 23/12/2026: khi kiểm tra file, hiện bảng tính để rà thông tin nhập lên, chỗ nào lỗi thì đánh dấu đỏ chỗ đó. Trước đó bảng các dòng chỉ mở cho người duyệt khi file đang chờ duyệt (11/12/2026), người nhập chỉ có danh sách lỗi.
+
+| Điểm | Quyết định |
+|---|---|
+| Hiện ở đâu | Trang chi tiết lần nhập, thẻ "Bảng dữ liệu trong file", mở sẵn. Danh sách lỗi cũ là thẻ thứ hai (`?view=problems`) |
+| Ai xem | Ai xem được lần nhập (IMP-12). Sửa ô, bỏ dòng vẫn chỉ người duyệt, khi file chờ duyệt |
+| Khi nào có | File đã kiểm tra hoặc chờ duyệt. Ghi xong, bị từ chối hay hủy thì các dòng tạm bị xóa như cũ, nên chỉ còn danh sách lỗi |
+| Đánh dấu | Ô lỗi nền đỏ, ô cảnh báo nền vàng, đều có biểu tượng; ô thiếu ghi "Để trống"; rê chuột đọc lý do. Cột "Kiểm tra" cạnh số dòng cho biết dòng hợp lệ, lỗi, cảnh báo hay giữ nguyên; cột cuối ghi đủ lý do. Lỗi của cả dòng, hoặc của cột file không có, chỉ hiện ở hai cột này |
+| Lọc | "Chỉ dòng có lỗi hoặc cảnh báo", kèm số dòng |
+| Che số điện thoại | Câu báo lỗi trích số điện thoại nay được che với Admin trong bảng này, như ở danh sách lỗi (CLAUDE.md quy tắc 3; trước đó chỉ ô được che) |
+
+- API: `GET /imports/:id/rows` thêm `problemRows`. Không có migration. Code: `components/ImportRowsReview.tsx`, `lib/importRows.ts`, `ImportRowReviewService.list`. Test: `import-rows.test.ts`, `review.e2e-spec.ts`.
+
+## 2026-12-23: Đồng bộ lead từ Google Sheet, một chiều
+
+Chủ dự án quyết định ngày 23/12/2026: "Làm tự ghi luôn, nếu lỗi warning không cho đồng bộ cho tới khi không lỗi. Và pop up cảnh báo lỗi ở đâu". Đặc tả không có chức năng này.
+
+| Điểm | Quyết định |
+|---|---|
+| Chiều | Google Sheet vào CRM. CRM không ghi ngược lại sheet (quyền đọc: `spreadsheets.readonly`) |
+| Ai cài | Giám đốc GA, Admin (cần `imports.review`, `leads.import`, `leads.manage`). Mỗi GA một sheet, một tab. Dòng được kiểm tra và ghi bằng quyền của người lưu liên kết; người đó mất quyền thì đồng bộ dừng và báo |
+| Khi nào chạy | 15 phút một lần khi bật tự đồng bộ, và khi bấm "Đồng bộ ngay". "Kiểm tra thử" chỉ đọc, không ghi |
+| Chặn | Còn một lỗi hoặc cảnh báo thì **không ghi dòng nào của cả sheet**, kể cả dòng đúng. Lượt sau tự kiểm tra lại, hết lỗi thì ghi hết |
+| Không tính là cảnh báo | `lead_exists` ("lead đã có, sẽ được cập nhật"): đây là việc đồng bộ phải làm, tính vào thì mọi lần cập nhật đều bị chặn. Số 0 đầu mà Google bỏ mất khi số điện thoại gõ dạng số được thêm lại, không báo; số gõ dạng chữ thiếu số 0 vẫn là cảnh báo |
+| Báo lỗi | Popup liệt kê từng ô (D12), lý do, link mở đúng ô trên Google Sheet; bật trên mọi trang cho Giám đốc GA và Admin, mỗi sự cố một lần trên mỗi trình duyệt. Kèm một thông báo `SHEET_SYNC` cho mỗi sự cố. Google tạm không trả lời thì chỉ ghi ở trang đồng bộ |
+| Quy tắc ghi | Như nhập file lead (mục 12.4, IMP-26): dòng chỉ cập nhật lead có sẵn khi "Ngày cập nhật lead" mới hơn. Ô trống, dòng bị xóa trên sheet không xóa gì trên CRM. Đổi số điện thoại là lead mới |
+| Tên tư vấn viên lạ | Là lỗi trên đúng ô (đổi 24/12/2026, trước đây lead vào "chưa phân công" mà không báo). Ô trống, hoặc tên đã chọn "Chưa phân công" khi liên kết, thì lead chưa phân công |
+| Cột bị đổi | Cột dời chỗ thì tìm lại theo tên. Cột đổi tên hoặc bị xóa, tab bị xóa thì dừng và báo, không đoán |
+| Dữ liệu cấm | Chỉ các cột đã ghép được đọc từ Google. Cột CCCD, tài khoản ngân hàng không chọn được và không được đọc (PDP-1) |
+
+- Mỗi lượt chỉ kiểm tra dòng mới hoặc đã đổi (`row_hashes`), cùng dòng cũ trùng số điện thoại với chúng. Mỗi lượt có dòng mới là một lần nhập trong Lịch sử nhập (`imports.source = 'GOOGLE_SHEET'`); lần nhập này không ai xác nhận hay hủy bằng tay được, file người khác tải lên không hủy nó và ngược lại (IMP-2).
+- Khóa Google là file ngoài dự án, `GOOGLE_SHEETS_KEY_FILE`; để trống thì chức năng tắt. Cách lấy và cài: `docs/ket-noi-google-sheet.md`.
+- Migration `GoogleSheetLinks1769659200000` (bảng `google_sheet_links`, cột `imports.source`). API: `/imports/google-sheet`. Code: `imports/google-sheet/`, `imports/adapters/google-sheets.*`, `pages/GoogleSheetPage.tsx`, `components/SheetSyncWarning.tsx`, `lib/googleSheet.ts`. Test: `google-sheet.e2e-spec.ts`, `google-sheet.rules.spec.ts`, `google-sheets.adapter.spec.ts`, `google-sheet.test.ts`.
+
+## 2026-12-24: Gom các màn hình nhập vào một mục "Nhập dữ liệu"
+
+Chủ dự án yêu cầu ngày 24/12/2026: nhóm Dữ liệu trên thanh bên quá dài, gom lại cho đồng nhất, dễ tìm. Thay cho việc mỗi màn hình nhập là một dòng của thanh bên (30/11/2026); mỗi màn hình vẫn chỉ nhập một loại dữ liệu như cũ.
+
+| Điểm | Quyết định |
+|---|---|
+| Thanh bên | Nhóm Dữ liệu còn hai dòng: "Nhập dữ liệu" và "Lịch sử nhập" |
+| Trang "Nhập dữ liệu" | `/import-data`: mỗi cách nhập một thẻ có mô tả, chia ba nhóm: Lead; Khách hàng và sản phẩm; Đại lý và hoạt động. Mỗi người chỉ thấy thẻ mình có quyền |
+| Chỉ có một cách nhập | Người chỉ được nhập một loại (ví dụ FC chỉ nhập lead) giữ dòng của màn hình đó, không phải qua trang chỉ có một thẻ |
+| Đường dẫn, tìm kiếm | Đường dẫn trang có "Nhập dữ liệu" để quay lại. Địa chỉ các trang không đổi. Ô tìm kiếm đầu trang vẫn tìm thẳng từng màn hình nhập |
+| Không có phần nhập tay | Các trang nhập chỉ nhận file. Bỏ khung "Điền tay từng lead", "Thêm từng khách hàng", "Điền tay từng đại lý", "Thêm từng sản phẩm": thêm tay làm ở trang danh sách của từng loại (chủ dự án, cùng ngày) |
+
+- Code: `IMPORT_ITEMS`, `sidebarItems` trong `lib/nav.ts`, `pages/DataImportPage.tsx`, `components/ScreenCard.tsx` (dùng chung với trang Cài đặt). Màn hình nhập mới thì thêm vào `IMPORT_ITEMS`.
+
+## 2026-12-24: Đồng bộ khách hàng và hợp đồng từ Google Sheet
+
+Chủ dự án yêu cầu ngày 24/12/2026 ("Làm thêm Khách hàng"), sau khi được báo sheet cần có cột cho biết khách của tư vấn viên nào. Chiều, lịch chạy, cách chặn, popup và khóa giống đồng bộ lead (mục 2026-12-23).
+
+| Điểm | Quyết định |
+|---|---|
+| Liên kết | Mỗi GA hai liên kết riêng, một cho lead, một cho khách hàng (`google_sheet_links.kind`); sheet này lỗi không chặn sheet kia |
+| Ai cài | Giám đốc GA, Admin (cần `imports.review`, `imports.upload`) |
+| Một dòng | Một hợp đồng kèm thông tin bên mua, cột như file hợp đồng tải từ Success, **thêm cột tư vấn viên (bắt buộc)**. Dòng không có cả Số HĐBH lẫn Mã khách hàng thì bỏ qua |
+| Khách của ai | Của tư vấn viên trên dòng, không phải người cài liên kết. Khác với nhập file Excel, nơi khách thuộc về người tải file (06/12/2026) |
+| Đã có người khác giữ | Sheet không tự chuyển khách hay hợp đồng sang tư vấn viên khác: dòng đó chặn sheet cho đến khi Giám đốc GA xác nhận hoặc tên trong sheet được sửa (mục "Sửa 9 điểm" bên dưới, thay cho "chuyển trên CRM trước") |
+| Khách đã có trên CRM | Theo luật nhập file: dòng mới hoặc vừa sửa trên sheet ghi đè; điện thoại, email, địa chỉ chỉ điền khi CRM đang trống (CUS-3); ô trống, dòng bị xóa không xóa gì |
+| Tên không ai có | Là lỗi trên đúng ô, không có "chưa phân công" như lead |
+| Không tính là cảnh báo | Thêm `servicing_changed`: đổi tỉ lệ chia thì người phục vụ đổi theo, không có gì để sửa |
+| Mã mất số 0 | Mã khách hàng, Số HĐBH mà Google giữ dạng số được thêm lại số 0 đầu; mã gõ dạng chữ thiếu số 0 vẫn là cảnh báo |
+
+- Mỗi lượt thành một lần nhập `CLIENTS` gồm 02_Clients (các dòng của mỗi khách, gộp lại) và 03_Policies, chạy đúng luật kiểm tra của file (`planSuccess` với `byRow`).
+- Migration `GoogleSheetClients1769745600000`. API đổi thành `/imports/google-sheet/leads` và `/imports/google-sheet/clients`. Code: `imports/google-sheet/`, `imports/google-sheet-reading/`, `ClientGoogleSheetPage`. Test: `google-sheet-clients.e2e-spec.ts`, `google-sheet.rules.spec.ts`, `success-plan.spec.ts`.
+
+## 2026-12-24: Sửa 9 điểm của đồng bộ Google Sheet
+
+Rà soát lại hai phần đồng bộ, chủ dự án chốt "Sửa cả 9 điểm" (24/12/2026).
+
+| Điểm | Quyết định |
+|---|---|
+| 1. Hợp đồng đổi tư vấn viên | Vẫn chặn, nhưng popup có danh sách "thay đổi tư vấn viên cần xác nhận". **Chỉ Giám đốc GA** xác nhận, chọn từng dòng; Admin thấy và chờ. Xác nhận xong thì sheet được kiểm tra lại ngay, đang bật tự đồng bộ và hết lỗi thì ghi luôn. Người cũ rời hợp đồng; họ không còn thấy khách nếu không còn lý do nào khác (hợp đồng, hồ sơ, lead) |
+| 2. Hợp đồng mới của tư vấn viên khác cho khách đã có | Cũng chờ Giám đốc GA, vì tư vấn viên đó sẽ thấy khách và số điện thoại. Xét cả bên mua và NĐBH chính. Người đang phụ trách vẫn giữ khách |
+| 3. Tên tư vấn viên lạ trong sheet lead | Là lỗi trên đúng ô, không vào "chưa phân công" |
+| 4. Ngày kiểu Mỹ | Có cột ngày mà sheet không đặt khu vực Việt Nam thì dừng (`google_sheet_locale`): 05/06 đã bị Google lưu thành 6/5 và không có dấu hiệu nào để nhận ra. Ô ngày đã nhập trước khi đổi khu vực phải kiểm tra lại |
+| 5. Một sheet một GA | GA nào liên kết trước thì sheet thuộc GA đó; GA khác không đọc, không liên kết được (`google_sheet_taken`, TEN-1). Mọi GA chia sẻ sheet cho cùng một email, nên chỉ có link là chưa đủ. Một GA dùng một sheet cho cả hai loại được |
+| 6. Dòng sửa mà ngày không mới hơn | Vẫn không ghi (IMP-26), nhưng trang đồng bộ liệt kê các dòng đó, có link, cho đến khi dòng được sửa hoặc bấm "Đã xem, ẩn đi". Lần đọc đầu tiên của sheet không liệt kê |
+| 7. Khách có nhiều dòng | Gộp thành một khách, dòng này bù ô trống của dòng kia. Hai dòng ghi khác nhau là lỗi ở dòng dưới, nói rõ khác dòng nào (`client_rows_differ`) |
+| 8. Liên kết lại cùng sheet | Chỉ ghi dòng đã đổi; thêm, dời, bỏ cột không làm ghi lại cả sheet đè lên phần sửa trên CRM. Đổi sang sheet hoặc tab khác thì đọc lại từ đầu |
+| 9. Việc nhỏ | Google lỗi thoáng qua không làm báo lại sự cố đang có. Mã tư vấn viên gõ dạng số được nhận ra dù mất số 0, nếu chỉ khớp một người. Tỉ lệ chia cộng lại chưa đủ 100% là lỗi (`split_incomplete`); để trống thì không xét. Bỏ một người khỏi hợp đồng chia thì chờ Giám đốc GA xác nhận như điểm 1 (`policy_agent_left`) |
+
+- Một xác nhận ghi rõ hợp đồng hoặc khách, tư vấn viên trước và sau; CRM hoặc sheet đổi thì xác nhận hết giá trị. Ghi xong là hết hiệu lực, đổi ngược lại phải xác nhận lại. Có ghi nhật ký (AUD-3).
+- Giới hạn đã biết: người không có trong sheet vẫn ở lại hợp đồng khi tổng chưa vượt 100%; sheet đã chia sẻ mà chưa GA nào liên kết thì ai liên kết trước được trước; đổi ghép tên tư vấn viên không xử lý lại các dòng đã vào CRM.
+- Migration `GoogleSheetHandovers1769832000000` (xóa `row_hashes` cũ: mọi dòng được đọc lại một lần). API: `POST /imports/google-sheet/:kind/handovers`, `DELETE /imports/google-sheet/:kind/kept-rows`. Code: `clients/sheet-sync/handover.rules.ts`, `imports/planning/client-rows.rules.ts`, `imports/google-sheet/google-sheet-handover.service.ts`, `components/SheetHandovers.tsx`.

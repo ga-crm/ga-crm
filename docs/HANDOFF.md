@@ -2,10 +2,16 @@
 
 Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, không ghi nhật ký.
 
-**Cập nhật lần cuối:** 22/12/2026
+**Cập nhật lần cuối:** 24/12/2026
 
 ## Trạng thái hiện tại
 
+- **Sửa 9 điểm của đồng bộ Google Sheet (24/12/2026, chưa commit):** xem `decisions.md` mục cùng tên. Đổi tư vấn viên qua sheet phải có Giám đốc GA xác nhận. Migration `GoogleSheetHandovers1769832000000` đã chạy trên DB dev. Vẫn chưa thử với sheet thật.
+- **Đồng bộ khách hàng và hợp đồng từ Google Sheet (24/12/2026, chưa commit):** xem `decisions.md` mục cùng tên. Migration `GoogleSheetClients1769745600000` đã chạy trên DB dev. Chưa thử với sheet thật.
+- **Gom màn hình nhập vào "Nhập dữ liệu" (24/12/2026, chưa commit):** xem `decisions.md` mục cùng tên.
+- **Đồng bộ lead từ Google Sheet, một chiều (23/12/2026, chưa commit):** xem `decisions.md` mục cùng tên, cài khóa theo `docs/ket-noi-google-sheet.md`. Migration `GoogleSheetLinks1769659200000` đã chạy trên DB dev. Tắt cho đến khi điền `GOOGLE_SHEETS_KEY_FILE`. **Chưa thử với Google thật** (test dùng Google giả): máy dev đã có khóa từ 24/12/2026 và Google nhận khóa; còn phải thử đọc một sheet thật, nhất là ô ngày và tiêu đề gộp ô.
+- **Bảng dữ liệu ở bước kiểm tra file, ô lỗi tô đỏ (23/12/2026, chưa commit):** xem `decisions.md` mục cùng tên.
+- **Thông báo theo vai trò (23/12/2026, chưa commit):** xem `decisions.md` mục cùng tên. Loại thông báo mới phải khai ai không nhận ở `notifications/shared/notice-roles.rules.ts`.
 - **Hub marketing là project riêng (22/12/2026):** code, thiết kế và bộ chạy thử Facebook đã chuyển sang `/Users/ray/ga-marketing-hub`, CRM không còn module `social`. CRM chỉ mở đăng nhập Hub bằng tài khoản CRM: `docs/ket-noi-hub.md` (`modules/auth/hub-sign-in`, bảng `hub_sign_in_codes`, màn hình `/connect/hub`). Tắt cho đến khi điền `HUB_CALLBACK_URL` và `HUB_CLIENT_SECRET`. Database dev cần `npm run db:migrate`. Gửi lead, danh sách nhân viên và thông báo giữa hai bên chưa mở.
 - **Trang chi tiết lead quay về đúng danh sách đã mở (22/12/2026):** xem `decisions.md` mục cùng tên. Màn hình mới mở lead từ một danh sách thì truyền `state={fromList(location)}`.
 - **Lead "Quá hẹn chưa cập nhật", thông báo nhân viên đến UM / BM, Admin, Giám đốc GA (22/12/2026):** xem `decisions.md` mục cùng tên. Không có migration. Ghi nhận chăm sóc nay gửi `TEAM_CONTACT` (trước đó bị sót từ 17/12); liên hệ ghi trên khách hàng gửi `TEAM_CLIENT`. Còn để ngỏ: dời ngày hẹn mà không ghi nhận chăm sóc thì lead hết bị tính.

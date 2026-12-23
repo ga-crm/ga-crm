@@ -15,10 +15,10 @@ import { deleteCrossRowErrors } from '../commit/import-commit.queries.js';
 import { ImportHistoryService } from '../sessions/import-history.service.js';
 import { ImportRowsService } from '../sessions/import-rows.service.js';
 import { readable, scopeOf } from '../shared/import.access.js';
-import { ImportStatus } from '../shared/import.entities.js';
 import type { Import, ImportSheet } from '../shared/import.entities.js';
 import { insertImportErrors, updateImport } from '../shared/import.queries.js';
 import { insertStagedRows } from '../sessions/import-session.queries.js';
+import { problemView } from '../sessions/import-session.view.js';
 import type { ImportRowsQueryDto } from './import-review.dto.js';
 import {
   dropStagedRow,
@@ -59,7 +59,11 @@ export class ImportRowReviewService {
     private readonly audit: AuditService,
   ) {}
 
-  /** The rows of one sheet with their problems; contact cells masked for who may not see them. */
+  /**
+   * The rows of one sheet with their problems, for whoever may read the import, while its rows are
+   * staged (decided 23/12/2026: the uploader looks the file over before sending or writing it).
+   * Contact cells, and the messages quoting them, are masked for who may not see them.
+   */
   async list(actor: Actor, id: string, query: ImportRowsQueryDto) {
     const scope = scopeOf(actor);
     return this.tenantDb.run(scope, async (db) => {
@@ -68,6 +72,7 @@ export class ImportRowReviewService {
       if (!sheet) throw notFound();
       const template = templateOf(found, sheet.name);
       const sees = actor.id === found.userId || seesEveryContact(actor);
+      const view = problemView(actor, found);
       const columns = sheet.fields.map((field) => ({
         field,
         header:
@@ -91,6 +96,7 @@ export class ImportRowReviewService {
       return {
         columns,
         total: page.total,
+        problemRows: page.problemRows,
         page: query.page,
         pageSize: query.pageSize,
         items: page.items.map((row) => ({
@@ -109,7 +115,12 @@ export class ImportRowReviewService {
             .map((problem) => ({
               column: problem.column,
               code: problem.code,
-              message: problem.message_vi,
+              message: view({
+                sheet: sheet.name,
+                code: problem.code,
+                recordKey: null,
+                messageVi: problem.message_vi,
+              }).messageVi,
               severity: problem.severity,
             })),
         })),

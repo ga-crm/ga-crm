@@ -128,7 +128,8 @@ export class LeadCommentsService {
           notice('LEAD_COMMENT'),
           { except: [actor.id, ...mentions], db },
         );
-      // Decided 15/12/2026: the director, Admin and the author's manager, unless already told
+      // Decided 15/12/2026, 23/12/2026: the author's managers, and the director and Admin when a
+      // UM or BM comments on someone else's lead, unless already told
       const assignee = lead.assignedAgentCode
         ? (
             await this.notifications.usersByAgent(
@@ -141,7 +142,12 @@ export class LeadCommentsService {
       await this.team.commented(
         actor,
         { leadId: lead.id },
-        [...mentions, ...(assignee ? [assignee] : [])],
+        {
+          except: [...mentions, ...(assignee ? [assignee] : [])],
+          ofOthers:
+            !!lead.assignedAgentCode &&
+            lead.assignedAgentCode !== actor.agentCode,
+        },
         db,
       );
       return { id: comment.id };

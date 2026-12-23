@@ -129,8 +129,19 @@ export class ClientCommentsService {
           { type: 'CLIENT_COMMENT', data: { clientId }, link },
           db,
         );
-      // Decided 15/12/2026: the director, Admin and the author's manager, unless already told
-      await this.team.commented(actor, { clientId }, [...mentions, ...told], db);
+      // Decided 15/12/2026, 23/12/2026: the author's managers, and the director and Admin when a
+      // UM or BM comments on someone else's client, unless already told
+      const holders = client.ownerAgentCodes ?? [];
+      await this.team.commented(
+        actor,
+        { clientId },
+        {
+          except: [...mentions, ...told],
+          ofOthers:
+            holders.length > 0 && !holders.includes(actor.agentCode ?? ''),
+        },
+        db,
+      );
       return { id: comment.id };
     });
   }

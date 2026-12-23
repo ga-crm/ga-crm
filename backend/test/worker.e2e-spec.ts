@@ -198,6 +198,8 @@ describe('Worker process (e2e)', () => {
     ]);
     expect(await schedulers('maintenance')).toEqual([
       { key: 'activity-snapshot', pattern: '0 * * * *', tz: SCHEDULE_TZ },
+      // Decided 23/12/2026: the GAs' Google Sheets of leads
+      { key: 'google-sheets', pattern: '*/15 * * * *', tz: SCHEDULE_TZ },
       // Decided 17/12/2026: images no note took within a day
       { key: 'lead-note-images', pattern: '40 * * * *', tz: SCHEDULE_TZ },
       { key: 'lead-purge', pattern: '15 3 * * *', tz: SCHEDULE_TZ },

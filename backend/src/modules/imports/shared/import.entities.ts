@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
+import type { Handover, WantedHandover } from '../../clients/clients.api.js';
 
 /** IMP-2 */
 export enum ImportStatus {
@@ -33,6 +34,8 @@ export type ImportKind = (typeof IMPORT_KINDS)[number];
  */
 export const IMPORT_SCOPES = ['CLIENTS', 'AGENTS', 'ACTIVITIES'] as const;
 export type ImportScope = (typeof IMPORT_SCOPES)[number];
+
+export type ImportSource = 'FILE' | 'GOOGLE_SHEET';
 
 export type SheetStatus = 'READY' | 'BLOCKED' | 'LATER' | 'IGNORED';
 
@@ -71,6 +74,8 @@ export class Import {
   /** Decided 03/12/2026: the agent whose contract list this is (IMP-16 as an agent's file). */
   @text() agentFile: string | null;
   @Column({ type: 'text' }) fileName: string;
+  /** Decided 23/12/2026: a file someone uploaded, or the GA's linked Google Sheet. */
+  @Column({ type: 'text', default: 'FILE' }) source: ImportSource;
   @Column({ type: 'date' }) snapshotDate: string;
   @Column({ type: 'text' }) status: ImportStatus;
   @Column({ type: 'jsonb', default: () => `'[]'` }) sheets: ImportSheet[];
@@ -79,6 +84,14 @@ export class Import {
     value: string;
     agentCode: string | null;
   }[];
+  /**
+   * Decided 24/12/2026 (owner): policies and clients a Google Sheet gives to other agents, those the
+   * GA director confirmed and those still waiting. Null for files.
+   */
+  @Column({ type: 'jsonb', nullable: true }) handovers: {
+    confirmed: Handover[];
+    wanted: WantedHandover[];
+  } | null;
   @Column({ type: 'timestamptz', nullable: true }) committedAt: Date | null;
   /** Open question I: how far a batched write got; null for files written in one go. */
   @Column({ type: 'jsonb', nullable: true }) progress: ImportProgress | null;

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Inbox, ChartNoAxesColumn, PackageSearch, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessageSquareHeart, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
+import { Activity, BarChart3, Inbox, ChartNoAxesColumn, PackageSearch, Bell, BellRing, Bot, Building2, CalendarDays, ClipboardCheck, ContactRound, FileInput, Files, History, House, IdCard, KeyRound, ListChecks, ListTodo, Megaphone, MessageCircle, MessageSquareHeart, MessagesSquare, Network, Package, PackagePlus, Palette, ScrollText, ServerCrash, Settings, Settings2, Sheet, ShieldCheck, Signpost, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { hasPermission, hasRole, isGaDirector, overseesLine, runsGa } from '../auth/access'
 import type { MessageKey } from '../i18n'
@@ -74,8 +74,34 @@ export const canEditProducts = (me: Me) => !!me.tenant && hasRole(me, 'GAD')
 export const canReviewProductCodes = (me: Me) => !!me.tenant && hasPermission(me, 'products.review')
 /** Decided 11/12/2026 (owner): the customers' products file is for the GA director and Admin, not sales agents. */
 export const canImportProductLines = (me: Me) => !!me.tenant && hasPermission(me, 'imports.review')
+/** Decided 23/12/2026 (owner): the GA's Google Sheet of leads, for the GA director and Admin. */
+/** Decided 24/12/2026 (owner): the GA's Google Sheet of clients, for the same people. */
+export const canSyncClientSheet = (me: Me) => !!me.tenant && ['imports.review', 'imports.upload'].every((permission) => hasPermission(me, permission))
+export const canSyncSheet = (me: Me) => !!me.tenant && ['imports.review', 'leads.import', 'leads.manage'].every((permission) => hasPermission(me, permission))
 /** "Nhập sản phẩm": customers' products, or the types and codes of the catalogue (decided 09/12/2026). */
 export const canImportProducts = (me: Me) => canImportProductLines(me) || canEditProducts(me)
+
+const IMPORT_HOME = '/import-data'
+
+/** A way of bringing data in: a card of "Nhập dữ liệu" under its `section`. */
+export interface ImportItem extends NavItem {
+  section: MessageKey
+  description: MessageKey
+}
+
+const importScreen = (item: Omit<ImportItem, 'group' | 'parent'>): ImportItem => ({ ...item, group: 'nav.groupData', parent: IMPORT_HOME })
+
+export const IMPORT_ITEMS: ImportItem[] = [
+  importScreen({ to: '/leads/import', label: 'nav.leadImport', description: 'dataImport.leads', section: 'dataImport.sectionLeads', icon: ContactRound, visible: canImportLeads, chunk: pages.leadImport }),
+  importScreen({ to: '/leads/google-sheet', label: 'nav.googleSheet', description: 'dataImport.googleSheet', section: 'dataImport.sectionLeads', icon: Sheet, visible: canSyncSheet, chunk: pages.googleSheet }),
+  // Decided 10/12/2026 (owner): the client, product and product type sheets of one workbook
+  importScreen({ to: '/clients/import-all', label: 'nav.clientBookImport', description: 'dataImport.clientBook', section: 'dataImport.sectionClients', icon: Files, visible: canImport, chunk: pages.clientBookImport }),
+  importScreen({ to: '/clients/import', label: 'nav.clientImport', description: 'dataImport.clients', section: 'dataImport.sectionClients', icon: IdCard, visible: canImport, chunk: pages.clientImport }),
+  importScreen({ to: '/clients/google-sheet', label: 'nav.clientGoogleSheet', description: 'dataImport.clientGoogleSheet', section: 'dataImport.sectionClients', icon: Sheet, visible: canSyncClientSheet, chunk: pages.clientGoogleSheet }),
+  importScreen({ to: '/products/import', label: 'nav.productImport', description: 'dataImport.products', section: 'dataImport.sectionClients', icon: Package, visible: canImportProducts, chunk: pages.productImport }),
+  importScreen({ to: '/agents/import', label: 'nav.agentImport', description: 'dataImport.agents', section: 'dataImport.sectionAgents', icon: Network, visible: canImportAgents, chunk: pages.agentImport }),
+  importScreen({ to: '/activities/import', label: 'nav.activityImport', description: 'dataImport.activities', section: 'dataImport.sectionAgents', icon: Activity, visible: canImport, chunk: pages.activityImport }),
+]
 
 /**
  * PERM-4: hides entries the user cannot open. The API still checks every permission.
@@ -107,14 +133,10 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/users', label: 'nav.users', icon: Users, group: 'nav.groupTeam', visible: (me) => hasPermission(me, 'users.manage'), chunk: pages.users, prefetch: () => queries.users(FIRST_PAGE_WITH_FILTERS.users) },
   { to: '/users/activity', label: 'nav.userActivity', icon: Activity, group: 'nav.groupTeam', visible: (me) => !!me.tenant && hasPermission(me, 'users.manage'), chunk: pages.userActivity, prefetch: queries.activeUsers },
   { to: '/permissions', label: 'nav.permissions', icon: ShieldCheck, group: 'nav.groupTeam', visible: runsGa, chunk: pages.permissions, prefetch: () => queries.permissions() },
-  // Files coming in, one row per kind of data, and no two rows import the same data (decided 30/11/2026)
-  { to: '/leads/import', label: 'nav.leadImport', icon: FileInput, group: 'nav.groupData', visible: canImportLeads, chunk: pages.leadImport },
-  // Decided 10/12/2026 (owner): the client, product and product type sheets of one workbook
-  { to: '/clients/import-all', label: 'nav.clientBookImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientBookImport },
-  { to: '/clients/import', label: 'nav.clientImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.clientImport },
-  { to: '/products/import', label: 'nav.productImport', icon: FileInput, group: 'nav.groupData', visible: canImportProducts, chunk: pages.productImport },
-  { to: '/agents/import', label: 'nav.agentImport', icon: FileInput, group: 'nav.groupData', visible: canImportAgents, chunk: pages.agentImport },
-  { to: '/activities/import', label: 'nav.activityImport', icon: FileInput, group: 'nav.groupData', visible: canImport, chunk: pages.activityImport },
+  // Files coming in, one screen per kind of data, and no two import the same data (decided 30/11/2026).
+  // Decided 24/12/2026 (owner): behind one row, whose page lists them by what they bring in
+  { to: IMPORT_HOME, label: 'nav.dataImport', icon: FileInput, group: 'nav.groupData', visible: (me) => IMPORT_ITEMS.filter((item) => item.visible(me)).length > 1, chunk: pages.dataImport },
+  ...IMPORT_ITEMS,
   { to: '/imports', label: 'nav.imports', icon: History, group: 'nav.groupData', visible: canReadImports, chunk: pages.imports, prefetch: () => queries.imports(FIRST_PAGE_WITH_FILTERS.imports) },
   // Looking back at what was done
   { to: '/audit', label: 'nav.audit', icon: ScrollText, group: 'nav.groupOversight', visible: (me) => hasPermission(me, 'audit.view'), chunk: pages.audit },
@@ -136,6 +158,15 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/platform/settings', label: 'nav.platformSettings', icon: Settings2, group: 'nav.groupPlatform', visible: (me) => hasRole(me, 'PLATFORM_ADMIN'), chunk: pages.platformSettings, prefetch: () => queries.platformSettings() },
   { to: '/settings', label: 'nav.settings', icon: Settings, bottom: true, visible: () => true, chunk: pages.settings },
 ]
+
+/**
+ * The rows of the sidebar. A screen under another gives way to it, unless that one is not shown: a
+ * person with a single kind of import keeps its row instead of a page with one card.
+ */
+export function sidebarItems(me: Me): NavItem[] {
+  const shown = NAV_ITEMS.filter((item) => item.visible(me))
+  return shown.filter((item) => !item.parent || !shown.some(({ to }) => to === item.parent))
+}
 
 /** An "add" the header search offers: it opens the screen with its create form already open. */
 export interface QuickAction {

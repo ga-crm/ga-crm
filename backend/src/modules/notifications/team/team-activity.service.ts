@@ -6,6 +6,7 @@ import type { Actor, Scope } from '../../../common/rbac.js';
 import { AgentsService } from '../../agents/agents.api.js';
 import { NotificationsService } from '../delivery/notifications.service.js';
 import { NotificationUsersService } from '../shared/notification-users.service.js';
+import { watchersHearComment } from '../shared/notice-roles.rules.js';
 import { commentNotice, teamNotice } from './team-activity.rules.js';
 import type { TeamActivity } from './team-activity.rules.js';
 
@@ -21,9 +22,9 @@ export type NoticeRecordNamer = (
 ) => Promise<{ id: string; name: string }[]>;
 
 /**
- * Who hears of an activity in the GA, worked out on the server (SCOPE-2): every manager above the
- * agent on the agent tree (decided 16/12/2026, owner, in place of only the direct manager decided
- * 09/12/2026), and the GA director and Admin, who hear of everyone's.
+ * Who hears of an activity in the GA, worked out on the server (SCOPE-2): every line manager (UM,
+ * BM) above the agent on the agent tree (decided 16/12/2026, owner). Since 23/12/2026 the GA
+ * director and Admin hear only the comments of UM and BM (`shared/notice-roles.rules.ts`).
  */
 @Injectable()
 export class TeamActivityService {
@@ -54,9 +55,9 @@ export class TeamActivityService {
   }
 
   /**
-   * Asks for the notice in the caller's transaction, so a change that rolls back tells nobody. Each
-   * person gets one even when they are both the manager and the director, and never about what
-   * they did themselves. A manager without an active account is not replaced (NTF-5).
+   * Asks for the notice in the caller's transaction, so a change that rolls back tells nobody.
+   * Nobody hears what they did themselves. A manager without an active account is not replaced
+   * (NTF-5), and an agent right under the director has no line manager to tell.
    */
   async tell(
     actor: Actor,
@@ -68,33 +69,36 @@ export class TeamActivityService {
     const scope = { tenantId: actor.tenantId };
     await this.notifications.notifyLater(
       scope,
-      await this.audience(actor, db),
+      await this.lineManagers(actor, await this.watchers(actor, db), db),
       teamNotice(activity, actor.id, recordId, new Date()),
       db,
     );
   }
 
   /**
-   * Decided 15/12/2026 (owner): an agent's comment on a lead or a client reaches the GA director,
-   * Admin and the managers above the agent (all of them since 16/12/2026), one notice per comment that opens it, and nobody can turn
-   * it off (`ALWAYS_ON`). `except` are the people the comment already reached (its assignee or
-   * owners, those mentioned), who hear it once. A comment by the director or Admin, who watch the
-   * agents, tells nobody more.
+   * Decided 15/12/2026 (owner): an agent's comment on a lead or a client reaches the managers above
+   * the agent, one notice per comment that opens it, and nobody can turn it off (`ALWAYS_ON`).
+   * Decided 23/12/2026: the GA director and Admin hear it when a UM or BM comments on a customer
+   * someone else looks after (`ofOthers`), no longer what a FC writes. `except` are the people the
+   * comment already reached (its assignee or owners, those mentioned), who hear it once. A comment
+   * by the director or Admin, who watch the agents, tells nobody more.
    */
   async commented(
     actor: Actor,
     on: { leadId: string } | { clientId: string },
-    except: readonly string[],
+    options: { except: readonly string[]; ofOthers: boolean },
     db: EntityManager,
   ): Promise<void> {
     if (!actor.tenantId) return;
     if (actor.roles.includes(Role.GAD) || actor.roles.includes(Role.Admin))
       return;
     const scope = { tenantId: actor.tenantId };
-    const skip = new Set(except);
-    const told = (await this.audience(actor, db)).filter(
-      (id) => !skip.has(id),
-    );
+    const skip = new Set(options.except);
+    const watchers = await this.watchers(actor, db);
+    const told = [
+      ...(await this.lineManagers(actor, watchers, db)),
+      ...(watchersHearComment(actor.roles, options.ofOthers) ? watchers : []),
+    ].filter((id) => !skip.has(id));
     if (told.length === 0) return;
     await this.notifications.notifyLater(
       scope,
@@ -104,21 +108,29 @@ export class TeamActivityService {
     );
   }
 
-  /** Every manager above the agent, the GA director and Admin, each once, never the actor. */
-  private async audience(actor: Actor, db: EntityManager): Promise<string[]> {
-    const scope = { tenantId: actor.tenantId! };
-    const above = actor.agentCode
-      ? await this.agents.managersAbove(scope, actor.agentCode, db)
-      : [];
-    const managers = await this.notifications.usersByAgent(scope, above, db);
-    const running = await this.users
+  /** The GA director and Admin, but the actor. */
+  private async watchers(actor: Actor, db: EntityManager): Promise<string[]> {
+    const users = await this.users
       .get()
-      .withRoles(db, scope.tenantId, actor.id, [Role.GAD, Role.Admin]);
-    const told = new Set([
-      ...managers.values(),
-      ...running.map((user) => user.id),
-    ]);
-    told.delete(actor.id);
-    return [...told];
+      .withRoles(db, actor.tenantId!, actor.id, [Role.GAD, Role.Admin]);
+    return users.map((user) => user.id);
+  }
+
+  /**
+   * Every manager above the agent, never the actor. The director heads the tree and Admin sits
+   * right under them, but they watch the GA instead of leading a line, so they are left out.
+   */
+  private async lineManagers(
+    actor: Actor,
+    watchers: readonly string[],
+    db: EntityManager,
+  ): Promise<string[]> {
+    if (!actor.agentCode) return [];
+    const scope = { tenantId: actor.tenantId! };
+    const above = await this.agents.managersAbove(scope, actor.agentCode, db);
+    const managers = await this.notifications.usersByAgent(scope, above, db);
+    return [...new Set(managers.values())].filter(
+      (id) => id !== actor.id && !watchers.includes(id),
+    );
   }
 }

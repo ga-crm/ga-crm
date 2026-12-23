@@ -278,6 +278,51 @@ describe('Reviewing staff imports (e2e)', () => {
     ).toBe('PENDING_REVIEW');
   });
 
+  it('decided 23/12/2026: the uploader looks the checked file over row by row, each problem on its column', async () => {
+    const good = nextPhone();
+    const wrong = '09123';
+    const id = await checked(fc, [good, wrong]);
+    expect((await fc.get(`${API}/imports/${id}`).expect(200)).body).toMatchObject({
+      status: 'VALIDATED',
+      hasRows: true,
+      canEditRows: false,
+    });
+    const rows = async (agent: Agent, problems = false) =>
+      (
+        await agent
+          .get(`${API}/imports/${id}/rows`)
+          .query({ sheet: SHEET, problems })
+          .expect(200)
+      ).body as {
+        total: number;
+        problemRows: number;
+        columns: { field: string; header: string }[];
+        items: {
+          rowNo: number;
+          cells: string[];
+          problems: { column: string | null; message: string; severity: string }[];
+        }[];
+      };
+    const all = await rows(fc);
+    expect(all).toMatchObject({ total: 2, problemRows: 1 });
+    expect(all.items[0]).toMatchObject({ rowNo: 2, problems: [] });
+    const [problem] = all.items[1].problems;
+    expect(problem.severity).toBe('error');
+    expect(problem.message).toContain(wrong);
+    expect(all.columns.find((column) => column.header === problem.column)?.field).toBe('phone');
+    expect(await rows(fc, true)).toMatchObject({ total: 1, problemRows: 1, items: [{ rowNo: 3 }] });
+
+    // CLAUDE.md rule 3: Admin reads neither the phone nor a message quoting it
+    const forAdmin = JSON.stringify(await rows(admin));
+    expect(forAdmin).not.toContain(wrong);
+    expect(forAdmin).not.toContain(good);
+    // TEN-7
+    const query = { sheet: SHEET };
+    await head2.get(`${API}/imports/${id}/rows`).query(query).expect(404);
+    await fc.post(`${API}/imports/${id}/cancel`).expect(204);
+    expect((await fc.get(`${API}/imports/${id}`).expect(200)).body.hasRows).toBe(false);
+  });
+
   it('decided 11/12/2026: the reviewer corrects a refused row and leaves another out; only the rows kept are written', async () => {
     const [good, fixed, dropped] = [nextPhone(), nextPhone(), nextPhone()];
     const id = await checked(fc, [good, 'so-sai', dropped]);

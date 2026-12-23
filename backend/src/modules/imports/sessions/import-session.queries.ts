@@ -18,7 +18,8 @@ export function failOpenImports(
   return rowsOf<{ id: string }>(
     db,
     `UPDATE imports SET status = $3
-      WHERE tenant_id = $1 AND user_id = $2 AND status IN ('PARSING', 'VALIDATED')
+      WHERE tenant_id = $1 AND user_id = $2 AND source = 'FILE'
+        AND status IN ('PARSING', 'VALIDATED')
       RETURNING id`,
     [tenantId, userId, ImportStatus.Failed],
   );

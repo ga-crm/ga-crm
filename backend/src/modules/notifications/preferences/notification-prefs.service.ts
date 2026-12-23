@@ -4,10 +4,8 @@ import { TenantDb } from '../../../core/tenancy/tenant-db.js';
 import { AuditAction, AuditService } from '../../audit/audit.api.js';
 import { notificationScope } from '../shared/notification.access.js';
 import { NotificationUsersService } from '../shared/notification-users.service.js';
-import {
-  NOTIFICATION_TYPES,
-  wantsInApp,
-} from '../shared/notification.rules.js';
+import { typesFor } from '../shared/notice-roles.rules.js';
+import { wantsInApp } from '../shared/notification.rules.js';
 import type { NotificationPrefDto } from './notification-prefs.dto.js';
 
 /** NTF-3: which events a person receives, per channel. */
@@ -19,14 +17,14 @@ export class NotificationPrefsService {
     private readonly users: NotificationUsersService,
   ) {}
 
-  /** NTF-3 */
+  /** NTF-3: the events this person's role is told of (decided 23/12/2026). */
   async prefs(actor: Actor) {
     const scope = notificationScope(actor);
     const [user] = await this.tenantDb.run(scope, (db) =>
       this.users.get().prefsOf(db, scope.tenantId, actor.id, false),
     );
     return {
-      items: NOTIFICATION_TYPES.map((type) => ({
+      items: typesFor(actor.roles).map((type) => ({
         type,
         inApp: wantsInApp(user?.notification_prefs ?? undefined, type),
       })),

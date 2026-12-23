@@ -11,7 +11,8 @@ import type { SeenCall } from '../../../../../test/support/scripted-chat-model.j
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
-const FC = '00100004';
+/** A team leader: a FC is not told when the assistant is done (decided 23/12/2026). */
+const UM = '00100003';
 type Agent = ReturnType<typeof request.agent>;
 
 const log: SeenCall[] = [];
@@ -46,7 +47,7 @@ const SETTINGS = {
 describe('AI automation (e2e, slice 7f)', () => {
   let app: INestApplication;
   let head: Agent;
-  let fc: Agent;
+  let um: Agent;
   let admin: Agent;
   let automation: AiAutomationJob;
 
@@ -74,7 +75,7 @@ describe('AI automation (e2e, slice 7f)', () => {
       builder.overrideProvider(AiModelFactory).useValue(fakeFactory),
     );
     await seedDemoData(app, PASSWORD);
-    [head, fc, admin] = await Promise.all([as('head'), as('fc'), as('admin')]);
+    [head, um, admin] = await Promise.all([as('head'), as('um'), as('admin')]);
     automation = app.get(AiAutomationJob);
     await head
       .put(`${API}/ai/admin/keys/gemini`)
@@ -87,17 +88,17 @@ describe('AI automation (e2e, slice 7f)', () => {
   });
 
   it('starts off; each person switches their own on; Admin too (decided 04/12/2026)', async () => {
-    expect((await fc.get(`${API}/ai/automations`).expect(200)).body).toEqual({
+    expect((await um.get(`${API}/ai/automations`).expect(200)).body).toEqual({
       morning: false,
       newLead: false,
       care: false,
       weekly: false,
     });
-    await fc
+    await um
       .put(`${API}/ai/automations`)
       .send({ morning: true, newLead: true, weekly: true })
       .expect(204);
-    expect((await fc.get(`${API}/ai/automations`).expect(200)).body).toEqual({
+    expect((await um.get(`${API}/ai/automations`).expect(200)).body).toEqual({
       morning: true,
       newLead: true,
       care: false,
@@ -106,7 +107,7 @@ describe('AI automation (e2e, slice 7f)', () => {
     // Another person's switches are untouched
     expect((await head.get(`${API}/ai/automations`).expect(200)).body.morning).toBe(false);
     // Decided 04/12/2026: Admin's assistant reads the CRM, so it has automations of its own,
-    // switched apart from everyone else's; switched off again so the runs below stay the FC's
+    // switched apart from everyone else's; switched off again so the runs below stay the team leader's
     await admin
       .put(`${API}/ai/automations`)
       .send({ morning: true })
@@ -117,7 +118,7 @@ describe('AI automation (e2e, slice 7f)', () => {
       care: false,
       weekly: false,
     });
-    expect((await fc.get(`${API}/ai/automations`).expect(200)).body.care).toBe(false);
+    expect((await um.get(`${API}/ai/automations`).expect(200)).body.care).toBe(false);
     await admin
       .put(`${API}/ai/automations`)
       .send({ morning: false })
@@ -129,23 +130,23 @@ describe('AI automation (e2e, slice 7f)', () => {
   it('AI-13: nothing runs while the GA has AI off', async () => {
     await automation.tick(vn('2026-11-30T08:00:00'));
     expect(log).toHaveLength(0);
-    expect(await aiNotices(fc)).toEqual([]);
+    expect(await aiNotices(um)).toEqual([]);
   });
 
   it('the morning brief runs once on a weekday after quiet hours, as a conversation of the person', async () => {
     await head.put(`${API}/ai/admin/settings`).send(SETTINGS).expect(204);
     // NTF-3: still quiet hours
     await automation.tick(vn('2026-12-01T06:00:00'));
-    expect(await aiNotices(fc)).toEqual([]);
+    expect(await aiNotices(um)).toEqual([]);
 
     await automation.tick(vn('2026-12-01T08:00:00'));
-    let notices = await aiNotices(fc);
+    let notices = await aiNotices(um);
     expect(notices).toHaveLength(1);
     expect(notices[0].data.kind).toBe('MORNING');
     const conversationId = /\?ai=([0-9a-f-]+)$/.exec(notices[0].link)?.[1];
     expect(notices[0].link).toBe(`/?ai=${conversationId}`);
     // The person opens it like any conversation of theirs
-    const { body } = await fc.get(`${API}/ai/conversations/${conversationId}`).expect(200);
+    const { body } = await um.get(`${API}/ai/conversations/${conversationId}`).expect(200);
     expect(body.messages.map((message: { role: string }) => message.role)).toEqual([
       'USER',
       'ASSISTANT',
@@ -155,7 +156,7 @@ describe('AI automation (e2e, slice 7f)', () => {
 
     // Once a day, however many rounds
     await automation.tick(vn('2026-12-01T08:01:00'));
-    notices = await aiNotices(fc);
+    notices = await aiNotices(um);
     expect(notices).toHaveLength(1);
     // Only people who switched it on
     expect(await aiNotices(head)).toEqual([]);
@@ -170,7 +171,7 @@ describe('AI automation (e2e, slice 7f)', () => {
           phone: '0936000111',
           source: 'Facebook',
           consent: true,
-          assignedAgentCode: FC,
+          assignedAgentCode: UM,
         })
         .expect(201)
     ).body.id as string;
@@ -180,7 +181,7 @@ describe('AI automation (e2e, slice 7f)', () => {
     ]);
     log.length = 0;
     await automation.tick(vn('2026-12-02T10:00:00'));
-    const notice = (await aiNotices(fc)).find((item) => item.data.kind === 'NEW_LEAD')!;
+    const notice = (await aiNotices(um)).find((item) => item.data.kind === 'NEW_LEAD')!;
     expect(notice.data.leadId).toBe(leadId);
     expect(notice.subject).toBe('Khách Mới Giao');
     expect(notice.link).toMatch(new RegExp(`^/leads/${leadId}\\?ai=`));
@@ -195,23 +196,23 @@ describe('AI automation (e2e, slice 7f)', () => {
     // Not twice
     await automation.tick(vn('2026-12-02T10:01:00'));
     expect(
-      (await aiNotices(fc)).filter((item) => item.data.kind === 'NEW_LEAD'),
+      (await aiNotices(um)).filter((item) => item.data.kind === 'NEW_LEAD'),
     ).toHaveLength(1);
   });
 
   it('Friday from 17:00 brings the week in review', async () => {
     await automation.tick(vn('2026-12-04T17:30:00'));
-    const kinds = (await aiNotices(fc)).map((item) => item.data.kind);
+    const kinds = (await aiNotices(um)).map((item) => item.data.kind);
     expect(kinds).toContain('WEEKLY');
   });
 
   it('switching off stops the work', async () => {
-    await fc
+    await um
       .put(`${API}/ai/automations`)
       .send({ morning: false, newLead: false, weekly: false })
       .expect(204);
-    const before = (await aiNotices(fc)).length;
+    const before = (await aiNotices(um)).length;
     await automation.tick(vn('2026-12-07T08:00:00'));
-    expect((await aiNotices(fc)).length).toBe(before);
+    expect((await aiNotices(um)).length).toBe(before);
   });
 });

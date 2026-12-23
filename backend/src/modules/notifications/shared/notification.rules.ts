@@ -26,16 +26,18 @@ export const NOTIFICATION_TYPES = [
   'TEAM_NEXT_MISSED',
   'TASKS_OVERDUE',
   'TEAM_OVERDUE',
-  /** Decided 09/12/2026: what an agent does, for their direct manager, the GA director and Admin */
+  /** Decided 09/12/2026, 23/12/2026: what an agent does, for the UM and BM above them */
   'TEAM_CONTACT',
   'TEAM_LEAD',
   'TEAM_CLIENT',
-  /** Decided 15/12/2026: an agent's comment on a lead or client, for the director, Admin and their manager */
+  /** Decided 15/12/2026, 23/12/2026: a comment, for the author's managers; a UM's or BM's, for the director and Admin too */
   'TEAM_COMMENT',
   /** Decided 10/12/2026: a client file named product codes the catalogue lacks; one per import */
   'PRODUCT_CODES_PENDING',
   /** Decided 11/12/2026: a file sent for review, and its approval, refusal or deletion */
   'IMPORT_REVIEW',
+  /** Decided 23/12/2026: the linked Google Sheet of leads stopped, for the director and Admin */
+  'SHEET_SYNC',
   'CLIENT_SIGNALS',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',
@@ -91,6 +93,7 @@ const GROUP_OF: Record<NotificationType, NoticeGroup> = {
   ASSIGN_REQUESTED: 'review',
   ASSIGN_DECIDED: 'review',
   IMPORT_REVIEW: 'review',
+  SHEET_SYNC: 'review',
   PRODUCT_CODES_PENDING: 'review',
   CHAT_UNREAD: 'comms',
   CHAT_MENTION: 'comms',
@@ -110,8 +113,8 @@ export type NotificationPrefs = Partial<
 >;
 
 /**
- * Decided 15/12/2026 (owner): events nobody can turn off, because the GA director, Admin and the
- * agent's manager must see them ("bắt buộc hiển thị").
+ * Decided 15/12/2026 (owner): events nobody can turn off, because whoever is told of them must see
+ * them ("bắt buộc hiển thị"). Who is told: `notice-roles.rules.ts`.
  */
 export const ALWAYS_ON: readonly NotificationType[] = ['TEAM_COMMENT'];
 

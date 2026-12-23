@@ -6,7 +6,7 @@ import { AppRoot } from './components/AppRoot'
 import { AppShell } from './components/AppShell'
 import { RouteError } from './components/RouteError'
 import { Spinner } from './components/ui'
-import { canSeeAssignments, canImport, canImportProducts, canImportLeads, canImportAgents, canEditProducts, canReviewProductCodes, canManageProducts, canReadImports, canSeeCatalog, canSeeLeadReport, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
+import { canSeeAssignments, canImport, canImportProducts, canImportLeads, canSyncSheet, canSyncClientSheet, IMPORT_ITEMS, canImportAgents, canEditProducts, canReviewProductCodes, canManageProducts, canReadImports, canSeeCatalog, canSeeLeadReport, canSeeReports, canUseClients, canUseLeads, inTenant, usesAssistant } from './lib/nav'
 import { pages } from './lib/pages'
 import type { Me } from './lib/types'
 import { NotFoundPage } from './pages/ForbiddenPage'
@@ -53,6 +53,9 @@ export const router = createBrowserRouter([
                   { index: true, lazy: screen(pages.home) },
                   { path: 'leads', lazy: screen(pages.leads, canUseLeads) },
                   { path: 'leads/import', lazy: screen(pages.leadImport, canImportLeads) },
+                  // Decided 23/12/2026 (owner): the GA's Google Sheet, for the GA director and Admin
+                  { path: 'leads/google-sheet', lazy: screen(pages.googleSheet, canSyncSheet) },
+                  { path: 'clients/google-sheet', lazy: screen(pages.clientGoogleSheet, canSyncClientSheet) },
                   // Decided 15/12/2026 (owner): the per-agent lead sheet, out of the lead list's tabs
                   { path: 'leads/report', lazy: screen(pages.leadReport, canSeeLeadReport) },
                   // Decided 17/12/2026 (owner): the leads nobody works, for who gives leads out
@@ -81,6 +84,7 @@ export const router = createBrowserRouter([
                   { path: 'agents', lazy: screen(pages.agents, inTenant) },
                   { path: 'imports', lazy: screen(pages.imports, canReadImports) },
                   // Decided 30/11/2026: no screen imports everything; an old link lands on the history
+                  { path: 'import-data', lazy: screen(pages.dataImport, (me) => IMPORT_ITEMS.some((item) => item.visible(me))) },
                   { path: 'imports/new', element: <Navigate to="/imports" replace /> },
                   // Decided 30/11/2026: one screen per kind of data, and no two import the same data
                   { path: 'clients/import', lazy: screen(pages.clientImport, canImport) },

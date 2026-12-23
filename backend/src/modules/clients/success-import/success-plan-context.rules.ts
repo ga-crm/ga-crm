@@ -18,11 +18,14 @@ export interface PlanContext {
   states: Map<string, PolicyState>;
   /** Policies 03_Policies names (not only reached from 04_Policy_Products). */
   fromFile: Set<string>;
-  /** Clients the uploader's own accepted rows name, for the 02_Clients scope rule. */
+  /** Clients the accepted rows name, with the agent of the row (`clientOf`), for the 02_Clients scope rule. */
   clientsOfMine: Set<string>;
   /** Phones of policy holders from the product file, by client code (07/12/2026). */
   holderPhones: Map<string, string>;
 }
+
+export const clientOf = (agentCode: string, clientCode: string) =>
+  `${agentCode}:${clientCode}`;
 
 export function newSheet(): SheetResult {
   return {

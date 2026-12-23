@@ -243,7 +243,7 @@ describe('Notifications (e2e)', () => {
     // A client with a premium due in 4 days and a birthday in 4 days
     const birthday = inDays(5);
     const clientId = (
-      await fc
+      await um
         .post(`${API}/clients`)
         .send({
           successCode: newClientCode(),
@@ -254,7 +254,7 @@ describe('Notifications (e2e)', () => {
         })
         .expect(201)
     ).body.id as string;
-    await fc
+    await um
       .patch(`${API}/clients/${clientId}/policies/940000002`)
       .send({
         status: 'Đang hiệu lực',
@@ -287,14 +287,15 @@ describe('Notifications (e2e)', () => {
     expect(overdue.at(-1)!.link).toBe('/tasks?due=overdue');
 
     // Premium due within 7 days and birthday within 3 days of the morning
-    const signals = await stored('fc', 'CLIENT_SIGNALS');
+    // The team leader's client: a FC is not told of these (decided 23/12/2026, unit test of the rule)
+    const signals = await stored('um', 'CLIENT_SIGNALS');
     expect(signals).toHaveLength(1);
     expect(signals[0].data).toMatchObject({ premiumDue: 1, birthdays: 1 });
     // Decided 16/12/2026 (owner): the client list on the premiums tab, not the home page
     expect(signals[0].link).toBe('/clients?signal=due');
     // The next morning has nothing new to say about the same client
     await reminders.tick(vn(inDays(4), '08:00'));
-    expect(await stored('fc', 'CLIENT_SIGNALS')).toHaveLength(1);
+    expect(await stored('um', 'CLIENT_SIGNALS')).toHaveLength(1);
 
     // Managers: the overdue leads of their line (the three leads are past 48 hours by now)
     const team = await stored('head', 'TEAM_OVERDUE');

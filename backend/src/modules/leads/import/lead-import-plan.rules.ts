@@ -65,6 +65,8 @@ export function planLeads(
   agentMapping: Readonly<Record<string, string | null>>,
   lockedLeadIds: ReadonlySet<string>,
   uploaderCode?: string,
+  /** An agent name nobody has refuses the row instead of leaving the lead unassigned. */
+  knownAgentsOnly = false,
 ): LeadPlan {
   const state: PlanState = {
     issues: [],
@@ -103,7 +105,15 @@ export function planLeads(
     }
     const assignee = uploaderCode
       ? uploaderAssignee(current, uploaderCode)
-      : resolveAssignee(state, rowNo, key, data, agents, agentMapping);
+      : resolveAssignee(
+          state,
+          rowNo,
+          key,
+          data,
+          agents,
+          agentMapping,
+          knownAgentsOnly,
+        );
     if (!assignee.ok) continue;
     const { assignTo } = assignee;
 
@@ -153,7 +163,8 @@ function uploaderAssignee(
 
 /**
  * IMP-24: the person's choice first, then a match. An unknown name leaves the lead unassigned,
- * but an unknown code is a mistake in the file and refuses the row.
+ * but an unknown code is a mistake in the file and refuses the row; in a Google Sheet, read with
+ * nobody watching, so is a name (decided 24/12/2026, owner).
  */
 function resolveAssignee(
   state: PlanState,
@@ -162,6 +173,7 @@ function resolveAssignee(
   data: ParsedLeadRow,
   agents: readonly KnownAgent[],
   agentMapping: Readonly<Record<string, string | null>>,
+  knownAgentsOnly: boolean,
 ): { ok: true; assignTo: string | undefined } | { ok: false } {
   let assignTo: string | undefined;
   if (data.agentValue) {
@@ -175,7 +187,7 @@ function resolveAssignee(
     } else {
       const match = matchAgent(data.agentValue, agents);
       if (match) assignTo = match.agentCode;
-      else if (/^\d+$/.test(data.agentValue)) {
+      else if (knownAgentsOnly || /^\d+$/.test(data.agentValue)) {
         reject(state, rowNo, key, 'agent_not_found', 'Mã đại lý');
         return { ok: false };
       }

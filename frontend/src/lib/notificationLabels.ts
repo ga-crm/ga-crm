@@ -31,6 +31,7 @@ export const NOTIFICATION_TYPES = [
   'TEAM_COMMENT',
   'PRODUCT_CODES_PENDING',
   'IMPORT_REVIEW',
+  'SHEET_SYNC',
   'INVITE_ACCEPTED',
   'FORM_REREGISTERED',
   'CHAT_MENTION',
@@ -137,6 +138,9 @@ export function notificationText(item: NotificationItem): string {
         default:
           return t('notification.importReview.SUBMITTED', { name, file: String(item.data.fileName ?? '') })
       }
+    // Decided 23/12/2026: the linked Google Sheet stopped, for the GA director and Admin
+    case 'SHEET_SYNC':
+      return t(item.data.kind === 'BLOCKED' ? 'notification.sheetBlocked' : 'notification.sheetFailed', { count, what: t(item.data.sheet === 'CLIENTS' ? 'notification.sheetClients' : 'notification.sheetLeads') })
     case 'CLIENT_SIGNALS': {
       const parts = [
         Number(item.data.premiumDue) > 0 && t('notification.signalPremium', { count: item.data.premiumDue }),

@@ -790,3 +790,163 @@ describe('planSuccess: 04, 05 and 02', () => {
     ]);
   });
 });
+
+describe('a sheet of the whole GA, each row its agent (decided 24/12/2026)', () => {
+  const byRow = (patch: Partial<SuccessPlanInput>) =>
+    planSuccess(
+      input({
+        byRow: true,
+        uploader: {
+          tenantWide: false,
+          reach: 'TENANT',
+          scope: new Set([FC, FC2, UM]),
+        },
+        ...patch,
+      }),
+    );
+  const client = (clientCode: string): ParsedClientRow => ({
+    clientCode,
+    name: 'Nguyễn Văn Khách',
+  });
+  const held = (clientCode: string, agentCode: string) =>
+    new Map([
+      [clientCode, { clientCode, visibleAgentCodes: [agentCode] }],
+    ]) as unknown as SuccessPlanInput['existingClients'];
+
+  it('gives each policy and client to the agent of its row', () => {
+    const plan = byRow({
+      policies: rows(
+        policyRow(),
+        policyRow({
+          policyNo: '000000002',
+          holderClientCode: '0000000002',
+          insuredClientCode: undefined,
+          agentCode: FC2,
+        }),
+      ),
+      clients: rows(client('0000000001'), client('0000000002')),
+    });
+    expect(plan.policies.map(({ state }) => state.currentAgentCodes)).toEqual([
+      [FC],
+      [FC2],
+    ]);
+    // Through their policy, not a link of their own that would outlive it
+    expect(plan.clients.map(({ link }) => link)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  const existing = (agents: Parameters<typeof existingPolicy>[0]) =>
+    new Map([
+      ['000000001', existingPolicy(agents, agents[0].agentCode)],
+    ]) as SuccessPlanInput['existingPolicies'];
+
+  it('stops a policy given to another agent until the GA director confirms it', () => {
+    const sheet = {
+      policies: rows(policyRow({ agentCode: FC2 })),
+      clients: rows(client('0000000001')),
+      existingPolicies: existing([{ agentCode: FC }]),
+      existingClients: held('0000000001', FC),
+    };
+    const plan = byRow(sheet);
+    expect(codes(plan, '03_Policies')).toEqual([[2, 'policy_agent_differs']]);
+    expect(codes(plan, '02_Clients')).toEqual([]);
+    expect(plan.policies).toEqual([]);
+    expect(plan.handovers).toMatchObject([
+      { kind: 'POLICY', key: '000000001', from: [FC], to: [FC2], row: 2 },
+    ]);
+
+    const handed = byRow({ ...sheet, handovers: plan.handovers });
+    expect(codes(handed, '03_Policies')).toEqual([[2, 'servicing_changed']]);
+    expect(handed.policies[0].state.currentAgentCodes).toEqual([FC2]);
+    expect(handed.released).toContainEqual({
+      clientCode: '0000000001',
+      agentCodes: [FC],
+    });
+    // Confirmed for the agent of that day only
+    expect(
+      byRow({
+        ...sheet,
+        existingPolicies: existing([{ agentCode: UM }]),
+        handovers: plan.handovers,
+      }).policies,
+    ).toEqual([]);
+  });
+
+  it('stops a new policy that brings an agent the client of another', () => {
+    const sheet = {
+      policies: rows(
+        policyRow({
+          policyNo: '000000009',
+          insuredClientCode: undefined,
+          agentCode: FC2,
+        }),
+      ),
+      existingClients: held('0000000001', FC),
+    };
+    const plan = byRow(sheet);
+    expect(codes(plan, '03_Policies')).toEqual([[2, 'client_agent_differs']]);
+    expect(plan.handovers).toMatchObject([
+      { kind: 'CLIENT', key: '0000000001', from: [FC], to: [FC2] },
+    ]);
+    const handed = byRow({ ...sheet, handovers: plan.handovers });
+    expect(codes(handed, '03_Policies')).toEqual([]);
+    // The first agent keeps their own policies, so nothing is taken from them
+    expect(handed.released).toEqual([]);
+  });
+
+  it('asks once for a policy whose agents changed, joined or left', () => {
+    const sheet = (agents: [string, number | undefined][]) => ({
+      policies: rows(
+        ...agents.map(([agentCode, splitPercent]) =>
+          policyRow({ agentCode, splitPercent }),
+        ),
+      ),
+      existingPolicies: existing([
+        { agentCode: FC, splitPercent: 60 },
+        { agentCode: UM, splitPercent: 40 },
+      ]),
+      existingClients: held('0000000001', FC),
+    });
+    for (const [agents, code] of [
+      [[[FC, 60], [FC2, 40]], 'policy_agent_differs'],
+      [[[FC, 100]], 'policy_agent_left'],
+    ] as [[string, number][], string][]) {
+      const plan = byRow(sheet(agents));
+      expect(codes(plan, '03_Policies').map(([, item]) => item)).toEqual([code]);
+      expect(plan.handovers).toHaveLength(1);
+      const handed = byRow({ ...sheet(agents), handovers: plan.handovers });
+      expect(handed.policies[0].state.currentAgentCodes).toEqual(
+        agents.map(([agent]) => agent),
+      );
+    }
+    // An agent the sheet leaves out stays while the shares still make 100%
+    const kept = byRow(sheet([[FC, 60]]));
+    expect(codes(kept, '03_Policies')).toEqual([]);
+    expect(kept.policies[0].state.currentAgentCodes).toEqual([FC, UM]);
+  });
+
+  it('IMP-16: shares short of 100% are an error; blank ones are not', () => {
+    const shares = (first?: number, second?: number) =>
+      codes(
+        byRow({
+          policies: rows(
+            policyRow({ splitPercent: first }),
+            policyRow({ agentCode: FC2, splitPercent: second }),
+          ),
+        }),
+        '03_Policies',
+      );
+    expect(shares(60, 30).map(([, code]) => code)).toEqual([
+      'split_incomplete',
+      'split_incomplete',
+    ]);
+    expect(shares(60, 40)).toEqual([]);
+    expect(shares()).toEqual([]);
+    expect(shares(70, 40).map(([, code]) => code)).toEqual([
+      'split_total',
+      'split_total',
+    ]);
+  });
+});

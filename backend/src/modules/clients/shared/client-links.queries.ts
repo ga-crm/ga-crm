@@ -55,3 +55,12 @@ export async function saveClientLinks(
 ): Promise<void> {
   await db.getRepository(Client).update({ id: clientId }, derived);
 }
+
+/** Only the links; `recomputeLinks` works out who sees and owns the client from them. */
+export async function saveAgentLinks(
+  db: EntityManager,
+  clientId: string,
+  agentLinks: AgentLink[],
+): Promise<void> {
+  await db.getRepository(Client).update({ id: clientId }, { agentLinks });
+}

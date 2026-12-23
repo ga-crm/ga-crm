@@ -44,7 +44,11 @@ export class ImportCommitService {
       const claimed = await owned(actor, id, db, true);
       if (!actor.permissions.includes(permissionFor(claimed.kind)))
         throw forbidden();
-      if (claimed.status !== ImportStatus.Validated)
+      // Decided 23/12/2026: the Google Sheet's rows are written by its sync, once none is wrong
+      if (
+        claimed.status !== ImportStatus.Validated ||
+        claimed.source !== 'FILE'
+      )
         throw new ApiException(
           HttpStatus.CONFLICT,
           ErrorCode.ImportNotValidated,
