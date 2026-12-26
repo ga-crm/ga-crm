@@ -76,6 +76,7 @@ import { HubSignIn1769572800000 } from './1769572800000-hub-sign-in.js';
 import { GoogleSheetLinks1769659200000 } from './1769659200000-google-sheet-links.js';
 import { GoogleSheetClients1769745600000 } from './1769745600000-google-sheet-clients.js';
 import { GoogleSheetHandovers1769832000000 } from './1769832000000-google-sheet-handovers.js';
+import { LeadDescriptionImages1769918400000 } from './1769918400000-lead-description-images.js';
 import { ImportAgentFile1766937600000 } from './1766937600000-import-agent-file.js';
 import { AdminRunsGa1767024000000 } from './1767024000000-admin-runs-ga.js';
 import { ImportScope1765987200000 } from './1765987200000-import-scope.js';
@@ -163,4 +164,5 @@ export const MIGRATIONS = [
   GoogleSheetLinks1769659200000,
   GoogleSheetClients1769745600000,
   GoogleSheetHandovers1769832000000,
+  LeadDescriptionImages1769918400000,
 ];
