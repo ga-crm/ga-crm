@@ -9,6 +9,7 @@ import { GeoService } from '../../geo/geo.api.js';
 import { TeamActivityService } from '../../notifications/notifications.api.js';
 import { ProductsService } from '../../products/products.api.js';
 import { LeadReleaseService } from '../assignment/lead-release.service.js';
+import { LeadDescriptionImagesService } from '../note-images/lead-description-images.service.js';
 import { LeadOptionsService } from '../options/lead-options.service.js';
 import { LeadAccess } from '../shared/lead.access.js';
 import type { Lead } from '../shared/lead.entities.js';
@@ -50,10 +51,11 @@ export class LeadUpdateService {
     private readonly taskStore: TaskStoreService,
     private readonly campaignStore: CampaignStoreService,
     private readonly team: TeamActivityService,
+    private readonly descriptionImages: LeadDescriptionImagesService,
   ) {}
 
-  /** Section 17.7 PATCH, with LEAD-8, LEAD-11, LEAD-13, LEAD-17, LEAD-19 and LEAD-31. */
   /**
+   * Section 17.7 PATCH, with LEAD-8, LEAD-11, LEAD-13, LEAD-17, LEAD-19 and LEAD-31.
    * `outer`: decided 10/12/2026, inside the transaction of a lead turned into a client. `care`:
    * decided 17/12/2026, a care entry changes the lead for whoever may write it, a supporter included.
    */
@@ -80,6 +82,7 @@ export class LeadUpdateService {
       const edit = editLead(lead, scope.tenantId, actor.id, now);
 
       await this.applyContact(actor, scope, dto, edit, db);
+      await this.descriptionImages.change(db, { ...scope, leadId: lead.id, uploaderId: actor.id }, dto, edit.log);
       await this.applyOrigin(actor, scope, dto, edit, db);
       // LEAD-19: an explicit stage. LOST and SUBMITTED imply a care status with its requirements
       this.checkStageTarget(dto, lead, manages);

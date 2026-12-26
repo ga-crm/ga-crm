@@ -237,6 +237,8 @@ export interface LeadDetail {
     policyNo: string | null
     updatedAt: string
   }
+  /** Decided 26/12/2026 (owner): the images of the customer's description, oldest first. */
+  descriptionImages: { id: string; width: number; height: number }[]
   assignee: { agentCode: string; name: string | null } | null
   campaign: { id: string; name: string } | null
   interactions: { id: string; type: string; note: string; outcome: string | null; /** Decided 17/12/2026 (owner): a care entry's result, promised day and days late. */ result: string | null; nextOn: string | null; lateDays: number | null; createdAt?: string; occurredAt: string; initial: boolean; createdBy: string | null; source: string; editedAt: string | null; images: { id: string; width: number; height: number }[] }[]

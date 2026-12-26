@@ -13,13 +13,15 @@ export const NOTE_IMAGE_RULES = {
   longEdge: 2048,
   thumbEdge: 320,
   perNote: 5,
+  /** Decided 26/12/2026: one place for the whole customer, so more than a note takes. */
+  perDescription: 10,
   perLead: 100,
   /** One person's uploads: a burst, and a rolling day. */
   burst: { count: 30, ms: 10 * 60_000 },
   daily: { count: 200, ms: 24 * 3_600_000 },
   /** A GA without a storage limit of its own keeps at most this much of note images. */
   defaultStorageMb: 5 * 1024,
-  /** An upload no note carries within a day is removed. */
+  /** An upload nothing carries within a day is removed. */
   waitingMs: 24 * 3_600_000,
 } as const;
 

@@ -25,6 +25,7 @@ import { LeadDeadlineService } from '../shared/lead-deadline.service.js';
 import { userNames } from '../../users/users.api.js';
 import { ClientNamesService } from './client-names.service.js';
 import { handoverHistory } from './lead-handover.rules.js';
+import { descriptionImages } from '../note-images/lead-description-images.queries.js';
 import { careEntryView } from '../care/care-log.view.js';
 import {
   leadComments,
@@ -105,6 +106,8 @@ export class LeadDetailService {
           newComment,
           ms: people.ms,
         }),
+        // Decided 26/12/2026: seen by whoever sees the description
+        descriptionImages: await descriptionImages(db, { ...scope, leadId: lead.id }),
         assignee: lead.assignedAgentCode
           ? {
               agentCode: lead.assignedAgentCode,

@@ -122,6 +122,8 @@ export function historyValue(field: string, value: string | null, agentNames: Re
       return tDynamic(`leads.releaseReason.${value}`, value)
     case 'dob':
       return showDate(value) ?? '-'
+    case 'descriptionImages':
+      return t('leads.descriptionImages.count', { count: value })
     case 'nextAction':
       return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
     default:

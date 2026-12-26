@@ -270,7 +270,7 @@ function InfoTab({ detail }: { detail: LeadDetail }) {
         <DetailPanel title={t('leads.info')}>
           {/* Decided 20/12/2026 (owner, replacing 17/12/2026): the customer described, changed in place, first of the facts */}
           <FactGroup title={t('leads.description')}>
-            <LeadDescription leadId={lead.id} name={lead.fullName} value={lead.description} canEdit={canWork} />
+            <LeadDescription leadId={lead.id} name={lead.fullName} value={lead.description} images={detail.descriptionImages} canEdit={canWork} />
           </FactGroup>
           <FactGroup title={t('leads.infoContact')}>
             <Fact label={t('leads.phone')} value={lead.phone && <span className="tabular-nums">{lead.phone}</span>} />

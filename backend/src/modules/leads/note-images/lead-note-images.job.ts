@@ -5,7 +5,7 @@ import { LeadNoteImagesService } from './lead-note-images.service.js';
 
 /**
  * Decided 17/12/2026: every hour, on the `maintenance` queue, the images uploaded more than a day
- * ago that no note carries are removed, in every active GA. Removing by age only, a second run
+ * ago that no note and no description carries are removed, in every active GA. Removing by age only, a second run
  * finds nothing left.
  */
 @Injectable()
@@ -26,7 +26,7 @@ export class LeadNoteImagesJob implements OnModuleInit {
   async tick(now = new Date()): Promise<number> {
     let removed = 0;
     for (const tenantId of await this.tenantRegistry.activeIds()) removed += await this.images.removeWaiting(tenantId, now);
-    if (removed > 0) this.logger.log(`Removed ${removed} note images no note carried`);
+    if (removed > 0) this.logger.log(`Removed ${removed} images nothing carried`);
     return removed;
   }
 }

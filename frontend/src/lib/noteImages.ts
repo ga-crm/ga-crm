@@ -3,6 +3,8 @@ import { ApiError } from './api'
 /** Decided 17/12/2026 (owner): images on a lead's notes; the API checks the same limits. */
 export const NOTE_IMAGES = {
   perNote: 5,
+  /** Decided 26/12/2026 (owner): the customer's description on the lead page takes images too. */
+  perDescription: 10,
   /** The longest side the browser keeps before sending, and the JPEG quality it sends at. */
   longEdge: 2048,
   quality: 0.82,
@@ -11,6 +13,9 @@ export const NOTE_IMAGES = {
   /** How long to wait before each new try when the API is busy or the network drops. */
   retryMs: [1000, 2000, 4000, 8000],
 } as const
+
+/** What the images are picked for; who may add one differs, so the API is told. */
+export type ImagePlace = 'note' | 'description'
 
 export const NOTE_IMAGE_TYPES = 'image/jpeg,image/png,image/webp'
 
@@ -91,10 +96,10 @@ export interface UploadedImage {
 }
 
 /** One try: XMLHttpRequest, because fetch cannot report how much of the upload has gone. */
-function send(leadId: string, image: Blob, onProgress: (share: number) => void, signal: AbortSignal): Promise<UploadedImage> {
+function send(leadId: string, image: Blob, onProgress: (share: number) => void, signal: AbortSignal, place: ImagePlace): Promise<UploadedImage> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `/api/v1/leads/${leadId}/images`)
+    xhr.open('POST', `/api/v1/leads/${leadId}/images${place === 'description' ? '?for=description' : ''}`)
     xhr.withCredentials = true
     xhr.responseType = 'json'
     xhr.upload.onprogress = (event) => {
@@ -128,10 +133,10 @@ const passing = (error: unknown) => error instanceof ApiError && (error.code ===
  * Sends one image. While the API is busy or the network drops it tries again after 1, 2, 4 and 8
  * seconds, or after the Retry-After the API gave, whichever is longer.
  */
-export async function uploadNoteImage(leadId: string, image: Blob, onProgress: (share: number) => void, signal: AbortSignal): Promise<UploadedImage> {
+export async function uploadNoteImage(leadId: string, image: Blob, onProgress: (share: number) => void, signal: AbortSignal, place: ImagePlace = 'note'): Promise<UploadedImage> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await send(leadId, image, onProgress, signal)
+      return await send(leadId, image, onProgress, signal, place)
     } catch (error) {
       const backoff = NOTE_IMAGES.retryMs[attempt]
       if (!passing(error) || backoff === undefined || signal.aborted) throw error
