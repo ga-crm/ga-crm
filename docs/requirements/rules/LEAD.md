@@ -61,7 +61,7 @@ Nguồn: `requirement/08-lead-pipeline.md:16`
 
 Nguồn: `requirement/08-lead-pipeline.md:17`
 
-Đã trích dẫn trong: `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/supporters.e2e-spec.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`, `backend/src/modules/work/tasks/tasks.service.ts`
+Đã trích dẫn trong: `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/supporters/lead-supporters.service.ts`, `backend/src/modules/leads/test/e2e/description-images.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/supporters.e2e-spec.ts`, `backend/src/modules/work/tasks/tasks.controller.ts`, `backend/src/modules/work/tasks/tasks.service.ts`
 
 - **LEAD-7** Làm việc (sửa, đặt trạng thái, ghi liên hệ, thêm ghi chú, quản lý việc cần làm): người được giao và người quản lý lead. Người khác thấy lead (quản lý tuyến) nhận `403 lead_not_yours` với các thao tác đó, thấy số điện thoại bị che (PDP-3), không tìm theo số được, và được góp ý (file 09).
 
@@ -184,7 +184,7 @@ Nguồn: `requirement/08-lead-pipeline.md:53`
 
 Nguồn: `requirement/08-lead-pipeline.md:54`
 
-Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/pipeline/lead-pipeline.queries.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.queries.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/lib/leadLabels.ts`
+Đã trích dẫn trong: `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/pipeline/lead-pipeline.queries.ts`, `backend/src/modules/leads/pipeline/lead-update.rules.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/shared/lead.queries.ts`, `backend/src/modules/leads/test/e2e/description-images.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/lib/leadLabels.ts`
 
 - **LEAD-20** Mọi thay đổi giai đoạn, Nhu cầu, Trạng thái, người được giao và các trường "Thông tin" ghi lịch sử lead (trường, cũ, mới, ghi chú, ai, khi nào, importId nếu do nhập file). Lịch sử đổi số điện thoại bị che với người thấy số bị che.
 
@@ -350,6 +350,6 @@ Nguồn: `requirement/08-lead-pipeline.md:97`
 
 Nguồn: `requirement/08-lead-pipeline.md:98`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/campaigns/shared/campaign-store.queries.ts`, `backend/src/modules/leads/activity/task-store.service.ts`, `backend/src/modules/leads/removal/lead-merge.rules.ts`, `backend/src/modules/leads/removal/lead-merge.service.ts`, `backend/src/modules/leads/removal/lead-removal.controller.ts`, `backend/src/modules/leads/removal/lead-removal.dto.ts`, `backend/src/modules/leads/removal/lead-removal.queries.ts`, `backend/src/modules/leads/shared/campaign-store.service.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/work/shared/task-store.queries.ts`, `frontend/src/components/LeadRemoval.tsx`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/campaigns/shared/campaign-store.queries.ts`, `backend/src/modules/leads/activity/task-store.service.ts`, `backend/src/modules/leads/removal/lead-merge.rules.ts`, `backend/src/modules/leads/removal/lead-merge.service.ts`, `backend/src/modules/leads/removal/lead-removal.controller.ts`, `backend/src/modules/leads/removal/lead-removal.dto.ts`, `backend/src/modules/leads/removal/lead-removal.queries.ts`, `backend/src/modules/leads/shared/campaign-store.service.ts`, `backend/src/modules/leads/shared/lead.access.ts`, `backend/src/modules/leads/shared/lead.entities.ts`, `backend/src/modules/leads/test/e2e/description-images.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/removal.e2e-spec.ts`, `backend/src/modules/work/shared/task-store.queries.ts`, `frontend/src/components/LeadRemoval.tsx`, `frontend/src/pages/LeadDetailPage.tsx`
 
 - **LEAD-41** **NEW**: gộp hai lead (khách đổi số): giữ một, chuyển ghi chú / liên hệ / việc / góp ý / lịch sử, audit cả hai.

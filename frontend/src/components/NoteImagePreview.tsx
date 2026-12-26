@@ -1,19 +1,22 @@
 import { CalendarClock, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect } from 'react'
 import { formatDateTime, t, tDynamic } from '../i18n'
-import { noteImageUrl } from '../lib/noteImages'
+import { type ImagePlace, noteImageUrl } from '../lib/noteImages'
 import type { LeadDetail } from '../lib/types'
 import { cn } from '@/lib/utils'
 import { Badge, Button, Dialog, DialogBody } from './ui'
 
-type Note = LeadDetail['interactions'][number]
+type Interaction = LeadDetail['interactions'][number]
+/** A note, or a lead's description, which has no date and no kind. */
+type Note = Pick<Interaction, 'images' | 'note'> & Partial<Pick<Interaction, 'occurredAt' | 'type' | 'outcome'>>
 
 /**
  * Decided 17/12/2026 (owner): an image of a note shown large, like a photo viewer. The arrows (and
  * the arrow keys) step through every image of the lead's notes in the order the list shows them,
- * and the note the image belongs to reads under it.
+ * and the note the image belongs to reads under it. Decided 26/12/2026: the images of the customer's
+ * description open the same way, over their own text.
  */
-export function NoteImagePreview({ leadId, notes, imageId, onShow, onClose }: { leadId: string; /** In the order the list shows them. */ notes: Note[]; imageId: string | null; onShow: (id: string) => void; onClose: () => void }) {
+export function NoteImagePreview({ leadId, notes, place = 'note', imageId, onShow, onClose }: { leadId: string; /** In the order the list shows them. */ notes: Note[]; place?: ImagePlace; imageId: string | null; onShow: (id: string) => void; onClose: () => void }) {
   const all = notes.flatMap((note) => note.images.map((image) => ({ image, note })))
   const at = all.findIndex((entry) => entry.image.id === imageId)
   const current = at >= 0 ? all[at] : undefined
@@ -40,7 +43,7 @@ export function NoteImagePreview({ leadId, notes, imageId, onShow, onClose }: { 
   // The note's own images, to jump between them
   const siblings = current?.note.images ?? []
   return (
-    <Dialog size="xl" title={t('leads.noteImages.title')} open={!!current} onClose={onClose}>
+    <Dialog size="xl" title={t(place === 'description' ? 'leads.descriptionImages.title' : 'leads.noteImages.title')} open={!!current} onClose={onClose}>
       {current && (
         <DialogBody className="pb-5">
           <div className="relative flex h-[min(56vh,520px)] items-center justify-center overflow-hidden rounded-lg bg-chrome">
@@ -71,7 +74,7 @@ export function NoteImagePreview({ leadId, notes, imageId, onShow, onClose }: { 
           </div>
 
           {siblings.length > 1 && (
-            <ul className="mt-3 flex flex-wrap gap-2" aria-label={t('leads.noteImages.ofNote')}>
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label={t(place === 'description' ? 'leads.descriptionImages.picked' : 'leads.noteImages.ofNote')}>
               {siblings.map((image, index) => (
                 <li key={image.id}>
                   <button
@@ -92,17 +95,21 @@ export function NoteImagePreview({ leadId, notes, imageId, onShow, onClose }: { 
           )}
 
           {/* The note this image belongs to */}
-          <section className="mt-4 rounded-lg border border-band bg-canvas px-4 py-3" aria-label={t('leads.noteImages.itsNote')}>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-meta">
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <CalendarClock aria-hidden size={14} className="flex-none" />
-                {formatDateTime(current.note.occurredAt)}
-              </span>
-              {current.note.type !== 'NOTE' && <Badge tone="info">{tDynamic(`interaction.${current.note.type}`, current.note.type)}</Badge>}
-            </p>
-            {current.note.outcome && <p className="mt-1 text-caption font-medium text-ink">{current.note.outcome}</p>}
-            <p className="mt-1 text-caption break-words whitespace-pre-wrap text-ink-body">{current.note.note}</p>
-          </section>
+          {(current.note.occurredAt || current.note.note) && (
+            <section className="mt-4 rounded-lg border border-band bg-canvas px-4 py-3" aria-label={t(place === 'description' ? 'leads.description' : 'leads.noteImages.itsNote')}>
+              {current.note.occurredAt && (
+                <p className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-meta">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <CalendarClock aria-hidden size={14} className="flex-none" />
+                    {formatDateTime(current.note.occurredAt)}
+                  </span>
+                  {current.note.type && current.note.type !== 'NOTE' && <Badge tone="info">{tDynamic(`interaction.${current.note.type}`, current.note.type)}</Badge>}
+                </p>
+              )}
+              {current.note.outcome && <p className="mb-1 text-caption font-medium text-ink">{current.note.outcome}</p>}
+              <p className="text-caption break-words whitespace-pre-wrap text-ink-body">{current.note.note}</p>
+            </section>
+          )}
         </DialogBody>
       )}
     </Dialog>

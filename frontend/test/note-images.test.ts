@@ -5,8 +5,11 @@ import { uploadNoteImage } from '../src/lib/noteImages'
 /** One answer per request: a status and, when the API sent them, its code and Retry-After. */
 type Answer = { status: number; error?: string; retryAfter?: number } | 'drop'
 
+let urls: string[] = []
+
 function fakeServer(answers: Answer[]) {
   const sent: number[] = []
+  urls = []
   class FakeXhr {
     status = 0
     response: unknown = null
@@ -17,7 +20,9 @@ function fakeServer(answers: Answer[]) {
     onerror: (() => void) | null = null
     onabort: (() => void) | null = null
     private retryAfter?: number
-    open() {}
+    open(_method: string, url: string) {
+      urls.push(url)
+    }
     abort() {
       this.onabort?.()
     }
@@ -49,6 +54,15 @@ describe('uploading a note image (decided 17/12/2026)', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('tells the API when the image is for the description, which others may add to (decided 26/12/2026)', async () => {
+    fakeServer([])
+    await go()
+    expect(urls).toEqual(['/api/v1/leads/lead/images'])
+    fakeServer([])
+    await uploadNoteImage('lead', new Blob(['x']), () => undefined, new AbortController().signal, 'description')
+    expect(urls).toEqual(['/api/v1/leads/lead/images?for=description'])
   })
 
   it('tries again while the API is busy or the network drops, waiting at least what the API asked', async () => {

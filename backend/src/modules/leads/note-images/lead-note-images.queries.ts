@@ -11,13 +11,15 @@ export interface NoteImage {
 export interface StoredImage extends NoteImage {
   leadId: string;
   interactionId: string | null;
+  /** Decided 26/12/2026: on the lead's description instead of a note. */
+  inDescription: boolean;
   uploaderId: string;
   storageKey: string;
   thumbKey: string;
   size: number;
 }
 
-const COLUMNS = `id, lead_id AS "leadId", interaction_id AS "interactionId", uploader_id AS "uploaderId",
+const COLUMNS = `id, lead_id AS "leadId", interaction_id AS "interactionId", in_description AS "inDescription", uploader_id AS "uploaderId",
   storage_key AS "storageKey", thumb_key AS "thumbKey", size, width, height`;
 
 /** What decides whether one more upload goes ahead (`uploadRefusal`). */
@@ -47,7 +49,7 @@ export async function uploadState(
   };
 }
 
-/** The same photo this person already uploaded for this lead and no note carries yet. */
+/** The same photo this person already uploaded for this lead and nothing carries yet. */
 export async function waitingTwin(
   db: EntityManager,
   owned: { tenantId: string; leadId: string; uploaderId: string },
@@ -56,7 +58,7 @@ export async function waitingTwin(
   const [row] = await rowsOf<StoredImage>(
     db,
     `SELECT ${COLUMNS} FROM lead_note_images
-      WHERE tenant_id = $1 AND lead_id = $2 AND uploader_id = $3 AND sha256 = $4 AND interaction_id IS NULL
+      WHERE tenant_id = $1 AND lead_id = $2 AND uploader_id = $3 AND sha256 = $4 AND interaction_id IS NULL AND NOT in_description
       LIMIT 1`,
     [owned.tenantId, owned.leadId, owned.uploaderId, sha256],
   );
@@ -65,7 +67,7 @@ export async function waitingTwin(
 
 export async function insertImage(
   db: EntityManager,
-  values: Omit<StoredImage, 'interactionId'> & { tenantId: string; sha256: string },
+  values: Omit<StoredImage, 'interactionId' | 'inDescription'> & { tenantId: string; sha256: string },
 ): Promise<void> {
   await db.query(
     `INSERT INTO lead_note_images (id, tenant_id, lead_id, uploader_id, storage_key, thumb_key, size, width, height, sha256)
@@ -76,7 +78,7 @@ export async function insertImage(
 }
 
 /**
- * Puts waiting images on a new note. Only this person's own uploads for this lead that no note
+ * Puts waiting images on a new note. Only this person's own uploads for this lead that nothing
  * carries yet move; the caller compares the count with what it asked for.
  */
 export async function attachImages(
@@ -88,7 +90,8 @@ export async function attachImages(
   const rows = await rowsOf<{ id: string }>(
     db,
     `UPDATE lead_note_images SET interaction_id = $4
-      WHERE tenant_id = $1 AND lead_id = $2 AND uploader_id = $3 AND interaction_id IS NULL AND id = ANY($5::uuid[])
+      WHERE tenant_id = $1 AND lead_id = $2 AND uploader_id = $3
+        AND interaction_id IS NULL AND NOT in_description AND id = ANY($5::uuid[])
       RETURNING id`,
     [owned.tenantId, owned.leadId, owned.uploaderId, interactionId, ids],
   );
@@ -143,7 +146,7 @@ export const removeLeadImages = (db: EntityManager, tenantId: string, leadIds: s
   removeWhere(db, 'tenant_id = $1 AND lead_id = ANY($2::uuid[])', [tenantId, leadIds]);
 
 export const removeWaitingImages = (db: EntityManager, tenantId: string, before: Date) =>
-  removeWhere(db, 'tenant_id = $1 AND interaction_id IS NULL AND created_at < $2', [tenantId, before]);
+  removeWhere(db, 'tenant_id = $1 AND interaction_id IS NULL AND NOT in_description AND created_at < $2', [tenantId, before]);
 
 /** LEAD-40: the images of the leads the bin empties now, before ON DELETE CASCADE drops their rows. */
 export const removePurgedLeadImages = (db: EntityManager, tenantId: string, before: Date) =>

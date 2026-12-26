@@ -1,6 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDate,
   IsEmail,
@@ -134,6 +136,21 @@ export class UpdateLeadDto {
   @IsString()
   @MaxLength(2000)
   description?: string | null;
+
+  /** Decided 26/12/2026 (owner): images of the description, uploaded with `for=description`. */
+  @ApiPropertyOptional({ type: [String], description: 'Ảnh đã tải lên để thêm vào mô tả; mô tả có tối đa 10 ảnh' })
+  @ValidateIf(isSet)
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  addImageIds?: string[];
+
+  @ApiPropertyOptional({ type: [String], description: 'Ảnh của mô tả cần bỏ' })
+  @ValidateIf(isSet)
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID('all', { each: true })
+  removeImageIds?: string[];
 
   @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' })
   @IsOptional()

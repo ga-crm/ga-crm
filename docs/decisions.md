@@ -3365,3 +3365,21 @@ Rà soát lại hai phần đồng bộ, chủ dự án chốt "Sửa cả 9 đi
 - Một xác nhận ghi rõ hợp đồng hoặc khách, tư vấn viên trước và sau; CRM hoặc sheet đổi thì xác nhận hết giá trị. Ghi xong là hết hiệu lực, đổi ngược lại phải xác nhận lại. Có ghi nhật ký (AUD-3).
 - Giới hạn đã biết: người không có trong sheet vẫn ở lại hợp đồng khi tổng chưa vượt 100%; sheet đã chia sẻ mà chưa GA nào liên kết thì ai liên kết trước được trước; đổi ghép tên tư vấn viên không xử lý lại các dòng đã vào CRM.
 - Migration `GoogleSheetHandovers1769832000000` (xóa `row_hashes` cũ: mọi dòng được đọc lại một lần). API: `POST /imports/google-sheet/:kind/handovers`, `DELETE /imports/google-sheet/:kind/kept-rows`. Code: `clients/sheet-sync/handover.rules.ts`, `imports/planning/client-rows.rules.ts`, `imports/google-sheet/google-sheet-handover.service.ts`, `components/SheetHandovers.tsx`.
+
+## 2026-12-26: Mô tả khách hàng trên trang lead có cả chữ và ảnh
+
+Khách của chủ dự án muốn đưa ảnh vào "Mô tả khách hàng"; chủ dự án giao tự chọn cách làm phù hợp (26/12/2026). Các điểm dưới đây là lựa chọn khi làm, chủ dự án đổi được.
+
+| Điểm | Quyết định |
+|---|---|
+| Cách dùng | Bấm bút chì ở "Mô tả khách hàng": một khung có ô chữ, dãy ảnh nhỏ và nút thêm ảnh (chọn, dán Ctrl+V, kéo thả). Bấm Lưu mới gắn ảnh vào, bỏ ảnh cũng chỉ có hiệu lực khi Lưu; bấm Hủy thì mô tả giữ nguyên. Chữ và ảnh đều không bắt buộc, có thể chỉ có ảnh |
+| Số ảnh | Tối đa **10 ảnh** một mô tả (ghi chú vẫn 5). Ảnh vẫn tính vào 100 ảnh mỗi lead, giới hạn mỗi người và dung lượng của GA như ảnh ghi chú |
+| Ai thêm, bỏ | Người sửa được mô tả: người phụ trách, trưởng nhóm / trưởng ban của tuyến, Quản trị viên, Giám đốc GA |
+| Ai xem | Người xem được lead, giống phần chữ của mô tả, gồm cả người hỗ trợ; lead của GA khác trả 404. Ảnh có thể chứa số điện thoại mà hệ thống không che được |
+| Ảnh cấm | Như ảnh ghi chú: không CCCD, giấy khám bệnh, giấy tờ ngân hàng; dòng nhắc nằm dưới khung |
+| Hai người cùng sửa | Máy chủ nhận "thêm ảnh nào, bỏ ảnh nào", không nhận cả danh sách, nên người lưu sau không làm mất ảnh của người lưu trước |
+| Lịch sử, nhật ký | Lịch sử lead ghi "Ảnh mô tả khách hàng: 0 ảnh → 3 ảnh"; nhật ký chỉ ghi tên trường |
+| Gộp, xóa lead | Gộp thì ảnh mô tả của cả hai lead về lead giữ lại, dù quá 10. Xóa theo PDP hay dọn thùng rác thì xóa luôn ảnh |
+| Chưa làm | Form "Thêm lead" và "Sửa thông tin lead" chỉ có chữ; danh sách, file xuất và AI không có ảnh |
+
+Kỹ thuật: dùng chung đường tải ảnh và bảng `lead_note_images` (cột mới `in_description`, migration `LeadDescriptionImages1769918400000`; một ảnh chỉ thuộc ghi chú hoặc mô tả). `POST /leads/:id/images?for=description`, rồi `PATCH /leads/:id` với `addImageIds`, `removeImageIds`. Không phải đổi cấu hình nginx. Code: `leads/note-images/lead-description-images.*`, `components/LeadDescription.tsx`.

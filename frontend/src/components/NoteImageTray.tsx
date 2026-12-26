@@ -1,6 +1,6 @@
 import { CircleAlert, RotateCcw, X } from 'lucide-react'
 import { t } from '../i18n'
-import { noteImageUrl } from '../lib/noteImages'
+import { type ImagePlace, noteImageUrl } from '../lib/noteImages'
 import type { NoteImageItem } from '../lib/useNoteImages'
 import { Button } from './ui'
 
@@ -8,12 +8,12 @@ import { Button } from './ui'
  * The images picked for the note being written, each with its progress and a way to drop it. One
  * that did not go up says why in words under the row, with "Thử lại": a phone shows no tooltip.
  */
-export function NoteImageTray({ items, onRemove, onRetry }: { items: NoteImageItem[]; onRemove: (key: string) => void; onRetry: (key: string) => void }) {
+export function NoteImageTray({ items, place = 'note', onRemove, onRetry }: { items: NoteImageItem[]; place?: ImagePlace; onRemove: (key: string) => void; onRetry: (key: string) => void }) {
   if (items.length === 0) return null
   const failed = items.flatMap((item, index) => (item.status === 'error' ? [{ item, n: index + 1 }] : []))
   return (
     <>
-    <ul className="flex flex-wrap gap-2 px-3 pb-2" aria-label={t('leads.noteImages.picked')}>
+    <ul className="flex flex-wrap gap-2 px-3 pb-2" aria-label={t(place === 'description' ? 'leads.descriptionImages.picked' : 'leads.noteImages.picked')}>
       {items.map((item) => (
         <li key={item.key} className="relative size-16 flex-none overflow-hidden rounded-md border border-band bg-chrome" title={item.error}>
           <img src={item.preview} alt="" className={`size-full object-cover ${item.status === 'done' ? '' : 'opacity-50'}`} />
@@ -40,7 +40,7 @@ export function NoteImageTray({ items, onRemove, onRetry }: { items: NoteImageIt
     </ul>
     {failed.length > 0 && (
       <div className="mx-3 mb-2 rounded-md border border-alert/30 bg-alert-band px-3 py-2 text-caption" role="alert">
-        <p className="text-ink-meta">{t('leads.noteImages.fixFirst')}</p>
+        <p className="text-ink-meta">{t(place === 'description' ? 'leads.descriptionImages.fixFirst' : 'leads.noteImages.fixFirst')}</p>
         <ul className="mt-1 flex flex-col gap-1">
           {failed.map(({ item, n }) => (
             <li key={item.key} className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -61,7 +61,7 @@ export function NoteImageTray({ items, onRemove, onRetry }: { items: NoteImageIt
   )
 }
 
-/** A note's images, small; a click opens one at full size. */
+/** The images of a note or of a lead's description, small; a click opens one at full size. */
 export function NoteImageStrip({ leadId, images, onOpen }: { leadId: string; images: { id: string; width: number; height: number }[]; onOpen: (id: string) => void }) {
   if (images.length === 0) return null
   return (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { ApiError, errorMessage } from './api'
-import { NOTE_IMAGES, shrinkImage, uploadNoteImage, type UploadedImage } from './noteImages'
+import { type ImagePlace, NOTE_IMAGES, shrinkImage, uploadNoteImage, type UploadedImage } from './noteImages'
 import { toast } from './toast'
 
 export interface NoteImageItem {
@@ -35,9 +35,11 @@ function serial() {
 /**
  * The images of the note being written (decided 17/12/2026): each is shrunk, one at a time so a
  * phone holds one decoded photo at most, and sent as soon as it is ready, two at a time; the note
- * then carries the ids of those that arrived. One that failed can be tried again.
+ * then carries the ids of those that arrived. One that failed can be tried again. Decided 26/12/2026:
+ * a lead's description takes images the same way; `kept` counts those it already has.
  */
-export function useNoteImages(leadId: string | undefined) {
+export function useNoteImages(leadId: string | undefined, { place = 'note', kept = 0 }: { place?: ImagePlace; kept?: number } = {}) {
+  const most = place === 'description' ? NOTE_IMAGES.perDescription : NOTE_IMAGES.perNote
   const [items, setItems] = useState<NoteImageItem[]>([])
   const aborts = useRef(new Map<string, AbortController>())
   const files = useRef(new Map<string, File>())
@@ -73,7 +75,7 @@ export function useNoteImages(leadId: string | undefined) {
         if (signal.aborted) return
         await slot()
         try {
-          const image = await uploadNoteImage(leadId, shrunk, (share) => patch(key, { progress: share }), signal)
+          const image = await uploadNoteImage(leadId, shrunk, (share) => patch(key, { progress: share }), signal, place)
           patch(key, { status: 'done', progress: 1, image })
         } finally {
           release()
@@ -87,8 +89,8 @@ export function useNoteImages(leadId: string | undefined) {
   const add = (picked: File[]) => {
     const images = picked.filter((file) => file.type.startsWith('image/'))
     if (images.length < picked.length) toast.error(t('errors.image_type'))
-    const room = NOTE_IMAGES.perNote - items.length
-    if (images.length > room) toast.warning(t('leads.noteImages.max', { count: NOTE_IMAGES.perNote }))
+    const room = most - kept - items.length
+    if (images.length > room) toast.warning(t(place === 'description' ? 'leads.descriptionImages.max' : 'leads.noteImages.max', { count: most }))
     const taken = images.slice(0, Math.max(0, room)).map((file) => ({ file, key: crypto.randomUUID() }))
     for (const { file, key } of taken) files.current.set(key, file)
     setItems((list) => [...list, ...taken.map(({ file, key }) => ({ key, preview: URL.createObjectURL(file), status: 'working' as const, progress: 0 }))])
@@ -135,6 +137,6 @@ export function useNoteImages(leadId: string | undefined) {
     ids: items.flatMap((item) => (item.image ? [item.image.id] : [])),
     busy: items.some((item) => item.status === 'working'),
     failed: items.some((item) => item.status === 'error'),
-    full: items.length >= NOTE_IMAGES.perNote,
+    full: kept + items.length >= most,
   }
 }

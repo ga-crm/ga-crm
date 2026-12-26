@@ -32,7 +32,8 @@ const STATUS_OF: Partial<Record<ErrorCode, HttpStatus>> = {
 
 /**
  * Decided 17/12/2026 (owner): images on a lead's notes. Whoever writes the notes uploads an image,
- * which waits until a note carries it; whoever reads the notes sees it, streamed by the API.
+ * which waits until a note carries it; whoever reads the notes sees it, streamed by the API. Decided
+ * 26/12/2026 (owner): the lead's description takes images the same way, from whoever may change it.
  */
 @Injectable()
 export class LeadNoteImagesService {
@@ -53,7 +54,7 @@ export class LeadNoteImagesService {
   }
 
   /** Checks the limits, re-encodes the image, stores both sizes, then records it as waiting. */
-  async upload(actor: Actor, leadId: string, bytes: Buffer): Promise<NoteImage> {
+  async upload(actor: Actor, leadId: string, bytes: Buffer, forDescription = false): Promise<NoteImage> {
     if (!this.storage.enabled)
       throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.StorageUnavailable);
     if (!sniffImage(bytes)) throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ErrorCode.ImageType);
@@ -64,7 +65,9 @@ export class LeadNoteImagesService {
     const now = Date.now();
     // Who may upload and the limits first: no image work or network call for a refused upload
     const owned = await this.tenantDb.run(scope, async (db) => {
-      const lead = await this.leadAccess.requireAssignee(actor, leadId, db);
+      const lead = forDescription
+        ? await this.leadAccess.requireWorkable(actor, leadId, db)
+        : await this.leadAccess.requireAssignee(actor, leadId, db);
       const owned = { tenantId: lead.tenantId, leadId: lead.id, uploaderId: actor.id };
       const state = await uploadState(db, owned, {
         burst: new Date(now - NOTE_IMAGE_RULES.burst.ms),
@@ -108,7 +111,8 @@ export class LeadNoteImagesService {
   }
 
   /**
-   * An image for someone who reads the lead's notes; one no note carries yet only for its uploader.
+   * An image for someone who reads the lead's notes; one of the description for whoever sees the
+   * lead, as its text; one nothing carries yet only for its uploader.
    * Anything else looks missing (TEN-3).
    */
   async open(actor: Actor, leadId: string, imageId: string, small: boolean): Promise<{ body: Readable }> {
@@ -119,7 +123,7 @@ export class LeadNoteImagesService {
       if (!image || image.leadId !== lead.id) throw notFound();
       const allowed = image.interactionId
         ? await this.leadAccess.seesNotesOf(actor, lead, db)
-        : image.uploaderId === actor.id;
+        : image.inDescription || image.uploaderId === actor.id;
       if (!allowed) throw notFound();
       return small ? image.thumbKey : image.storageKey;
     });
@@ -150,7 +154,7 @@ export class LeadNoteImagesService {
       .catch((error: unknown) => this.logger.warn(`Could not remove note images: ${String(error)}`));
   }
 
-  /** Uploads no note carried within a day go (called by the scheduler, per GA). */
+  /** Uploads nothing carried within a day go (called by the scheduler, per GA). */
   async removeWaiting(tenantId: string, now: Date): Promise<number> {
     const keys = await this.tenantDb.run({ tenantId }, (db) =>
       removeWaitingImages(db, tenantId, new Date(now.getTime() - NOTE_IMAGE_RULES.waitingMs)),
