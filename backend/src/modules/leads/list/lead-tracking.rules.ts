@@ -21,10 +21,11 @@ const emptyRow = (agentCode: string | null): LeadTrackingRow => ({
   interests: {},
   careStatuses: {},
   sources: {},
+  results: {},
   otherSource: 0,
 });
 
-const GROUPS = ['interests', 'careStatuses', 'sources'] as const;
+const GROUPS = ['interests', 'careStatuses', 'sources', 'results'] as const;
 
 /** Adds one agent's tally, or another row, into a row. */
 function add(into: LeadTrackingRow, from: TrackingTally | LeadTrackingRow) {

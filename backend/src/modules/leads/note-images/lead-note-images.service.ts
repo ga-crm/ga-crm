@@ -21,8 +21,9 @@ import {
   removeWaitingImages,
   uploadState,
   waitingTwin,
+  wroteFirstNote,
 } from './lead-note-images.queries.js';
-import { NOTE_IMAGE_RULES, retryAfterSeconds, sniffImage, uploadRefusal } from './lead-note-images.rules.js';
+import { NOTE_EDIT_MS, NOTE_IMAGE_RULES, retryAfterSeconds, sniffImage, uploadRefusal } from './lead-note-images.rules.js';
 
 const STATUS_OF: Partial<Record<ErrorCode, HttpStatus>> = {
   [ErrorCode.UploadRateLimited]: HttpStatus.TOO_MANY_REQUESTS,
@@ -53,6 +54,18 @@ export class LeadNoteImagesService {
     });
   }
 
+  /**
+   * The assignee writes the notes. Decided 30/12/2026 (owner): whoever added the lead with a first
+   * note (a manager, for an agent) sends that note's images too, while they may still edit it (NOTE-8).
+   */
+  private async requireNoteWriter(actor: Actor, leadId: string, now: number, db: EntityManager) {
+    const lead = await this.leadAccess.requireVisible(actor, leadId, db);
+    const owned = { tenantId: lead.tenantId, leadId: lead.id, uploaderId: actor.id };
+    if (!this.leadAccess.isAssignee(actor, lead) && !(await wroteFirstNote(db, owned, new Date(now - NOTE_EDIT_MS))))
+      throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.LeadNotYours);
+    return lead;
+  }
+
   /** Checks the limits, re-encodes the image, stores both sizes, then records it as waiting. */
   async upload(actor: Actor, leadId: string, bytes: Buffer, forDescription = false): Promise<NoteImage> {
     if (!this.storage.enabled)
@@ -67,7 +80,7 @@ export class LeadNoteImagesService {
     const owned = await this.tenantDb.run(scope, async (db) => {
       const lead = forDescription
         ? await this.leadAccess.requireWorkable(actor, leadId, db)
-        : await this.leadAccess.requireAssignee(actor, leadId, db);
+        : await this.requireNoteWriter(actor, leadId, now, db);
       const owned = { tenantId: lead.tenantId, leadId: lead.id, uploaderId: actor.id };
       const state = await uploadState(db, owned, {
         burst: new Date(now - NOTE_IMAGE_RULES.burst.ms),

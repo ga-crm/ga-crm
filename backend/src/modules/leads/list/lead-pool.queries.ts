@@ -35,6 +35,18 @@ export function poolLeads(
       });
 }
 
+/**
+ * Decided 30/12/2026 (owner): a customer who handed in an application (HSYCBH), has a policy issued
+ * or is closed as won is followed on the client side, so an agent's list in "Báo cáo lead" leaves them out.
+ */
+export function notClientLeads(
+  builder: SelectQueryBuilder<Lead>,
+): SelectQueryBuilder<Lead> {
+  return builder.andWhere(
+    `lead.stage NOT IN ('SUBMITTED', 'ISSUED') AND lead.careStatus IS DISTINCT FROM 'WON'`,
+  );
+}
+
 /** Decided 17/12/2026 (owner): "Lead hoạt động" lists only the leads someone holds. */
 export function heldLeads(
   builder: SelectQueryBuilder<Lead>,

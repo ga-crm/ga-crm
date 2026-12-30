@@ -108,6 +108,14 @@ export class CreateLeadDto {
   @MaxLength(4000)
   note?: string;
 
+  /** Decided 30/12/2026 (owner): the customer described while adding the lead, as on its page. */
+  @ApiPropertyOptional({ maxLength: 2000, description: 'Mô tả khách hàng; ảnh thêm sau khi có lead (`addImageIds`)' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  description?: string;
+
   @ApiPropertyOptional({ description: 'Chỉ người quản lý lead' })
   @IsOptional()
   @Matches(/^\d{1,20}$/)

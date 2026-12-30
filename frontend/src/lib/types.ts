@@ -148,6 +148,8 @@ export interface LeadTrackingRow {
   interests: Record<string, number>
   careStatuses: Record<string, number>
   sources: Record<string, number>
+  /** Decided 30/12/2026 (owner): by the latest result its agent logged. */
+  results: Record<string, number>
   otherSource: number
 }
 
