@@ -10,7 +10,8 @@ import type { Lead } from '../shared/lead.entities.js';
 import { insertHistory, updateLead } from '../shared/lead.queries.js';
 import type { AddLeadActivityDto, EditNoteDto } from './lead-activity.dto.js';
 import { LeadNoteImagesService } from '../note-images/lead-note-images.service.js';
-import { removeNoteImages } from '../note-images/lead-note-images.queries.js';
+import { NOTE_IMAGE_RULES, NOTE_EDIT_MS } from '../note-images/lead-note-images.rules.js';
+import { imagesOfLead, removeNoteImages } from '../note-images/lead-note-images.queries.js';
 import {
   deleteInteraction,
   findInteraction,
@@ -19,9 +20,6 @@ import {
 } from './lead-activity.queries.js';
 import { TaskStoreService } from '../activity/task-store.service.js';
 import { CARE_DELETE_MS } from '../care/care-log.rules.js';
-
-/** NOTE-8 */
-const NOTE_EDIT_MS = 24 * 3_600_000;
 
 /** NOTE-2, NOTE-4, NOTE-8: the assignee's notes and recorded contacts on a lead. */
 @Injectable()
@@ -149,6 +147,32 @@ export class LeadNotesService {
       return keys;
     });
     await this.images.forget(keys);
+  }
+
+  /**
+   * Decided 30/12/2026 (owner): the note written while adding a lead takes images as any other.
+   * They need the lead first, so its author puts them on it afterwards, while they may still edit it.
+   */
+  async addNoteImages(actor: Actor, id: string, noteId: string, imageIds: string[]): Promise<void> {
+    await this.tenantDb.run(this.leadAccess.scopeOf(actor), async (db) => {
+      const { lead, note } = await this.ownRecentNote(actor, id, noteId, db);
+      const owned = { tenantId: lead.tenantId, leadId: lead.id, uploaderId: actor.id };
+      const there = (await imagesOfLead(db, owned)).get(note.id)?.length ?? 0;
+      if (there + new Set(imageIds).size > NOTE_IMAGE_RULES.perNote)
+        throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.InvalidInput);
+      const images = await this.images.attach(db, owned, note.id, imageIds);
+      await this.audit.record(
+        {
+          tenantId: lead.tenantId,
+          userId: actor.id,
+          action: AuditAction.Update,
+          entity: 'lead_note',
+          entityId: note.id,
+          meta: { leadId: lead.id, images },
+        },
+        db,
+      );
+    });
   }
 
   async addNote(actor: Actor, id: string, body: string, imageIds?: string[]) {

@@ -29,7 +29,7 @@ Nguồn: `requirement/08-lead-pipeline.md:5`
 
 Nguồn: `requirement/08-lead-pipeline.md:11`
 
-Đã trích dẫn trong: `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.service.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/components/LeadCreateForm.tsx`, `frontend/src/components/QuickAddLead.tsx`
+Đã trích dẫn trong: `backend/src/modules/clients/family/family.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.dto.ts`, `backend/src/modules/leads/pipeline/lead-create.service.ts`, `backend/src/modules/leads/pipeline/leads.controller.ts`, `backend/src/modules/leads/test/e2e/description-images.e2e-spec.ts`, `backend/src/modules/leads/test/e2e/pipeline.e2e-spec.ts`, `frontend/src/components/ClientFamily.tsx`, `frontend/src/components/LeadCreateForm.tsx`, `frontend/src/components/QuickAddLead.tsx`
 
 - **LEAD-3** Bắt buộc khi tạo: họ tên, số điện thoại, nguồn (chọn từ Danh mục Nguồn, file 05), câu trả lời đồng ý liên hệ (có hoặc không đều hợp lệ). Tùy chọn: email, khu vực, tỉnh/TP, giới tính, ngày sinh, chiến dịch (chỉ người quản lý lead), ghi chú đầu tiên, người được giao (chỉ người quản lý lead). Ghi chú đầu tiên thành mục NOTE đầu tiên.
 

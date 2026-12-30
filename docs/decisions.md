@@ -3380,6 +3380,33 @@ Khách của chủ dự án muốn đưa ảnh vào "Mô tả khách hàng"; ch�
 | Hai người cùng sửa | Máy chủ nhận "thêm ảnh nào, bỏ ảnh nào", không nhận cả danh sách, nên người lưu sau không làm mất ảnh của người lưu trước |
 | Lịch sử, nhật ký | Lịch sử lead ghi "Ảnh mô tả khách hàng: 0 ảnh → 3 ảnh"; nhật ký chỉ ghi tên trường |
 | Gộp, xóa lead | Gộp thì ảnh mô tả của cả hai lead về lead giữ lại, dù quá 10. Xóa theo PDP hay dọn thùng rác thì xóa luôn ảnh |
-| Chưa làm | Form "Thêm lead" và "Sửa thông tin lead" chỉ có chữ; danh sách, file xuất và AI không có ảnh |
+| Chưa làm | Form "Sửa thông tin lead" chỉ có chữ (form "Thêm lead" có ảnh từ 30/12/2026, xem mục dưới); danh sách, file xuất và AI không có ảnh |
 
 Kỹ thuật: dùng chung đường tải ảnh và bảng `lead_note_images` (cột mới `in_description`, migration `LeadDescriptionImages1769918400000`; một ảnh chỉ thuộc ghi chú hoặc mô tả). `POST /leads/:id/images?for=description`, rồi `PATCH /leads/:id` với `addImageIds`, `removeImageIds`. Không phải đổi cấu hình nginx. Code: `leads/note-images/lead-description-images.*`, `components/LeadDescription.tsx`.
+
+## 2026-12-30: Form "Thêm lead" có mô tả khách hàng, cả chữ và ảnh
+
+Chủ dự án yêu cầu (30/12/2026): đưa khung "Mô tả khách hàng" của trang lead vào form "Thêm lead" (ở danh sách lead và nút Tiện ích).
+
+| Điểm | Quyết định |
+|---|---|
+| Khung | Dùng chung một khung với trang lead: chữ tối đa 2.000 ký tự, tối đa 10 ảnh, chọn, dán hoặc kéo thả. Không bắt buộc |
+| Vị trí | Mục riêng "Mô tả khách hàng", ngay trên "Ghi chú ban đầu" |
+| Ghi chú ban đầu | Cũng chèn được ảnh như ghi chú ở trang lead: tối đa 5 ảnh, phải có chữ đi kèm. Vẫn là ghi chú đầu tiên của lead |
+| Ai gắn ảnh vào ghi chú ban đầu | Người vừa thêm lead (kể cả Admin thêm rồi giao cho FC), trong 24 giờ như thời hạn sửa ghi chú (NOTE-8). Quyền ghi chú khác không đổi: vẫn chỉ người giữ lead viết |
+| Lúc tải ảnh | Ảnh nằm trên trình duyệt đến khi bấm Lưu; tạo lead xong mới tải từng ảnh. Bấm Hủy thì không có gì được lưu |
+| Ảnh lỗi | Lead vẫn được thêm, các ảnh tải được vẫn giữ; thông báo nói mấy ảnh chưa lên và lý do, để thêm lại ở trang lead. Không tạo lead lần hai |
+
+Kỹ thuật: `POST /leads` nhận `description`; ảnh đi đường có sẵn (`POST /leads/:id/images?for=description`, `PATCH /leads/:id` với `addImageIds`). Ảnh của ghi chú ban đầu: `POST /leads` trả thêm `noteId`, rồi `POST /leads/:id/notes/:noteId/images` với `imageIds`. Không có migration mới. Code: `components/ImageTextBox.tsx`, `lib/usePickedImages.ts`, `components/LeadCreateForm.tsx`, `activity/lead-notes.service.ts` (`addNoteImages`).
+
+## 2026-12-30: Báo cáo lead: danh sách khách của từng FC bỏ khách đã nộp HSYCBH, đã chốt
+
+Chủ dự án (30/12/2026): khách đã nộp HSYCBH hoặc đã chốt là đã sang bên khách hàng, không cần hiện trong bảng khách của từng FC ở Báo cáo lead.
+
+- Danh sách bên phải bỏ lead ở giai đoạn Đã nộp HSYCBH, Đã phát hành HĐ, hoặc có Kết quả chăm sóc "Đã chốt". Áp dụng cho mọi con số bấm vào, trừ chính ô "Đã chốt" (hoặc khi đang lọc báo cáo theo "Đã chốt").
+- Các con số của bảng và cột bên trái không đổi (thay một phần quyết định 17/12/2026 "bấm số mở đúng số lead đó"): khi danh sách ngắn hơn con số, có dòng "Không gồm N khách đã nộp HSYCBH hoặc đã chốt".
+- "Mở trong danh sách" vẫn mở đủ mọi lead.
+- Hai nhóm "Phân loại quan tâm" và "Trạng thái hiện tại" có thêm ô "Chưa cập nhật" (lead chưa ghi Nhu cầu, chưa có Kết quả chăm sóc), và ô cho giá trị đã ẩn trong Danh mục mà còn lead, nên mỗi nhóm cộng đủ "Tổng lead". Bấm ô nào thì danh sách lọc theo ô đó. Bảng lớn chưa thêm cột này.
+- Thêm nhóm "Kết quả chăm sóc gần nhất" (Chủ GA, Admin, và UM, BM trong tuyến của mình, như cả trang) theo bước "2. Kết quả?" của form Ghi nhận chăm sóc: Không nghe máy, Đã nói chuyện, Hẹn gặp, Từ chối (hiện cả khi bằng 0) và "Chưa ghi nhận". Mỗi lead tính một lần, theo lần ghi nhận mới nhất kể từ khi giao cho người đang giữ; kết quả của người giữ trước không tính. `GET /leads?careResult=`, `results` trong `GET /leads/tracking`.
+
+Kỹ thuật: `GET /leads?notClient=1` (`notClientLeads` trong `list/lead-pool.queries.ts`), `leavesClientsOut` trong `lib/leadTracking.ts`.

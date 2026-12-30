@@ -17,6 +17,9 @@ export const NOTE_IMAGES = {
 /** What the images are picked for; who may add one differs, so the API is told. */
 export type ImagePlace = 'note' | 'description'
 
+/** The API's limits: a description (`UpdateLeadDto.description`) and a note (`AddNoteDto.body`). */
+export const TEXT_MAX = { description: 2000, note: 4000 } as const
+
 export const NOTE_IMAGE_TYPES = 'image/jpeg,image/png,image/webp'
 
 /** Where the API streams a note's image; the session cookie goes with it, so <img> works directly. */

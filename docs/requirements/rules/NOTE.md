@@ -64,6 +64,6 @@ Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:10`
 
 Nguồn: `requirement/09-ghi-chu-gop-y-viec-can-lam.md:11`
 
-Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-activity.dto.ts`, `backend/src/modules/leads/activity/lead-notes.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/test/e2e/activity-notes.e2e-spec.ts`, `frontend/src/pages/LeadDetailPage.tsx`
+Đã trích dẫn trong: `backend/src/common/errors.ts`, `backend/src/migrations/1763049600000-leads.ts`, `backend/src/modules/leads/activity/lead-activity.controller.ts`, `backend/src/modules/leads/activity/lead-activity.dto.ts`, `backend/src/modules/leads/activity/lead-notes.service.ts`, `backend/src/modules/leads/note-images/lead-note-images.rules.ts`, `backend/src/modules/leads/note-images/lead-note-images.service.ts`, `backend/src/modules/leads/pipeline/lead-detail.service.ts`, `backend/src/modules/leads/test/e2e/activity-notes.e2e-spec.ts`, `frontend/src/pages/LeadDetailPage.tsx`
 
 - **NOTE-8** **NEW**: sửa / xóa ghi chú của mình trong 24 giờ (có audit, giữ bản gốc trong lịch sử); đính kèm (ảnh, PDF ≤ 10 MB).

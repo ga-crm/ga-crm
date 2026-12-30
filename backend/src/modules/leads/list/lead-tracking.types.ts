@@ -15,6 +15,8 @@ export interface TrackingTally {
   interests: Map<string, number>;
   careStatuses: Map<string, number>;
   sources: Map<string, number>;
+  /** Decided 30/12/2026 (owner): by the latest result its agent logged (CARE_RESULTS). */
+  results: Map<string, number>;
 }
 
 /** One row of the sheet: an agent, nobody (`agentCode` null), or the whole GA (`total`). */
@@ -36,6 +38,8 @@ export interface LeadTrackingRow {
   interests: Record<string, number>;
   careStatuses: Record<string, number>;
   sources: Record<string, number>;
+  /** Decided 30/12/2026 (owner): by the latest result its agent logged (CARE_RESULTS). */
+  results: Record<string, number>;
   /** "Khác": leads with no source, or one the catalogue no longer lists. */
   otherSource: number;
 }

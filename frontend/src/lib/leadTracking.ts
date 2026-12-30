@@ -1,5 +1,6 @@
 import { t } from '../i18n'
-import type { LeadTracking } from './types'
+import { CARE_RESULTS } from './care'
+import type { LeadTracking, LeadTrackingRow } from './types'
 
 /** The sheet's own row of totals in the URL (`agent`): the whole GA, or the whole line. */
 export const TOTAL_ROW = 'ALL'
@@ -49,8 +50,51 @@ export const trackingColumnLabel = (columns: LeadTracking['columns'], key: strin
     .flatMap((group) => group.options)
     .find((option) => option.key === key)?.label ?? key
 
+/** The code of the leads with no interest, or no care result, written yet; the lead list filters by it too. */
+export const NOT_SET = 'NONE'
+
+const GROUPS = { interest: 'interests', care: 'careStatuses', result: 'results' } as const
+/** The dialog's groups that add up to the total; `result` is the latest care entry's (owner, 30/12/2026). */
+export type CountGroup = keyof typeof GROUPS
+const isCountGroup = (group: string): group is CountGroup => group in GROUPS
+
+/**
+ * Decided 30/12/2026 (owner): the counts of a group in the dialog, which add up to the row's total:
+ * the catalogue's values, then those it hides but leads still hold, then the leads with none written.
+ */
+export function groupKeys(row: LeadTrackingRow, columns: LeadTracking['columns'], group: CountGroup): string[] {
+  const listed: string[] = group === 'result' ? [...CARE_RESULTS] : columns[GROUPS[group]].map((item) => item.code)
+  const held = Object.keys(row[GROUPS[group]]).filter((code) => !listed.includes(code))
+  return [...listed, ...held, NOT_SET].map((code) => `${group}:${code}`)
+}
+
+/** Every count the dialog may open: the sheet's columns and the rest of its groups. */
+export const dialogKeys = (row: LeadTrackingRow, columns: LeadTracking['columns']): string[] => [
+  ...new Set([...trackingKeys(columns), ...groupKeys(row, columns, 'interest'), ...groupKeys(row, columns, 'care'), ...groupKeys(row, columns, 'result')]),
+]
+
+/** One count of a row, by its column's key; the row's total for none. */
+export function trackingValue(row: LeadTrackingRow, key: string): number {
+  const [group, code] = key.split(':')
+  if (code !== undefined && isCountGroup(group)) {
+    const counts = row[GROUPS[group]]
+    return code === NOT_SET ? row.total - Object.values(counts).reduce((sum, n) => sum + n, 0) : (counts[code] ?? 0)
+  }
+  if (code !== undefined) return row.sources[code] ?? 0
+  return METRICS.has(key) ? (row[key as TrackingMetric] ?? 0) : row.total
+}
+
+/**
+ * Decided 30/12/2026 (owner): customers who handed in an application or were won are on the client
+ * side, so the dialog leaves them out of every list but "Đã chốt" itself (asked for by its count or
+ * by the sheet's care filter).
+ */
+export const leavesClientsOut = (metric: string, care?: string) => metric !== 'care:WON' && care !== 'WON'
+
 /** The sheet's columns the API counts itself (`metric` of the lead list), apart from the catalogue's. */
-const METRICS = new Set(['newToday', 'newThisWeek', 'newThisMonth', 'contacted', 'lateContact', 'nextMissed', 'otherSource'])
+const METRIC_KEYS = ['newToday', 'newThisWeek', 'newThisMonth', 'contacted', 'lateContact', 'nextMissed', 'otherSource'] as const
+type TrackingMetric = (typeof METRIC_KEYS)[number]
+const METRICS = new Set<string>(METRIC_KEYS)
 
 /**
  * Decided 17/12/2026 (owner): the lead list's filter behind one count of the sheet: the agent (none
@@ -64,7 +108,7 @@ export function cellLeadsQuery(key: string, metric: string, range: { from: strin
   // Decided 22/12/2026 (owner): the sheet's care filter, so the leads match the count
   if (range.care) query.care = range.care
   const [group, code] = metric.split(':')
-  if (code !== undefined) query[group === 'interest' ? 'interest' : group === 'care' ? 'care' : 'source'] = code
+  if (code !== undefined) query[group === 'result' ? 'careResult' : group === 'interest' || group === 'care' ? group : 'source'] = code
   else if (METRICS.has(metric)) query.metric = metric
   return query
 }

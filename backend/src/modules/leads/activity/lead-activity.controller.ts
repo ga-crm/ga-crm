@@ -27,6 +27,7 @@ import {
   AddCommentDto,
   AddLeadActivityDto,
   AddLeadNoteDto,
+  AddNoteImagesDto,
   AddTaskDto,
   EditNoteDto,
   MentionQueryDto,
@@ -92,6 +93,22 @@ export class LeadActivityController {
     @Param('noteId', IdPipe) noteId: string,
   ): Promise<void> {
     await this.notes.deleteNote(actor, id, noteId);
+  }
+
+  @Post(':id/notes/:noteId/images')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Gắn ảnh vào ghi chú của mình (ghi chú ban đầu của lead vừa thêm)',
+    description: 'Tác giả, trong 24 giờ, tối đa 5 ảnh. Lỗi: `note_not_editable`.',
+  })
+  @ApiNoContentResponse()
+  async addNoteImages(
+    @CurrentActor() actor: Actor,
+    @Param('id', IdPipe) id: string,
+    @Param('noteId', IdPipe) noteId: string,
+    @Body() dto: AddNoteImagesDto,
+  ): Promise<void> {
+    await this.notes.addNoteImages(actor, id, noteId, dto.imageIds);
   }
 
   @Post(':id/activities')

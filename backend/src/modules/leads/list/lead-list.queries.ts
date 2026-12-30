@@ -9,8 +9,8 @@ import { careDueLeads } from '../shared/lead-care-due.queries.js';
 import { nextMissedLeads } from '../care/lead-next-missed.queries.js';
 import { UNLOGGED_STAGES } from '../shared/lead.rules.js';
 import type { ListLeadsQueryDto } from './lead-list.dto.js';
-import { heldLeads, poolLeads } from './lead-pool.queries.js';
-import { trackingLeads } from './lead-tracking.queries.js';
+import { heldLeads, notClientLeads, poolLeads } from './lead-pool.queries.js';
+import { careResultLeads, trackingLeads } from './lead-tracking.queries.js';
 import { trackingPeriods } from './lead-tracking.rules.js';
 import { todayInVietnam } from '../../../common/validators.js';
 
@@ -100,6 +100,8 @@ function viewLeads(
   if (query.released) releasedLeads(builder);
   if (query.pool) poolLeads(builder, query.pool);
   if (query.held) heldLeads(builder);
+  if (query.notClient) notClientLeads(builder);
+  if (query.careResult) careResultLeads(builder, query.careResult);
   // Decided 17/12/2026 (owner): a count of "Báo cáo lead", counted back from the range's last day
   if (query.metric)
     trackingLeads(

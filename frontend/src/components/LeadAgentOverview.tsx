@@ -4,13 +4,14 @@ import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { DateRangeFilter } from './DateRangeFilter'
 import { LeadTrackingTable, TrackingSortBar, UNASSIGNED } from './LeadTrackingTable'
-import { TOTAL_ROW, cellLeadsQuery, trackingColumnLabel, trackingKeys } from '../lib/leadTracking'
+import { NOT_SET, TOTAL_ROW, cellLeadsQuery, dialogKeys, groupKeys, leavesClientsOut, trackingColumnLabel, trackingValue } from '../lib/leadTracking'
+import type { CountGroup } from '../lib/leadTracking'
 import type { TrackingSort } from './LeadTrackingTable'
 import type { SortOrder } from './DataTable'
 import { Alert, Badge, Button, Container, Dialog, DialogBody, DialogFooter, EmptyState, FilterField, LinkButton, NotSet, PhoneLine, Select, Spinner } from './ui'
 import { formatDate, t } from '../i18n'
 import { errorMessage } from '../lib/api'
-import { isUnlogged } from '../lib/care'
+import { careResultLabel, isCareResult, isUnlogged } from '../lib/care'
 import { careIcon, careTone, interestIcon, interestTone } from '../lib/leadLabels'
 import { useLeadOptions } from '../lib/leadOptions'
 import { readDateRange } from '../lib/dateRange'
@@ -50,7 +51,7 @@ export function LeadAgentOverview({ url }: { url: ReturnType<typeof useUrlState>
   const sheet = useQuery({ ...queries.leadTracking(range), enabled: catalogue.ready || !url.get('care') })
   const chosenKey = url.get('agent')
   const chosen = sheet.data ? rowOf(sheet.data, chosenKey) : undefined
-  const metric = sheet.data ? url.oneOf('metric', trackingKeys(sheet.data.columns)) : ''
+  const metric = sheet.data ? url.oneOf('metric', dialogKeys(chosen ?? sheet.data.total, sheet.data.columns)) : ''
   const choose = (key: string, column?: string) => url.set({ agent: key, metric: column ?? null, agentPage: null }, { push: true })
   // Decided 15/12/2026 (owner): the sheet sorts by any column; the URL keeps it across a reload
   const sort: TrackingSort = { key: url.get('sort') || null, order: (url.oneOf('order', ['asc', 'desc']) || null) as SortOrder }
@@ -161,15 +162,24 @@ function AgentLeads({
   const catalogue = useLeadOptions()
   const page = Math.max(1, Number(url.get('agentPage')) || 1)
   const filter = cellLeadsQuery(rowKey, metric, range)
-  const leads = useQuery(queries.leads({ page, pageSize: PANEL_PAGE_SIZE, ...filter }))
+  const leads = useQuery(queries.leads({ page, pageSize: PANEL_PAGE_SIZE, ...filter, ...(leavesClientsOut(metric, range.care) && { notClient: '1' }) }))
   const items = leads.data?.items ?? []
+  const hidden = leads.data && !leads.isPlaceholderData && leavesClientsOut(metric, range.care) ? trackingValue(row, metric) - leads.data.total : 0
   const pick = (key: string) => () => onMetric(key === metric || key === 'total' ? '' : key)
+  // A value the catalogue hides has no column, so its name comes from the catalogue itself
+  const labelOf = (key: string) => {
+    const [group, code] = key.split(':')
+    if (group === 'result') return isCareResult(code) ? careResultLabel(code) : t('leads.byAgent.noResult')
+    if (group !== 'interest' && group !== 'care') return trackingColumnLabel(columns, key)
+    return code === NOT_SET ? t('common.notSet') : catalogue.label(group === 'care' ? 'care_status' : 'interest', code)
+  }
+  const counts = (group: CountGroup) => groupKeys(row, columns, group).map((key) => ({ key, value: trackingValue(row, key) }))
   const figure = (key: string, value: number, options: { warn?: boolean } = {}) => (
-    <Figure key={key} label={trackingColumnLabel(columns, key)} value={value} active={key === 'total' ? !metric : key === metric} warn={options.warn} onPick={pick(key)} />
+    <Figure key={key} label={labelOf(key)} value={value} active={key === 'total' ? !metric : key === metric} warn={options.warn} onPick={pick(key)} />
   )
   // The catalogue's groups list only the values the row has, so the dialog stays short
-  const group = (title: string, entries: { key: string; value: number }[]) => {
-    const shown = entries.filter((entry) => entry.value > 0)
+  const group = (title: string, entries: { key: string; value: number }[], always: (key: string) => boolean = () => false) => {
+    const shown = entries.filter((entry) => entry.value > 0 || always(entry.key))
     return (
       <section className="border-t border-band px-4 py-3">
         <h3 className="mb-1.5 px-2.5 text-caption font-medium text-ink">{title}</h3>
@@ -180,7 +190,7 @@ function AgentLeads({
   // The lead list opens on the same leads, but for the counts it has no filter of; the leads of
   // nobody are in "Lead chưa phân công"
   const unassigned = rowKey === UNASSIGNED
-  const listQuery = new URLSearchParams(Object.entries(filter).filter(([key]) => key !== 'metric' && !(unassigned && key === 'assignee')))
+  const listQuery = new URLSearchParams(Object.entries(filter).filter(([key]) => key !== 'metric' && key !== 'careResult' && !(unassigned && key === 'assignee')))
   const listLink = unassigned ? `/leads/pool?${listQuery}` : `/leads?tab=all&${listQuery}`
   return (
     <>
@@ -199,13 +209,11 @@ function AgentLeads({
               {figure('nextMissed', row.nextMissed, { warn: true })}
             </div>
           </section>
-          {group(
-            t('leads.tracking.interests'),
-            columns.interests.map((item) => ({ key: `interest:${item.code}`, value: row.interests[item.code] ?? 0 })),
-          )}
-          {group(t('leads.tracking.careStatuses'), [
-            ...columns.careStatuses.map((item) => ({ key: `care:${item.code}`, value: row.careStatuses[item.code] ?? 0 })),
-          ])}
+          {/* Decided 30/12/2026 (owner): with the leads nothing is written for, so each group adds up to the total */}
+          {group(t('leads.tracking.interests'), counts('interest'))}
+          {group(t('leads.tracking.careStatuses'), counts('care'))}
+          {/* Decided 30/12/2026 (owner): what came of the latest contact, every result of the care form shown */}
+          {group(t('leads.byAgent.results'), counts('result'), (key) => key !== `result:${NOT_SET}`)}
           {group(t('leads.tracking.sources'), [
             ...columns.sources.map((item) => ({ key: `source:${item.code}`, value: row.sources[item.code] ?? 0 })),
             { key: 'otherSource', value: row.otherSource },
@@ -216,7 +224,7 @@ function AgentLeads({
         <div className="md:relative">
           <section aria-labelledby="by-agent-customers" className="flex flex-col md:absolute md:inset-0">
             <h3 id="by-agent-customers" className="mb-0 flex min-h-9 flex-none items-center gap-2 px-6 pt-3 pb-1.5 text-caption font-medium text-ink">
-              <span className="min-w-0 truncate">{metric ? trackingColumnLabel(columns, metric) : t('leads.byAgent.customers')}</span>
+              <span className="min-w-0 truncate">{metric === `interest:${NOT_SET}` ? t('leads.noInterest') : metric === `care:${NOT_SET}` ? t('leads.noCare') : metric ? labelOf(metric) : t('leads.byAgent.customers')}</span>
               {leads.data && <span className="font-normal tabular-nums text-ink-meta">{leads.data.total}</span>}
               {/* Decided 17/12/2026 (owner): back to all the row's leads */}
               {metric && (
@@ -226,6 +234,8 @@ function AgentLeads({
                 </Button>
               )}
             </h3>
+            {/* Decided 30/12/2026 (owner): why the list is shorter than the count beside it */}
+            {hidden > 0 && <p className="flex-none px-6 pb-2 text-caption text-ink-meta">{t('leads.byAgent.clientsHidden', { count: hidden })}</p>}
             {/* Decided 10/12/2026 (owner): the list runs the full width of its column, edge to edge */}
             <div className="border-t border-band md:min-h-0 md:flex-1 md:overflow-y-auto">
               {leads.isPending && <Spinner />}

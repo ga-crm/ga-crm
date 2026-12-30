@@ -5,6 +5,7 @@ import {
   demoEmail,
   seedDemoData,
 } from '../../../../../test/support/demo-data.js';
+import { ownerDb } from '../../../../../test/support/owner-db.js';
 
 const API = '/api/v1';
 const PASSWORD = 'demo-password-123';
@@ -346,6 +347,62 @@ describe('Lead overview by agent (e2e)', () => {
           .expect(400)
       ).body.error,
     ).toBe('invalid_input');
+  });
+
+  it('decided 30/12/2026: customers on the client side are left out of an agent’s list', async () => {
+    const add = async (phone: string) =>
+      (await head.post(`${API}/leads`).send({ fullName: `[Khách] ${phone}`, phone, source: 'Facebook', assignedAgentCode: FC }).expect(201)).body.id as string;
+    const [submitted, won, open] = [await add('0937100091'), await add('0937100092'), await add('0937100093')];
+    await ownerDb().query(`UPDATE leads SET stage = 'SUBMITTED' WHERE id = $1`, [submitted]);
+    await ownerDb().query(`UPDATE leads SET care_status = 'WON' WHERE id = $1`, [won]);
+    const ids = async (query: object) =>
+      ((await head.get(`${API}/leads`).query({ assignee: FC, pageSize: 50, ...query }).expect(200)).body.items as { id: string }[]).map((item) => item.id);
+    expect(await ids({})).toEqual(expect.arrayContaining([submitted, won, open]));
+    const left = await ids({ notClient: '1' });
+    expect(left).toContain(open);
+    expect(left).not.toContain(submitted);
+    expect(left).not.toContain(won);
+    await head.get(`${API}/leads`).query({ notClient: 'yes' }).expect(400);
+  });
+
+  it('decided 30/12/2026: counts each lead by the latest result its own agent logged', async () => {
+    type Sheet = { items: { agentCode: string | null; total: number; results: Record<string, number> }[] };
+    const OTHER = '00100003';
+    const row = async (code: string) =>
+      ((await head.get(`${API}/leads/tracking`).expect(200)).body as Sheet).items.find((item) => item.agentCode === code)!;
+    const listed = async (code: string, careResult: string) =>
+      ((await head.get(`${API}/leads`).query({ assignee: code, careResult, pageSize: 50 }).expect(200)).body as { total: number; items: { id: string }[] });
+    const before = await row(FC);
+    const id = (
+      await head.post(`${API}/leads`).send({ fullName: '[Kết quả] Lead', phone: '0937100095', source: 'Facebook', assignedAgentCode: FC }).expect(201)
+    ).body.id as string;
+    expect((await listed(FC, 'NONE')).items.map((item) => item.id)).toContain(id);
+    const care = (result: string) => fc.post(`${API}/leads/${id}/care`).send({ kind: 'CALL', result, next: 'TOMORROW' }).expect(201);
+    await care('TALKED');
+    await care('NO_ANSWER');
+    // Only the latest counts
+    const now = await row(FC);
+    expect(now.results.NO_ANSWER).toBe((before.results.NO_ANSWER ?? 0) + 1);
+    expect(now.results.TALKED ?? 0).toBe(before.results.TALKED ?? 0);
+    // Every count opens as many leads, and with those that have none they make the total
+    let sum = 0;
+    for (const result of ['NO_ANSWER', 'TALKED', 'APPOINTMENT', 'REFUSED', 'NONE']) {
+      const { total } = await listed(FC, result);
+      if (result !== 'NONE') expect(total).toBe(now.results[result] ?? 0);
+      sum += total;
+    }
+    expect(sum).toBe(now.total);
+    // A line manager reads the same for their line; an agent has no report (LEAD-6)
+    const line = ((await um.get(`${API}/leads/tracking`).expect(200)).body as Sheet).items.find((item) => item.agentCode === FC)!;
+    expect(line.results).toEqual(now.results);
+    expect((await um.get(`${API}/leads`).query({ assignee: FC, careResult: 'NO_ANSWER' }).expect(200)).body.total).toBe(now.results.NO_ANSWER);
+    // Given to someone else, it starts again: nobody answered the agent before, not them
+    await head.post(`${API}/leads/assign`).send({ leadIds: [id], agentCode: OTHER }).expect((response) => expect(response.status).toBeLessThan(300));
+    expect((await listed(OTHER, 'NONE')).items.map((item) => item.id)).toContain(id);
+    expect((await listed(OTHER, 'NO_ANSWER')).items.map((item) => item.id)).not.toContain(id);
+    await head.get(`${API}/leads`).query({ careResult: 'MAYBE' }).expect(400);
+    // TEN-7
+    expect((await head2.get(`${API}/leads`).query({ careResult: 'NO_ANSWER' }).expect(200)).body.items).toEqual([]);
   });
 
   it('decided 17/12/2026: every count of the sheet opens as many leads in the list, in a date range too', async () => {

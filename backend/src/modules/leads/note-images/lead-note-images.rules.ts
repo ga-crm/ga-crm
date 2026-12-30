@@ -1,5 +1,8 @@
 import { ErrorCode } from '../../../common/errors.js';
 
+/** NOTE-8: how long the author of a note may change it, and put images on the first one. */
+export const NOTE_EDIT_MS = 24 * 3_600_000;
+
 /**
  * Images on lead notes (decided 17/12/2026, owner). The browser shrinks a photo before sending it;
  * the API still checks every limit here and re-encodes the image itself.
