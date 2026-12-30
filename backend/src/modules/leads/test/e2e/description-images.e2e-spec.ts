@@ -95,6 +95,54 @@ describe('Lead description images (e2e)', () => {
     expect(rows[0].meta.fields).toEqual(['description', 'descriptionImages']);
   });
 
+  it('LEAD-3: a new lead takes its description at once, then its images from whoever added it (30/12/2026)', async () => {
+    const add = async (agent: Agent, phone: string, body: object) =>
+      (await agent.post(`${API}/leads`).send({ fullName: '[Mô tả] Lead mới', phone, source: 'Facebook', ...body }).expect(201)).body.id as string;
+    const own = await add(fc, '0917000001', { description: '  Kế toán, hai con nhỏ  ' });
+    const mine = await upload(fc, own);
+    await patch(fc, own, { addImageIds: [mine] }).expect(200);
+    expect((await detail(fc, own)).lead.description).toBe('Kế toán, hai con nhỏ');
+    expect(await ids(fc, own)).toEqual([mine]);
+    // Admin adds one nobody holds yet; a blank description is none
+    const pooled = await add(admin, '0917000002', { description: '   ' });
+    const theirs = await upload(admin, pooled);
+    await patch(admin, pooled, { addImageIds: [theirs] }).expect(200);
+    expect((await detail(admin, pooled)).lead.description).toBeNull();
+    expect(await ids(admin, pooled)).toEqual([theirs]);
+    await fc
+      .post(`${API}/leads`)
+      .send({ fullName: 'Dài', phone: '0917000003', source: 'Facebook', description: 'a'.repeat(2001) })
+      .expect(400);
+  });
+
+  it('LEAD-3: whoever adds a lead puts images on its first note, also for another agent (30/12/2026)', async () => {
+    const { id, noteId } = (
+      await admin
+        .post(`${API}/leads`)
+        .send({ fullName: '[Ghi chú] Lead mới', phone: '0917000011', source: 'Facebook', assignedAgentCode: FC, note: 'Khách gửi ảnh' })
+        .expect(201)
+    ).body as { id: string; noteId: string };
+    const attach = (agent: Agent, imageIds: string[]) => agent.post(`${API}/leads/${id}/notes/${noteId}/images`).send({ imageIds });
+    const first = await upload(admin, id, 201, '');
+    await attach(admin, [first]).expect(204);
+    // Its holder reads the note with its image
+    await fc.get(`${API}/leads/${id}/images/${first}`).expect(200);
+    // Only the author adds to it, at most 5 in all, and only images of their own
+    const theirs = await upload(fc, id, 201, '');
+    expect((await attach(fc, [theirs]).expect(403)).body.error).toBe('note_not_editable');
+    await attach(admin, [theirs]).expect(400);
+    await attach(admin, []).expect(400);
+    const more = [];
+    for (let n = 0; n < 5; n += 1) more.push(await upload(admin, id, 201, ''));
+    await attach(admin, more).expect(400);
+    await attach(admin, more.slice(0, 4)).expect(204);
+    // Someone who did not write the note cannot send images for it, and without a first note nobody but the holder can
+    await upload(bm, id, 403, '');
+    await upload(admin, await lead('[Ghi chú] Không ghi chú'), 403, '');
+    // TEN-7
+    await attach(director2, [first]).expect(404);
+  });
+
   it('LEAD-7: whoever works the lead adds and removes them, a line manager and Admin included', async () => {
     const id = await lead('[Mô tả] Anh Bình');
     const mine = await upload(fc, id);

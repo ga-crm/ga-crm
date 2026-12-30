@@ -1,20 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ImagePlus, Pencil } from 'lucide-react'
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { Pencil } from 'lucide-react'
+import { useState } from 'react'
 import { t } from '../i18n'
 import { api, errorMessage } from '../lib/api'
-import { NOTE_IMAGE_TYPES, noteImageUrl } from '../lib/noteImages'
+import { noteImageUrl } from '../lib/noteImages'
 import { keys } from '../lib/queries'
 import { toast } from '../lib/toast'
 import type { LeadDetail } from '../lib/types'
 import { useNoteImages } from '../lib/useNoteImages'
 import { useUrlState } from '../lib/useUrlState'
+import { ImageTextBox } from './ImageTextBox'
 import { NoteImagePreview } from './NoteImagePreview'
-import { NoteImageStrip, NoteImageTray } from './NoteImageTray'
+import { NoteImageStrip } from './NoteImageTray'
 import { Button, FormError, IconButton, NotSet } from './ui'
-
-/** The API's limit on a description (`UpdateLeadDto.description`). */
-const MAX = 2000
 
 type SavedImage = LeadDetail['descriptionImages'][number]
 
@@ -49,13 +47,11 @@ export function LeadDescription({ leadId, name, value, images, canEdit }: { lead
 }
 
 /**
- * The description being changed: one box for the text and its images, which are picked, pasted or
- * dropped in. Images go up at once and join the description on Lưu; one taken off goes on Lưu too,
+ * The description being changed (`ImageTextBox`). Images go up at once and join the description on Lưu; one taken off goes on Lưu too,
  * so Hủy leaves everything as it was.
  */
 function DescriptionForm({ leadId, name, value, images, onClose }: { leadId: string; name: string; value: string; images: SavedImage[]; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const picker = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(value)
   // As they were when the box opened: the refetch after saving must not show the new ones twice
   const [saved] = useState(images)
@@ -80,18 +76,6 @@ function DescriptionForm({ leadId, name, value, images, onClose }: { leadId: str
   const send = () => {
     if (ready) save.mutate()
   }
-  const paste = (event: ClipboardEvent) => {
-    const files = [...event.clipboardData.files]
-    if (files.length === 0) return
-    event.preventDefault()
-    added.add(files)
-  }
-  const drop = (event: DragEvent) => {
-    if (!event.dataTransfer.types.includes('Files')) return
-    event.preventDefault()
-    added.add([...event.dataTransfer.files])
-  }
-
   return (
     <form
       className="col-span-2 flex min-w-0 flex-col gap-2"
@@ -100,64 +84,28 @@ function DescriptionForm({ leadId, name, value, images, onClose }: { leadId: str
         send()
       }}
     >
-      <div
-        onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()}
-        onDrop={drop}
-        className="rounded-lg border border-ink/15 bg-canvas transition-colors duration-200 ease-out focus-within:border-primary hover:not-focus-within:border-primary/70 motion-reduce:transition-none"
-      >
-        <textarea
-          data-own-focus
-          autoFocus
-          aria-label={t('leads.description')}
-          rows={4}
-          maxLength={MAX}
-          value={draft}
-          placeholder={t('placeholder.leadDescription')}
-          aria-invalid={save.isError || undefined}
-          onChange={(event) => setDraft(event.target.value)}
-          onPaste={paste}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              onClose()
-            } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-              event.preventDefault()
-              send()
-            }
-          }}
-          className="block w-full resize-y bg-transparent px-3 pt-2.5 pb-1 text-link text-ink-body outline-none placeholder:text-ink/25 md:text-caption"
-        />
-        <NoteImageTray
-          place="description"
-          items={[...kept.map((image) => ({ key: image.id, preview: noteImageUrl(leadId, image.id, true), status: 'done' as const, progress: 1 })), ...added.items]}
-          onRemove={(key) => (saved.some((image) => image.id === key) ? setRemoved((list) => [...list, key]) : added.remove(key))}
-          onRetry={added.retry}
-        />
-        <div className="flex items-center gap-2 px-3 pb-3">
-          {/* Decided 26/12/2026 (owner): a button that says what it does, not only an icon */}
-          <Button variant="dashed" disabled={added.full} onClick={() => picker.current?.click()}>
-            <ImagePlus aria-hidden size={16} />
-            {t(added.full ? 'leads.descriptionImages.full' : 'leadCare.addImage')}
-          </Button>
-          <span className="hidden min-w-0 truncate text-caption text-ink-meta sm:inline">{t('leads.descriptionImages.hint')}</span>
-          <input
-            ref={picker}
-            type="file"
-            accept={NOTE_IMAGE_TYPES}
-            multiple
-            hidden
-            onChange={(event) => {
-              added.add([...(event.target.files ?? [])])
-              event.target.value = ''
-            }}
-          />
-          <span className="ml-auto flex-none text-caption text-ink-meta tabular-nums">
-            {draft.length}/{MAX}
-          </span>
-        </div>
-      </div>
-      {/* Decided 17/12/2026 (PDP): no pictures of the customer's papers */}
-      <p className="text-caption text-ink-meta">{t('leads.noteImages.reminder')}</p>
+      <ImageTextBox
+        autoFocus
+        value={draft}
+        onChange={setDraft}
+        invalid={save.isError}
+        images={{
+          items: [...kept.map((image) => ({ key: image.id, preview: noteImageUrl(leadId, image.id, true), status: 'done' as const, progress: 1 })), ...added.items],
+          full: added.full,
+          add: added.add,
+          remove: (key) => (saved.some((image) => image.id === key) ? setRemoved((list) => [...list, key]) : added.remove(key)),
+          retry: added.retry,
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onClose()
+          } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault()
+            send()
+          }
+        }}
+      />
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <FormError message={save.isError ? errorMessage(save.error) : undefined} />

@@ -113,18 +113,7 @@ export class LeadCreateService {
           db,
           this.newLead(scope, actor, dto, phone, source, manages, now),
         );
-        if (dto.note)
-          await insertInteraction(db, {
-            tenantId: scope.tenantId,
-            leadId: lead.id,
-            agentCode: actor.agentCode ?? agentCode ?? null,
-            type: 'NOTE',
-            note: dto.note,
-            occurredAt: now,
-            initial: true,
-            createdBy: actor.id,
-            createdAt: now,
-          });
+        const noteId = await this.firstNote(db, lead, actor, dto.note, agentCode);
         await this.audit.record(
           {
             tenantId: scope.tenantId,
@@ -148,13 +137,41 @@ export class LeadCreateService {
           );
         // Decided 09/12/2026: the direct manager, the GA director and Admin hear of it
         await this.team.tell(actor, { kind: 'LEAD_NEW' }, lead.id, db);
-        return { id: lead.id };
+        return { id: lead.id, ...(noteId && { noteId }) };
       });
     } catch (error) {
       if (isDuplicatePhone(error))
         throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PhoneExists);
       throw error;
     }
+  }
+
+  /**
+   * LEAD-3: the note a lead comes with. Its id goes back to the person, whose images for it follow
+   * once the lead exists (decided 30/12/2026, owner).
+   */
+  private async firstNote(
+    db: EntityManager,
+    lead: Lead,
+    actor: Actor,
+    note: string | undefined,
+    agentCode: string | null | undefined,
+  ): Promise<string | undefined> {
+    if (!note) return undefined;
+    const id = newId();
+    await insertInteraction(db, {
+      id,
+      tenantId: lead.tenantId,
+      leadId: lead.id,
+      agentCode: actor.agentCode ?? agentCode ?? null,
+      type: 'NOTE',
+      note,
+      occurredAt: lead.createdAt,
+      initial: true,
+      createdBy: actor.id,
+      createdAt: lead.createdAt,
+    });
+    return id;
   }
 
   /** LEAD-3: the fields of a lead written by hand. */
@@ -185,6 +202,8 @@ export class LeadCreateService {
       addressLine: dto.addressLine ?? null,
       gender: dto.gender ?? null,
       dob: dto.dob ?? null,
+      // Decided 30/12/2026 (owner): its images follow once the lead exists
+      description: dto.description || null,
       campaignId: dto.campaignId ?? null,
       // An empty choice from a form is no choice
       productCode: dto.productCode || null,

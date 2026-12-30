@@ -7,6 +7,7 @@ Cập nhật vào cuối mỗi phiên. Chỉ ghi trạng thái hiện tại, kh�
 ## Trạng thái hiện tại
 
 - **Mô tả khách hàng trên trang lead có cả chữ và ảnh (26/12/2026, nhánh `feature/lead-description-images`):** xem `decisions.md` mục cùng tên. Migration `LeadDescriptionImages1769918400000` đã chạy trên DB dev; lead "[Thử] Cô Ngọc" có 2 ảnh thử. Máy dev gần đầy ổ nên API từ chối ảnh mới (`storage_disk_full`); muốn thử thì chạy API với `STORAGE_MIN_FREE_PERCENT=1`.
+- **Form "Thêm lead" có mô tả khách hàng, cả chữ và ảnh (30/12/2026, nhánh `feature/lead-create-description`):** xem `decisions.md` mục cùng tên. "Ghi chú ban đầu" cũng chèn được ảnh. Cùng nhánh: bảng khách của từng FC ở Báo cáo lead bỏ khách đã nộp HSYCBH, đã chốt. Không có migration. Lead thử trên DB dev: "[Thử] Cô Lan mô tả", "[Thử] Cô Mai ghi chú". Bảng của từng FC trong Báo cáo lead có thêm ô "Chưa cập nhật" và nhóm "Kết quả chăm sóc gần nhất" (`careResult`, `results`).
 - **Sửa 9 điểm của đồng bộ Google Sheet (24/12/2026, chưa commit):** xem `decisions.md` mục cùng tên. Đổi tư vấn viên qua sheet phải có Giám đốc GA xác nhận. Migration `GoogleSheetHandovers1769832000000` đã chạy trên DB dev. Vẫn chưa thử với sheet thật.
 - **Đồng bộ khách hàng và hợp đồng từ Google Sheet (24/12/2026, chưa commit):** xem `decisions.md` mục cùng tên. Migration `GoogleSheetClients1769745600000` đã chạy trên DB dev. Chưa thử với sheet thật.
 - **Gom màn hình nhập vào "Nhập dữ liệu" (24/12/2026, chưa commit):** xem `decisions.md` mục cùng tên.

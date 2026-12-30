@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDate,
@@ -156,6 +157,16 @@ const imageIds = () => {
 export class AddLeadNoteDto extends AddNoteDto {
   @imageIds()
   imageIds?: string[];
+}
+
+/** Decided 30/12/2026: images for the note written while adding the lead. */
+export class AddNoteImagesDto {
+  @ApiProperty({ type: [String], description: 'Ảnh đã tải lên, 1 đến 5' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(5)
+  @IsUUID('all', { each: true })
+  imageIds: string[];
 }
 
 export class AddLeadActivityDto extends AddActivityDto {

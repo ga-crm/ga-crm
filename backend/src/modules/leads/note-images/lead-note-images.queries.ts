@@ -111,6 +111,21 @@ export async function findImage(
   return row;
 }
 
+/** Whether this person wrote the note the lead came with, since a time. */
+export async function wroteFirstNote(
+  db: EntityManager,
+  owned: { tenantId: string; leadId: string; uploaderId: string },
+  since: Date,
+): Promise<boolean> {
+  const rows = await rowsOf(
+    db,
+    `SELECT 1 FROM interactions
+      WHERE tenant_id = $1 AND lead_id = $2 AND created_by = $3 AND initial AND created_at > $4 LIMIT 1`,
+    [owned.tenantId, owned.leadId, owned.uploaderId, since],
+  );
+  return rows.length > 0;
+}
+
 /** The images of a lead's notes, oldest first, by note. */
 export async function imagesOfLead(
   db: EntityManager,

@@ -24,6 +24,7 @@ import {
   type LeadInterest,
   type LeadStage,
 } from '../shared/lead.rules.js';
+import { CARE_RESULTS, type CareResult } from '../care/care-log.rules.js';
 import { LEAD_POOLS, TRACKING_METRICS } from './lead-pool.constants.js';
 import type { LeadPool, TrackingMetric } from './lead-pool.constants.js';
 
@@ -176,6 +177,25 @@ export class ListLeadsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(TRACKING_METRICS)
   metric?: TrackingMetric;
+
+  /** Decided 30/12/2026 (owner): by the latest result the lead's agent logged. */
+  @ApiPropertyOptional({
+    enum: [...CARE_RESULTS, 'NONE'],
+    description:
+      'Kết quả của lần ghi nhận chăm sóc gần nhất kể từ khi giao cho người đang giữ; NONE = chưa ghi nhận',
+  })
+  @IsOptional()
+  @IsIn([...CARE_RESULTS, 'NONE'])
+  careResult?: CareResult | 'NONE';
+
+  /** Decided 30/12/2026 (owner): without the customers who are on the client side already. */
+  @ApiPropertyOptional({
+    enum: ['1'],
+    description: 'Bỏ lead đã nộp HSYCBH, đã phát hành hợp đồng hoặc đã chốt',
+  })
+  @IsOptional()
+  @IsIn(['1'])
+  notClient?: '1';
 
   /** Decided 17/12/2026 (owner): only the leads someone holds ("Lead hoạt động"). */
   @ApiPropertyOptional({ enum: ['1'] })
